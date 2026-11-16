@@ -10,6 +10,10 @@ import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { useStoryBookmarks } from "#/features/bookmarks/queries";
+import {
+	StoryShelfSkeleton,
+	StoryShelfView,
+} from "#/features/stories/components/3d/story-shelf-view";
 import { SavedStories } from "#/features/stories/components/saved-stories";
 import {
 	StoryCard,
@@ -17,6 +21,7 @@ import {
 } from "#/features/stories/components/story-card";
 import { StoryFilterBar } from "#/features/stories/components/story-filter-bar";
 import { useInfiniteStories, useStoryTopics } from "#/features/stories/queries";
+import { storyViewPreferences } from "#/features/stories/store";
 import {
 	STORIES_PAGE_SIZE,
 	type StoriesSearch,
@@ -53,6 +58,7 @@ export const Route = createFileRoute("/_app/stories/")({
 function StoriesListPage() {
 	useBreadcrumbs([{ label: m["stories.title"]() }]);
 	const navigate = useNavigate();
+	const [{ mode: viewMode }] = storyViewPreferences.usePreferences();
 	const searchParams = Route.useSearch();
 
 	const cefr = searchParams.cefr ?? "all";
@@ -68,9 +74,11 @@ function StoriesListPage() {
 		[bookmarksQuery.data],
 	);
 
+	const pageSize = viewMode === "3d" ? 100 : STORIES_PAGE_SIZE;
+
 	const storiesQuery = useInfiniteStories(
 		{
-			pageSize: STORIES_PAGE_SIZE,
+			pageSize,
 			cefr: cefr === "all" ? undefined : cefr,
 			topic: selectedCategory === "all" ? undefined : selectedCategory,
 			search: search.trim() || undefined,
@@ -87,8 +95,32 @@ function StoriesListPage() {
 	const { hasNextPage, isFetchingNextPage, fetchNextPage } = storiesQuery;
 
 	useEffect(() => {
+		if (
+			viewMode === "3d" &&
+			searchParams.tab !== "saved" &&
+			hasNextPage &&
+			!isFetchingNextPage
+		) {
+			void fetchNextPage();
+		}
+	}, [
+		viewMode,
+		searchParams.tab,
+		hasNextPage,
+		isFetchingNextPage,
+		fetchNextPage,
+	]);
+
+	useEffect(() => {
 		const node = sentinelRef.current;
-		if (!node || !hasNextPage || isFetchingNextPage) return;
+		if (
+			!node ||
+			searchParams.tab === "saved" ||
+			viewMode !== "grid" ||
+			!hasNextPage ||
+			isFetchingNextPage
+		)
+			return;
 		const observer = new IntersectionObserver(
 			(entries) => {
 				if (entries[0]?.isIntersecting) {
@@ -99,7 +131,13 @@ function StoriesListPage() {
 		);
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+	}, [
+		hasNextPage,
+		isFetchingNextPage,
+		fetchNextPage,
+		viewMode,
+		searchParams.tab,
+	]);
 
 	function updateSearch(next: Partial<StoriesSearch>) {
 		void navigate({
@@ -152,9 +190,11 @@ function StoriesListPage() {
 				<SavedStories
 					key={`${cefr}:${selectedCategory}:${search}`}
 					filters={searchParams}
+					viewMode={viewMode}
 					onReset={handleReset}
 				/>
-			) : storiesQuery.isError ? (
+			) : storiesQuery.isError &&
+				(items.length === 0 || viewMode === "grid") ? (
 				<CardShell className="p-4">
 					<p role="alert">{m["stories.bookmarks.error"]()}</p>
 					<SubmitButton
@@ -164,6 +204,8 @@ function StoriesListPage() {
 						{m["stories.bookmarks.retry"]()}
 					</SubmitButton>
 				</CardShell>
+			) : storiesQuery.isPending && viewMode === "3d" ? (
+				<StoryShelfSkeleton />
 			) : storiesQuery.isPending ? (
 				<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 					{SKELETON_KEYS.map((key) => (
@@ -172,6 +214,15 @@ function StoriesListPage() {
 				</div>
 			) : items.length === 0 ? (
 				<EmptyList title={m["stories.empty"]()} onReset={handleReset} />
+			) : viewMode === "3d" ? (
+				<StoryShelfView
+					key={`${cefr}:${selectedCategory}:${search}`}
+					items={items}
+					hasNextPage={hasNextPage}
+					isFetchingNextPage={isFetchingNextPage}
+					fetchNextPage={fetchNextPage}
+					pageError={storiesQuery.isFetchNextPageError}
+				/>
 			) : (
 				<>
 					<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Pause, Play, RotateCcw, RotateCw, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
+import { useSidebar } from "#/components/ui/sidebar";
 import { Slider } from "#/components/ui/slider";
 
 function formatTime(seconds: number): string {
@@ -27,11 +28,17 @@ export function StoryAudioPlayer({
 	onSeek: (time: number) => void;
 }) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
+	const { state, isMobile } = useSidebar();
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [duration, setDuration] = useState(fallbackDuration);
 	const [speedIndex, setSpeedIndex] = useState(1);
 
 	const currentSpeed = SPEEDS[speedIndex];
+	const leftOffset = isMobile
+		? 0
+		: state === "collapsed"
+			? "var(--sidebar-width-icon, 3rem)"
+			: "var(--sidebar-width, 15rem)";
 
 	function togglePlay() {
 		const audio = audioRef.current;
@@ -106,7 +113,10 @@ export function StoryAudioPlayer({
 	}, [isPlaying, currentTime, duration, currentSpeed, onTimeUpdate]);
 
 	return (
-		<div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-6 py-3 shadow-xl backdrop-blur-md">
+		<div
+			style={{ left: leftOffset }}
+			className="fixed right-0 bottom-0 z-30 border-t border-border bg-card/95 px-6 py-3 shadow-xl backdrop-blur-md transition-[left] duration-200 ease-linear"
+		>
 			{/* biome-ignore lint/a11y/useMediaCaption: story narration audio */}
 			<audio
 				ref={audioRef}

@@ -43,6 +43,13 @@
       "unavailable": "Truyện đã lưu này không còn khả dụng.",
       "remove": "Bỏ lưu",
       "empty": "Không có truyện đã lưu phù hợp với bộ lọc."
+    },
+    "view": {
+      "grid": "Dạng lưới",
+      "shelf3d": "Kệ sách 3D"
+    },
+    "shelf": {
+      "openStory": "Đọc truyện"
     }
   }
 }

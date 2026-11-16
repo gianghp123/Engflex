@@ -16,6 +16,7 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { m } from "#/paraglide/messages";
+import { StoryViewSwitcher } from "./story-view-switcher";
 
 const LEVELS = ["all", "A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
@@ -202,23 +203,26 @@ export function StoryFilterBar({
 					/>
 				</div>
 
-				<form
-					onSubmit={handleSearchSubmit}
-					className="relative w-full max-w-xs"
-				>
-					<Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						value={draft}
-						onChange={(e) => setDraft(e.target.value)}
-						onBlur={() => {
-							if (draft.trim() !== search) {
-								onSearchChange(draft.trim());
-							}
-						}}
-						placeholder={m["stories.filter.searchPlaceholder"]()}
-						className="h-9 rounded-xl pl-9 text-xs"
-					/>
-				</form>
+				<div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto sm:flex-1">
+					<form
+						onSubmit={handleSearchSubmit}
+						className="relative w-full max-w-xs"
+					>
+						<Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+						<Input
+							value={draft}
+							onChange={(e) => setDraft(e.target.value)}
+							onBlur={() => {
+								if (draft.trim() !== search) {
+									onSearchChange(draft.trim());
+								}
+							}}
+							placeholder={m["stories.filter.searchPlaceholder"]()}
+							className="h-9 rounded-xl pl-9 text-xs"
+						/>
+					</form>
+					<StoryViewSwitcher />
+				</div>
 			</div>
 		</div>
 	);
