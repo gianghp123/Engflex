@@ -7,7 +7,6 @@
     "placeholder": "Write a message...",
     "send": "Send",
     "empty": "No messages yet. Say hello.",
-    "loading": "Loading messages...",
     "error": "Couldn't load messages. Please try again.",
     "sendError": "Couldn't send your message. Please try again.",
     "anonymous": "Learner",

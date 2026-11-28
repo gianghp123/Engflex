@@ -4,7 +4,6 @@
     "title": "Discussion",
     "count": "{count} comments",
     "empty": "No comments yet. Be the first to share something.",
-    "loading": "Loading comments...",
     "error": "Couldn't load comments. Please try again.",
     "placeholder": "Write a comment...",
     "replyPlaceholder": "Write a reply...",

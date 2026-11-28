@@ -4,7 +4,6 @@
     "title": "Thảo luận",
     "count": "{count} bình luận",
     "empty": "Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ.",
-    "loading": "Đang tải bình luận...",
     "error": "Không thể tải bình luận. Vui lòng thử lại.",
     "placeholder": "Viết bình luận...",
     "replyPlaceholder": "Viết câu trả lời...",

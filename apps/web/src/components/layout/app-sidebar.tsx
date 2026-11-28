@@ -136,7 +136,7 @@ const NAV_GROUPS = [
 			},
 			{
 				title: () => m["nav.item.chat"](),
-				to: APP_ROUTES.CHAT,
+				to: APP_ROUTES.CHAT.ROOM,
 				icon: MessagesSquare,
 				tile: "bg-[#0d9488]",
 			},
