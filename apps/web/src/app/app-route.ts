@@ -9,6 +9,7 @@ export const APP_ROUTES = {
 	NOTES: {
 		LIST: "/notes",
 	},
+	CHAT: "/chat",
 	LESSONS: {
 		LIST: "/lessons",
 		DETAIL: "/lessons/$slug",

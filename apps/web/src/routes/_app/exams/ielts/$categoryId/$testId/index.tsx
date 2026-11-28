@@ -16,6 +16,7 @@ import { CardShell } from "#/components/common/card-shell";
 import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { CommentSection } from "#/features/comments/components/comment-section";
 import {
 	examTestQueryOptions,
 	useStartExamAttempt,
@@ -320,6 +321,7 @@ function IeltsTestConfiguration({ test }: { test: ExamTestDetail }) {
 						</div>
 					</div>
 				</div>
+				<CommentSection contentType="exam" contentId={test.id} />
 			</div>
 		</PageLayout>
 	);
