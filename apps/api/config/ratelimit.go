@@ -13,8 +13,12 @@ import "engflex-api/internal/utils"
 // the limiter trusts; empty trusts none (spoofed headers ignored, buckets
 // key on RemoteAddr). Set the platform LB CIDR in prod.
 type RateLimitConfig struct {
-	GlobalRate     string
-	SessionRate    string
+	GlobalRate  string
+	SessionRate string
+	// ChatRate throttles posting chat messages. Unlike the other two it is
+	// keyed per user rather than per IP, because a shared NAT would
+	// otherwise give a whole classroom one message budget.
+	ChatRate       string
 	TrustedProxies string
 }
 
@@ -24,6 +28,7 @@ func LoadRateLimitConfig() RateLimitConfig {
 	return RateLimitConfig{
 		GlobalRate:     utils.GetEnv("RATE_LIMIT_GLOBAL", ""),
 		SessionRate:    utils.GetEnv("RATE_LIMIT_SESSION", ""),
+		ChatRate:       utils.GetEnv("RATE_LIMIT_CHAT", ""),
 		TrustedProxies: utils.GetEnv("RATE_LIMIT_TRUSTED_PROXIES", ""),
 	}
 }

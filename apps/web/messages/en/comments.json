@@ -1,0 +1,26 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "comments": {
+    "title": "Discussion",
+    "count": "{count} comments",
+    "empty": "No comments yet. Be the first to share something.",
+    "error": "Couldn't load comments. Please try again.",
+    "placeholder": "Write a comment...",
+    "replyPlaceholder": "Write a reply...",
+    "submit": "Post",
+    "cancel": "Cancel",
+    "save": "Save",
+    "reply": "Reply",
+    "edit": "Edit",
+    "delete": "Delete",
+    "edited": "edited",
+    "signedOut": "Sign in to join the discussion.",
+    "deleteTitle": "Delete this comment?",
+    "deleteBody": "This cannot be undone. Replies to it stay visible.",
+    "createError": "Couldn't post your comment. Please try again.",
+    "updateError": "Couldn't save your edit. Please try again.",
+    "deleteError": "Couldn't delete the comment. Please try again.",
+    "anonymous": "Learner",
+    "showMore": "Show more comments"
+  }
+}

@@ -9,6 +9,13 @@ export const APP_ROUTES = {
 	NOTES: {
 		LIST: "/notes",
 	},
+	CHAT: {
+		ROOM: "/chat",
+		/** Same-origin SSE proxy, not a backend path: EventSource cannot
+		 *  send an Authorization header, so the stream goes through our own
+		 *  server route (routes/api/chat/stream.ts) which mints the Bearer. */
+		STREAM: "/api/chat/stream",
+	},
 	LESSONS: {
 		LIST: "/lessons",
 		DETAIL: "/lessons/$slug",

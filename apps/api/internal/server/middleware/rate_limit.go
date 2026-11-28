@@ -73,18 +73,40 @@ func RateLimitKey(c *gin.Context) string {
 	return c.ClientIP()
 }
 
-// NewRateLimitMiddleware builds an IP-keyed Gin rate limiter over any
-// limiter.Store. formattedRate is "<limit>-<period>" (S/M/H/D, e.g. "60-M").
-// Unlike sona-voice (which panics), invalid input returns an error so the
-// caller decides how to degrade (see router wiring: fail-open with a log).
-func NewRateLimitMiddleware(store limiter.Store, formattedRate string) (gin.HandlerFunc, error) {
+// UserRateLimitKey buckets by authenticated user instead of IP, falling
+// back to the IP key when the request is anonymous. Mount it only after
+// RequireAuth. The IP key is wrong for per-user abuse limits wherever
+// learners share an egress address — one school or office NAT otherwise
+// puts a whole building in a single bucket.
+func UserRateLimitKey(c *gin.Context) string {
+	if id := UserID(c); id != "" {
+		return "u:" + id
+	}
+	return RateLimitKey(c)
+}
+
+// keyGetterOr picks the caller's key function, defaulting to the IP key.
+// Variadic so the existing IP-keyed call sites stay untouched.
+func keyGetterOr(override []func(*gin.Context) string) func(*gin.Context) string {
+	if len(override) > 0 && override[0] != nil {
+		return override[0]
+	}
+	return RateLimitKey
+}
+
+// NewRateLimitMiddleware builds a Gin rate limiter over any limiter.Store,
+// IP-keyed unless keyGetter overrides it. formattedRate is
+// "<limit>-<period>" (S/M/H/D, e.g. "60-M"). Unlike sona-voice (which
+// panics), invalid input returns an error so the caller decides how to
+// degrade (see router wiring: fail-open with a log).
+func NewRateLimitMiddleware(store limiter.Store, formattedRate string, keyGetter ...func(*gin.Context) string) (gin.HandlerFunc, error) {
 	rate, err := limiter.NewRateFromFormatted(formattedRate)
 	if err != nil {
 		return nil, fmt.Errorf("invalid rate limit %q: %w", formattedRate, err)
 	}
 	return mgin.NewMiddleware(
 		limiter.New(store, rate),
-		mgin.WithKeyGetter(RateLimitKey),
+		mgin.WithKeyGetter(keyGetterOr(keyGetter)),
 		mgin.WithErrorHandler(failOpenHandler),
 		mgin.WithLimitReachedHandler(limitReachedHandler),
 	), nil
@@ -92,13 +114,13 @@ func NewRateLimitMiddleware(store limiter.Store, formattedRate string) (gin.Hand
 
 // NewInMemoryRateLimitMiddleware builds a single-replica limiter (dev/CI,
 // no Redis required).
-func NewInMemoryRateLimitMiddleware(formattedRate string) (gin.HandlerFunc, error) {
-	return NewRateLimitMiddleware(mstore.NewStore(), formattedRate)
+func NewInMemoryRateLimitMiddleware(formattedRate string, keyGetter ...func(*gin.Context) string) (gin.HandlerFunc, error) {
+	return NewRateLimitMiddleware(mstore.NewStore(), formattedRate, keyGetter...)
 }
 
 // NewRedisRateLimitMiddleware builds a shared limiter for multi-replica
 // prod. prefix namespaces keys per environment (e.g. "engflex:rl:global").
-func NewRedisRateLimitMiddleware(redisClient *redis.Client, prefix, formattedRate string) (gin.HandlerFunc, error) {
+func NewRedisRateLimitMiddleware(redisClient *redis.Client, prefix, formattedRate string, keyGetter ...func(*gin.Context) string) (gin.HandlerFunc, error) {
 	rate, err := limiter.NewRateFromFormatted(formattedRate)
 	if err != nil {
 		return nil, fmt.Errorf("invalid rate limit %q: %w", formattedRate, err)
@@ -112,7 +134,13 @@ func NewRedisRateLimitMiddleware(redisClient *redis.Client, prefix, formattedRat
 	}
 	return mgin.NewMiddleware(
 		limiter.New(store, rate),
-		mgin.WithKeyGetter(RateLimitKey),
+		mgin.WithKeyGetter(keyGetterOr(keyGetter)),
 		mgin.WithErrorHandler(failOpenHandler),
+		// Was missing here while the in-memory path had it, so a 429 in
+		// production (the only place the Redis store is used) answered with
+		// the library's plain-text "Limit exceeded" instead of the {message}
+		// envelope — exactly the SyntaxError case limitReachedHandler exists
+		// to prevent.
+		mgin.WithLimitReachedHandler(limitReachedHandler),
 	), nil
 }

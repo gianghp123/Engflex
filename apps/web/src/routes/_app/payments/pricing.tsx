@@ -7,6 +7,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
@@ -92,7 +93,10 @@ function SepayQrDialog({
 									queryKey: PAYMENT_QUERY_KEYS.me,
 								});
 								onOpenChange(false);
-								void navigate({ to: "/" });
+								// Home, not the landing page: the buyer is signed in and
+								// mid-session, so the marketing front door is the wrong
+								// place to drop them after a purchase.
+								void navigate({ to: APP_ROUTES.HOME });
 							}}
 						>
 							{m["payments.pricing.sepay.done"]()}

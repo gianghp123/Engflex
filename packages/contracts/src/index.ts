@@ -103,6 +103,10 @@ export * from './payments-requests.ts';
 export * from './payments-responses.ts';
 export * from './bookmarks-requests.ts';
 export * from './bookmarks-responses.ts';
+export * from './chat-requests.ts';
+export * from './chat-responses.ts';
+export * from './comments-requests.ts';
+export * from './comments-responses.ts';
 export * from './stories-requests.ts';
 export * from './stories-responses.ts';
 // Both conversations and lessons responses declare structurally identical

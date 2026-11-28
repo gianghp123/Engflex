@@ -16,6 +16,7 @@ import { CardShell } from "#/components/common/card-shell";
 import { PageLayout } from "#/components/common/page-layout";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { CommentSection } from "#/features/comments/components/comment-section";
 import { ToeicConfigPanel } from "#/features/exams/components/toeic-config-panel";
 import { ToeicPartsBreakdown } from "#/features/exams/components/toeic-parts-breakdown";
 import { toeicParts } from "#/features/exams/parts";
@@ -228,6 +229,7 @@ function TestConfiguration({ test }: { test: ExamTestDetail }) {
 					)}
 				</div>
 			</div>
+			<CommentSection contentType="exam" contentId={test.id} />
 		</PageLayout>
 	);
 }

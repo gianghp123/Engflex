@@ -141,6 +141,20 @@ export const API_ROUTES = {
 		NOTE: (contentType: string, contentId: ApiId) =>
 			`/bookmarks/${contentType}/${contentId}/note`,
 	},
+	COMMENTS: {
+		LIST: "/comments",
+		CREATE: "/comments",
+		UPDATE: (id: ApiId) => `/comments/${id}`,
+		DELETE: (id: ApiId) => `/comments/${id}`,
+	},
+	CHAT: {
+		// STREAM is reached through the same-origin proxy route, not the
+		// serverFn client: EventSource cannot send an Authorization header
+		// and the RPC transport buffers the whole body.
+		STREAM: "/chat/stream",
+		MESSAGES: "/chat/messages",
+		SEND: "/chat/messages",
+	},
 	EXAMS: {
 		CATEGORIES: {
 			LIST: "/exam-categories",

@@ -13,8 +13,8 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories/mocks"
-	videoresponses "engflex-api/internal/modules/videos/dtos/responses"
 	"engflex-api/internal/modules/videos/dtos/requests"
+	videoresponses "engflex-api/internal/modules/videos/dtos/responses"
 	"engflex-api/internal/modules/videos/services"
 )
 

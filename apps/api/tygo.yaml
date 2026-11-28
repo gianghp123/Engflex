@@ -149,6 +149,20 @@ packages:
     output_path: "../../packages/contracts/src/bookmarks-responses.ts"
     fallback_type: "unknown"
 
+  - path: "engflex-api/internal/modules/chat/dtos/requests"
+    output_path: "../../packages/contracts/src/chat-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/chat/dtos/responses"
+    output_path: "../../packages/contracts/src/chat-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/comments/dtos/requests"
+    output_path: "../../packages/contracts/src/comments-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/comments/dtos/responses"
+    output_path: "../../packages/contracts/src/comments-responses.ts"
+    fallback_type: "unknown"
+
   - path: "engflex-api/internal/modules/stories/dtos/requests"
     output_path: "../../packages/contracts/src/stories-requests.ts"
     fallback_type: "unknown"
