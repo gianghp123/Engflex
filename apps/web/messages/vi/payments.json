@@ -3,8 +3,8 @@
   "payments": {
     "pricing": {
       "crumb": "Premium",
-      "title": "Nâng cấp lên Premium",
-      "subtitle": "Chọn gói phù hợp để mở khoá toàn bộ tính năng luyện nói.",
+      "title": "Nâng cấp để có thêm AI",
+      "subtitle": "Mọi nội dung đều có sẵn trên mọi gói. Gói trả phí thêm credit AI và buổi luyện nói mỗi tháng.",
       "loading": "Đang tải các gói...",
       "error": "Không thể tải các gói. Vui lòng thử lại.",
       "plan": {
@@ -15,10 +15,6 @@
       "perMonth": "{amount}/tháng",
       "cta": "Nâng cấp ngay",
       "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại.",
-      "trial": {
-        "title": "Kèm dùng thử miễn phí {days} ngày",
-        "body": "{credits} credit AI và {sessions} buổi luyện nói để trải nghiệm mọi tính năng."
-      },
       "costs": {
         "title": "Chi phí credit",
         "item": "{action}: {credits} credit",
@@ -52,7 +48,7 @@
       "pill": "✦ {remaining} credit AI",
       "modal": {
         "title": "Bạn đã hết credit AI",
-        "body": "Premium gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",
+        "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",
         "upgrade": "Xem Premium",
         "later": "Để sau",
         "noReset": "đầu tháng sau"
@@ -84,9 +80,9 @@
       },
       "step4": {
         "title": "Đặt lại, không cộng dồn",
-        "body": "Số dư và ngày đặt lại được hiển thị trên trang này. Credit dùng thử là tổng một lần; không có nạp thêm.",
+        "body": "Số dư và ngày đặt lại được hiển thị trên trang này. Credit hàng tháng được đặt lại theo kỳ gói; không có nạp thêm.",
         "action": "số dư",
-        "footer": "Credit dùng thử không cộng dồn."
+        "footer": "Credit chưa dùng không cộng dồn."
       }
     },
     "usage": {

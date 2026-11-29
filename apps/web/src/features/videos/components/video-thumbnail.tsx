@@ -2,7 +2,6 @@ import { cn } from "cn";
 import {
 	Clapperboard,
 	Clock3,
-	Crown,
 	Headphones,
 	type LucideIcon,
 	Youtube,
@@ -75,14 +74,6 @@ export function VideoThumbnail({ video }: { video: Video }) {
 
 			<div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-1.5">
-					{video.isPremium ? (
-						<OverlayChip
-							icon={Crown}
-							text={m["videos.card.pro"]()}
-							label={m["videos.card.pro"]()}
-							className="bg-secondary text-secondary-foreground shadow-[0_2px_0_rgba(0,0,0,0.25)]"
-						/>
-					) : null}
 					{video.views !== undefined ? (
 						<OverlayChip
 							icon={Headphones}

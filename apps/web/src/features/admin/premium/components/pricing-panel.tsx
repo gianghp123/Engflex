@@ -10,9 +10,7 @@ import {
 } from "#/features/admin/components/data-table";
 import {
 	useAdminActionCosts,
-	useAdminTrialTerms,
 	useUpdateActionCosts,
-	useUpdateTrialTerms,
 } from "#/features/admin/premium/queries";
 import type { ActionCostInput } from "#/features/admin/premium/service";
 import { m } from "#/paraglide/messages";
@@ -31,36 +29,6 @@ const ACTION_LABELS: Record<(typeof PAID_ACTIONS)[number], () => string> = {
 	study_plan: () => m["admin.premium.costs.studyPlan"](),
 };
 
-type TrialKey = "days" | "credits" | "voiceSessions";
-
-interface TrialRow {
-	id: TrialKey;
-	label: () => string;
-	min: number;
-	max: number;
-}
-
-const TRIAL_ROWS: TrialRow[] = [
-	{
-		id: "days",
-		label: () => m["admin.premium.trial.days"](),
-		min: 1,
-		max: 365,
-	},
-	{
-		id: "credits",
-		label: () => m["admin.premium.trial.credits"](),
-		min: 0,
-		max: 100000,
-	},
-	{
-		id: "voiceSessions",
-		label: () => m["admin.premium.trial.voiceSessions"](),
-		min: 0,
-		max: 100000,
-	},
-];
-
 function formatUpdated(iso: string | undefined): string {
 	if (!iso) return "—";
 	const date = new Date(iso);
@@ -69,15 +37,8 @@ function formatUpdated(iso: string | undefined): string {
 
 export function PricingPanel() {
 	const costsQuery = useAdminActionCosts();
-	const trialQuery = useAdminTrialTerms();
 	const saveCosts = useUpdateActionCosts();
-	const saveTrial = useUpdateTrialTerms();
 	const [costs, setCosts] = useState<ActionCostInput[]>([]);
-	const [trial, setTrial] = useState({
-		days: 7,
-		credits: 30,
-		voiceSessions: 7,
-	});
 
 	useEffect(() => {
 		if (costsQuery.data) {
@@ -92,20 +53,11 @@ export function PricingPanel() {
 			);
 		}
 	}, [costsQuery.data]);
-	useEffect(() => {
-		if (trialQuery.data) {
-			setTrial({
-				days: trialQuery.data.days,
-				credits: trialQuery.data.credits,
-				voiceSessions: trialQuery.data.voiceSessions,
-			});
-		}
-	}, [trialQuery.data]);
 
-	if (costsQuery.isPending || trialQuery.isPending) {
+	if (costsQuery.isPending) {
 		return <Skeleton className="h-64 w-full" />;
 	}
-	if (costsQuery.isError || trialQuery.isError) {
+	if (costsQuery.isError) {
 		return (
 			<p className="text-sm text-destructive">
 				{m["admin.premium.loadError"]()}
@@ -127,10 +79,6 @@ export function PricingPanel() {
 		setCosts((current) =>
 			current.map((row) => (row.action === action ? { ...row, credits } : row)),
 		);
-	}
-
-	function updateTrial(key: TrialKey, value: number) {
-		setTrial((current) => ({ ...current, [key]: value }));
 	}
 
 	const costColumns: DataTableColumn<(typeof costRows)[number]>[] = [
@@ -171,30 +119,6 @@ export function PricingPanel() {
 		},
 	];
 
-	const trialColumns: DataTableColumn<TrialRow>[] = [
-		{
-			id: "setting",
-			header: m["admin.premium.trial.setting"](),
-			cell: (row) => <span className="font-medium">{row.label()}</span>,
-		},
-		{
-			id: "value",
-			header: m["admin.premium.trial.value"](),
-			className: "w-40",
-			cell: (row) => (
-				<Input
-					aria-label={row.label()}
-					type="number"
-					min={row.min}
-					max={row.max}
-					className="w-28"
-					value={trial[row.id]}
-					onChange={(event) => updateTrial(row.id, Number(event.target.value))}
-				/>
-			),
-		},
-	];
-
 	return (
 		<div className="flex flex-col gap-6">
 			<section className="flex flex-col gap-3">
@@ -227,46 +151,6 @@ export function PricingPanel() {
 						}}
 					>
 						{m["admin.premium.costs.save"]()}
-					</SubmitButton>
-				</div>
-			</section>
-
-			<section className="flex flex-col gap-3">
-				<div>
-					<h2 className="text-sm font-bold">
-						{m["admin.premium.trial.title"]()}
-					</h2>
-					<p className="text-xs text-muted-foreground">
-						{m["admin.premium.trial.description"]()}
-					</p>
-				</div>
-				<DataTable
-					columns={trialColumns}
-					rows={TRIAL_ROWS}
-					rowKey={(row) => row.id}
-				/>
-				<div className="flex items-center justify-between gap-3">
-					{trialQuery.data?.updatedAt ? (
-						<p className="text-xs text-muted-foreground">
-							{m["admin.premium.trial.updated"]({
-								date: formatUpdated(trialQuery.data.updatedAt),
-							})}
-						</p>
-					) : (
-						<span />
-					)}
-					<SubmitButton
-						type="button"
-						pending={saveTrial.isPending}
-						onClick={() => {
-							saveTrial.mutate(trial, {
-								onSuccess: () =>
-									toast.success(m["admin.premium.trial.saved"]()),
-								onError: () => toast.error(m["admin.toast.error"]()),
-							});
-						}}
-					>
-						{m["admin.premium.trial.save"]()}
 					</SubmitButton>
 				</div>
 			</section>

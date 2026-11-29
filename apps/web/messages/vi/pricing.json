@@ -37,10 +37,6 @@
 			"month": "tháng",
 			"total": "tổng"
 		},
-		"trial": {
-			"title": "Dùng thử Premium miễn phí",
-			"body": "Miễn phí {days} ngày với {credits} credit AI và {sessions} buổi luyện nói."
-		},
 		"costs": {
 			"title": "Mỗi thao tác AI tốn bao nhiêu",
 			"free": "Miễn phí"

@@ -1,5 +1,5 @@
-import type { MyEntitlements, MyUsage, TrialStatus } from "@engflex/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { MyEntitlements, MyUsage } from "@engflex/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { API_ROUTES } from "#/app/api-routes";
 import { ApiError, api } from "#/lib/api";
 
@@ -13,12 +13,6 @@ export function getEntitlements(): Promise<MyEntitlements> {
 	return api<MyEntitlements>(API_ROUTES.PAYMENTS.ME);
 }
 
-/** Fire-and-observe trial start: an already-used trial resolves to
- *  `{started:false}` and must never fail the caller. */
-export function startTrial(): Promise<TrialStatus> {
-	return api<TrialStatus>(API_ROUTES.PAYMENTS.TRIAL, { method: "POST" });
-}
-
 export function useEntitlements() {
 	return useQuery({
 		queryKey: entitlementKeys.me,
@@ -27,7 +21,7 @@ export function useEntitlements() {
 }
 
 /** The caller's usage view: plan, both counters, the per-action costs table,
- *  and the paginated charge history. Quota/premium/auth denials settle
+ *  and the paginated charge history. Quota/auth denials settle
  *  without a retry (the page renders its error state); real failures retry
  *  with the default backoff. */
 export function getMyUsage(page: number, pageSize: number): Promise<MyUsage> {
@@ -44,17 +38,5 @@ export function useMyUsage(page: number, pageSize: number) {
 			!(
 				error instanceof ApiError && [401, 403, 404, 429].includes(error.status)
 			) && failureCount < 3,
-	});
-}
-
-export function useStartTrial() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: startTrial,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({
-				queryKey: entitlementKeys.me,
-			});
-		},
 	});
 }

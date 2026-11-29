@@ -207,23 +207,6 @@ function PricingPage() {
 			)}
 			{catalog && (
 				<div className="flex flex-col gap-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="text-lg">
-								{m["payments.pricing.trial.title"]({
-									days: catalog.trial.days,
-								})}
-							</CardTitle>
-						</CardHeader>
-						<CardContent>
-							<p className="text-sm text-muted-foreground">
-								{m["payments.pricing.trial.body"]({
-									credits: catalog.trial.credits,
-									sessions: catalog.trial.voiceSessions,
-								})}
-							</p>
-						</CardContent>
-					</Card>
 					<div className="grid gap-4 md:grid-cols-3">
 						{catalog.plans.map((plan) => {
 							const perMonth = Math.round(plan.amount / plan.months);

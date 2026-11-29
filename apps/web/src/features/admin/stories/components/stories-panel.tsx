@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -23,7 +22,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import {
 	Tooltip,
@@ -124,7 +122,6 @@ interface StoryFormState {
 	audioUrl: string;
 	duration: string;
 	status: "draft" | "published";
-	isPremium: boolean;
 	sentencesJson: string;
 }
 
@@ -138,7 +135,6 @@ const EMPTY_FORM: StoryFormState = {
 	audioUrl: "",
 	duration: "",
 	status: "draft",
-	isPremium: false,
 	sentencesJson: "",
 };
 
@@ -182,7 +178,6 @@ export function StoriesPanel() {
 			audioUrl: story.audioUrl,
 			duration: String(story.duration),
 			status: story.status === "published" ? "published" : "draft",
-			isPremium: story.isPremium,
 			sentencesJson: "",
 		});
 		setError(null);
@@ -244,7 +239,6 @@ export function StoriesPanel() {
 			thumbnailUrl: form.thumbnailUrl.trim() || undefined,
 			audioUrl: form.audioUrl.trim(),
 			duration: Number(form.duration) || 0,
-			isPremium: form.isPremium,
 			sentences,
 		};
 		if (editing) {
@@ -287,7 +281,6 @@ export function StoriesPanel() {
 					audioUrl: story.audioUrl,
 					duration: story.duration,
 					status: nextStatus,
-					isPremium: story.isPremium,
 				},
 			},
 			{
@@ -332,14 +325,9 @@ export function StoriesPanel() {
 			header: m["admin.table.status"](),
 			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
@@ -607,18 +595,6 @@ export function StoriesPanel() {
 								...current,
 								sentencesJson: event.target.value,
 							}))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="story-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="story-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

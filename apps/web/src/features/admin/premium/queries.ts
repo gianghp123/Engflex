@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createPremiumFeature,
 	deletePremiumFeature,
-	getTrialTerms,
 	listActionCosts,
 	listAdminLimits,
 	listAdminPlans,
@@ -18,19 +17,16 @@ import {
 	listPremiumFeatures,
 	type UpdateActionCosts,
 	type UpdatePlanLimits,
-	type UpdateTrialTerms,
 	updateActionCosts,
 	updatePlan,
 	updatePlanLimits,
 	updatePremiumFeature,
-	updateTrialTerms,
 } from "#/features/admin/premium/service";
 
 const keys = {
 	plans: ["admin", "premium-plans"] as const,
 	limits: ["admin", "premium-limits"] as const,
 	actionCosts: ["admin", "action-costs"] as const,
-	trialTerms: ["admin", "trial-terms"] as const,
 	features: (page: number, pageSize: number) =>
 		["admin", "premium-features", page, pageSize] as const,
 	subscriptions: (
@@ -151,22 +147,6 @@ export function useUpdateActionCosts() {
 		onSuccess: () => {
 			invalidate();
 			// The pricing pages read the public catalog; refresh it in-session too.
-			void queryClient.invalidateQueries({ queryKey: ["pricing", "catalog"] });
-		},
-	});
-}
-
-export function useAdminTrialTerms() {
-	return useQuery({ queryKey: keys.trialTerms, queryFn: getTrialTerms });
-}
-
-export function useUpdateTrialTerms() {
-	const invalidate = useInvalidate(keys.trialTerms);
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (payload: UpdateTrialTerms) => updateTrialTerms(payload),
-		onSuccess: () => {
-			invalidate();
 			void queryClient.invalidateQueries({ queryKey: ["pricing", "catalog"] });
 		},
 	});

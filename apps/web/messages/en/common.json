@@ -54,10 +54,6 @@
       "dark": "Dark",
       "auto": "System"
     },
-    "premium": {
-      "badge": "Premium",
-      "upgradeAction": "Upgrade to unlock"
-    },
     "guide": {
       "dismiss": "Don't show this tip again"
     },

@@ -15,7 +15,6 @@
       "seeAll": "See all"
     },
     "card": {
-      "pro": "PRO",
       "views": "{count} listens",
       "duration": "Duration {time}",
       "source": {

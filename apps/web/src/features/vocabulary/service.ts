@@ -22,11 +22,11 @@ export function getVocabularyItem(id: string): Promise<VocabularyItem> {
 }
 
 export function createVocabularyItem(
-	payload: Omit<CreateVocabularyItem, "isPremium">,
+	payload: CreateVocabularyItem,
 ): Promise<VocabularyItem> {
 	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.LIST, {
 		method: "POST",
-		body: JSON.stringify({ ...payload, isPremium: false }),
+		body: JSON.stringify(payload),
 	});
 }
 

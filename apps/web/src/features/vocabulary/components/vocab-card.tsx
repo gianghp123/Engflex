@@ -5,10 +5,8 @@ import { Check, CircleCheck } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
-import { PremiumBadge } from "#/components/common/premium-badge";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
-import { useCanAccessPremium } from "#/features/payments/queries";
 import { isDue } from "#/features/vocabulary/dates";
 import { m } from "#/paraglide/messages";
 
@@ -23,8 +21,6 @@ export function VocabCard({
 	const mastered = state?.mastered ?? false;
 	const due = isDue(state?.srsDueAt);
 	const context = item.details?.contexts?.[0];
-	const canAccessPremium = useCanAccessPremium();
-	const premiumBlocked = item.isPremium && !canAccessPremium;
 
 	return (
 		<article className="surface-card flex flex-col gap-3 p-5">
@@ -60,7 +56,6 @@ export function VocabCard({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5">
-				{item.isPremium ? <PremiumBadge /> : null}
 				{item.partOfSpeech ? (
 					<span className="chip bg-accent px-1.5 py-0 text-[11px]">
 						{item.partOfSpeech}
@@ -92,18 +87,9 @@ export function VocabCard({
 					</span>
 				) : null}
 				<Button asChild size="sm" className="btn btn-primary ml-auto">
-					{premiumBlocked ? (
-						<Link to={APP_ROUTES.PAYMENTS.PRICING}>
-							{m["common.premium.upgradeAction"]()}
-						</Link>
-					) : (
-						<Link
-							to={APP_ROUTES.VOCABULARY.DETAIL}
-							params={{ itemId: item.id }}
-						>
-							{m["vocabulary.card.review"]()}
-						</Link>
-					)}
+					<Link to={APP_ROUTES.VOCABULARY.DETAIL} params={{ itemId: item.id }}>
+						{m["vocabulary.card.review"]()}
+					</Link>
 				</Button>
 			</div>
 

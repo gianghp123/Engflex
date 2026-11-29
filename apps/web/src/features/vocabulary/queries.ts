@@ -128,7 +128,7 @@ export function useUnsaveUserVocabulary() {
 export function useCreateCustomWord() {
 	const invalidate = useInvalidateVocabulary();
 	return useMutation({
-		mutationFn: async (payload: Omit<CreateVocabularyItem, "isPremium">) => {
+		mutationFn: async (payload: CreateVocabularyItem) => {
 			const item = await createVocabularyItem(payload);
 			await saveUserVocabulary({ itemId: item.id, sourceType: "manual" });
 			return item;

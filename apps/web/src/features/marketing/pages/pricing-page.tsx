@@ -90,7 +90,7 @@ function EntitlementLines({
 /**
  * The pricing page, rendered from the live catalog (GET /pricing): the Free
  * card reads catalog.free, every paid card reads one catalog plan, and the
- * trial callout and cost list read catalog.trial / catalog.costs. No price or
+ * cost list reads catalog.costs. No price or
  * count on this page is written by hand — amounts, entitlements and costs all
  * come from the loader.
  *
@@ -198,23 +198,6 @@ export function PricingPageMarkup({ catalog }: { catalog: PricingCatalog }) {
 							</div>
 						))}
 					</div>
-				</div>
-			</div>
-
-			{/* TRIAL */}
-			<div className="l-band l-white">
-				<div className="l-wrap">
-					<h2>{m["pricing.trial.title"]()}</h2>
-					<p
-						className="l-lede"
-						style={{ margin: "10px 0 0", maxWidth: "64ch" }}
-					>
-						{m["pricing.trial.body"]({
-							days: catalog.trial.days,
-							credits: catalog.trial.credits,
-							sessions: catalog.trial.voiceSessions,
-						})}
-					</p>
 				</div>
 			</div>
 
