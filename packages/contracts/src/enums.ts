@@ -175,6 +175,25 @@ export const ExamModePractice = "practice";
 export type ExamMode = typeof ExamModeExam | typeof ExamModePractice;
 
 //////////
+// source: exam_origin.go
+
+/**
+ * ExamOrigin records how an exam test got into the table. It is not
+ * cosmetic: admin-authored rows carry an "admin:<uuid>" source_key, which
+ * a database CHECK enforces, so a later re-import of the same Study4
+ * source cannot collide with a hand-authored test.
+ */
+export const ExamOriginImport = "import";
+export const ExamOriginAdmin = "admin";
+export type ExamOrigin = typeof ExamOriginImport | typeof ExamOriginAdmin;
+/**
+ * AdminSourceKeyPrefix is the namespace reserved for admin-authored
+ * tests. Kept beside the enum because the CHECK constraint in
+ * 20261129120000_add_exam_test_authoring.sql hardcodes the same string.
+ */
+export const AdminSourceKeyPrefix = "admin:";
+
+//////////
 // source: exam_skill.go
 
 /**

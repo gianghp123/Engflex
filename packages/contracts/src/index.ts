@@ -28,6 +28,7 @@ declare global {
   type Goal = Enums.Goal;
   type Gender = Enums.Gender;
   type InterestTopic = Enums.InterestTopic;
+  type ExamOrigin = Enums.ExamOrigin;
   type LessonStatus = Enums.LessonStatus;
   type Level = Enums.Level;
   type ListParams = Common.ListParams;
@@ -70,6 +71,8 @@ export * from './vocabulary-requests.ts';
 export * from './vocabulary-responses.ts';
 export type {
   CreateCategory as CreateExamCategory,
+  CreateExamTest,
+  UpdateExamTest,
   PatchAttempt as PatchExamAttempt,
   StartAttempt as StartExamAttempt,
   Answer as ExamAnswer,
@@ -79,6 +82,7 @@ export type {
   Category as ExamCategory,
   TestMetadata as ExamTestMetadata,
   TestDetail as ExamTestDetail,
+  AuthoringTest as ExamAuthoringTest,
   ExamAttempt,
   ExamAttemptSummary,
   ExamStatistics,

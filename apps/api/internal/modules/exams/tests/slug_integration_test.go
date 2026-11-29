@@ -53,13 +53,13 @@ func TestExamTestBySlugPostgres(t *testing.T) {
 		repositories.NewExamTestRepository(tx),
 	)
 
-	got, err := svc.GetTestBySlug(context.Background(), slug)
+	got, err := svc.GetTestBySlug(context.Background(), slug, true)
 	require.NoError(t, err)
 	require.Equal(t, test.ID, got.ID)
 	require.Equal(t, slug, got.Slug)
 	require.NotNil(t, got.ParsedContent)
 
-	_, err = svc.GetTestBySlug(context.Background(), "no-such-test")
+	_, err = svc.GetTestBySlug(context.Background(), "no-such-test", true)
 	var appErr *common.AppError
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, http.StatusNotFound, appErr.Status)

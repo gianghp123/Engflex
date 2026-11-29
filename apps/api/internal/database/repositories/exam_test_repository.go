@@ -6,15 +6,29 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 )
 
 type ExamTestRepository interface {
-	GetByID(ctx context.Context, id string) (*models.ExamTestCatalog, error)
-	GetBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error)
-	ListByCategory(ctx context.Context, categoryID string, limit, offset int) ([]*models.ExamTestCatalog, error)
-	CountByCategory(ctx context.Context, categoryID string) (int64, error)
+	// onlyPublished is the learner view. Admins pass false to see drafts.
+	// It is a parameter rather than a separate method because every
+	// caller already knows the role, and a forgotten filter would leak
+	// half-authored tests into the public catalogue.
+	GetByID(ctx context.Context, id string, onlyPublished bool) (*models.ExamTestCatalog, error)
+	GetBySlug(ctx context.Context, slug string, onlyPublished bool) (*models.ExamTestCatalog, error)
+	ListByCategory(ctx context.Context, categoryID string, onlyPublished bool, limit, offset int) ([]*models.ExamTestCatalog, error)
+	CountByCategory(ctx context.Context, categoryID string, onlyPublished bool) (int64, error)
 	GetForUpdate(ctx context.Context, id string) (*models.ExamTest, error)
+
+	// Authoring surface, admin only.
+	Create(ctx context.Context, m *models.ExamTest) error
+	Update(ctx context.Context, m *models.ExamTest) error
+	UpdateStatus(ctx context.Context, id string, status enums.PublishStatus) error
+	Delete(ctx context.Context, id string) error
+	// CountOpenAttempts guards edits to a test learners are sitting in.
+	CountOpenAttempts(ctx context.Context, id string) (int64, error)
+
 	WithTx(tx *gorm.DB) ExamTestRepository
 }
 
@@ -25,44 +39,128 @@ func (r *examTestRepository) WithTx(tx *gorm.DB) ExamTestRepository {
 	return &examTestRepository{db: tx}
 }
 
-func (r *examTestRepository) ListByCategory(ctx context.Context, categoryID string, limit, offset int) ([]*models.ExamTestCatalog, error) {
+// publishedOnly narrows a query to the learner-visible rows.
+func publishedOnly(q *gorm.DB, onlyPublished bool) *gorm.DB {
+	if !onlyPublished {
+		return q
+	}
+	return q.Where("exam_tests.status = ?", enums.PublishStatusPublished)
+}
+
+func (r *examTestRepository) ListByCategory(ctx context.Context, categoryID string, onlyPublished bool, limit, offset int) ([]*models.ExamTestCatalog, error) {
 	id, err := parseID(categoryID, "categoryId")
 	if err != nil {
 		return nil, err
 	}
 	var tests []*models.ExamTestCatalog
-	err = r.catalogQuery(ctx).Where("exam_tests.category_id = ?", id).Order("exam_tests.title ASC").Order("exam_tests.id ASC").Limit(limit).Offset(offset).Find(&tests).Error
+	q := publishedOnly(r.catalogQuery(ctx).Where("exam_tests.category_id = ?", id), onlyPublished)
+	err = q.Order("exam_tests.title ASC").Order("exam_tests.id ASC").Limit(limit).Offset(offset).Find(&tests).Error
 	return tests, err
 }
 
-func (r *examTestRepository) CountByCategory(ctx context.Context, categoryID string) (int64, error) {
+func (r *examTestRepository) CountByCategory(ctx context.Context, categoryID string, onlyPublished bool) (int64, error) {
 	id, err := parseID(categoryID, "categoryId")
 	if err != nil {
 		return 0, err
 	}
 	var count int64
-	err = r.db.WithContext(ctx).Model(&models.ExamTest{}).Where("category_id = ?", id).Count(&count).Error
+	q := r.db.WithContext(ctx).Model(&models.ExamTest{}).Where("exam_tests.category_id = ?", id)
+	err = publishedOnly(q, onlyPublished).Count(&count).Error
 	return count, err
 }
 
-func (r *examTestRepository) GetByID(ctx context.Context, id string) (*models.ExamTestCatalog, error) {
+func (r *examTestRepository) GetByID(ctx context.Context, id string, onlyPublished bool) (*models.ExamTestCatalog, error) {
 	parsed, err := parseID(id, "testId")
 	if err != nil {
 		return nil, err
 	}
 	var test models.ExamTestCatalog
-	if err := r.catalogQuery(ctx).Joins("Category").First(&test, "exam_tests.id = ?", parsed).Error; err != nil {
+	q := publishedOnly(r.catalogQuery(ctx).Joins("Category"), onlyPublished)
+	if err := q.First(&test, "exam_tests.id = ?", parsed).Error; err != nil {
 		return nil, err
 	}
 	return &test, nil
 }
 
-func (r *examTestRepository) GetBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error) {
+func (r *examTestRepository) GetBySlug(ctx context.Context, slug string, onlyPublished bool) (*models.ExamTestCatalog, error) {
 	var test models.ExamTestCatalog
-	if err := r.catalogQuery(ctx).Joins("Category").First(&test, "exam_tests.slug = ?", slug).Error; err != nil {
+	q := publishedOnly(r.catalogQuery(ctx).Joins("Category"), onlyPublished)
+	if err := q.First(&test, "exam_tests.slug = ?", slug).Error; err != nil {
 		return nil, err
 	}
 	return &test, nil
+}
+
+func (r *examTestRepository) Create(ctx context.Context, m *models.ExamTest) error {
+	return r.db.WithContext(ctx).Create(m).Error
+}
+
+// Update writes the author-editable columns only. A blanket Save would
+// also push Status and Origin, letting an ordinary edit silently publish
+// a draft or relabel its provenance.
+func (r *examTestRepository) Update(ctx context.Context, m *models.ExamTest) error {
+	parsed, err := parseID(m.ID, "testId")
+	if err != nil {
+		return err
+	}
+	result := r.db.WithContext(ctx).Model(&models.ExamTest{}).
+		Where("id = ?", parsed).
+		Select("slug", "title", "skill", "sub_type", "content").
+		Updates(m)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *examTestRepository) UpdateStatus(ctx context.Context, id string, status enums.PublishStatus) error {
+	parsed, err := parseID(id, "testId")
+	if err != nil {
+		return err
+	}
+	result := r.db.WithContext(ctx).Model(&models.ExamTest{}).
+		Where("id = ?", parsed).
+		Update("status", status)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *examTestRepository) Delete(ctx context.Context, id string) error {
+	parsed, err := parseID(id, "testId")
+	if err != nil {
+		return err
+	}
+	result := r.db.WithContext(ctx).Delete(&models.ExamTest{}, "id = ?", parsed)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// CountOpenAttempts counts attempts still in progress on this test.
+// Rewriting the question tree under someone mid-exam would renumber or
+// delete the very questions their saved answers point at.
+func (r *examTestRepository) CountOpenAttempts(ctx context.Context, id string) (int64, error) {
+	parsed, err := parseID(id, "testId")
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	err = r.db.WithContext(ctx).Model(&models.Attempt{}).
+		Where("exam_test_id = ? AND type = ? AND status = ?", parsed, enums.AttemptTypeExam, enums.AttemptStatusInProgress).
+		Count(&count).Error
+	return count, err
 }
 
 func (r *examTestRepository) catalogQuery(ctx context.Context) *gorm.DB {

@@ -19,14 +19,17 @@ type TestDetail struct {
 }
 
 type TestMetadata struct {
-	AttemptsCount      int64                 `json:"attemptsCount"`
-	DurationMinutes    int                   `json:"durationMinutes"`
-	ID                 string                `json:"id"`
-	CategoryID         string                `json:"categoryId"`
-	Slug               string                `json:"slug"`
-	Title              string                `json:"title"`
-	Skill              *enums.ExamSkill      `json:"skill,omitempty"`
-	SubType            *enums.ExamSubType    `json:"subType,omitempty"`
+	AttemptsCount   int64              `json:"attemptsCount"`
+	DurationMinutes int                `json:"durationMinutes"`
+	ID              string             `json:"id"`
+	CategoryID      string             `json:"categoryId"`
+	Slug            string             `json:"slug"`
+	Title           string             `json:"title"`
+	Skill           *enums.ExamSkill   `json:"skill,omitempty"`
+	SubType         *enums.ExamSubType `json:"subType,omitempty"`
+	// Status is always "published" for a learner, who cannot see anything
+	// else; it is here for the admin listing, which asks for drafts too.
+	Status             enums.PublishStatus   `json:"status"`
 	ParsedContent      *ContentMetadata      `json:"content,omitempty"`
 	ParsedIeltsContent *IeltsContentMetadata `json:"ieltsContent,omitempty"`
 }

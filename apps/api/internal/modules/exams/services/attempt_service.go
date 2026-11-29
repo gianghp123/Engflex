@@ -59,6 +59,12 @@ func (s *AttemptService) Start(ctx context.Context, userID, testID string, req r
 		if test.Category == nil {
 			return common.UnprocessableEntity("missing test category")
 		}
+		// Hiding drafts from the listing is not a gate — anyone holding
+		// the id could otherwise start an attempt on a half-authored
+		// test, the same way the catalogue once leaked through here.
+		if test.Status != enums.PublishStatusPublished {
+			return common.NotFound("exam test not found")
+		}
 
 		var deadline time.Time
 		now := time.Now().UTC()

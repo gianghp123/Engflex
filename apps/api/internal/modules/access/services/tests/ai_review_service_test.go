@@ -116,7 +116,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-r1", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	// The attempt's exam content load for prompt building:
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-r1").Return(nil).Once()
 
@@ -150,7 +150,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 		"study_plan:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeStudyPlan,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-p1", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-p1").Return(nil).Once()
 
@@ -182,7 +182,7 @@ func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-r2", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(gorm.ErrInvalidDB).Once()
 	usage.EXPECT().Release(mock.Anything, "res-r2").Return(nil).Once()
@@ -305,7 +305,7 @@ func TestGenerateShadowModeSkipsMetering(t *testing.T) {
 				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 			policy.EXPECT().Decide(mock.Anything, "user_1", false, tt.decision).
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
-			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 			llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
 			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, false, fakeTxManager{})
@@ -420,7 +420,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: tt.principal.Plan,
 					Charges: tt.charges}, nil).Once()
 			if tt.wantStatus == 0 {
-				testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+				testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 			}
 
@@ -480,7 +480,7 @@ func TestGenerateShadowModeToleratesStoreErrors(t *testing.T) {
 			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 			tt.setup(policy)
 			policy.EXPECT().CreditCost(accessservices.ActionExamReview).Return(1).Once()
-			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 			llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
 			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, false, fakeTxManager{})
@@ -513,7 +513,7 @@ func TestGenerateSettleFailureRollsBackAndReleases(t *testing.T) {
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-fail", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-fail").Return(errors.New("settle down")).Once()
 	usage.EXPECT().Release(mock.Anything, "res-fail").Return(nil).Once()
@@ -549,7 +549,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 		"exam_review:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-cost", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-cost").Return(nil).Once()
 
@@ -587,7 +587,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 		"exam_review:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-mismatch", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-mismatch").Return(nil).Once()
 
@@ -616,7 +616,7 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree}, nil).Once()
-	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})

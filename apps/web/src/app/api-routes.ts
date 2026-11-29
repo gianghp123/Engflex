@@ -183,6 +183,14 @@ export const API_ROUTES = {
 			BY_ID: (id: ApiId) => `/exam-tests/${id}`,
 			BY_SLUG: (slug: string) => `/exam-tests/by-slug/${slug}`,
 			START_ATTEMPT: (id: ApiId) => `/exam-tests/${id}/attempts`,
+			CREATE: "/exam-tests",
+			UPDATE: (id: ApiId) => `/exam-tests/${id}`,
+			DELETE: (id: ApiId) => `/exam-tests/${id}`,
+			PUBLISH: (id: ApiId) => `/exam-tests/${id}/publish`,
+			UNPUBLISH: (id: ApiId) => `/exam-tests/${id}/unpublish`,
+			// Separate from BY_ID: that one strips answer keys for
+			// learners, authoring needs the whole document.
+			AUTHORING: (id: ApiId) => `/admin/exam-tests/${id}`,
 		},
 		ATTEMPTS: {
 			LIST: "/exam-attempts",

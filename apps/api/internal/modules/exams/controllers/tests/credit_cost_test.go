@@ -77,6 +77,7 @@ func TestStartFollowsInjectedReader(t *testing.T) {
 	tests.On("WithTx", transaction).Return(tests)
 	tests.On("GetForUpdate", mock.Anything, "test-1").Return(&models.ExamTest{
 		ID:       "test-1",
+		Status:   enums.PublishStatusPublished,
 		Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC},
 		Content:  syntheticContent(t),
 	}, nil)
@@ -111,6 +112,7 @@ func TestStartStampsCreditCosts(t *testing.T) {
 	tests.On("WithTx", transaction).Return(tests)
 	tests.On("GetForUpdate", mock.Anything, "test-1").Return(&models.ExamTest{
 		ID:       "test-1",
+		Status:   enums.PublishStatusPublished,
 		Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC},
 		Content:  syntheticContent(t),
 	}, nil)
