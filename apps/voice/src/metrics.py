@@ -356,7 +356,7 @@ _DEFAULT: Metrics | None = None
 
 
 def default_metrics(version: str) -> Metrics:
-    """Process-default Metrics for the dev runner (production injects its own)."""
+    """Process-default Metrics fallback (the dispatcher injects its own)."""
     global _DEFAULT
     if _DEFAULT is None:
         _DEFAULT = Metrics(version)

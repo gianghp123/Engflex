@@ -1,4 +1,4 @@
-"""ICE resolution: the dev runner's PIPECAT_ICE_SERVERS rules, verbatim.
+"""ICE resolution: the PIPECAT_ICE_SERVERS rules, verified verbatim.
 
 A malformed configuration must fail at startup — never at the first session.
 """

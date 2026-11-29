@@ -25,9 +25,8 @@ tests/            # Pytest suites
 ## Quickstart
 
 ```bash
-uv run python src/bot.py   # dev runner (:7860, no auth — local only)
-uv run src/server.py  # production dispatcher (:7860, X-Internal-Secret)
-uv run pytest -q           # tests
+uv run src/server.py  # dispatcher (:7860, X-Internal-Secret)
+uv run pytest -q      # tests
 uv run ruff check src tests
 ```
 
@@ -62,6 +61,6 @@ Voice-quality series come from Pipecat observers
 `pipeline/services.py`.
 
 For localhost monitoring, bind to all interfaces so Dockerized Prometheus can
-reach the process: `uv run src/server.py` (full dispatcher metrics) or
-`uv run python src/bot.py --host 0.0.0.0` (dev runner; quality/info series
-only). See `infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host`.
+reach the dispatcher: `uv run src/server.py` (default `0.0.0.0:7860`, full
+session + quality metrics). See
+`infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host`.

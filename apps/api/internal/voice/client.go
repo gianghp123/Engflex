@@ -175,7 +175,7 @@ func NewHTTPVoiceClient(cfg config.VoiceConfig) VoiceClient {
 }
 
 // authorize stamps the shared secret every engine request must carry. The
-// dispatcher rejects requests without it; the dev runner ignores it.
+// dispatcher rejects requests without it.
 func (c *httpVoiceClient) authorize(req *http.Request) {
 	req.Header.Set(internalSecretHeader, c.internalSecret)
 }

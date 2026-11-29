@@ -1,4 +1,4 @@
-"""Production dispatcher: the FastAPI entrypoint that replaces the dev runner.
+"""Production dispatcher: the FastAPI entrypoint for the voice engine.
 
 Serves exactly the session API Go already speaks — POST /start, the offer
 proxy, the data routes — behind the internal secret, plus the
@@ -44,7 +44,7 @@ DEFAULT_STUN = [{"urls": ["stun:stun.l.google.com:19302"]}]
 
 
 def resolve_ice_servers(raw: str) -> list[dict[str, Any]]:
-    """Parse PIPECAT_ICE_SERVERS with the dev runner's rules, verbatim.
+    """Parse PIPECAT_ICE_SERVERS with the Pipecat runner's rules, verbatim.
 
     A JSON array of {urls, username?, credential?}, a single JSON object, or
     a comma-separated list of bare URLs. Plain dictionaries, not IceServer
@@ -243,7 +243,7 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
     async def start(request: Request):
         """Admit one session: validate, lease, park it as PENDING.
 
-        Mirrors the dev runner's /start contract (sessionId + optional
+        Mirrors the Pipecat runner's /start contract (sessionId + optional
         iceConfig) with admission bolted on: 429 at capacity, 409 when the
         conversation is already live, 503 while draining.
         """

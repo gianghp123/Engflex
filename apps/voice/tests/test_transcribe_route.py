@@ -2,15 +2,16 @@
 
 from typing import Any, cast
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pipecat.runner.run import app as runner_app
 
-from app.routes import register_routes
-
-register_routes(runner_app)
+from app.routes import router
 from transcript import sessions
 from transcript.capture import TurnCollector
 from transcript.sessions import SessionControl
+
+route_app = FastAPI()
+route_app.include_router(router)
 
 CONV = "conv-1"
 
@@ -28,7 +29,7 @@ def _register() -> None:
 
 def _post_transcribe(audio: bytes, mime: str):
     _register()
-    client = TestClient(runner_app)
+    client = TestClient(route_app)
     return client.post(
         "/transcribe",
         data={"conversationId": CONV},
@@ -60,7 +61,7 @@ def _heard(transcript: str):
 
 
 def test_unknown_session_is_404():
-    client = TestClient(runner_app)
+    client = TestClient(route_app)
     resp = client.post(
         "/transcribe",
         data={"conversationId": "nope"},

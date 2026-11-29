@@ -24,6 +24,5 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
 EXPOSE 7860
-# Production dispatcher (src/server.py). The dev runner stays available
-# locally via `uv run python src/bot.py -t webrtc`.
+# Production dispatcher (src/server.py), also used by scripts/dev.sh locally.
 CMD ["uv", "run", "src/server.py"]

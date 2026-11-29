@@ -25,12 +25,12 @@ fi
 # Localhost monitoring needs the external network the compose file declares.
 # On a machine without Coolify, create the same bridge once.
 MONITORING=0
-VOICE_HOST_ARG=""
+VOICE_BIND="127.0.0.1"
 if [[ "${SKIP_MONITORING:-0}" != "1" && -f "$MONITORING_COMPOSE" && -f "$MONITORING_LOCAL" ]]; then
   MONITORING=1
-  # Dockerized Prometheus reaches the dev runner through host.docker.internal;
+  # Dockerized Prometheus reaches the dispatcher through host.docker.internal;
   # a 127.0.0.1 bind is invisible to containers.
-  VOICE_HOST_ARG="--host 0.0.0.0"
+  VOICE_BIND="0.0.0.0"
   if ! docker network inspect coolify >/dev/null 2>&1; then
     docker network create coolify >/dev/null
   fi
@@ -38,11 +38,10 @@ fi
 
 tmux new-session -d -s "$SESSION" -n api -c "$ROOT/apps/api" \
   "go run cmd/server/main.go; echo 'api exited (code $?)'; exec bash"
-# --host 0.0.0.0 only when monitoring is on: the Dockerized Prometheus must
-# reach the dev runner through host.docker.internal. A 127.0.0.1 bind is
-# invisible to containers.
+# Bind all interfaces only when monitoring is on; otherwise keep the
+# dispatcher on loopback. Both modes serve the same session metrics.
 tmux new-window -t "$SESSION" -n voice -c "$ROOT/apps/voice" \
-  "uv run python src/bot.py $VOICE_HOST_ARG; echo 'voice exited (code $?)'; exec bash"
+  "VOICE_HOST=$VOICE_BIND uv run src/server.py; echo 'voice exited (code $?)'; exec bash"
 tmux new-window -t "$SESSION" -n web -c "$ROOT/apps/web" \
   "pnpm dev; echo 'web exited (code $?)'; exec bash"
 if [[ "$MONITORING" = "1" ]]; then

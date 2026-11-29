@@ -9,7 +9,7 @@ import (
 // VoiceConfig holds the Python voice engine settings.
 // VOICE_INTERNAL_SECRET is required so the server fails fast when unset.
 type VoiceConfig struct {
-	// ServiceURL is the engine base URL (upstream dev runner in dev).
+	// ServiceURL is the engine base URL (the local dispatcher in dev).
 	ServiceURL string
 	// InternalSecret authenticates Go -> engine and engine -> Go callbacks.
 	InternalSecret string

@@ -90,7 +90,8 @@ class Settings(BaseSettings):
     # Runner-compatible ICE list: JSON array, single JSON object, or
     # comma-separated bare URLs. Parsed once at startup; malformed = boot fail.
     pipecat_ice_servers: str = ""
-    # Own listener (production); the dev runner keeps its CLI flags.
+    # Dispatcher listener; scripts/dev.sh overrides the host when monitoring
+    # is off so the process is not exposed on the LAN.
     voice_host: str = "0.0.0.0"
     voice_port: int = 7860
     # Reported by GET /status.

@@ -364,10 +364,10 @@ The API listens on `http://localhost:8000` by default. Swagger UI is available a
 
 ```bash
 cd apps/voice
-uv run python src/bot.py
+uv run src/server.py
 ```
 
-The voice engine listens on port `7860`, matching the API's default `VOICE_SERVICE_URL` (`http://localhost:7860`). Real-time audio is exchanged over WebRTC rather than being proxied through the Go API.
+The dispatcher listens on port `7860`, matching the API's default `VOICE_SERVICE_URL` (`http://localhost:7860`). It needs `INTERNAL_SECRET` matching the API's `VOICE_INTERNAL_SECRET` and a reachable `API_URL` (already set in `apps/voice/.env`). Real-time audio is exchanged over WebRTC rather than being proxied through the Go API.
 
 **Terminal 3 — Web application** (from the repository root)
 

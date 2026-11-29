@@ -40,13 +40,10 @@ points Prometheus at `targets/local/`, whose files scrape the host ports.
    `cd apps/api && go run ./cmd/server`
    It listens on `:9091` by default; leave `METRICS_ADDR` unset or set it to
    `:9091` (an empty value disables the listener).
-2. **Voice** (must bind `0.0.0.0`, or Docker cannot reach it):
-   - Full metrics: `cd apps/voice && uv run src/server.py` (default
-     `0.0.0.0:7860`; needs `INTERNAL_SECRET` matching the API's
-     `VOICE_INTERNAL_SECRET` and `API_URL`).
-   - Dev runner: `cd apps/voice && uv run python src/bot.py --host 0.0.0.0`.
-     It now serves `/metrics`, but only the quality/info series — capacity and
-     lease series require the dispatcher above.
+2. **Voice dispatcher** (must bind `0.0.0.0`, or Docker cannot reach it):
+   `cd apps/voice && uv run src/server.py` (default `0.0.0.0:7860`; needs
+   `INTERNAL_SECRET` matching the API's `VOICE_INTERNAL_SECRET` and
+   `API_URL`). It serves the full session + quality metrics.
    A process bound to `127.0.0.1` is invisible to Docker.
 3. **Stack**:
    `GRAFANA_ADMIN_PASSWORD=local-only docker compose --project-directory . -f infrastructure/composes/monitoring/compose.yaml -f infrastructure/composes/monitoring/compose.local.yaml up -d`

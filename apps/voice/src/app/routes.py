@@ -1,10 +1,4 @@
-"""Non-session HTTP routes: an APIRouter mounted by whichever app serves them.
-
-The production dispatcher (`server.py`) mounts the router behind the
-internal secret; the dev runner (`bot.py`) mounts it without auth, matching
-the runner's own open local surface. Route bodies and status semantics are
-unchanged from the runner-app era.
-"""
+"""Non-session HTTP routes, mounted by the dispatcher behind the internal secret."""
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from loguru import logger
@@ -85,23 +79,3 @@ async def transcript(req: TranscriptCommandBody):
     except Exception as exc:
         logger.exception("transcript command failed")
         raise HTTPException(status_code=500, detail="transcript command failed") from exc
-
-
-def register_routes(app) -> None:
-    """Mount the data routes on a FastAPI app.
-
-    Idempotent: the dev runner and a test module (or several test modules
-    sharing the runner's singleton app) must not duplicate the surface.
-
-    The routes are appended eagerly rather than via ``include_router``:
-    current FastAPI materializes includes as lazy ``_IncludedRouter``
-    placeholders, so ``app.routes`` would hold no ``APIRoute`` entries and
-    the bot wiring test (which pins ``/analyze`` as a served ``APIRoute``)
-    would fail. Appending registers the same route objects with identical
-    request handling.
-    """
-    paths = {getattr(route, "path", None) for route in app.routes}
-    if {"/analyze", "/transcript", "/transcribe"} <= paths:
-        return
-    for route in router.routes:
-        app.router.routes.append(route)

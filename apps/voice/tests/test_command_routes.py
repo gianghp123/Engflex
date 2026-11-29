@@ -8,20 +8,19 @@ behaviour is asserted through what it was handed.
 from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pipecat.frames.frames import (
     LLMMessagesTransformFrame,
 )
 
-# Named for what it is: the runner's FastAPI singleton, not our app package.
-from pipecat.runner.run import app as runner_app
-
-from app.routes import register_routes
-
-register_routes(runner_app)
+from app.routes import router
 from transcript import sessions
 from transcript.capture import TurnCollector
 from transcript.sessions import SessionControl
+
+route_app = FastAPI()
+route_app.include_router(router)
 
 CONV = "conv-1"
 
@@ -78,7 +77,7 @@ def _install(*, records=(), session=True) -> _Harness:
 
 
 def _post(action: str, **body):
-    return TestClient(runner_app).post(
+    return TestClient(route_app).post(
         "/transcript", json={"conversationId": CONV, "action": action, **body}
     )
 
