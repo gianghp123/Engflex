@@ -3,7 +3,8 @@
 # via coolify_deployment resources, services via coolify_resource_action
 # with env-hash triggers; empty diffs no-op) → goose migrations (with
 # postgres readiness wait) → ensure frozen pronounce artifact → external
-# health polls (api/web) + internal status probes (voice/pronounce).
+# health polls (api/web) + internal status probes (voice/pronounce) + metrics
+# endpoints and the monitoring stack (Prometheus/Alertmanager/Grafana/cAdvisor).
 # Run via `make deploy` from the repo root (or directly from anywhere).
 # FORCE=1 make deploy → force-replace all four app deployments.
 # Exit non-zero on the first failure, with the failing stage named.
@@ -126,6 +127,16 @@ poll_internal "http://engflex-voice:7860/status" "voice" 900
 
 echo "== pronounce internal health =="
 poll_internal "http://engflex-pronounce:8000/health" "pronounce" 3600
+
+echo "== metrics endpoints =="
+poll_internal "http://engflex-api:9091/metrics" "api metrics" 900
+poll_internal "http://engflex-voice:7860/metrics" "voice metrics" 900
+
+echo "== monitoring =="
+poll_internal "http://prometheus:9090/-/ready" "prometheus" 900
+poll_internal "http://alertmanager:9093/-/ready" "alertmanager" 900
+poll_internal "http://grafana:3000/api/health" "grafana" 900
+poll_internal "http://cadvisor:8080/healthz" "cadvisor" 900
 
 if [ -n "$TUNNEL_HOST" ]; then
   echo "deploy complete: https://$TUNNEL_HOST/ (local: http://$WEB_HOST/)"

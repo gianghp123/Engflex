@@ -155,6 +155,22 @@ def register_dev_routes() -> None:
 
     register_routes(runner_app)
 
+    # Localhost monitoring: the dev runner has no SessionRegistry, so this
+    # endpoint exposes the process-default quality metrics only. Capacity and
+    # lease series come from the production dispatcher (`src/server.py`).
+    if not any(getattr(route, "path", None) == "/metrics" for route in runner_app.routes):
+        from fastapi import Response
+
+        from metrics import default_metrics
+
+        @runner_app.get("/metrics")
+        async def metrics():
+            process_metrics = default_metrics(settings.voice_version)
+            return Response(
+                content=process_metrics.render(),
+                media_type=process_metrics.content_type,
+            )
+
 
 if __name__ == "__main__":
     register_dev_routes()

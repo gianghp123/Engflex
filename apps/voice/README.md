@@ -60,3 +60,8 @@ Voice-quality series come from Pipecat observers
 (`ServiceMetricsObserver`, `StartupTimingObserver`, `UserBotLatencyObserver`,
 `TurnTrackingObserver`); `SentryMetrics` remains wired through
 `pipeline/services.py`.
+
+For localhost monitoring, bind to all interfaces so Dockerized Prometheus can
+reach the process: `uv run src/server.py` (full dispatcher metrics) or
+`uv run python src/bot.py --host 0.0.0.0` (dev runner; quality/info series
+only). See `infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host`.

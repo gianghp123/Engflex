@@ -1,9 +1,25 @@
-# Local-only overrides: publish the UI ports for the verification drill.
-# Production (Coolify) uses compose.yaml alone and assigns a domain to Grafana.
+# Local-only overrides for host-run apps (go run / uv run), not containers.
+# Production (Coolify) uses compose.yaml alone; this file is never deployed.
 services:
-  grafana:
-    ports:
-      - "3000:3000"
   prometheus:
+    # Linux Docker: make the host reachable at host.docker.internal. Docker
+    # Desktop already provides it; the extra host is harmless there.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "9090:9090"
+    # Replace the container-target directory with host-target files
+    # (host.docker.internal:9091 / :7860). Same mount target, local source.
+    volumes:
+      - ./infrastructure/monitoring/prometheus/targets/local:/etc/prometheus/targets:ro
+
+  alertmanager:
+    ports:
+      - "9093:9093"
+
+  grafana:
+    # 3000 belongs to `pnpm dev`; the local UI is on 3001.
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SERVER_ROOT_URL=http://localhost:3001

@@ -16,7 +16,7 @@ deploy-seed:
 destroy:
 	@echo "This destroys EVERYTHING managed by Terraform:"
 	@echo "  Coolify project + Postgres (ALL DATA) + Redis + api/web/voice/pronounce apps"
-	@echo "  + MinIO service (ALL MEDIA) + cloudflared agent + Cloudflare Tunnel/DNS/Access"
+	@echo "  + monitoring stack (ALL METRICS) + MinIO service (ALL MEDIA) + cloudflared agent + Cloudflare Tunnel/DNS/Access"
 	@echo "  + Sentry team and engflex-*-production projects."
 	@echo "Survives: git mirror, local registry, mkcert certs, Coolify itself."
 	@read -r -p "Type 'destroy' to proceed: " confirm; \

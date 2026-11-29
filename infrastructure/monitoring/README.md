@@ -4,11 +4,60 @@ Stack: Prometheus (scrape + rules), Alertmanager (delivery), Grafana
 (dashboards, authenticated), cAdvisor (container stats). All internal except
 Grafana's Coolify domain. Spec: `docs/superpowers/specs/2026-11-29-voice-monitoring-design.md`.
 
+## Deployment
+
+Terraform owns this stack: `module "monitoring_app"` in
+`infrastructure/environments/selfhost/main.tf` deploys this directory's
+`compose.yaml` as a Coolify Docker Compose application (the same pattern as
+the voice and web apps). `make deploy` provisions and rolls it out; no manual
+Coolify resource is created.
+
+- Required tfvars: `grafana_admin_password` (sensitive). Optional:
+  `grafana_admin_user` (default `admin`) and `grafana_root_url` (defaults to
+  `http://engflex-grafana.<server-ip-dashed>.sslip.io`).
+- Public surface: Grafana only. Read it with
+  `terraform -chdir=infrastructure/environments/selfhost output -raw grafana_url`.
+  Prometheus, Alertmanager, and cAdvisor have no domain.
+- The API receives `METRICS_ADDR=:9091` from Terraform; the voice container
+  needs no new environment (its `/metrics` rides the existing internal port).
+- Each compose service defines its own healthcheck (Coolify ignores the
+  app-level path for compose apps); `make deploy` also polls both `/metrics`
+  endpoints and Prometheus/Alertmanager/Grafana/cAdvisor.
+
 ## Access
 
-- Grafana: in production, the Coolify domain assigned to this compose resource (login required; anonymous is disabled). Locally, `http://localhost:3000` when running with the `compose.local.yaml` override.
-- Prometheus: internal only — `http://prometheus:9090` from another container on `coolify`.
-- Alertmanager: internal only — `http://alertmanager:9093`.
+- Grafana: in production, `terraform output -raw grafana_url` (login required; anonymous is disabled). Locally, `http://localhost:3001` when running with the `compose.local.yaml` override (3000 belongs to the web dev server).
+- Prometheus: internal only — `http://prometheus:9090` from another container on `coolify`; locally `http://localhost:9090`.
+- Alertmanager: internal only — `http://alertmanager:9093`; locally `http://localhost:9093`.
+
+## Localhost mode (apps on the host)
+
+Use this when the API and voice run as host processes (`go run`, `uv run`)
+instead of containers. `compose.local.yaml` adds `host.docker.internal` and
+points Prometheus at `targets/local/`, whose files scrape the host ports.
+
+1. **API** (must be a commit with the metrics code):
+   `cd apps/api && go run ./cmd/server`
+   It listens on `:9091` by default; leave `METRICS_ADDR` unset or set it to
+   `:9091` (an empty value disables the listener).
+2. **Voice** (must bind `0.0.0.0`, or Docker cannot reach it):
+   - Full metrics: `cd apps/voice && uv run src/server.py` (default
+     `0.0.0.0:7860`; needs `INTERNAL_SECRET` matching the API's
+     `VOICE_INTERNAL_SECRET` and `API_URL`).
+   - Dev runner: `cd apps/voice && uv run python src/bot.py --host 0.0.0.0`.
+     It now serves `/metrics`, but only the quality/info series — capacity and
+     lease series require the dispatcher above.
+   A process bound to `127.0.0.1` is invisible to Docker.
+3. **Stack**:
+   `GRAFANA_ADMIN_PASSWORD=local-only docker compose --project-directory . -f infrastructure/composes/monitoring/compose.yaml -f infrastructure/composes/monitoring/compose.local.yaml up -d`
+4. Open Prometheus at `http://localhost:9090`, Grafana at
+   `http://localhost:3001`, Alertmanager at `http://localhost:9093`.
+5. Verify: `curl localhost:9091/metrics`, `curl localhost:7860/metrics`, then
+   Prometheus → Status → Targets. `api`, `voice-dispatcher`, `prometheus`, and
+   `cadvisor` should all be `UP`.
+
+Docker Desktop already resolves `host.docker.internal`; the extra host entry
+is harmless there.
 
 ## Scrape targets
 
@@ -48,7 +97,7 @@ reloads `file_sd` files within 30 s; no restart needed.
 
 ## Drill (before calling it done)
 
-1. `docker compose --project-directory . -f infrastructure/composes/monitoring/compose.yaml -f infrastructure/composes/monitoring/compose.local.yaml up -d`; every target `UP`; Grafana at `http://localhost:3000`.
+1. `docker compose --project-directory . -f infrastructure/composes/monitoring/compose.yaml -f infrastructure/composes/monitoring/compose.local.yaml up -d`; every target `UP`; Grafana at `http://localhost:3001`.
 2. Stop the voice dispatcher → `VoiceTargetDown` fires after 2 m → start it → resolves.
 3. Temporarily set `MAX_SESSIONS=1` on a test deployment, open two sessions → saturation/rejection signals; restore.
 4. Start a session and drain it → `voice_drain_seconds_count` increments; `/ready` 503; `active` reaches 0.
