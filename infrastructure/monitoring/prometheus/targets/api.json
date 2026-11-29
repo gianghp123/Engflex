@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["engflex-api:9091"],
+    "labels": { "service": "api" }
+  }
+]

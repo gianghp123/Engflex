@@ -1,0 +1,9 @@
+# Local-only overrides: publish the UI ports for the verification drill.
+# Production (Coolify) uses compose.yaml alone and assigns a domain to Grafana.
+services:
+  grafana:
+    ports:
+      - "3000:3000"
+  prometheus:
+    ports:
+      - "9090:9090"

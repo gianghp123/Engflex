@@ -1,0 +1,60 @@
+groups:
+  - name: platform:alerts
+    interval: 30s
+    rules:
+      - alert: ApiTargetDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: API metrics target unreachable
+          description: Check the API container and METRICS_ADDR.
+          runbook: infrastructure/monitoring/README.md#apitargetdown
+
+      - alert: CadvisorDown
+        expr: up{job="cadvisor"} == 0
+        for: 5m
+        labels:
+          severity: warning
+          service: containers
+        annotations:
+          summary: cAdvisor unreachable
+          description: Container CPU/RSS visibility is lost.
+          runbook: infrastructure/monitoring/README.md#caddisordown
+
+      - alert: Api5xxRateHigh
+        expr: >-
+          sum(rate(http_requests_total{job="api",status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total{job="api"}[5m])), 0.001) > 0.02
+        for: 10m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: API 5xx rate above 2%
+          description: Inspect logs/Sentry for the failing route.
+          runbook: infrastructure/monitoring/README.md#api5xxratehigh
+
+      - alert: ApiP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="api"}[5m]))) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: API p95 above 1.5 s
+          description: Check DB latency and the engine client panel.
+          runbook: infrastructure/monitoring/README.md#apip95high
+
+      - alert: ApiVoiceClientTransportErrors
+        expr: sum(rate(voice_client_transport_errors_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: Go cannot reach the voice engine
+          description: Connection refused/timeouts on engine calls.
+          runbook: infrastructure/monitoring/README.md#apivoiceclienttransporterrors
