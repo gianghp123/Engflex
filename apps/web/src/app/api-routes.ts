@@ -73,6 +73,7 @@ export const API_ROUTES = {
 		PREMIUM_TRIAL_TERMS: "/admin/premium/trial-terms",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
 		USER_TRIAL: (id: ApiId) => `/admin/users/${id}/trial`,
+		VOICE_SETTINGS: "/admin/voice-settings",
 	},
 	PAYMENTS: {
 		PLANS: "/payments/vnpay/plans",

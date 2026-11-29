@@ -71,8 +71,8 @@
         "footer": "Static content stays free."
       },
       "step2": {
-        "title": "Voice session · {credits} credit cost",
-        "body": "Start a %icon%; it uses {credits} credit and one voice slot. Refreshing or retrying the same start does not charge again.",
+        "title": "Voice sessions · {freeTalk} credits free talk · {scenario} credits scenario",
+        "body": "Start a %icon%; free talk uses {freeTalk} credit and one voice slot; a scenario uses {scenario}. Refreshing or retrying the same start does not charge again.",
         "action": "voice room",
         "footer": "One voice slot per started session."
       },
@@ -110,7 +110,8 @@
         "credits": "Credits"
       },
       "actions": {
-        "voice_session_start": "Voice session",
+        "free_talk_start": "Free talk",
+        "scenario_start": "Scenario",
         "exam_ai_review": "Exam AI review",
         "study_plan": "Study plan",
         "writing_score": "Writing score",

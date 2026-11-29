@@ -486,6 +486,8 @@ export function ScenariosPanel() {
 						<Input
 							id="scenario-duration"
 							type="number"
+							min={1}
+							max={60}
 							value={form.maxDuration}
 							onChange={(event) =>
 								setForm((current) => ({
@@ -494,6 +496,9 @@ export function ScenariosPanel() {
 								}))
 							}
 						/>
+						<p className="text-xs text-muted-foreground">
+							{m["admin.scenarios.form.maxDurationHelp"]()}
+						</p>
 					</Field>
 				</div>
 				<div className="flex flex-col gap-2">
@@ -555,6 +560,9 @@ export function ScenariosPanel() {
 					))}
 				</div>
 				<div className="grid gap-3 sm:grid-cols-2">
+					<p className="text-xs text-muted-foreground">
+						{m["admin.scenarios.form.detailsHelp"]()}
+					</p>
 					<Field>
 						<FieldLabel htmlFor="scenario-role">Role</FieldLabel>
 						<Input

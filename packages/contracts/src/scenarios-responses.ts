@@ -83,3 +83,16 @@ export interface ScenarioTopic {
   position: number /* int */;
   scenarios: Scenario[];
 }
+
+//////////
+// source: voice_settings.go
+
+/**
+ * VoiceSettings is the admin GET/PUT response. It deliberately omits the
+ * singleton id: the resource is the row.
+ */
+export interface VoiceSettings {
+  freeTalkMaxDurationMin: number /* int */;
+  updatedAt: string /* RFC3339 */;
+  updatedBy: string;
+}

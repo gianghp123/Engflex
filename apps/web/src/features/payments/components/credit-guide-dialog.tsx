@@ -26,7 +26,8 @@ export function CreditGuideDialog({
 	onClose: (dontShowAgain: boolean) => void;
 	costs: ActionCost[];
 }) {
-	const voice = costFor(costs, "voice_session_start");
+	const freeTalk = costFor(costs, "free_talk_start");
+	const scenario = costFor(costs, "scenario_start");
 	const review = costFor(costs, "exam_ai_review");
 	const plan = costFor(costs, "study_plan");
 
@@ -41,8 +42,8 @@ export function CreditGuideDialog({
 		},
 		{
 			icon: Mic,
-			title: m["payments.creditGuide.step2.title"]({ credits: voice }),
-			body: m["payments.creditGuide.step2.body"]({ credits: voice }),
+			title: m["payments.creditGuide.step2.title"]({ freeTalk, scenario }),
+			body: m["payments.creditGuide.step2.body"]({ freeTalk, scenario }),
 			actionIcon: Mic,
 			actionLabel: m["payments.creditGuide.step2.action"](),
 			footer: m["payments.creditGuide.step2.footer"](),
