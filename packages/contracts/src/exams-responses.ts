@@ -134,7 +134,13 @@ export interface AuthoringTest {
   subType: ExamSubType | null;
   status: PublishStatus;
   origin: ExamOrigin;
-  content: unknown /* json.RawMessage */;
+  /**
+   * swaggertype is required: swag cannot resolve json.RawMessage and
+   * fails the whole doc generation without it. The document is an
+   * opaque blob to both generators — its shape is owned by
+   * toeic.Content / ielts.Content, which the validator checks.
+   */
+  content: unknown;
   /**
    * ValidationError is what the content validator currently objects to,
    * empty when the document is publishable. Advisory while drafting:

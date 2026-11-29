@@ -30,8 +30,10 @@ export interface CreateExamTest {
    * Content is the whole question document, passed through unparsed.
    * Validation happens in the service against the same parser the
    * import scripts use, so the rules live in exactly one place.
+   * swaggertype is required: swag cannot resolve json.RawMessage and
+   * fails doc generation outright without it.
    */
-  content: unknown /* json.RawMessage */;
+  content: unknown;
 }
 /**
  * UpdateExamTest replaces the document wholesale. Part- or question-level
@@ -45,7 +47,7 @@ export interface UpdateExamTest {
   title: string;
   skill?: ExamSkill;
   subType?: ExamSubType;
-  content: unknown /* json.RawMessage */;
+  content: unknown;
 }
 
 //////////
