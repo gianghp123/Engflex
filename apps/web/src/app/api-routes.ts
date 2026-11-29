@@ -93,6 +93,7 @@ export const API_ROUTES = {
 	SCENARIOS: {
 		LIST: "/scenarios",
 		BY_ID: (id: ApiId) => `/scenarios/${id}`,
+		BY_SLUG: (slug: string) => `/scenarios/by-slug/${slug}`,
 		TOPICS: "/scenario-topics",
 	},
 	CONVERSATIONS: {
@@ -132,6 +133,7 @@ export const API_ROUTES = {
 	VIDEOS: {
 		LIST: "/video-exercises",
 		BY_ID: (id: ApiId) => `/video-exercises/${id}`,
+		BY_SLUG: (slug: string) => `/video-exercises/by-slug/${slug}`,
 		CATEGORIES_PREVIEW: "/video-categories/preview",
 		ATTEMPTS: {
 			START: (id: ApiId) => `/video-exercises/${id}/attempts`,
@@ -167,6 +169,7 @@ export const API_ROUTES = {
 		},
 		TESTS: {
 			BY_ID: (id: ApiId) => `/exam-tests/${id}`,
+			BY_SLUG: (slug: string) => `/exam-tests/by-slug/${slug}`,
 			START_ATTEMPT: (id: ApiId) => `/exam-tests/${id}/attempts`,
 		},
 		ATTEMPTS: {

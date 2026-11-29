@@ -54,6 +54,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	e := rg.Group("/video-exercises")
 	e.GET("", middleware.RequireAuth(), exerciseCtl.List)
 	e.GET("/:id", middleware.RequireAuth(), exerciseCtl.GetByID)
+	e.GET("/by-slug/:slug", middleware.RequireAuth(), exerciseCtl.GetBySlug)
 	e.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), exerciseCtl.Create)
 	e.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), exerciseCtl.Update)
 	e.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), exerciseCtl.Delete)

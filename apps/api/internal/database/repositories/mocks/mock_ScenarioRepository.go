@@ -371,6 +371,74 @@ func (_c *MockScenarioRepository_GetDetail_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// GetDetailBySlug provides a mock function for the type MockScenarioRepository
+func (_mock *MockScenarioRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.Scenario, error) {
+	ret := _mock.Called(ctx, slug)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetDetailBySlug")
+	}
+
+	var r0 *models.Scenario
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*models.Scenario, error)); ok {
+		return returnFunc(ctx, slug)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *models.Scenario); ok {
+		r0 = returnFunc(ctx, slug)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Scenario)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, slug)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockScenarioRepository_GetDetailBySlug_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDetailBySlug'
+type MockScenarioRepository_GetDetailBySlug_Call struct {
+	*mock.Call
+}
+
+// GetDetailBySlug is a helper method to define mock.On call
+//   - ctx context.Context
+//   - slug string
+func (_e *MockScenarioRepository_Expecter) GetDetailBySlug(ctx any, slug any) *MockScenarioRepository_GetDetailBySlug_Call {
+	return &MockScenarioRepository_GetDetailBySlug_Call{Call: _e.mock.On("GetDetailBySlug", ctx, slug)}
+}
+
+func (_c *MockScenarioRepository_GetDetailBySlug_Call) Run(run func(ctx context.Context, slug string)) *MockScenarioRepository_GetDetailBySlug_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockScenarioRepository_GetDetailBySlug_Call) Return(scenario *models.Scenario, err error) *MockScenarioRepository_GetDetailBySlug_Call {
+	_c.Call.Return(scenario, err)
+	return _c
+}
+
+func (_c *MockScenarioRepository_GetDetailBySlug_Call) RunAndReturn(run func(ctx context.Context, slug string) (*models.Scenario, error)) *MockScenarioRepository_GetDetailBySlug_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockScenarioRepository
 func (_mock *MockScenarioRepository) List(ctx context.Context, topicID *string, onlyPublished bool, limit int, offset int) ([]*models.Scenario, error) {
 	ret := _mock.Called(ctx, topicID, onlyPublished, limit, offset)

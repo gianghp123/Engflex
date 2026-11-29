@@ -28,6 +28,7 @@ export interface Persona {
  */
 export interface Scenario {
   id: string;
+  slug: string;
   topic?: ScenarioTopic;
   persona?: Persona;
   title: string;

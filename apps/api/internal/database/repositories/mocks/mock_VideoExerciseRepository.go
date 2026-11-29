@@ -433,6 +433,74 @@ func (_c *MockVideoExerciseRepository_GetDetail_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// GetDetailBySlug provides a mock function for the type MockVideoExerciseRepository
+func (_mock *MockVideoExerciseRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.VideoExercise, error) {
+	ret := _mock.Called(ctx, slug)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetDetailBySlug")
+	}
+
+	var r0 *models.VideoExercise
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*models.VideoExercise, error)); ok {
+		return returnFunc(ctx, slug)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *models.VideoExercise); ok {
+		r0 = returnFunc(ctx, slug)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.VideoExercise)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, slug)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockVideoExerciseRepository_GetDetailBySlug_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDetailBySlug'
+type MockVideoExerciseRepository_GetDetailBySlug_Call struct {
+	*mock.Call
+}
+
+// GetDetailBySlug is a helper method to define mock.On call
+//   - ctx context.Context
+//   - slug string
+func (_e *MockVideoExerciseRepository_Expecter) GetDetailBySlug(ctx any, slug any) *MockVideoExerciseRepository_GetDetailBySlug_Call {
+	return &MockVideoExerciseRepository_GetDetailBySlug_Call{Call: _e.mock.On("GetDetailBySlug", ctx, slug)}
+}
+
+func (_c *MockVideoExerciseRepository_GetDetailBySlug_Call) Run(run func(ctx context.Context, slug string)) *MockVideoExerciseRepository_GetDetailBySlug_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVideoExerciseRepository_GetDetailBySlug_Call) Return(videoExercise *models.VideoExercise, err error) *MockVideoExerciseRepository_GetDetailBySlug_Call {
+	_c.Call.Return(videoExercise, err)
+	return _c
+}
+
+func (_c *MockVideoExerciseRepository_GetDetailBySlug_Call) RunAndReturn(run func(ctx context.Context, slug string) (*models.VideoExercise, error)) *MockVideoExerciseRepository_GetDetailBySlug_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockVideoExerciseRepository
 func (_mock *MockVideoExerciseRepository) List(ctx context.Context, f repositories.VideoExerciseFilter) ([]*models.VideoExercise, error) {
 	ret := _mock.Called(ctx, f)

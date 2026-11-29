@@ -4,7 +4,7 @@ import { APP_ROUTES } from "#/app/app-route";
 import { m } from "#/paraglide/messages";
 
 export interface ToeicCategoryCardItem {
-	id: string;
+	slug: string;
 	title: string;
 	tags: string[];
 	testsCount: number;
@@ -45,7 +45,7 @@ export function ToeicCategoryCard({ item }: { item: ToeicCategoryCardItem }) {
 				<div className="pt-1">
 					<Link
 						to={APP_ROUTES.EXAMS.TOEIC.CATEGORY}
-						params={{ categoryId: item.id }}
+						params={{ categorySlug: item.slug }}
 						className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground transition-colors hover:text-primary"
 					>
 						<span>{m["exams.toeic.hub.startPractice"]()}</span>

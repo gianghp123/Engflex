@@ -12,6 +12,7 @@ import (
 // A non-null Persona marks curated scenarios.
 type Scenario struct {
 	ID           string                   `json:"id"`
+	Slug         string                   `json:"slug"`
 	Topic        *ScenarioTopic           `json:"topic,omitempty"`
 	Persona      *Persona                 `json:"persona"`
 	Title        string                   `json:"title"`

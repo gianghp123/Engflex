@@ -30,12 +30,12 @@ export function VideoCard({
 		if (mode === "dictation") {
 			void navigate({
 				to: APP_ROUTES.VIDEOS.DICTATION,
-				params: { videoId: video.id },
+				params: { slug: video.slug },
 			});
 		} else if (mode === "shadowing") {
 			void navigate({
 				to: APP_ROUTES.VIDEOS.SHADOWING,
-				params: { videoId: video.id },
+				params: { slug: video.slug },
 			});
 		}
 	};

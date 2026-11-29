@@ -219,7 +219,7 @@ function ToeicHubPage() {
 
 	const categories: ToeicCategoryCardItem[] = (categoriesQuery.data ?? []).map(
 		(cat, idx) => ({
-			id: cat.id,
+			slug: cat.slug,
 			title: cat.title,
 			tags: [cat.type.toUpperCase()],
 			testsCount: cat.testsCount,
@@ -281,7 +281,7 @@ function ToeicHubPage() {
 					</>
 				) : (
 					categories.map((category) => (
-						<ToeicCategoryCard key={category.id} item={category} />
+						<ToeicCategoryCard key={category.slug} item={category} />
 					))
 				)}
 			</div>

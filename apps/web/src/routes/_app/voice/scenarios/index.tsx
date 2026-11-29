@@ -74,10 +74,10 @@ function ScenariosPage() {
 		0,
 	);
 
-	function openDetail(scenarioId: string) {
+	function openDetail(slug: string) {
 		void navigate({
 			to: APP_ROUTES.VOICE.SCENARIO,
-			params: { scenarioId },
+			params: { slug },
 		});
 	}
 
@@ -183,7 +183,7 @@ function ScenariosPage() {
 								key={scenario.id}
 								scenario={scenario}
 								onStart={() => {
-									void openDetail(scenario.id);
+									void openDetail(scenario.slug);
 								}}
 							/>
 						))}

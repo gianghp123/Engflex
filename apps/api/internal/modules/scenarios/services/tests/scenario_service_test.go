@@ -473,3 +473,124 @@ func TestScenarioUpdate_Objectives(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestScenarioGetDetailBySlug(t *testing.T) {
+	full := &models.Scenario{
+		ID:     "3a8b3191-c8a3-5855-8e05-0a268cedac3e",
+		Slug:   "ordering-coffee-to-go",
+		Title:  "Ordering coffee to go",
+		Status: enums.PublishStatusPublished,
+		Persona: &models.Persona{
+			ID:   "473d21cd-6a87-5e3a-b4eb-b9638b9d2bb2",
+			Name: "Maya",
+		},
+		Topic: &models.ScenarioTopic{
+			ID:        "9735face-d870-5b51-ae3a-e18768a282fc",
+			ShortName: "Food & drink",
+		},
+	}
+	draft := &models.Scenario{
+		ID:     "4b9c42a2-d9b4-6966-9f16-1b379dfebd4f",
+		Slug:   "draft-scenario",
+		Status: enums.PublishStatusDraft,
+	}
+	premium := &models.Scenario{
+		ID:        "5c0d53b3-eac5-7077-a027-2c48ae0fce50",
+		Slug:      "premium-scenario",
+		Status:    enums.PublishStatusPublished,
+		IsPremium: true,
+	}
+
+	tests := []struct {
+		name      string
+		slug      string
+		isAdmin   bool
+		premium   bool
+		gating    bool
+		setup     func(*repomocks.MockScenarioRepository)
+		wantErr   int
+		wantTopic bool
+	}{
+		{
+			name: "found: returns topic and persona",
+			slug: "ordering-coffee-to-go",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "ordering-coffee-to-go").Return(full, nil).Once()
+			},
+			wantTopic: true,
+		},
+		{
+			name: "unknown slug returns 404",
+			slug: "no-such-scenario",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "no-such-scenario").Return(nil, gorm.ErrRecordNotFound).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name: "draft hidden from non-admin",
+			slug: "draft-scenario",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "draft-scenario").Return(draft, nil).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name:    "draft visible to admin",
+			slug:    "draft-scenario",
+			isAdmin: true,
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "draft-scenario").Return(draft, nil).Once()
+			},
+		},
+		{
+			name:   "premium blocked for free caller",
+			slug:   "premium-scenario",
+			gating: true,
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "premium-scenario").Return(premium, nil).Once()
+			},
+			wantErr: http.StatusForbidden,
+		},
+		{
+			name:    "premium allowed for premium caller",
+			slug:    "premium-scenario",
+			gating:  true,
+			premium: true,
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "premium-scenario").Return(premium, nil).Once()
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.gating {
+				common.SetContentGating(true)
+				t.Cleanup(func() { common.SetContentGating(false) })
+			}
+			repo := repomocks.NewMockScenarioRepository(t)
+			tt.setup(repo)
+			svc := services.NewScenarioService(
+				repo,
+				repomocks.NewMockScenarioTopicRepository(t),
+				fakePremiumChecker{isPremium: tt.premium},
+			)
+
+			got, err := svc.GetDetailBySlug(context.Background(), tt.slug, "user_1", tt.isAdmin)
+
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, tt.slug, got.Slug)
+			if tt.wantTopic {
+				require.NotNil(t, got.Topic)
+				require.NotNil(t, got.Persona)
+			}
+		})
+	}
+}

@@ -1,6 +1,7 @@
 -- +goose Up
 CREATE TABLE scenarios (
     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug       text NOT NULL UNIQUE,
     topic_id   uuid NOT NULL REFERENCES scenario_topics (id) ON DELETE RESTRICT,
     persona_id uuid REFERENCES personas (id) ON DELETE SET NULL,
     title      text NOT NULL,

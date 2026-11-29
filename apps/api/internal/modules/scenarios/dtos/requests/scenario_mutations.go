@@ -30,6 +30,7 @@ type ScenarioObjectiveInput struct {
 // CreateScenario adds an admin-curated roleplay card. Always starts as
 // draft (service-enforced); Status is not accepted here.
 type CreateScenario struct {
+	Slug        string                   `json:"slug"`
 	TopicID     string                   `json:"topicId" binding:"required,uuid"`
 	PersonaID   *string                  `json:"personaId" binding:"omitempty,uuid"`
 	Title       string                   `json:"title" binding:"required"`
@@ -45,6 +46,7 @@ type CreateScenario struct {
 // explicit publish/unpublish action (service-enforced, matching
 // UpdateVocabularyItem/UpdateVideoExercise).
 type UpdateScenario struct {
+	Slug        *string                   `json:"slug"`
 	TopicID     *string                   `json:"topicId" binding:"omitempty,uuid"`
 	PersonaID   *string                   `json:"personaId" binding:"omitempty,uuid"`
 	Title       *string                   `json:"title"`

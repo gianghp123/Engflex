@@ -40,6 +40,7 @@ type SavedLesson struct {
 }
 
 type SavedVideo struct {
+	Slug        string `json:"slug"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 }

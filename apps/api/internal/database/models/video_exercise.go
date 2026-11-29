@@ -11,6 +11,7 @@ import (
 // content-format taxonomy (trailer, podcast, ...) in video_categories.
 type VideoExercise struct {
 	ID           string              `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Slug         string              `gorm:"type:text;not null" json:"slug"`
 	CategoryID   *string             `gorm:"type:uuid" json:"categoryId"`
 	Title        string              `gorm:"not null" json:"title"`
 	Description  string              `gorm:"not null;default:''" json:"description"`

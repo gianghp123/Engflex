@@ -33,6 +33,7 @@ export interface SavedLesson {
   description: string;
 }
 export interface SavedVideo {
+  slug: string;
   title: string;
   description: string;
 }

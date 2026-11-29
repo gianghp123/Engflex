@@ -199,3 +199,109 @@ func TestVideoExerciseService_List_FiltersPassthrough(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), total)
 }
+
+func TestVideoExerciseService_GetBySlug(t *testing.T) {
+	free := &models.VideoExercise{
+		ID:     "11111111-1111-1111-1111-111111111111",
+		Slug:   "hexed-official-trailer",
+		Title:  "Hexed | Official Trailer",
+		Status: enums.PublishStatusPublished,
+	}
+	draft := &models.VideoExercise{
+		ID:     "22222222-2222-2222-2222-222222222222",
+		Slug:   "draft-video",
+		Status: enums.PublishStatusDraft,
+	}
+	premium := &models.VideoExercise{
+		ID:        "33333333-3333-3333-3333-333333333333",
+		Slug:      "premium-video",
+		Status:    enums.PublishStatusPublished,
+		IsPremium: true,
+	}
+
+	tests := []struct {
+		name      string
+		slug      string
+		isAdmin   bool
+		premium   bool
+		gating    bool
+		setupMock func(*mocks.MockVideoExerciseRepository)
+		wantErr   int
+		wantSlug  string
+	}{
+		{
+			name: "found: returns the published exercise",
+			slug: "hexed-official-trailer",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "hexed-official-trailer").Return(free, nil).Once()
+			},
+			wantSlug: "hexed-official-trailer",
+		},
+		{
+			name: "unknown slug returns 404",
+			slug: "no-such-video",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "no-such-video").Return(nil, gorm.ErrRecordNotFound).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name: "draft hidden from non-admin",
+			slug: "draft-video",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "draft-video").Return(draft, nil).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name:    "draft visible to admin",
+			slug:    "draft-video",
+			isAdmin: true,
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "draft-video").Return(draft, nil).Once()
+			},
+			wantSlug: "draft-video",
+		},
+		{
+			name:   "premium blocked for free caller",
+			slug:   "premium-video",
+			gating: true,
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "premium-video").Return(premium, nil).Once()
+			},
+			wantErr: http.StatusForbidden,
+		},
+		{
+			name:    "premium allowed for premium caller",
+			slug:    "premium-video",
+			gating:  true,
+			premium: true,
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "premium-video").Return(premium, nil).Once()
+			},
+			wantSlug: "premium-video",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.gating {
+				common.SetContentGating(true)
+				t.Cleanup(func() { common.SetContentGating(false) })
+			}
+			svc, mockRepo := setupExerciseWithPremium(t, tt.premium)
+			tt.setupMock(mockRepo)
+
+			got, err := svc.GetBySlug(context.Background(), tt.slug, "user_1", tt.isAdmin)
+
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, tt.wantSlug, got.Slug)
+		})
+	}
+}

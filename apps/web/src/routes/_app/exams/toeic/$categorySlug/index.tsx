@@ -1,5 +1,4 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { z } from "zod";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -25,31 +24,32 @@ import { m } from "#/paraglide/messages";
 
 const PAGE_SIZE = 10;
 
-export const Route = createFileRoute("/_app/exams/toeic/$categoryId/")({
+export const Route = createFileRoute("/_app/exams/toeic/$categorySlug/")({
 	validateSearch: (search: Record<string, unknown>): { page?: number } => ({
 		page: parsePage(search.page),
 	}),
 	loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
 	loader: async ({
 		context: { queryClient },
-		params: { categoryId },
+		params: { categorySlug },
 		deps: { page },
 	}) => {
-		if (!z.uuid().safeParse(categoryId).success) throw notFound();
-		const [categories, tests] = await Promise.all([
-			loadOr404(queryClient, examCategoriesQueryOptions({ type: "toeic" })),
-			loadOr404(
-				queryClient,
-				examTestsQueryOptions(categoryId, { page, pageSize: PAGE_SIZE }),
-			),
-		]);
-		const category = categories.find((item) => item.id === categoryId);
+		const categories = await loadOr404(
+			queryClient,
+			examCategoriesQueryOptions({ type: "toeic" }),
+		);
+		const category = categories.find((item) => item.slug === categorySlug);
 		if (!category) throw notFound();
+
+		const tests = await loadOr404(
+			queryClient,
+			examTestsQueryOptions(category.id, { page, pageSize: PAGE_SIZE }),
+		);
 		const lastPage = Math.max(1, tests.pagination.totalPages);
 		if (page > lastPage) {
 			throw redirect({
 				to: APP_ROUTES.EXAMS.TOEIC.CATEGORY,
-				params: { categoryId },
+				params: { categorySlug },
 				search: { page: lastPage },
 				replace: true,
 			});
@@ -131,8 +131,8 @@ function ToeicCategoryDetailPage() {
 								<ToeicTestCard
 									key={test.id}
 									item={{
-										id: test.id,
-										categoryId: test.categoryId,
+										slug: test.slug,
+										categorySlug: category.slug,
 										title: test.title,
 										questionsCount: (test.content?.parts ?? []).reduce(
 											(total, part) => total + part.questionCount,

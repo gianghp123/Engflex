@@ -55,6 +55,7 @@ export interface ListVideoExercises extends ListParams {
   cefrLevel?: CEFR;
 }
 export interface CreateVideoExercise {
+  slug: string;
   categoryId?: string;
   title: string;
   description: string;
@@ -70,6 +71,7 @@ export interface CreateVideoExercise {
  * (mirrors UpdateVocabularyItem/UpdateVocabularyDeck).
  */
 export interface UpdateVideoExercise {
+  slug?: string;
   categoryId?: string;
   title: string;
   description: string;

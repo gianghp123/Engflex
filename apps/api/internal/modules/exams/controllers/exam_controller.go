@@ -118,6 +118,29 @@ func (h *ExamController) GetTest(c *gin.Context) {
 	common.OK(c, "exam test", dto)
 }
 
+// GetTestBySlug godoc
+// @Summary      Get one exam test by slug
+// @Tags         exams
+// @Security     BearerAuth
+// @Produce      json
+// @Param        slug path string true "test slug"
+// @Success      200 {object} common.ApiResponse{data=responses.TestDetail}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /exam-tests/by-slug/{slug} [get]
+func (h *ExamController) GetTestBySlug(c *gin.Context) {
+	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.TestDetail
+	if err := utils.Map(&dto, test); err != nil {
+		common.Fail(c, common.Internal())
+		return
+	}
+	common.OK(c, "exam test", dto)
+}
+
 // Start godoc
 // @Summary Start an exam attempt
 // @Description Each POST creates a new UUID. For TOEIC, Exam mode requires parts 1-7 (120-minute deadline). For IELTS, Exam mode requires all sections for the skill (Reading 60 min, Listening 40 min, Writing 60 min). Practice mode selects a non-empty subset and has no deadline. Do not retry POST automatically; recover the attempt ID from history.

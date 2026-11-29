@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -98,6 +99,26 @@ func (s *ScenarioService) GetDetail(ctx context.Context, id, userID string, isAd
 	return m, nil
 }
 
+// GetDetailBySlug mirrors GetDetail for the slug-keyed route: a draft
+// scenario is invisible to non-admins (404), a published premium one 403s
+// unless the caller is admin or premium.
+func (s *ScenarioService) GetDetailBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.Scenario, error) {
+	m, err := s.scenarios.GetDetailBySlug(ctx, slug)
+	if err != nil {
+		appErr := common.FromDBError(err, "scenario")
+		logger.Report(ctx, "get scenario detail by slug failed", appErr, "slug", slug)
+		return nil, appErr
+	}
+	if m.Status != enums.PublishStatusPublished && !isAdmin {
+		return nil, common.NotFound("scenario not found")
+	}
+	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "scenario detail found by slug", "scenarioID", m.ID, "slug", slug)
+	return m, nil
+}
+
 // GetByID returns one scenario for the room countdown. Unknown ids map to
 // 404 via FromDBError; malformed ids map to 400 via the repo's parseID.
 func (s *ScenarioService) GetByID(ctx context.Context, id string) (*models.Scenario, error) {
@@ -151,6 +172,10 @@ func (s *ScenarioService) Create(ctx context.Context, req requests.CreateScenari
 		return nil, common.Internal()
 	}
 	m.Details = toScenarioDetail(req.Details)
+	m.Slug = strings.TrimSpace(m.Slug)
+	if m.Slug == "" {
+		m.Slug = utils.NewSuffixedSlug(m.Title)
+	}
 	m.Status = enums.PublishStatusDraft
 	m.Objectives = encodeObjectives(req.Objectives)
 	if err := s.scenarios.Create(ctx, m); err != nil {
@@ -172,9 +197,14 @@ func (s *ScenarioService) Update(ctx context.Context, id string, req requests.Up
 		logger.Report(ctx, "get scenario for update failed", appErr, "id", id)
 		return nil, appErr
 	}
+	oldSlug := m.Slug
 	if err := utils.Map(m, req); err != nil {
 		logger.Report(ctx, "map update scenario failed", err, "id", id)
 		return nil, common.Internal()
+	}
+	m.Slug = strings.TrimSpace(m.Slug)
+	if m.Slug == "" {
+		m.Slug = oldSlug
 	}
 	if req.Details != nil {
 		m.Details = toScenarioDetail(*req.Details)

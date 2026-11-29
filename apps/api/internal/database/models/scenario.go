@@ -20,6 +20,7 @@ import (
 // come back nil, not zero-valued.
 type Scenario struct {
 	ID          string                   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Slug        string                   `gorm:"type:text;not null" json:"slug"`
 	TopicID     string                   `gorm:"type:uuid;not null" json:"topicId"`
 	PersonaID   *string                  `gorm:"type:uuid" json:"personaId"`
 	Title       string                   `gorm:"not null" json:"title"`

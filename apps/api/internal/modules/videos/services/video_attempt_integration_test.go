@@ -32,7 +32,7 @@ func TestDictationAttemptPostgres(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
 
-	video := models.VideoExercise{Title: "Dictation attempt fixture", VideoURL: "fixture"}
+	video := models.VideoExercise{Slug: "dictation-attempt-fixture", Title: "Dictation attempt fixture", VideoURL: "fixture"}
 	require.NoError(t, db.Create(&video).Error)
 	t.Cleanup(func() { require.NoError(t, db.Delete(&video).Error) })
 	lines := []models.VideoTranscript{

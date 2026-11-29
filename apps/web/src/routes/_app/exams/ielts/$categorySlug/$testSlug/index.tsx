@@ -8,7 +8,6 @@ import {
 import { Clock, FileText, Layers } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -17,24 +16,28 @@ import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Skeleton } from "#/components/ui/skeleton";
 import {
-	examTestQueryOptions,
+	examTestBySlugQueryOptions,
 	useStartExamAttempt,
 } from "#/features/exams/queries";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/_app/exams/ielts/$categoryId/$testId/")({
+export const Route = createFileRoute(
+	"/_app/exams/ielts/$categorySlug/$testSlug/",
+)({
 	loader: async ({
 		context: { queryClient },
-		params: { categoryId, testId },
+		params: { categorySlug, testSlug },
 	}) => {
+		const test = await loadOr404(
+			queryClient,
+			examTestBySlugQueryOptions(testSlug),
+		);
 		if (
-			!z.uuid().safeParse(categoryId).success ||
-			!z.uuid().safeParse(testId).success
+			!test.category ||
+			test.category.slug !== categorySlug ||
+			test.category.type !== "ielts"
 		)
-			throw notFound();
-		const test = await loadOr404(queryClient, examTestQueryOptions(testId));
-		if (test.categoryId !== categoryId || test.category?.type !== "ielts")
 			throw notFound();
 		return test;
 	},
@@ -89,11 +92,15 @@ function IeltsTestConfiguration({ test }: { test: ExamTestDetail }) {
 
 	useBreadcrumbs([
 		{ label: m["exams.ielts.hub.title"](), to: APP_ROUTES.EXAMS.IELTS.LIST },
-		{
-			label: test.category?.title ?? "",
-			to: APP_ROUTES.EXAMS.IELTS.CATEGORY,
-			params: { categoryId: test.categoryId },
-		},
+		...(test.category
+			? [
+					{
+						label: test.category.title,
+						to: APP_ROUTES.EXAMS.IELTS.CATEGORY,
+						params: { categorySlug: test.category.slug },
+					},
+				]
+			: []),
 		{ label: test.title },
 	]);
 
@@ -136,7 +143,7 @@ function IeltsTestConfiguration({ test }: { test: ExamTestDetail }) {
 				<div>
 					<BackButton
 						to={APP_ROUTES.EXAMS.IELTS.CATEGORY}
-						params={{ categoryId: test.categoryId }}
+						params={{ categorySlug: test.category?.slug ?? "" }}
 						label={m["exams.ielts.test.back"]()}
 					/>
 					<div className="mt-3 flex flex-col gap-2">

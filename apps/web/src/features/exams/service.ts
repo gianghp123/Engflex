@@ -48,6 +48,10 @@ export function getExamTest(testId: string): Promise<ExamTestDetail> {
 	return api<ExamTestDetail>(API_ROUTES.EXAMS.TESTS.BY_ID(testId));
 }
 
+export function getExamTestBySlug(slug: string): Promise<ExamTestDetail> {
+	return api<ExamTestDetail>(API_ROUTES.EXAMS.TESTS.BY_SLUG(slug));
+}
+
 export function startExamAttempt(
 	testId: string,
 	req: StartExamAttempt,

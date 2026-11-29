@@ -17,6 +17,9 @@ func (s *CatalogService) CreateCategory(ctx context.Context, req requests.Create
 	if strings.TrimSpace(req.Slug) == "" || strings.TrimSpace(req.Title) == "" {
 		return nil, common.BadRequest("slug and title are required")
 	}
+	if strings.TrimSpace(req.Slug) == "history" {
+		return nil, common.BadRequest(`slug "history" is reserved by the exam history route`)
+	}
 	if req.Type != enums.ExamTypeTOEIC && req.Type != enums.ExamTypeIELTS {
 		return nil, common.BadRequest("invalid exam type")
 	}

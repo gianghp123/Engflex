@@ -31,6 +31,10 @@ type VideoExerciseRepository interface {
 	// GetDetail returns the exercise with its category (one join) and its
 	// transcripts (second query, ordered by sequence) attached.
 	GetDetail(ctx context.Context, id string) (*models.VideoExercise, error)
+	// GetDetailBySlug returns the exercise with its category and transcripts
+	// attached, keyed on the unique slug instead of the uuid. The second query
+	// keys on the row's own uuid, so the text slug never meets a uuid column.
+	GetDetailBySlug(ctx context.Context, slug string) (*models.VideoExercise, error)
 	Create(ctx context.Context, lesson *models.VideoExercise) error
 	Update(ctx context.Context, lesson *models.VideoExercise) error
 	Delete(ctx context.Context, id string) error
@@ -117,6 +121,23 @@ func (r *videoExerciseRepository) GetDetail(ctx context.Context, id string) (*mo
 	transcripts := make([]*models.VideoTranscript, 0)
 	if err := r.db.WithContext(ctx).
 		Where("video_exercise_id = ?", id).
+		Order("sequence asc").
+		Find(&transcripts).Error; err != nil {
+		return nil, err
+	}
+	lesson.Transcripts = transcripts
+	return &lesson, nil
+}
+
+func (r *videoExerciseRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.VideoExercise, error) {
+	var lesson models.VideoExercise
+	category := r.db.Omit("VideoCount")
+	if err := r.db.WithContext(ctx).Joins("Category", category).First(&lesson, "video_exercises.slug = ?", slug).Error; err != nil {
+		return nil, err
+	}
+	transcripts := make([]*models.VideoTranscript, 0)
+	if err := r.db.WithContext(ctx).
+		Where("video_exercise_id = ?", lesson.ID).
 		Order("sequence asc").
 		Find(&transcripts).Error; err != nil {
 		return nil, err

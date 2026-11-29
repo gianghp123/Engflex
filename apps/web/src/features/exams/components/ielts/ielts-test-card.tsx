@@ -4,8 +4,8 @@ import { APP_ROUTES } from "#/app/app-route";
 import { m } from "#/paraglide/messages";
 
 export interface IeltsTestCardItem {
-	id: string;
-	categoryId: string;
+	slug: string;
+	categorySlug: string;
 	title: string;
 	skill?: string | null;
 	questionsCount: number;
@@ -46,7 +46,7 @@ export function IeltsTestCard({ item }: { item: IeltsTestCardItem }) {
 			<div className="self-end sm:self-center shrink-0">
 				<Link
 					to={APP_ROUTES.EXAMS.IELTS.TEST}
-					params={{ categoryId: item.categoryId, testId: item.id }}
+					params={{ categorySlug: item.categorySlug, testSlug: item.slug }}
 					className="inline-flex items-center justify-center rounded-xl border border-border/80 bg-background px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
 				>
 					{m["exams.ielts.category.viewDetail"]()}
