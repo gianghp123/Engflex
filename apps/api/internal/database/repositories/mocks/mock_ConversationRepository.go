@@ -670,8 +670,8 @@ func (_c *MockConversationRepository_SetEnded_Call) RunAndReturn(run func(ctx co
 }
 
 // SetSpeechStart provides a mock function for the type MockConversationRepository
-func (_mock *MockConversationRepository) SetSpeechStart(ctx context.Context, id string, speechSessionID string, startResponse []byte) (int64, error) {
-	ret := _mock.Called(ctx, id, speechSessionID, startResponse)
+func (_mock *MockConversationRepository) SetSpeechStart(ctx context.Context, id string, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error) {
+	ret := _mock.Called(ctx, id, speechSessionID, maxDurationSec, startResponse)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetSpeechStart")
@@ -679,16 +679,16 @@ func (_mock *MockConversationRepository) SetSpeechStart(ctx context.Context, id 
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []byte) (int64, error)); ok {
-		return returnFunc(ctx, id, speechSessionID, startResponse)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, []byte) (int64, error)); ok {
+		return returnFunc(ctx, id, speechSessionID, maxDurationSec, startResponse)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []byte) int64); ok {
-		r0 = returnFunc(ctx, id, speechSessionID, startResponse)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, []byte) int64); ok {
+		r0 = returnFunc(ctx, id, speechSessionID, maxDurationSec, startResponse)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, []byte) error); ok {
-		r1 = returnFunc(ctx, id, speechSessionID, startResponse)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int, []byte) error); ok {
+		r1 = returnFunc(ctx, id, speechSessionID, maxDurationSec, startResponse)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -704,12 +704,13 @@ type MockConversationRepository_SetSpeechStart_Call struct {
 //   - ctx context.Context
 //   - id string
 //   - speechSessionID string
+//   - maxDurationSec int
 //   - startResponse []byte
-func (_e *MockConversationRepository_Expecter) SetSpeechStart(ctx any, id any, speechSessionID any, startResponse any) *MockConversationRepository_SetSpeechStart_Call {
-	return &MockConversationRepository_SetSpeechStart_Call{Call: _e.mock.On("SetSpeechStart", ctx, id, speechSessionID, startResponse)}
+func (_e *MockConversationRepository_Expecter) SetSpeechStart(ctx any, id any, speechSessionID any, maxDurationSec any, startResponse any) *MockConversationRepository_SetSpeechStart_Call {
+	return &MockConversationRepository_SetSpeechStart_Call{Call: _e.mock.On("SetSpeechStart", ctx, id, speechSessionID, maxDurationSec, startResponse)}
 }
 
-func (_c *MockConversationRepository_SetSpeechStart_Call) Run(run func(ctx context.Context, id string, speechSessionID string, startResponse []byte)) *MockConversationRepository_SetSpeechStart_Call {
+func (_c *MockConversationRepository_SetSpeechStart_Call) Run(run func(ctx context.Context, id string, speechSessionID string, maxDurationSec int, startResponse []byte)) *MockConversationRepository_SetSpeechStart_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -723,15 +724,20 @@ func (_c *MockConversationRepository_SetSpeechStart_Call) Run(run func(ctx conte
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 []byte
+		var arg3 int
 		if args[3] != nil {
-			arg3 = args[3].([]byte)
+			arg3 = args[3].(int)
+		}
+		var arg4 []byte
+		if args[4] != nil {
+			arg4 = args[4].([]byte)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -742,7 +748,7 @@ func (_c *MockConversationRepository_SetSpeechStart_Call) Return(n int64, err er
 	return _c
 }
 
-func (_c *MockConversationRepository_SetSpeechStart_Call) RunAndReturn(run func(ctx context.Context, id string, speechSessionID string, startResponse []byte) (int64, error)) *MockConversationRepository_SetSpeechStart_Call {
+func (_c *MockConversationRepository_SetSpeechStart_Call) RunAndReturn(run func(ctx context.Context, id string, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error)) *MockConversationRepository_SetSpeechStart_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 
-/** Ticks down from maxMinutes and fires onExpire once at zero. NaN/zero/undefined means uncapped (free talk): returns 0 and never fires. */
+/** Ticks down from maxSeconds and fires onExpire once at zero. NaN/zero/undefined means no countdown: returns 0 and never fires. */
 export function useSessionCountdown(
-	maxMinutes: number | undefined,
+	maxSeconds: number | undefined,
 	onExpire: () => void,
 ): number {
 	const totalSec =
-		typeof maxMinutes === "number" &&
-		Number.isFinite(maxMinutes) &&
-		maxMinutes > 0
-			? Math.round(maxMinutes * 60)
+		typeof maxSeconds === "number" &&
+		Number.isFinite(maxSeconds) &&
+		maxSeconds > 0
+			? Math.round(maxSeconds)
 			: 0;
 	const [left, setLeft] = useState(totalSec);
 	useEffect(() => setLeft(totalSec), [totalSec]);

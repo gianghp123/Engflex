@@ -6,14 +6,15 @@
 /**
  * AccessAction is a user-facing metered or free capability. The closed set
  * is shared by the policy evaluator, the usage ledger, and the admin pricing
- * API; only the three paid members have an action_credit_costs row.
+ * API; only the four paid members have an action_credit_costs row.
  */
-export const AccessActionVoiceStart = "voice_session_start";
+export const AccessActionFreeTalkStart = "free_talk_start";
+export const AccessActionScenarioStart = "scenario_start";
 export const AccessActionExamReview = "exam_ai_review";
 export const AccessActionStudyPlan = "study_plan";
 export const AccessActionWritingScore = "writing_score";
 export const AccessActionPronunciation = "pronunciation";
-export type AccessAction = typeof AccessActionVoiceStart | typeof AccessActionExamReview | typeof AccessActionStudyPlan | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
+export type AccessAction = typeof AccessActionFreeTalkStart | typeof AccessActionScenarioStart | typeof AccessActionExamReview | typeof AccessActionStudyPlan | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
 
 //////////
 // source: activity_type.go

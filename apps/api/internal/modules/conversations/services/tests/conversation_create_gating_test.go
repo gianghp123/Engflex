@@ -66,6 +66,8 @@ func TestCreateGatingFollowsFlag(t *testing.T) {
 				repomocks.NewMockFeedbackRepository(t),
 				scenarios,
 				repomocks.NewMockPersonaRepository(t),
+				repomocks.NewMockUserProfileRepository(t),
+				repomocks.NewMockVoiceSettingRepository(t),
 				fakeNotPremium{},
 				repomocks.NewMockUsageEventRepository(t),
 				shadowAccessBundle(t),

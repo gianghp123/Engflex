@@ -65,6 +65,7 @@ async def bot(runner_args: RunnerArguments):
         body.learner.level if body.learner else None,
         body.scenario.cefrLevel if body.scenario else None,
     )
+    goals = body.learner.goals if body.learner else None
     worker, user_aggregator, assistant_aggregator = await create_voice_bot_worker(
         transport,
         context,
@@ -74,6 +75,7 @@ async def bot(runner_args: RunnerArguments):
         persona=body.persona,
         scenario=body.scenario,
         level=level,
+        goals=goals,
     )
     register(
         body.conversationId,

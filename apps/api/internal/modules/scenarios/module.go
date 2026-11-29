@@ -28,6 +28,9 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, costs accessservices.Credi
 	personaSvc := services.NewPersonaService(repositories.NewPersonaRepository(db))
 	personaCtl := controllers.NewPersonaController(personaSvc)
 
+	voiceSettingsSvc := services.NewVoiceSettingsService(repositories.NewVoiceSettingRepository(db))
+	voiceSettingsCtl := controllers.NewVoiceSettingsController(voiceSettingsSvc)
+
 	// All three resources are 100% admin-curated, so mutations are
 	// admin-gated outright; reads stay open to any authenticated user, with
 	// scenarios filtered to published content by the service (topics/
@@ -51,4 +54,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, costs accessservices.Credi
 	p.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Create)
 	p.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Update)
 	p.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Delete)
+
+	rg.GET("/admin/voice-settings", middleware.RequireAuth(), middleware.RequireAdmin(), voiceSettingsCtl.Get)
+	rg.PUT("/admin/voice-settings", middleware.RequireAuth(), middleware.RequireAdmin(), voiceSettingsCtl.Update)
 }

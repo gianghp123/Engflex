@@ -24,6 +24,7 @@ type Conversation struct {
 	SpeechSessionID     string                   `gorm:"column:speech_session_id" json:"-"`
 	SpeechStartResponse datatypes.JSON           `gorm:"column:speech_start_response;type:jsonb" json:"-"`
 	DurationSec         *int                     `gorm:"column:duration_sec" json:"durationSec,omitempty"`
+	MaxDurationSec      int                      `gorm:"column:max_duration_sec" json:"maxDurationSec"`
 	Objectives          datatypes.JSON           `gorm:"type:jsonb;not null;default:'[]'" json:"-"`
 	Summary             datatypes.JSON           `gorm:"type:jsonb" json:"-"`
 	StartedAt           time.Time                `gorm:"not null;default:now()" json:"startedAt"`

@@ -130,7 +130,8 @@
         "action": "Hành động",
         "credits": "Credit",
         "updated": "Cập nhật lần cuối",
-        "voiceSession": "Buổi luyện nói",
+        "freeTalk": "Luyện nói tự do",
+        "scenario": "Tình huống",
         "examReview": "Chấm bài thi bằng AI",
         "studyPlan": "Lộ trình học",
         "save": "Lưu chi phí",
@@ -150,6 +151,10 @@
       }
     },
     "scenarios": {
+      "form": {
+        "maxDurationHelp": "Thời lượng tối đa của phiên; voice engine nhận giá trị này.",
+        "detailsHelp": "Cuộc hội thoại AI sử dụng các thông tin này."
+      },
       "objectives": {
         "title": "Mục tiêu (tối đa 3)",
         "help": "Mỗi mục tiêu trở thành một mục trong danh sách kiểm tra của phòng nhập vai.",
@@ -157,6 +162,15 @@
         "labelPlaceholder": "Tên mục tiêu",
         "hintPlaceholder": "Gợi ý (không bắt buộc)",
         "remove": "Xóa mục tiêu"
+      },
+      "settings": {
+        "title": "Cài đặt giọng nói",
+        "description": "Giới hạn chung cho các phiên luyện nói tự do.",
+        "freeTalkDuration": "Thời lượng tối đa luyện nói tự do (phút)",
+        "freeTalkDurationHelp": "Áp dụng cho các phiên luyện nói tự do mới. Engine giới hạn mọi phiên theo mức tối đa đã cấu hình.",
+        "save": "Lưu cài đặt",
+        "saved": "Đã cập nhật cài đặt giọng nói",
+        "loadError": "Không thể tải cài đặt giọng nói."
       }
     },
     "videos": {

@@ -47,7 +47,8 @@ func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {
 	}, nil).Once()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
@@ -100,7 +101,8 @@ func TestGetUsagePaginationPassthrough(t *testing.T) {
 	}, nil).Once()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()

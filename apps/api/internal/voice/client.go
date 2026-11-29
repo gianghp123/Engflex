@@ -40,10 +40,29 @@ type VoicePersonaBody struct {
 
 // VoiceScenarioBody mirrors the engine's ScenarioBody.
 type VoiceScenarioBody struct {
-	Title      string               `json:"title"`
-	Objective  string               `json:"objective,omitempty"`
-	CEFRLevel  string               `json:"cefrLevel,omitempty"`
-	Objectives []VoiceObjectiveBody `json:"objectives,omitempty"`
+	Title      string                `json:"title"`
+	Objective  string                `json:"objective,omitempty"`
+	CEFRLevel  string                `json:"cefrLevel,omitempty"`
+	Objectives []VoiceObjectiveBody  `json:"objectives,omitempty"`
+	Details    *VoiceScenarioDetails `json:"details,omitempty"`
+}
+
+// VoiceScenarioDetails mirrors models.ScenarioDetail (the admin-authored
+// context/opening/vocab/roles) as the engine consumes it.
+type VoiceScenarioDetails struct {
+	Role             string           `json:"role,omitempty"`
+	InterlocutorRole string           `json:"interlocutorRole,omitempty"`
+	GoalFormat       string           `json:"goalFormat,omitempty"`
+	Context          []string         `json:"context,omitempty"`
+	Opening          VoiceOpeningBody `json:"opening,omitempty"`
+	Vocab            []string         `json:"vocab,omitempty"`
+}
+
+// VoiceOpeningBody is the scenario's authored first line. Label is display-only;
+// Text is what the engine is instructed to say.
+type VoiceOpeningBody struct {
+	Label string `json:"label"`
+	Text  string `json:"text"`
 }
 
 // VoiceObjectiveBody mirrors the engine's ObjectiveBody: one roleplay task.
@@ -54,8 +73,8 @@ type VoiceObjectiveBody struct {
 	Hint  string `json:"hint"`
 }
 
-// VoiceLearnerBody mirrors the engine's LearnerBody. Nil selects the engine
-// default (B1).
+// VoiceLearnerBody mirrors the engine's LearnerBody. Level is a CEFR code
+// (the onboarding bucket is mapped in Go); Nil selects the engine default.
 type VoiceLearnerBody struct {
 	Level string   `json:"level"`
 	Goals []string `json:"goals,omitempty"`

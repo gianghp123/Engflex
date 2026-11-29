@@ -42,7 +42,9 @@ function VoiceRoomPage() {
 		expired.current = true;
 		void session.handleEnd();
 	}, [session]);
-	const left = useSessionCountdown(scenario.data?.maxDuration, expire);
+	const maxDurationSec =
+		session.maxDurationSec ?? session.conversation.data?.maxDurationSec;
+	const left = useSessionCountdown(maxDurationSec, expire);
 
 	return (
 		<VoiceRoom
@@ -60,7 +62,7 @@ function VoiceRoomPage() {
 				connectionLost: session.connectionLost,
 				errorDetail: session.errorDetail,
 				timeLeft:
-					scenario.data?.maxDuration != null
+					maxDurationSec != null && maxDurationSec > 0
 						? m["voice.room.controls.timeLeft"]({ left: formatLeft(left) })
 						: null,
 				// The call header's scenario card: title + objective while the

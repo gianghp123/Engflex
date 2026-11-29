@@ -42,13 +42,15 @@ function planName(plan: SubscriptionPlan): string {
 	}
 }
 
-/** The catalog only prices the three paid actions; anything else renders as
+/** The catalog only prices the four paid actions; anything else renders as
  *  "other" rather than leaking a wire code. Labels live with the usage page
  *  (payments.usage.actions.*) so both surfaces stay in step. */
 function costActionLabel(action: AccessAction): string {
 	switch (action) {
-		case "voice_session_start":
-			return m["payments.usage.actions.voice_session_start"]();
+		case "free_talk_start":
+			return m["payments.usage.actions.free_talk_start"]();
+		case "scenario_start":
+			return m["payments.usage.actions.scenario_start"]();
 		case "exam_ai_review":
 			return m["payments.usage.actions.exam_ai_review"]();
 		case "study_plan":

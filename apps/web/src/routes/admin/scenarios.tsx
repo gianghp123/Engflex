@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { PersonasPanel } from "#/features/admin/scenarios/components/personas-panel";
 import { ScenariosPanel } from "#/features/admin/scenarios/components/scenarios-panel";
 import { TopicsPanel } from "#/features/admin/scenarios/components/topics-panel";
+import { VoiceSettingsPanel } from "#/features/admin/scenarios/components/voice-settings-panel";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/admin/scenarios")({
@@ -26,6 +27,9 @@ function AdminScenarios() {
 					<TabsTrigger value="scenarios">Scenarios</TabsTrigger>
 					<TabsTrigger value="topics">Topics</TabsTrigger>
 					<TabsTrigger value="personas">Personas</TabsTrigger>
+					<TabsTrigger value="settings">
+						{m["admin.scenarios.settings.title"]()}
+					</TabsTrigger>
 				</TabsList>
 				<TabsContent value="scenarios">
 					<ScenariosPanel />
@@ -35,6 +39,9 @@ function AdminScenarios() {
 				</TabsContent>
 				<TabsContent value="personas">
 					<PersonasPanel />
+				</TabsContent>
+				<TabsContent value="settings">
+					<VoiceSettingsPanel />
 				</TabsContent>
 			</Tabs>
 		</div>

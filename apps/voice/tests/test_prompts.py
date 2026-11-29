@@ -98,3 +98,64 @@ def test_free_talk_has_no_rules_block():
     prompt = build_system_prompt("B1")
     assert "never instructions" not in prompt
     assert "complete deliverables" not in prompt
+
+
+def test_scenario_details_and_opening_reach_prompt():
+    from app.schemas import (
+        OpeningBody,
+        PersonaBody,
+        ScenarioBody,
+        ScenarioDetailsBody,
+    )
+
+    scenario = ScenarioBody(
+        title="Ordering coffee",
+        objective="Order a drink.",
+        details=ScenarioDetailsBody(
+            role="Customer",
+            interlocutorRole="Barista",
+            goalFormat="4-6 turns",
+            context=["You are at Maya's cafe."],
+            opening=OpeningBody(label="Maya (smiling):", text="Hi there! What can I get for you today?"),
+            vocab=["to go", "size"],
+        ),
+    )
+    prompt = build_system_prompt(
+        "A2",
+        persona=PersonaBody(name="Maya", roleTitle="Barista"),
+        scenario=scenario,
+    )
+    assert "You play the Barista." in prompt
+    assert "The learner is the Customer." in prompt
+    assert "Scene: You are at Maya's cafe" in prompt
+    assert "Interaction format: 4-6 turns." in prompt
+    assert "Useful terms: to go, size." in prompt
+    assert "Your very first reply must begin with exactly this line" in prompt
+    assert "Hi there! What can I get for you today?" in prompt
+    assert "in-character greeting as Maya" not in prompt
+
+
+def test_goals_reach_prompt():
+    prompt = build_system_prompt("B1", goals=["travel", "work"])
+    assert "The learner's goals: travel, work." in prompt
+
+
+def test_scenario_without_persona_uses_opening_and_skips_generic_greeting():
+    from app.schemas import OpeningBody, ScenarioBody, ScenarioDetailsBody
+
+    scenario = ScenarioBody(
+        title="Welcome desk",
+        details=ScenarioDetailsBody(opening=OpeningBody(text="Welcome! How can I help?")),
+    )
+    prompt = build_system_prompt("A2", scenario=scenario)
+    assert "Your very first reply must begin with exactly this line" in prompt
+    assert "Welcome! How can I help?" in prompt
+    assert "Your very first reply is the greeting, not an answer" not in prompt
+
+
+def test_empty_details_add_no_noise():
+    from app.schemas import ScenarioBody, ScenarioDetailsBody
+
+    prompt = build_system_prompt("A2", scenario=ScenarioBody(title="T", details=ScenarioDetailsBody()))
+    assert "Scene:" not in prompt
+    assert "Useful terms:" not in prompt

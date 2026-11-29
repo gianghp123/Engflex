@@ -32,16 +32,17 @@ type Feedback struct {
 
 // Conversation is a voice session with its transcript.
 type Conversation struct {
-	ID          string                   `json:"id"`
-	Mode        enums.ConversationMode   `json:"mode"`
-	ScenarioID  *string                  `json:"scenarioId"`
-	Status      enums.ConversationStatus `json:"status"`
-	StartedAt   time.Time                `json:"startedAt"`
-	EndedAt     *time.Time               `json:"endedAt"`
-	DurationSec *int                     `json:"durationSec,omitempty"`
-	Objectives  []ConversationObjective  `json:"objectives"`
-	Summary     *ConversationSummaryDTO  `json:"summary,omitempty"`
-	Turns       []Turn                   `json:"turns"`
+	ID             string                   `json:"id"`
+	Mode           enums.ConversationMode   `json:"mode"`
+	ScenarioID     *string                  `json:"scenarioId"`
+	Status         enums.ConversationStatus `json:"status"`
+	StartedAt      time.Time                `json:"startedAt"`
+	EndedAt        *time.Time               `json:"endedAt"`
+	DurationSec    *int                     `json:"durationSec,omitempty"`
+	MaxDurationSec int                      `json:"maxDurationSec"`
+	Objectives     []ConversationObjective  `json:"objectives"`
+	Summary        *ConversationSummaryDTO  `json:"summary,omitempty"`
+	Turns          []Turn                   `json:"turns"`
 }
 
 // ConversationObjective is one roleplay task from the objectives snapshot.

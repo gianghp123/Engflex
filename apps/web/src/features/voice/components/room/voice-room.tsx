@@ -44,7 +44,7 @@ export type RoomSession = {
 	endPending: boolean;
 	connectionLost: boolean;
 	errorDetail: string | null;
-	/** Countdown text ("09:59 left"); null when uncapped (free talk) or unknown. */
+	/** Countdown text ("09:59 left"); null when the session has no limit. */
 	timeLeft?: string | null;
 	/** The scenario this session runs, for the call header; absent = free talk. */
 	scene?: { title: string; body: string };

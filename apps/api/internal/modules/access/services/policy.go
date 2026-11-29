@@ -15,7 +15,8 @@ import (
 type Action = enums.AccessAction
 
 const (
-	ActionVoiceStart    = enums.AccessActionVoiceStart
+	ActionFreeTalkStart = enums.AccessActionFreeTalkStart
+	ActionScenarioStart = enums.AccessActionScenarioStart
 	ActionExamReview    = enums.AccessActionExamReview
 	ActionStudyPlan     = enums.AccessActionStudyPlan
 	ActionWritingScore  = enums.AccessActionWritingScore
@@ -30,7 +31,8 @@ type chargeTemplate struct {
 }
 
 var actionChargeStructure = map[Action][]chargeTemplate{
-	ActionVoiceStart:    {{counter: enums.CounterKindAICredit, amount: 1}, {counter: enums.CounterKindVoiceSession, amount: 1}},
+	ActionFreeTalkStart: {{counter: enums.CounterKindAICredit, amount: 1}, {counter: enums.CounterKindVoiceSession, amount: 1}},
+	ActionScenarioStart: {{counter: enums.CounterKindAICredit, amount: 1}, {counter: enums.CounterKindVoiceSession, amount: 1}},
 	ActionExamReview:    {{counter: enums.CounterKindAICredit, amount: 1}},
 	ActionStudyPlan:     {{counter: enums.CounterKindAICredit, amount: 2}},
 	ActionWritingScore:  nil,
@@ -38,13 +40,14 @@ var actionChargeStructure = map[Action][]chargeTemplate{
 }
 
 var defaultCreditCosts = map[Action]int{
-	ActionVoiceStart: 1,
-	ActionExamReview: 1,
-	ActionStudyPlan:  2,
+	ActionFreeTalkStart: 1,
+	ActionScenarioStart: 1,
+	ActionExamReview:    1,
+	ActionStudyPlan:     2,
 }
 
 // paidActions is the fixed order the admin/public cost lists render in.
-var paidActions = []Action{ActionVoiceStart, ActionExamReview, ActionStudyPlan}
+var paidActions = []Action{ActionFreeTalkStart, ActionScenarioStart, ActionExamReview, ActionStudyPlan}
 
 func defaultActionCreditCosts() map[Action]int {
 	out := make(map[Action]int, len(defaultCreditCosts))

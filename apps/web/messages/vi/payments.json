@@ -71,8 +71,8 @@
         "footer": "Nội dung tĩnh luôn miễn phí."
       },
       "step2": {
-        "title": "Buổi luyện nói · chi phí {credits} credit",
-        "body": "Bắt đầu %icon%; hệ thống dùng {credits} credit và một lượt luyện nói. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
+        "title": "Buổi luyện nói · {freeTalk} credit luyện tự do · {scenario} credit tình huống",
+        "body": "Bắt đầu %icon%; luyện tự do dùng {freeTalk} credit và một lượt luyện nói; tình huống dùng {scenario}. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
         "action": "phòng luyện nói",
         "footer": "Mỗi lượt bắt đầu dùng một lượt luyện nói."
       },
@@ -110,7 +110,8 @@
         "credits": "Credit"
       },
       "actions": {
-        "voice_session_start": "Buổi luyện nói",
+        "free_talk_start": "Luyện nói tự do",
+        "scenario_start": "Tình huống",
         "exam_ai_review": "Chấm bài thi AI",
         "study_plan": "Lộ trình học",
         "writing_score": "Chấm bài viết",

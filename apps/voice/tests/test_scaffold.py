@@ -33,7 +33,7 @@ def test_runner_body_bounds_rejected(value):
 def test_settings_defaults():
     assert settings.api_url == "http://localhost:8000"
     assert settings.llm_model == "gpt-4o-mini"
-    assert settings.max_duration_sec == 300
+    assert settings.max_duration_sec == 3600
     assert settings.idle_timeout_sec == 300
 
 
@@ -43,3 +43,27 @@ def test_observability_no_dsn():
     assert get_metrics() is None
     log = bind_session("u1", "c1")
     assert log is not None
+
+
+def test_runner_body_accepts_scenario_details_and_learner():
+    b = RunnerBody.model_validate(
+        {
+            "userId": "u",
+            "conversationId": "c",
+            "scenario": {
+                "title": "T",
+                "details": {
+                    "role": "Customer",
+                    "opening": {"label": "Maya", "text": "Hi!"},
+                    "vocab": ["to go"],
+                },
+            },
+            "learner": {"level": "A2", "goals": ["travel"]},
+        }
+    )
+    assert b.scenario is not None
+    assert b.scenario.details is not None
+    assert b.scenario.details.opening.text == "Hi!"
+    assert b.scenario.details.vocab == ["to go"]
+    assert b.learner is not None
+    assert b.learner.level == "A2"

@@ -10,7 +10,7 @@ import (
 )
 
 // ActionCreditCostRepository reads and batch-upserts the admin-editable
-// per-action credit prices. The seeded three rows are updated, never created
+// per-action credit prices. The seeded four rows are updated, never created
 // or deleted by the app.
 type ActionCreditCostRepository interface {
 	List(ctx context.Context) ([]*models.ActionCreditCost, error)

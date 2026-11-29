@@ -130,7 +130,8 @@
         "action": "Action",
         "credits": "Credits",
         "updated": "Last updated",
-        "voiceSession": "Voice session",
+        "freeTalk": "Free talk",
+        "scenario": "Scenario",
         "examReview": "Exam AI review",
         "studyPlan": "Study plan",
         "save": "Save costs",
@@ -150,6 +151,10 @@
       }
     },
     "scenarios": {
+      "form": {
+        "maxDurationHelp": "Maximum session length; the voice engine receives this value.",
+        "detailsHelp": "The AI conversation uses these details."
+      },
       "objectives": {
         "title": "Objectives (max 3)",
         "help": "Each objective becomes a checklist item in the roleplay room.",
@@ -157,6 +162,15 @@
         "labelPlaceholder": "Objective label",
         "hintPlaceholder": "Hint (optional)",
         "remove": "Remove objective"
+      },
+      "settings": {
+        "title": "Voice settings",
+        "description": "Global limits for free-talk voice sessions.",
+        "freeTalkDuration": "Free-talk max duration (minutes)",
+        "freeTalkDurationHelp": "Applies to new free-talk sessions. The engine caps every session at the configured hard limit.",
+        "save": "Save settings",
+        "saved": "Voice settings updated",
+        "loadError": "Couldn't load voice settings."
       }
     },
     "videos": {

@@ -18,8 +18,10 @@ import { getLocale } from "#/paraglide/runtime";
  *  leaking an internal ref type. Every branch is a static message key. */
 export function usageActionLabel(action: string): string {
 	switch (action) {
-		case "voice_session_start":
-			return m["payments.usage.actions.voice_session_start"]();
+		case "free_talk_start":
+			return m["payments.usage.actions.free_talk_start"]();
+		case "scenario_start":
+			return m["payments.usage.actions.scenario_start"]();
 		case "exam_ai_review":
 			return m["payments.usage.actions.exam_ai_review"]();
 		case "study_plan":

@@ -46,7 +46,8 @@ func trialRow(daysLeft int) *models.UserTrial {
 
 func defaultCostRows() []*models.ActionCreditCost {
 	return []*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}
@@ -152,7 +153,8 @@ func TestCatalogSnapshotDrivesChargesAndTrialTerms(t *testing.T) {
 
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 3},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 3},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 0},
 		{Action: enums.AccessActionStudyPlan, Credits: 5},
 	}, nil).Once()
@@ -165,11 +167,16 @@ func TestCatalogSnapshotDrivesChargesAndTrialTerms(t *testing.T) {
 	assert.Equal(t, []accessservices.Charge{
 		{Counter: enums.CounterKindAICredit, Amount: 3},
 		{Counter: enums.CounterKindVoiceSession, Amount: 1},
-	}, svc.Charges(accessservices.ActionVoiceStart))
+	}, svc.Charges(accessservices.ActionFreeTalkStart))
+	assert.Equal(t, []accessservices.Charge{
+		{Counter: enums.CounterKindAICredit, Amount: 1},
+		{Counter: enums.CounterKindVoiceSession, Amount: 1},
+	}, svc.Charges(accessservices.ActionScenarioStart), "scenario start charges a credit and a slot like free talk")
 	assert.Empty(t, svc.Charges(accessservices.ActionExamReview), "zero credits = free for an exam review")
 	assert.Equal(t, 5, svc.CreditCost(accessservices.ActionStudyPlan))
 	assert.Equal(t, []accessservices.CostEntry{
-		{Action: accessservices.ActionVoiceStart, Credits: 3},
+		{Action: accessservices.ActionFreeTalkStart, Credits: 3},
+		{Action: accessservices.ActionScenarioStart, Credits: 1},
 		{Action: accessservices.ActionExamReview, Credits: 0},
 		{Action: accessservices.ActionStudyPlan, Credits: 5},
 	}, svc.ActionCosts())
@@ -188,7 +195,8 @@ func TestDecideZeroCostSkipsUsageReads(t *testing.T) {
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionExamReview, Credits: 0},
-		{Action: enums.AccessActionVoiceStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Once()
@@ -243,7 +251,7 @@ func TestDecideTrialPlanWithinLimits(t *testing.T) {
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
 	svc := newPolicy(t, fakeSubscriptions{}, trials, counters, limits)
 
-	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionVoiceStart)
+	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionFreeTalkStart)
 	require.NoError(t, err)
 	require.True(t, d.Allow)
 	assert.Equal(t, enums.PlanKeyTrial, d.Plan)
@@ -275,7 +283,7 @@ func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 			// The study-plan cost row is absent: the snapshot must warn and
 			// fall back to the default instead of silently serving it.
 			costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-				{Action: enums.AccessActionVoiceStart, Credits: 3},
+				{Action: enums.AccessActionFreeTalkStart, Credits: 3},
 				{Action: enums.AccessActionExamReview, Credits: 0},
 			}, nil).Once()
 			settings.EXPECT().Get(mock.Anything).Return(tt.setting, tt.settingErr).Once()
@@ -305,7 +313,7 @@ func TestDecideAdminBypassesUsageStore(t *testing.T) {
 	svc := newPolicy(t, fakeSubscriptions{},
 		repomocks.NewMockUserTrialRepository(t), counters, limits)
 
-	d, err := svc.Decide(context.Background(), "user_1", true, accessservices.ActionVoiceStart)
+	d, err := svc.Decide(context.Background(), "user_1", true, accessservices.ActionFreeTalkStart)
 	require.NoError(t, err)
 	require.True(t, d.Allow)
 	assert.Equal(t, "admin_bypass", d.Code)

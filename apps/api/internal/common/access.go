@@ -29,3 +29,13 @@ const (
 	// to (request binding ceiling — see the admin PUT request DTO).
 	MaxPlanLimitValue = 100000
 )
+
+const (
+	// DefaultFreeTalkDurationMin is the seeded free-talk limit. Scenario
+	// limits stay on scenarios.max_duration.
+	DefaultFreeTalkDurationMin = 5
+	// MaxVoiceDurationMin is the admin/UI ceiling for any voice duration.
+	MaxVoiceDurationMin = 60
+	// MaxVoiceDurationSec is the engine/API hard cap (MaxVoiceDurationMin * 60).
+	MaxVoiceDurationSec = 3600
+)

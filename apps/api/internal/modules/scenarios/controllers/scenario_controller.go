@@ -304,7 +304,7 @@ func (h *ScenarioController) decorateScenario(dto *responses.Scenario) {
 	if dto == nil {
 		return
 	}
-	dto.AICreditCost = h.costs.CreditCost(accessservices.ActionVoiceStart)
+	dto.AICreditCost = h.costs.CreditCost(accessservices.ActionScenarioStart)
 }
 
 // decorateTopic stamps every nested preview card; topics themselves carry

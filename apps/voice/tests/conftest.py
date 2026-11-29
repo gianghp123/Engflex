@@ -25,7 +25,7 @@ os.environ.update(
         "VOICE_ID": "",
         "AUDIO_OUT_SAMPLE_RATE": "24000",
         "API_URL": "http://localhost:8000",
-        "MAX_DURATION_SEC": "300",
+        "MAX_DURATION_SEC": "3600",
         "IDLE_TIMEOUT_SEC": "300",
         "SENTRY_DSN": "",
         "LLM_USER_AGENT": "engflex-voice/0.1",

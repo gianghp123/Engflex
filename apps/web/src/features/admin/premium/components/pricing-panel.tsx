@@ -18,13 +18,15 @@ import type { ActionCostInput } from "#/features/admin/premium/service";
 import { m } from "#/paraglide/messages";
 
 const PAID_ACTIONS = [
-	"voice_session_start",
+	"free_talk_start",
+	"scenario_start",
 	"exam_ai_review",
 	"study_plan",
 ] as const satisfies readonly AccessAction[];
 
 const ACTION_LABELS: Record<(typeof PAID_ACTIONS)[number], () => string> = {
-	voice_session_start: () => m["admin.premium.costs.voiceSession"](),
+	free_talk_start: () => m["admin.premium.costs.freeTalk"](),
+	scenario_start: () => m["admin.premium.costs.scenario"](),
 	exam_ai_review: () => m["admin.premium.costs.examReview"](),
 	study_plan: () => m["admin.premium.costs.studyPlan"](),
 };

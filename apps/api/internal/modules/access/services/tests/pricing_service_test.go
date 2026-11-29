@@ -36,7 +36,8 @@ func TestPricingCatalogComposition(t *testing.T) {
 	}, nil).Once()
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 4},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
@@ -55,8 +56,10 @@ func TestPricingCatalogComposition(t *testing.T) {
 	require.Len(t, out.Plans, 1)
 	assert.Equal(t, 100, out.Plans[0].Credits)
 	assert.Equal(t, 60, out.Plans[0].VoiceSessions)
-	require.Len(t, out.Costs, 3)
+	require.Len(t, out.Costs, 4)
+	assert.Equal(t, enums.AccessActionFreeTalkStart, out.Costs[0].Action)
 	assert.Equal(t, 4, out.Costs[0].Credits)
+	assert.Equal(t, enums.AccessActionScenarioStart, out.Costs[1].Action)
 }
 
 func TestPricingCatalogPlanReadFailureIs503(t *testing.T) {

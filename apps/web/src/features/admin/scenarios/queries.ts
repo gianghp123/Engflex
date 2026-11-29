@@ -5,6 +5,7 @@ import type {
 	UpdatePersona,
 	UpdateScenario,
 	UpdateScenarioTopic,
+	UpdateVoiceSettings,
 } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,12 +15,14 @@ import {
 	deletePersona,
 	deleteScenario,
 	deleteScenarioTopic,
+	getVoiceSettings,
 	listPersonas,
 	listScenarios,
 	listScenarioTopics,
 	updatePersona,
 	updateScenario,
 	updateScenarioTopic,
+	updateVoiceSettings,
 } from "#/features/admin/scenarios/service";
 
 const keys = {
@@ -28,6 +31,7 @@ const keys = {
 	topics: ["admin", "scenario-topics"] as const,
 	personas: (page: number, pageSize: number) =>
 		["admin", "personas", page, pageSize] as const,
+	voiceSettings: ["admin", "voice-settings"] as const,
 };
 
 function useInvalidate(key: readonly unknown[]) {
@@ -132,6 +136,21 @@ export function useDeletePersona() {
 	const invalidate = useInvalidate(["admin", "personas"]);
 	return useMutation({
 		mutationFn: (id: string) => deletePersona(id),
+		onSuccess: invalidate,
+	});
+}
+
+export function useAdminVoiceSettings() {
+	return useQuery({
+		queryKey: keys.voiceSettings,
+		queryFn: getVoiceSettings,
+	});
+}
+
+export function useUpdateVoiceSettings() {
+	const invalidate = useInvalidate(keys.voiceSettings);
+	return useMutation({
+		mutationFn: (payload: UpdateVoiceSettings) => updateVoiceSettings(payload),
 		onSuccess: invalidate,
 	});
 }

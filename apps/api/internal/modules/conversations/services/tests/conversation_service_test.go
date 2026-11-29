@@ -42,7 +42,13 @@ func newService(t *testing.T) (*services.ConversationService, *repomocks.MockCon
 	engine := voicemocks.NewMockVoiceClient(t)
 	pronounce := voicemocks.NewMockPronounceEngine(t)
 	scenarios := repomocks.NewMockScenarioRepository(t)
-	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), 300, repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t), fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turns, engine, scenarios
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
+		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turns, engine, scenarios
 }
 
 func pendingConv() *models.Conversation {
@@ -169,7 +175,7 @@ func TestStart(t *testing.T) {
 				repo.On("GetByID", mock.Anything, convID).Return(pendingConv(), nil).Once()
 				engine.On("Start", mock.Anything, mock.AnythingOfType("voice.StartRequest")).
 					Return(&voice.StartResponse{SessionID: "eng-2"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-2", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-2", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 		{
@@ -184,7 +190,7 @@ func TestStart(t *testing.T) {
 				engine.On("Start", mock.Anything, mock.MatchedBy(func(req voice.StartRequest) bool {
 					return req.Body.Persona == nil && req.Body.Scenario == nil
 				})).Return(&voice.StartResponse{SessionID: "eng-3"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-3", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-3", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 		{
@@ -214,7 +220,7 @@ func TestStart(t *testing.T) {
 				}, nil).Once()
 				engine.On("Start", mock.Anything, mock.AnythingOfType("voice.StartRequest")).
 					Return(&voice.StartResponse{SessionID: "eng-9"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-9", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-9", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 	}

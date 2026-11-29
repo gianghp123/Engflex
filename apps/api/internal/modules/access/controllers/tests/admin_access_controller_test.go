@@ -126,22 +126,22 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 	}{
 		{
 			name: "valid batch upsert",
-			body: `{"costs":[{"action":"voice_session_start","credits":1},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
+			body: `{"costs":[{"action":"free_talk_start","credits":1},{"action":"scenario_start","credits":1},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
 			want: http.StatusOK,
 		},
 		{
 			name: "unknown action rejected",
-			body: `{"costs":[{"action":"nope","credits":1},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
+			body: `{"costs":[{"action":"nope","credits":1},{"action":"scenario_start","credits":1},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
 			want: http.StatusBadRequest,
 		},
 		{
 			name: "absurd credits rejected",
-			body: `{"costs":[{"action":"voice_session_start","credits":` + fmt.Sprint(1000000) + `},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
+			body: `{"costs":[{"action":"free_talk_start","credits":` + fmt.Sprint(1000000) + `},{"action":"scenario_start","credits":1},{"action":"exam_ai_review","credits":1},{"action":"study_plan","credits":2}]}`,
 			want: http.StatusBadRequest,
 		},
 		{
-			name: "short batch passes binding, fails service",
-			body: `{"costs":[{"action":"voice_session_start","credits":1}]}`,
+			name: "short batch rejected by binding",
+			body: `{"costs":[{"action":"free_talk_start","credits":1}]}`,
 			want: http.StatusBadRequest,
 		},
 	}

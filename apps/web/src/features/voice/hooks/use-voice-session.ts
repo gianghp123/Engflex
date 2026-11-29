@@ -20,6 +20,10 @@ export function useVoiceSession(
 	const [authHeaders, setAuthHeaders] = useState<Headers | null>(null);
 	const [connectionLost, setConnectionLost] = useState(false);
 	const [errorDetail, setErrorDetail] = useState<string | null>(null);
+	const [startedMax, setStartedMax] = useState<{
+		conversationId: string;
+		seconds: number;
+	} | null>(null);
 	const userDisconnecting = useRef(false);
 
 	useEffect(() => setMounted(true), []);
@@ -71,6 +75,9 @@ export function useVoiceSession(
 			const data = (
 				response as { data?: ConversationSession } | null | undefined
 			)?.data;
+			if (data?.maxDuration && data.maxDuration > 0) {
+				setStartedMax({ conversationId, seconds: data.maxDuration });
+			}
 			return {
 				webrtcRequestParams: {
 					endpoint: APP_ROUTES.VOICE.SIGNAL_OFFER.replace(
@@ -92,6 +99,9 @@ export function useVoiceSession(
 		},
 		[conversationId, authHeaders],
 	);
+
+	const maxDurationSec =
+		startedMax?.conversationId === conversationId ? startedMax.seconds : null;
 
 	/** End server-side, then leave: end is idempotent, so navigate regardless. */
 	async function handleExit() {
@@ -121,6 +131,7 @@ export function useVoiceSession(
 		ready: mounted && authHeaders !== null,
 		startBotParams,
 		transformStartResponse,
+		maxDurationSec,
 		connectionLost,
 		setConnectionLost,
 		errorDetail,

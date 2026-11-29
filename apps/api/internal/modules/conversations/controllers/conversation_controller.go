@@ -20,13 +20,12 @@ import (
 
 // ConversationController exposes the conversation lifecycle over HTTP.
 type ConversationController struct {
-	service     *services.ConversationService
-	maxDuration int
+	service *services.ConversationService
 }
 
 // NewConversationController wires the controller to the service.
-func NewConversationController(service *services.ConversationService, maxDuration int) *ConversationController {
-	return &ConversationController{service: service, maxDuration: maxDuration}
+func NewConversationController(service *services.ConversationService) *ConversationController {
+	return &ConversationController{service: service}
 }
 
 // Create godoc
@@ -134,7 +133,7 @@ func (h *ConversationController) Start(c *gin.Context) {
 	common.OK(c, "session ready", responses.ConversationSession{
 		SessionID:   conv.ID,
 		IceConfig:   ice,
-		MaxDuration: h.maxDuration,
+		MaxDuration: conv.MaxDurationSec,
 	})
 }
 

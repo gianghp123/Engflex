@@ -40,6 +40,7 @@ export interface Conversation {
   startedAt: string /* RFC3339 */;
   endedAt?: string /* RFC3339 */;
   durationSec?: number /* int */;
+  maxDurationSec: number /* int */;
   objectives: ConversationObjective[];
   summary?: ConversationSummaryDTO;
   turns: Turn[];
