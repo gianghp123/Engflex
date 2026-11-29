@@ -172,14 +172,11 @@
     "exams": {
       "page": {
         "title": "TOEIC exams",
-        "catalog": "Catalog",
-        "authoring": "Authoring",
         "categories": "Categories",
         "tests": "Tests",
-        "reset": "Reset workspace",
-        "open": "Open",
         "select": "Select a category to view its tests.",
-        "invalidCategory": "Title and slug are required; slugs must be unique."
+        "invalidCategory": "Title and slug are required; slugs must be unique.",
+        "noTests": "No tests in this collection yet."
       },
       "editor": {
         "title": "Edit test",
@@ -200,12 +197,12 @@
         "addOption": "Add option",
         "addInline": "Add inline node",
         "addBlock": "Add block",
-        "invalid": "Check required fields, unique IDs and numbers, answer keys, asset hashes, audio ranges and content references."
+        "invalid": "Check required fields, unique IDs and numbers, answer keys, asset hashes, audio ranges and content references.",
+        "loading": "Loading the test..."
       },
       "fields": {
         "title": "Title",
         "slug": "Slug",
-        "sourceKey": "Source key",
         "collection": "Collection ID",
         "testNumber": "Test number",
         "audioAsset": "Main audio asset ID",

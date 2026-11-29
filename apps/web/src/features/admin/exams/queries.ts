@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { examKeys } from "#/features/exams/queries";
 import {
+	createExamCategory,
 	createExamTest,
 	deleteExamTest,
 	getAuthoringTest,
@@ -41,6 +42,10 @@ function useAuthoringMutation<TArgs, TResult>(
 			]);
 		},
 	});
+}
+
+export function useCreateExamCategory() {
+	return useAuthoringMutation(createExamCategory);
 }
 
 export function useCreateExamTest() {

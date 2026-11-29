@@ -177,6 +177,7 @@ export const API_ROUTES = {
 	EXAMS: {
 		CATEGORIES: {
 			LIST: "/exam-categories",
+			CREATE: "/exam-categories",
 			TESTS: (categoryId: ApiId) => `/exam-categories/${categoryId}/tests`,
 		},
 		TESTS: {

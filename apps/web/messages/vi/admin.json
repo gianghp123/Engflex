@@ -172,14 +172,11 @@
     "exams": {
       "page": {
         "title": "Đề thi TOEIC",
-        "catalog": "Danh mục đề thi",
-        "authoring": "Soạn đề",
         "categories": "Bộ đề",
         "tests": "Đề thi",
-        "reset": "Đặt lại không gian soạn đề",
-        "open": "Mở",
         "select": "Chọn một bộ đề để xem các đề thi.",
-        "invalidCategory": "Cần có tiêu đề và slug; slug không được trùng."
+        "invalidCategory": "Cần có tiêu đề và slug; slug không được trùng.",
+        "noTests": "Chưa có đề nào trong bộ này."
       },
       "editor": {
         "title": "Soạn đề thi",
@@ -200,12 +197,12 @@
         "addOption": "Thêm lựa chọn",
         "addInline": "Thêm thành phần trong dòng",
         "addBlock": "Thêm khối",
-        "invalid": "Kiểm tra các trường bắt buộc, ID và số thứ tự không trùng, đáp án, mã băm tài nguyên, khoảng audio và tham chiếu nội dung."
+        "invalid": "Kiểm tra các trường bắt buộc, ID và số thứ tự không trùng, đáp án, mã băm tài nguyên, khoảng audio và tham chiếu nội dung.",
+        "loading": "Đang tải đề thi..."
       },
       "fields": {
         "title": "Tiêu đề",
         "slug": "Slug",
-        "sourceKey": "Mã nguồn",
         "collection": "Mã bộ đề",
         "testNumber": "Số đề",
         "audioAsset": "Mã audio chính",

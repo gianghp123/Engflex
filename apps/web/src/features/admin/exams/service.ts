@@ -1,10 +1,21 @@
 import type {
+	CreateExamCategory,
 	CreateExamTest,
 	ExamAuthoringTest,
+	ExamCategory,
 	UpdateExamTest,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
 import { api } from "#/lib/api";
+
+export function createExamCategory(
+	payload: CreateExamCategory,
+): Promise<ExamCategory> {
+	return api<ExamCategory>(API_ROUTES.EXAMS.CATEGORIES.CREATE, {
+		method: "POST",
+		body: JSON.stringify(payload),
+	});
+}
 
 /** The full document, answer keys included — the learner-facing
  *  GET /exam-tests/:id deliberately strips those. */
