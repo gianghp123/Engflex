@@ -28,14 +28,13 @@ type VocabularyItemService interface {
 }
 
 type vocabularyItemService struct {
-	repo    repositories.VocabularyItemRepository
-	premium common.PremiumChecker
+	repo repositories.VocabularyItemRepository
 }
 
 // NewVocabularyItemService builds the service over the repository
-// interface and the premium checker.
-func NewVocabularyItemService(repo repositories.VocabularyItemRepository, premium common.PremiumChecker) VocabularyItemService {
-	return &vocabularyItemService{repo: repo, premium: premium}
+// interface.
+func NewVocabularyItemService(repo repositories.VocabularyItemRepository) VocabularyItemService {
+	return &vocabularyItemService{repo: repo}
 }
 
 func (s *vocabularyItemService) List(ctx context.Context, limit, offset int, isAdmin bool) ([]*models.VocabularyItem, int64, error) {
@@ -68,9 +67,6 @@ func (s *vocabularyItemService) GetByID(ctx context.Context, id, userID string, 
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("vocabulary item not found")
 	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
-	}
 	slog.InfoContext(ctx, "vocabulary item found", "id", m.ID)
 	return m, nil
 }
@@ -89,9 +85,6 @@ func (s *vocabularyItemService) Create(ctx context.Context, userID string, req r
 		i.CreatedByUserID = &uid
 	}
 	i.Status = enums.PublishStatusPublished
-	// Personal words are never premium-gated, regardless of what the
-	// shared DTO carried — IsPremium is an admin-only concept.
-	i.IsPremium = false
 	if err := s.repo.Create(ctx, i); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
 		logger.Report(ctx, "create vocabulary item failed", appErr)
@@ -148,9 +141,6 @@ func (s *vocabularyItemService) Update(ctx context.Context, id string, req reque
 	}
 	if req.Status != nil {
 		i.Status = *req.Status
-	}
-	if req.IsPremium != nil {
-		i.IsPremium = *req.IsPremium
 	}
 	if err := s.repo.Update(ctx, i); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")

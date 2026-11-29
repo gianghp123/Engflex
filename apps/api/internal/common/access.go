@@ -5,14 +5,12 @@ import "time"
 // Launch constants for the entitlement system. The DTO validation limits
 // must equal these values — access_consts_test.go guards the ones that
 // cross into request binding.
-// Trial snapshot fallbacks. The live values come from trial_settings and the
-// trial plan_feature_limits rows; these are used only when the catalog cannot
-// be loaded at boot.
 const (
-	DefaultTrialDays          = 7
-	DefaultTrialCredits       = 30
-	DefaultTrialVoiceSessions = 7
-	MaxTrialDays              = 365
+	// Free is the implicit default plan. These mirror the seeded
+	// plan_feature_limits rows and are used only when the catalog cannot
+	// be loaded at boot.
+	DefaultFreeCredits       = 30
+	DefaultFreeVoiceSessions = 7
 )
 
 const (

@@ -97,7 +97,7 @@ func TestPronounce(t *testing.T) {
 				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{{ID: id}}, nil).Once()
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 			}
-			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t), fakePremiumChecker{})
+			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
 			got, err := svc.Pronounce(context.Background(), userID, id, attemptID, tt.itemIndex, audio, "audio/webm")
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)

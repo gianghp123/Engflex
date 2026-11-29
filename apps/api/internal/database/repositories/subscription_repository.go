@@ -58,7 +58,7 @@ func (r *subscriptionRepository) GetByID(ctx context.Context, id string) (*model
 }
 
 // GetActiveByUserID returns the most recent subscription that is currently
-// active and not yet expired, i.e. what IsPremium checks against. Returns
+// active and not yet expired, i.e. what GetActive checks against. Returns
 // gorm.ErrRecordNotFound when the user has no live subscription.
 func (r *subscriptionRepository) GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error) {
 	var m models.Subscription

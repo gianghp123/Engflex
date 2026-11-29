@@ -32,13 +32,11 @@ type lessonService struct {
 	sections repositories.LessonSectionRepository
 	lessons  repositories.LessonRepository
 	attempts repositories.AttemptRepository
-	premium  common.PremiumChecker
 }
 
-// NewLessonService builds the service over both repositories and the
-// premium checker. None may be nil.
-func NewLessonService(sections repositories.LessonSectionRepository, lessons repositories.LessonRepository, attempts repositories.AttemptRepository, premium common.PremiumChecker) LessonService {
-	return &lessonService{sections: sections, lessons: lessons, attempts: attempts, premium: premium}
+// NewLessonService builds the service over both repositories. None may be nil.
+func NewLessonService(sections repositories.LessonSectionRepository, lessons repositories.LessonRepository, attempts repositories.AttemptRepository) LessonService {
+	return &lessonService{sections: sections, lessons: lessons, attempts: attempts}
 }
 
 func (s *lessonService) ListSections(ctx context.Context, userID string, req requests.ListLessons, isAdmin bool) ([]*models.LessonSection, error) {
@@ -98,9 +96,7 @@ func (s *lessonService) filterByStatus(ctx context.Context, secs []*models.Lesso
 }
 
 // GetDetail: a draft unit is invisible to non-admins (404, existence not
-// disclosed), same rule as every other admin-curated resource. A published
-// premium unit stays visible (the learner should see it exists, to be
-// upsold) but 403s on access unless the caller is admin or premium.
+// disclosed), same rule as every other admin-curated resource.
 func (s *lessonService) GetDetail(ctx context.Context, id, userID string, isAdmin bool) (*models.Lesson, error) {
 	m, err := s.lessons.GetDetail(ctx, id)
 	if err != nil {
@@ -110,9 +106,6 @@ func (s *lessonService) GetDetail(ctx context.Context, id, userID string, isAdmi
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("lesson not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
 	}
 	slog.InfoContext(ctx, "lesson detail found", "id", m.ID)
 	return m, nil
@@ -127,9 +120,6 @@ func (s *lessonService) GetDetailBySlug(ctx context.Context, slug, userID string
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("lesson not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
 	}
 	slog.InfoContext(ctx, "lesson detail found", "id", m.ID, "slug", m.Slug)
 	return m, nil

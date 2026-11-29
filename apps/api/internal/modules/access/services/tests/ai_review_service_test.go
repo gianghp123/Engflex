@@ -106,7 +106,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
@@ -140,7 +140,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionStudyPlan).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}}, nil).Once()
@@ -174,7 +174,7 @@ func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
@@ -261,7 +261,7 @@ func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
@@ -302,7 +302,7 @@ func TestGenerateShadowModeSkipsMetering(t *testing.T) {
 
 			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 			policy.EXPECT().Principal(mock.Anything, "user_1", false).
-				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 			policy.EXPECT().Decide(mock.Anything, "user_1", false, tt.decision).
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
 			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
@@ -343,7 +343,7 @@ func TestGenerateDeniedWhenEnforced(t *testing.T) {
 			policy := accessmocks.NewMockPolicyDecider(t)
 			usage := accessmocks.NewMockUsageMeter(t)
 			policy.EXPECT().Principal(mock.Anything, "user_1", false).
-				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 			policy.EXPECT().Decide(mock.Anything, "user_1", false, tt.decision).
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
 
@@ -415,7 +415,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 
 			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 			policy.EXPECT().Principal(mock.Anything, "user_1", tt.isAdmin).
-				Return(tt.principal, accessservices.TrialInfo{}, nil).Once()
+				Return(tt.principal, nil).Once()
 			policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, tt.decision).
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: tt.principal.Plan,
 					Charges: tt.charges}, nil).Once()
@@ -455,14 +455,14 @@ func TestGenerateShadowModeToleratesStoreErrors(t *testing.T) {
 			name: "principal store error proceeds unmetered",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
-					Return(accessservices.Principal{}, accessservices.TrialInfo{}, errors.New("billing down")).Once()
+					Return(accessservices.Principal{}, errors.New("billing down")).Once()
 			},
 		},
 		{
 			name: "decide store error proceeds unmetered",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
-					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 				policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 					Return(accessservices.Decision{}, errors.New("usage store down")).Once()
 			},
@@ -505,7 +505,7 @@ func TestGenerateSettleFailureRollsBackAndReleases(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
@@ -540,7 +540,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 3}}}, nil).Once()
@@ -577,7 +577,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}}}, nil).Once()
@@ -613,7 +613,7 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()

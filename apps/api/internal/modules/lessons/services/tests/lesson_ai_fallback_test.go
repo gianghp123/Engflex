@@ -115,7 +115,7 @@ func TestScoreWritingStillAttachesPartWhenLLMDown(t *testing.T) {
 	}).Return(nil).Once()
 
 	svc := services.NewLessonActivityService(activities, fakeScorer{}, fakeLLM{err: errors.New("llm down")}, attempts,
-		repomocks.NewMockLessonRepository(t), fakeNotPremium{})
+		repomocks.NewMockLessonRepository(t))
 	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good")
 	require.Nil(t, dto)
 	appErr := &common.AppError{}
@@ -152,7 +152,7 @@ func TestScoreWritingRetryOverwritesFallbackPart(t *testing.T) {
 	}).Return(nil).Once()
 
 	svc := services.NewLessonActivityService(activities, fakeScorer{}, fakeLLM{out: retryFeedback()}, attempts,
-		repomocks.NewMockLessonRepository(t), fakeNotPremium{})
+		repomocks.NewMockLessonRepository(t))
 	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good because it is cheap")
 	require.NoError(t, err)
 	require.NotNil(t, dto)
@@ -181,7 +181,7 @@ func TestPronounceAttachesFallbackAndLimitsInFlight(t *testing.T) {
 	firstStarted := make(chan struct{})
 	scorer := blockingScorer{started: firstStarted, release: release}
 	svc := services.NewLessonActivityService(activities, scorer, fakeLLM{}, attempts,
-		repomocks.NewMockLessonRepository(t), fakeNotPremium{})
+		repomocks.NewMockLessonRepository(t))
 
 	done := make(chan error, 2)
 	var wg sync.WaitGroup

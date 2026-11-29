@@ -8,7 +8,6 @@ import (
 
 	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
-	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/modules/stories/controllers"
 	"engflex-api/internal/modules/stories/services"
 	"engflex-api/internal/server/middleware"
@@ -18,9 +17,7 @@ import (
 // RegisterRoutes mounts the stories endpoints under /api/v1.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, minioCfg config.MinioConfig) {
 	repo := repositories.NewStoryRepository(db)
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
-	svc := services.NewStoryService(repo, premiumSvc, repositories.NewTransactionManager(db))
+	svc := services.NewStoryService(repo, repositories.NewTransactionManager(db))
 	// A malformed/absent MinIO endpoint (an empty Config in a unit test, or
 	// a deployment that genuinely has no object store) shouldn't take the
 	// rest of the stories module down with it — only /stories/upload needs

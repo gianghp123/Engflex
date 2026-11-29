@@ -67,7 +67,7 @@ func TestVideoAttemptService_SaveProgress_PreservesShadowingScoreOnUnrelatedChec
 	attempts.EXPECT().Update(mock.Anything, persisted).Return(nil).Once()
 
 	svc := services.NewVideoAttemptService(
-		attempts, mocks.NewMockVideoExerciseRepository(t), transcripts, transactions, nil, nil,
+		attempts, mocks.NewMockVideoExerciseRepository(t), transcripts, transactions, nil,
 	)
 
 	_, err = svc.SaveProgress(context.Background(), userID, videoID, attemptID, requests.SaveVideoProgress{

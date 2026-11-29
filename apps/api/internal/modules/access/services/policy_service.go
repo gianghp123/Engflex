@@ -24,20 +24,12 @@ type SubscriptionPlanSource interface {
 	GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error)
 }
 
-// TrialInfo is the resolved trial state for /premium/me.
-type TrialInfo struct {
-	Active         bool
-	EndsAt         time.Time
-	CreditsGranted int
-}
-
 // PolicyService resolves principals, caches the limit catalog, and turns
 // actions into decisions. Decide is the advisory pre-flight; Reserve
 // (UsageService) is authoritative (spec §5.5).
 type catalogSnapshot struct {
 	limits      map[enums.PlanKey]map[enums.CounterKind]Limit
 	creditCosts map[Action]int
-	trialDays   int
 	loadedAt    time.Time
 }
 
@@ -46,19 +38,11 @@ type CostEntry struct {
 	Credits int
 }
 
-type TrialTerms struct {
-	Days          int
-	Credits       int
-	VoiceSessions int
-}
-
 type PolicyService struct {
 	subscriptions SubscriptionPlanSource
-	trials        repositories.UserTrialRepository
 	counters      repositories.UsageCounterRepository
 	limits        repositories.PlanFeatureLimitRepository
 	creditCosts   repositories.ActionCreditCostRepository
-	trialSettings repositories.TrialSettingRepository
 	cfg           config.AccessConfig
 
 	mu       sync.RWMutex
@@ -71,23 +55,23 @@ var _ LimitSource = (*PolicyService)(nil)
 
 // NewPolicyService builds the policy service. Never pass nil; wiring builds
 // the snapshot before serving traffic.
-func NewPolicyService(subscriptions SubscriptionPlanSource, trials repositories.UserTrialRepository, counters repositories.UsageCounterRepository, limits repositories.PlanFeatureLimitRepository, creditCosts repositories.ActionCreditCostRepository, trialSettings repositories.TrialSettingRepository, cfg config.AccessConfig) *PolicyService {
+func NewPolicyService(subscriptions SubscriptionPlanSource, counters repositories.UsageCounterRepository, limits repositories.PlanFeatureLimitRepository, creditCosts repositories.ActionCreditCostRepository, cfg config.AccessConfig) *PolicyService {
 	if cfg.Timezone == "" {
 		cfg.Timezone = "Asia/Ho_Chi_Minh"
 	}
 	if _, err := time.LoadLocation(cfg.Timezone); err != nil {
 		slog.Error("invalid APP_TIMEZONE, period keys fall back to UTC", "value", cfg.Timezone)
 	}
-	return &PolicyService{subscriptions: subscriptions, trials: trials, counters: counters, limits: limits, creditCosts: creditCosts, trialSettings: trialSettings, cfg: cfg}
+	return &PolicyService{subscriptions: subscriptions, counters: counters, limits: limits, creditCosts: creditCosts, cfg: cfg}
 }
 
 func (s *PolicyService) SnapshotCatalog(ctx context.Context) error {
 	limitRows, lerr := s.limits.ListAll(ctx)
 	costRows, cerr := s.creditCosts.List(ctx)
-	setting, serr := s.trialSettings.Get(ctx)
-	if lerr != nil || cerr != nil || (serr != nil && !errors.Is(serr, gorm.ErrRecordNotFound)) {
+	if lerr != nil || cerr != nil {
 		appErr := common.Internal()
-		logger.Report(ctx, "policy catalog load failed", appErr, "limitsErr", errString(lerr), "costsErr", errString(cerr), "trialErr", errString(serr))
+		logger.Report(ctx, "policy catalog load failed", appErr,
+			"limitsErr", errString(lerr), "costsErr", errString(cerr))
 		s.mu.Lock()
 		if s.snapshot == nil {
 			s.snapshot = fallbackCatalogSnapshot()
@@ -115,22 +99,15 @@ func (s *PolicyService) SnapshotCatalog(ctx context.Context) error {
 	}
 	for _, action := range paidActions {
 		if !present[action] {
-			slog.WarnContext(ctx, "action credit cost missing; using fallback", "action", string(action), "credits", defaultCreditCosts[action])
+			slog.WarnContext(ctx, "action credit cost missing; using fallback",
+				"action", string(action), "credits", defaultCreditCosts[action])
 		}
-	}
-	days := common.DefaultTrialDays
-	if errors.Is(serr, gorm.ErrRecordNotFound) || setting == nil {
-		slog.WarnContext(ctx, "trial setting missing; using fallback", "days", days)
-	} else if setting.DurationDays <= 0 {
-		slog.WarnContext(ctx, "trial setting invalid; using fallback", "days", days, "durationDays", setting.DurationDays)
-	} else {
-		days = setting.DurationDays
 	}
 
 	s.mu.Lock()
-	s.snapshot = &catalogSnapshot{limits: limits, creditCosts: costs, trialDays: days, loadedAt: time.Now()}
+	s.snapshot = &catalogSnapshot{limits: limits, creditCosts: costs, loadedAt: time.Now()}
 	s.mu.Unlock()
-	slog.InfoContext(ctx, "policy catalog loaded", "limits", len(limitRows), "costs", len(costRows), "trialDays", days)
+	slog.InfoContext(ctx, "policy catalog loaded", "limits", len(limitRows), "costs", len(costRows))
 	return nil
 }
 
@@ -138,7 +115,6 @@ func fallbackCatalogSnapshot() *catalogSnapshot {
 	return &catalogSnapshot{
 		limits:      defaultLimits(),
 		creditCosts: defaultActionCreditCosts(),
-		trialDays:   common.DefaultTrialDays,
 		loadedAt:    time.Now(),
 	}
 }
@@ -219,24 +195,6 @@ func (s *PolicyService) ActionCosts() []CostEntry {
 	return out
 }
 
-func (s *PolicyService) TrialTerms() TrialTerms {
-	terms := TrialTerms{Days: common.DefaultTrialDays, Credits: common.DefaultTrialCredits, VoiceSessions: common.DefaultTrialVoiceSessions}
-	snap := s.currentSnapshot()
-	if snap == nil {
-		return terms
-	}
-	if snap.trialDays > 0 {
-		terms.Days = snap.trialDays
-	}
-	if lim, ok := snap.limits[enums.PlanKeyTrial][enums.CounterKindAICredit]; ok {
-		terms.Credits = lim.Value
-	}
-	if lim, ok := snap.limits[enums.PlanKeyTrial][enums.CounterKindVoiceSession]; ok {
-		terms.VoiceSessions = lim.Value
-	}
-	return terms
-}
-
 // PlanMonthlyLimits returns a paid plan's (ai_credit, voice_session) monthly
 // limits for the pricing table (spec §10). The plan key maps structurally
 // onto the subscription plan's wire value. Absent plans yield (0, 0, nil) —
@@ -249,35 +207,27 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 	return limits[enums.CounterKindAICredit].Value, limits[enums.CounterKindVoiceSession].Value, nil
 }
 
-// Principal resolves the caller's plan (spec §5.5): active paid subscription
-// → its plan; else active trial → trial; else free. A subscription lookup
-// failure is logged and resolution continues with the trial store — the
-// trial store is independent, and a billing-store flap must not downgrade a
-// trial user to free. Free content is never blocked by the billing store
-// (spec §12).
-func (s *PolicyService) Principal(ctx context.Context, userID string, isAdmin bool) (Principal, TrialInfo, error) {
+// Principal resolves the caller's plan: active paid subscription -> its plan;
+// otherwise free. Admin short-circuits before the subscription read. A
+// subscription lookup failure is logged and resolves to free; free content
+// must never be blocked by the billing store.
+func (s *PolicyService) Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error) {
 	p := Principal{UserID: userID, Plan: enums.PlanKeyFree}
 	if isAdmin {
 		p.Plan = enums.PlanKeyAdmin
 		p.IsAdmin = true
-		return p, TrialInfo{}, nil
+		return p, nil
 	}
-	trial := TrialInfo{}
-	if sub, err := s.subscriptions.GetActiveByUserID(ctx, userID); err == nil && sub != nil {
+	sub, err := s.subscriptions.GetActiveByUserID(ctx, userID)
+	if err == nil && sub != nil {
 		p.Plan = enums.PlanKey(sub.Plan)
-		return p, trial, nil
-	} else if err != nil && err != gorm.ErrRecordNotFound {
-		logger.Report(ctx, "subscription lookup failed", common.Internal(), "userID", userID, "cause", err.Error())
+		return p, nil
 	}
-	if tr, terr := s.trials.Get(ctx, userID); terr != nil {
-		if terr != gorm.ErrRecordNotFound {
-			logger.Report(ctx, "trial lookup failed", common.Internal(), "userID", userID, "cause", terr.Error())
-		}
-	} else if tr != nil && tr.EndsAt.After(time.Now().UTC()) {
-		p.Plan = enums.PlanKeyTrial
-		trial = TrialInfo{Active: true, EndsAt: tr.EndsAt, CreditsGranted: tr.CreditsGranted}
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		logger.Report(ctx, "subscription lookup failed", common.Internal(),
+			"userID", userID, "cause", err.Error())
 	}
-	return p, trial, nil
+	return p, nil
 }
 
 // PeriodKey cuts the usage period key in the configured location.
@@ -311,7 +261,7 @@ func (s *PolicyService) ResetAt(period enums.UsagePeriod, now time.Time) time.Ti
 // usage, evaluate purely. Denials carry the coded AppError for the wire;
 // free actions never touch the stores.
 func (s *PolicyService) Decide(ctx context.Context, userID string, isAdmin bool, action Action) (Decision, error) {
-	p, _, err := s.Principal(ctx, userID, isAdmin)
+	p, err := s.Principal(ctx, userID, isAdmin)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -363,7 +313,7 @@ func AppError(d Decision) *common.AppError {
 	if d.Allow {
 		return nil
 	}
-	base := common.Forbidden("this feature requires a premium subscription")
+	base := common.Forbidden("this feature is not available on your plan")
 	switch d.Code {
 	case common.CodeInsufficientCredits:
 		base = common.TooManyRequests("insufficient AI credits")
@@ -371,10 +321,6 @@ func AppError(d Decision) *common.AppError {
 		base = common.TooManyRequests("quota reached")
 	case common.CodeFeatureNotInPlan:
 		base = common.Forbidden("this feature is not in your plan")
-	case common.CodePremiumRequired:
-		base = common.Forbidden("this feature requires a premium subscription")
-	case common.CodeTrialExpired:
-		base = common.Forbidden("your trial has ended")
 	}
 	return base.WithCode(d.Code).WithDetails(map[string]any{
 		"code":         d.Code,

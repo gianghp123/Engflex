@@ -28,9 +28,9 @@ func NewEntitlementsService(policy *PolicyService, events repositories.UsageEven
 	return &EntitlementsService{policy: policy, events: events}
 }
 
-// MyEntitlements resolves plan, trial, and both counter views for one user.
+// MyEntitlements resolves plan and both counter views for one user.
 func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string, isAdmin bool) (*responses.MyEntitlements, error) {
-	p, trial, err := s.policy.Principal(ctx, userID, isAdmin)
+	p, err := s.policy.Principal(ctx, userID, isAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -45,18 +45,13 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 	}
 
 	out := &responses.MyEntitlements{Plan: p.Plan}
-	if p.Plan == enums.PlanKeyTrial && trial.Active {
-		t := responses.TrialView{Active: true, EndsAt: trial.EndsAt, CreditsGranted: trial.CreditsGranted}
-		out.Trial = &t
-	}
 	if sub := s.activeSubscription(ctx, userID); sub != nil {
-		out.IsPremium = true
 		out.ExpiresAt = sub.ExpiresAt
 	}
 	out.Credits = s.counterView(enums.CounterKindAICredit, limits, usage, now)
 	out.Voice = s.counterView(enums.CounterKindVoiceSession, limits, usage, now)
 	out.Costs = s.actionCosts()
-	slog.InfoContext(ctx, "entitlements resolved", "userID", userID, "plan", string(p.Plan), "isPremium", out.IsPremium)
+	slog.InfoContext(ctx, "entitlements resolved", "userID", userID, "plan", string(p.Plan))
 	return out, nil
 }
 
@@ -82,7 +77,7 @@ func (s *EntitlementsService) counterView(counter enums.CounterKind, limits map[
 // policy_unavailable (paid metering fails closed); validation stays silent
 // per the house rule because paging is sanitized, never rejected.
 func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmin bool, page, pageSize int) (*responses.MyUsage, error) {
-	p, _, err := s.policy.Principal(ctx, userID, isAdmin)
+	p, err := s.policy.Principal(ctx, userID, isAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +193,7 @@ func (s *EntitlementsService) actionCosts() []responses.ActionCost {
 }
 
 // activeSubscription is a second read owned by this service only because
-// IsPremium must reflect the billing row itself, not the derived plan.
+// the expiry shown must reflect the billing row itself, not the derived plan.
 func (s *EntitlementsService) activeSubscription(ctx context.Context, userID string) *models.Subscription {
 	sub, err := s.policy.subscriptions.GetActiveByUserID(ctx, userID)
 	if err != nil || sub == nil {

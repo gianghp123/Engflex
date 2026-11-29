@@ -28,10 +28,3 @@ type ActionCostInput struct {
 type UpdateActionCosts struct {
 	Costs []ActionCostInput `json:"costs" binding:"required,len=4,dive"`
 }
-
-// UpdateTrialTerms rewrites the trial duration and both trial caps.
-type UpdateTrialTerms struct {
-	Days          int `json:"days" binding:"required,min=1,max=365"`
-	Credits       int `json:"credits" binding:"min=0,max=100000"`
-	VoiceSessions int `json:"voiceSessions" binding:"min=0,max=100000"`
-}

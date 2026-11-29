@@ -17,7 +17,7 @@ import (
 // structurally. Defined here — not in each consumer — so there is one
 // definition and one mocks dir.
 type PolicyDecider interface {
-	Principal(ctx context.Context, userID string, isAdmin bool) (Principal, TrialInfo, error)
+	Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error)
 	Decide(ctx context.Context, userID string, isAdmin bool, action Action) (Decision, error)
 	CreditCost(action Action) int
 	Location() *time.Location

@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -22,14 +21,6 @@ import (
 	"engflex-api/internal/modules/scenarios/services"
 )
 
-// freePremiumChecker defaults to "not premium" — the fixtures below are
-// non-premium content, so the lookup never matters.
-type freePremiumChecker struct{}
-
-func (freePremiumChecker) IsPremium(ctx context.Context, userID string) (bool, error) {
-	return false, nil
-}
-
 func publishedScenario(id string) *models.Scenario {
 	return &models.Scenario{
 		ID:         id,
@@ -40,7 +31,7 @@ func publishedScenario(id string) *models.Scenario {
 }
 
 func newScenarioRouter(scenarios *repomocks.MockScenarioRepository, topics *repomocks.MockScenarioTopicRepository) *gin.Engine {
-	svc := services.NewScenarioService(scenarios, topics, freePremiumChecker{})
+	svc := services.NewScenarioService(scenarios, topics)
 	ctl := controllers.NewScenarioController(svc, accessservices.DefaultCreditCostReader{})
 	r := gin.New()
 	// The string "userID" must match middleware.userIDKey (unexported), which
@@ -85,7 +76,7 @@ func TestScenarioCostFollowsInjectedReader(t *testing.T) {
 	scenarios.EXPECT().List(mock.Anything, (*string)(nil), true, common.DefaultPageSize, 0).
 		Return([]*models.Scenario{publishedScenario("s1")}, nil).Once()
 	scenarios.EXPECT().Count(mock.Anything, (*string)(nil), true).Return(int64(1), nil).Once()
-	svc := services.NewScenarioService(scenarios, repomocks.NewMockScenarioTopicRepository(t), freePremiumChecker{})
+	svc := services.NewScenarioService(scenarios, repomocks.NewMockScenarioTopicRepository(t))
 	ctl := controllers.NewScenarioController(svc, fixedCostReader{credits: 3})
 	r := gin.New()
 	r.Use(func(c *gin.Context) { c.Set("userID", "user-1"); c.Next() })

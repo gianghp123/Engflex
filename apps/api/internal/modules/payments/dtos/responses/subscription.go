@@ -66,13 +66,3 @@ type SepayStatus struct {
 	Status    string     `json:"status"`
 	ExpiresAt *time.Time `json:"expiresAt"`
 }
-
-// MyPremiumStatus is the caller's own premium status — the one piece of
-// subscription data exposed to a learner about themselves (everything else
-// under /admin/premium/* is admin-only). The frontend uses this to decide
-// whether a premium-gated card's action should proceed or redirect to
-// pricing, instead of always navigating in and finding out via a 403.
-type MyPremiumStatus struct {
-	IsPremium bool       `json:"isPremium"`
-	ExpiresAt *time.Time `json:"expiresAt"`
-}

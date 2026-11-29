@@ -22,9 +22,6 @@ import (
 // The payment-driven pending->active/failed transition lives in
 // VNPayService, which reuses the same repository.
 type SubscriptionService interface {
-	// IsPremium has exactly this (bool, error) shape so the service
-	// satisfies middleware.PremiumChecker structurally, with no adapter.
-	IsPremium(ctx context.Context, userID string) (bool, error)
 	GetActive(ctx context.Context, userID string) (*responses.Subscription, error)
 	ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*responses.Subscription, int64, error)
 	Grant(ctx context.Context, userID string, req requests.GrantSubscription) (*responses.Subscription, error)
@@ -61,22 +58,6 @@ func toSubscriptionResponse(m *models.Subscription) *responses.Subscription {
 		CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt,
 	}
-}
-
-// IsPremium reports whether the user has a currently-active, unexpired
-// subscription. A not-found row from the repository is not an error here —
-// it just means the user isn't premium.
-func (s *subscriptionService) IsPremium(ctx context.Context, userID string) (bool, error) {
-	_, err := s.repo.GetActiveByUserID(ctx, userID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return false, nil
-		}
-		appErr := common.FromDBError(err, "subscription")
-		logger.Report(ctx, "check premium status failed", appErr, "user_id", userID)
-		return false, appErr
-	}
-	return true, nil
 }
 
 // GetActive returns the user's current active subscription, or nil (not an
@@ -149,8 +130,8 @@ func (s *subscriptionService) Grant(ctx context.Context, userID string, req requ
 }
 
 // Revoke cancels the user's active subscription (status -> cancelled), so
-// IsPremium/GetActive stop seeing it immediately. Looks up the row via the
-// same query IsPremium uses, so "nothing active" and "already cancelled"
+// GetActive stops seeing it immediately. Looks up the active row via
+// GetActiveByUserID, so "nothing active" and "already cancelled"
 // are indistinguishable and both resolve as a no-op.
 func (s *subscriptionService) Revoke(ctx context.Context, userID string) error {
 	m, err := s.repo.GetActiveByUserID(ctx, userID)

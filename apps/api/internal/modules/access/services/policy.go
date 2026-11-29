@@ -145,12 +145,8 @@ type Decision struct {
 func defaultLimits() map[enums.PlanKey]map[enums.CounterKind]Limit {
 	return map[enums.PlanKey]map[enums.CounterKind]Limit{
 		enums.PlanKeyFree: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
-		},
-		enums.PlanKeyTrial: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: 30, Period: enums.UsagePeriodTotal},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: 7, Period: enums.UsagePeriodTotal},
+			enums.CounterKindAICredit:     {Enabled: true, Value: common.DefaultFreeCredits, Period: enums.UsagePeriodMonth},
+			enums.CounterKindVoiceSession: {Enabled: true, Value: common.DefaultFreeVoiceSessions, Period: enums.UsagePeriodMonth},
 		},
 		enums.PlanKey1M: {
 			enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
@@ -164,7 +160,7 @@ func defaultLimits() map[enums.PlanKey]map[enums.CounterKind]Limit {
 			enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
 			enums.CounterKindVoiceSession: {Enabled: true, Value: 60, Period: enums.UsagePeriodMonth},
 		},
-		enums.PlanKeyAdmin: {}, // bypass: the evaluator short-circuits admins
+		enums.PlanKeyAdmin: {},
 	}
 }
 

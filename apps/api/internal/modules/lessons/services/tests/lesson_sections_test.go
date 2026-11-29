@@ -94,7 +94,7 @@ func TestLessonService_ListSections(t *testing.T) {
 			secMock := mocks.NewMockLessonSectionRepository(t)
 			attemptsMock := mocks.NewMockAttemptRepository(t)
 			tt.setupMock(secMock, attemptsMock)
-			svc := services.NewLessonService(secMock, mocks.NewMockLessonRepository(t), attemptsMock, fakePremiumChecker{})
+			svc := services.NewLessonService(secMock, mocks.NewMockLessonRepository(t), attemptsMock)
 
 			got, err := svc.ListSections(context.Background(), "user_1", tt.req, false)
 

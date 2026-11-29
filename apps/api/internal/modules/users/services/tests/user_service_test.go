@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	paymentresponses "engflex-api/internal/modules/payments/dtos/responses"
 	"engflex-api/internal/modules/users/dtos/requests"
 	"engflex-api/internal/modules/users/services"
@@ -111,7 +112,7 @@ func TestUserService_List_DefaultsRoleToUser(t *testing.T) {
 	assert.Equal(t, "user", items[0].Role)
 }
 
-func TestUserService_List_EnrichesPremiumStatus(t *testing.T) {
+func TestUserService_List_EnrichesPlanStatus(t *testing.T) {
 	fake := fakeClerkClient{
 		listFn: func(ctx context.Context, params *user.ListParams) (*clerk.UserList, error) {
 			return &clerk.UserList{
@@ -121,8 +122,9 @@ func TestUserService_List_EnrichesPremiumStatus(t *testing.T) {
 		},
 	}
 	expires := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	plan := enums.SubscriptionPlanOneMonth
 	subs := fakeSubscriptionLookupFn(func(ctx context.Context, userID string) (*paymentresponses.Subscription, error) {
-		return &paymentresponses.Subscription{ExpiresAt: &expires}, nil
+		return &paymentresponses.Subscription{Plan: plan, ExpiresAt: &expires}, nil
 	})
 	svc := services.NewUserServiceWithClient(fake, subs)
 
@@ -130,8 +132,9 @@ func TestUserService_List_EnrichesPremiumStatus(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, items, 1)
-	assert.True(t, items[0].Premium)
-	assert.Equal(t, &expires, items[0].PremiumExpiresAt)
+	require.NotNil(t, items[0].Plan)
+	assert.Equal(t, plan, *items[0].Plan)
+	assert.Equal(t, &expires, items[0].PlanExpiresAt)
 }
 
 func TestUserService_List_ClerkErrorMapsTo503(t *testing.T) {

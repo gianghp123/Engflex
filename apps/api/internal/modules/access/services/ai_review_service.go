@@ -111,7 +111,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 		return nil, err
 	}
 
-	p, _, err := s.policy.Principal(ctx, userID, isAdmin)
+	p, err := s.policy.Principal(ctx, userID, isAdmin)
 	var reservation *Reservation
 	// credits stamps the reserved amount, so it must equal the hold: derive
 	// it from the decided charges, not from a second policy read an admin

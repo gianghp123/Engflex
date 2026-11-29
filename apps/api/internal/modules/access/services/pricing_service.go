@@ -13,9 +13,9 @@ import (
 )
 
 // PricingService composes the public pricing catalog from the active plans
-// list plus the policy snapshot (free limits, trial terms, per-action
-// costs). Any plan-store read failure is a 503 policy_unavailable: the
-// public catalog fails closed like every other paid surface.
+// list plus the policy snapshot (free limits and per-action costs). Any plan
+// read failure is a 503 policy_unavailable: the public catalog fails closed
+// like every other paid surface.
 type PricingService struct {
 	plans  repositories.PlanRepository
 	policy *PolicyService
@@ -28,7 +28,7 @@ func NewPricingService(plans repositories.PlanRepository, policy *PolicyService)
 }
 
 // Get assembles the public pricing catalog: active plans with their monthly
-// limits, the free-tier entitlements, trial terms, and per-action costs.
+// limits, the free-tier entitlements, and per-action costs.
 func (s *PricingService) Get(ctx context.Context) (*responses.PricingCatalog, error) {
 	plans, err := s.plans.ListActive(ctx)
 	if err != nil {
@@ -42,7 +42,6 @@ func (s *PricingService) Get(ctx context.Context) (*responses.PricingCatalog, er
 		logger.Report(ctx, "public pricing free limits read failed", appErr)
 		return nil, appErr
 	}
-	terms := s.policy.TrialTerms()
 	out := &responses.PricingCatalog{
 		Free: responses.PricingEntitlements{
 			Credits:       free[enums.CounterKindAICredit].Value,
@@ -50,7 +49,6 @@ func (s *PricingService) Get(ctx context.Context) (*responses.PricingCatalog, er
 			CreditsPeriod: free[enums.CounterKindAICredit].Period,
 			VoicePeriod:   free[enums.CounterKindVoiceSession].Period,
 		},
-		Trial: responses.PricingTrial{Days: terms.Days, Credits: terms.Credits, VoiceSessions: terms.VoiceSessions},
 		Plans: make([]responses.PricingPlan, 0, len(plans)),
 	}
 	for _, p := range plans {

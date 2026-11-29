@@ -15,8 +15,7 @@ import (
 )
 
 // PaymentController exposes the VNPay checkout/IPN/return routes, the
-// SePay checkout/webhook/status routes, the plan catalog, and the
-// caller's own premium status.
+// SePay checkout/webhook/status routes, and the plan catalog.
 type PaymentController struct {
 	plans services.PlanService
 	subs  services.SubscriptionService
@@ -28,10 +27,6 @@ type PaymentController struct {
 func NewPaymentController(plans services.PlanService, subs services.SubscriptionService, vnpay services.VNPayService, sepay services.SepayService) *PaymentController {
 	return &PaymentController{plans: plans, subs: subs, vnpay: vnpay, sepay: sepay}
 }
-
-// Me was superseded by the access module's GET /premium/me
-// (MyEntitlements). The MyPremiumStatus DTO stays for the web client's
-// current premium badge until the frontend migrates (out of scope here).
 
 // ListPlans godoc
 // @Summary      List premium plans

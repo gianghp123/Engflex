@@ -153,7 +153,7 @@ func TestVideoAttemptService_Pronounce(t *testing.T) {
 			tt.setup(transcripts, attempts, voice)
 			svc := services.NewVideoAttemptService(
 				attempts, mocks.NewMockVideoExerciseRepository(t), transcripts,
-				transactions, pronunciation.NewScorer(voice), nil,
+				transactions, pronunciation.NewScorer(voice),
 			)
 
 			got, err := svc.Pronounce(context.Background(), pronounceUserID, pronounceVideoID, pronounceAttemptID, pronounceTranscriptID, audio, "audio/webm")
@@ -201,7 +201,7 @@ func TestVideoAttemptService_Pronounce_PersistsScoreOntoAttempt(t *testing.T) {
 
 	svc := services.NewVideoAttemptService(
 		attempts, mocks.NewMockVideoExerciseRepository(t), transcripts,
-		transactions, pronunciation.NewScorer(voice), nil,
+		transactions, pronunciation.NewScorer(voice),
 	)
 
 	got, err := svc.Pronounce(context.Background(), pronounceUserID, pronounceVideoID, pronounceAttemptID, pronounceTranscriptID, audio, "audio/webm")

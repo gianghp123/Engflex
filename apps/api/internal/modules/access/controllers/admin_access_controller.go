@@ -12,17 +12,14 @@ import (
 	"engflex-api/internal/utils"
 )
 
-// AdminAccessController serves the admin limits, usage, and trial-grant
-// surfaces. The trial grant reuses TrialService.Start — the same single
-// path as self-serve, idempotent by the user_trials primary key.
+// AdminAccessController serves the admin limits and usage surfaces.
 type AdminAccessController struct {
-	admin  *services.AdminAccessService
-	trials *services.TrialService
+	admin *services.AdminAccessService
 }
 
-// NewAdminAccessController builds the controller over both services.
-func NewAdminAccessController(admin *services.AdminAccessService, trials *services.TrialService) *AdminAccessController {
-	return &AdminAccessController{admin: admin, trials: trials}
+// NewAdminAccessController builds the controller over the admin service.
+func NewAdminAccessController(admin *services.AdminAccessService) *AdminAccessController {
+	return &AdminAccessController{admin: admin}
 }
 
 // ListLimits godoc
@@ -49,7 +46,7 @@ func (h *AdminAccessController) ListLimits(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        planKey path string true "plan code (free, trial, 1m, 3m, 12m)"
+// @Param        planKey path string true "plan code (free, 1m, 3m, 12m)"
 // @Param        request body requests.UpdatePlanLimits true "limits payload"
 // @Success      200 {object} common.ApiResponse
 // @Failure      400 {object} common.ApiResponse
@@ -88,34 +85,6 @@ func (h *AdminAccessController) UserUsage(c *gin.Context) {
 		return
 	}
 	common.OK(c, "usage listed", out)
-}
-
-// GrantTrial godoc
-// @Summary      Grant a trial to a user (admin, idempotent)
-// @Tags         admin-premium
-// @Security     BearerAuth
-// @Produce      json
-// @Param        id path string true "user id"
-// @Success      200 {object} common.ApiResponse{data=responses.TrialStatus}
-// @Success      201 {object} common.ApiResponse{data=responses.TrialStatus}
-// @Failure      401 {object} common.ApiResponse
-// @Failure      403 {object} common.ApiResponse
-// @Router       /admin/users/{id}/trial [post]
-func (h *AdminAccessController) GrantTrial(c *gin.Context) {
-	started, err := h.trials.Start(c.Request.Context(), c.Param("id"))
-	if err != nil {
-		common.Fail(c, err)
-		return
-	}
-	writeTrialStatus(c, started)
-}
-
-func writeTrialStatus(c *gin.Context, started bool) {
-	if started {
-		common.Created(c, "trial started", responses.TrialStatus{Started: true})
-		return
-	}
-	common.OK(c, "trial already used", responses.TrialStatus{Started: false})
 }
 
 // ListActionCosts godoc
@@ -162,47 +131,4 @@ func (h *AdminAccessController) UpdateActionCosts(c *gin.Context) {
 		return
 	}
 	common.OK(c, "action costs updated", nil)
-}
-
-// GetTrialTerms godoc
-// @Summary      Read the trial duration and caps (admin)
-// @Tags         admin-premium
-// @Security     BearerAuth
-// @Produce      json
-// @Success      200 {object} common.ApiResponse{data=responses.AdminTrialTerms}
-// @Failure      401 {object} common.ApiResponse
-// @Failure      403 {object} common.ApiResponse
-// @Router       /admin/premium/trial-terms [get]
-func (h *AdminAccessController) GetTrialTerms(c *gin.Context) {
-	out, err := h.admin.GetTrialTerms(c.Request.Context())
-	if err != nil {
-		common.Fail(c, err)
-		return
-	}
-	common.OK(c, "trial terms", out)
-}
-
-// UpdateTrialTerms godoc
-// @Summary      Rewrite the trial duration and caps (admin)
-// @Tags         admin-premium
-// @Security     BearerAuth
-// @Accept       json
-// @Produce      json
-// @Param        request body requests.UpdateTrialTerms true "trial terms payload"
-// @Success      200 {object} common.ApiResponse
-// @Failure      400 {object} common.ApiResponse
-// @Failure      401 {object} common.ApiResponse
-// @Failure      403 {object} common.ApiResponse
-// @Router       /admin/premium/trial-terms [put]
-func (h *AdminAccessController) UpdateTrialTerms(c *gin.Context) {
-	var req requests.UpdateTrialTerms
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.Fail(c, common.BadRequest(err.Error()))
-		return
-	}
-	if err := h.admin.UpdateTrialTerms(c.Request.Context(), middleware.UserID(c), req); err != nil {
-		common.Fail(c, err)
-		return
-	}
-	common.OK(c, "trial terms updated", nil)
 }

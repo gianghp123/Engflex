@@ -19,7 +19,7 @@ func NewPricingController(pricing *services.PricingService) *PricingController {
 
 // Get godoc
 // @Summary      Public pricing catalog
-// @Description  Active plans with monthly limits, free entitlements, trial terms, and per-action costs
+// @Description  Active plans with monthly limits, free entitlements, and per-action costs.
 // @Tags         pricing
 // @Produce      json
 // @Success      200 {object} common.ApiResponse{data=responses.PricingCatalog}

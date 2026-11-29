@@ -99,7 +99,7 @@ func (f *trackingTx) Run(ctx context.Context, fn func(*gorm.DB) error) error {
 func expectVoicePrincipal(t *testing.T, policy *accessmocks.MockPolicyDecider) {
 	t.Helper()
 	policy.EXPECT().Principal(mock.Anything, "user_1", false).
-		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 }
 
 // expectTxSettle wires the atomic settle: the conversation repo joins the tx
@@ -124,7 +124,7 @@ func shadowAccessBundle(t *testing.T) *services.AccessDependencies {
 	policy := accessmocks.NewMockPolicyDecider(t)
 	usage := accessmocks.NewMockUsageMeter(t)
 	policy.EXPECT().Principal(mock.Anything, mock.Anything, mock.Anything).
-		Return(accessservices.Principal{Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Maybe()
+		Return(accessservices.Principal{Plan: enums.PlanKeyFree}, nil).Maybe()
 	policy.EXPECT().Decide(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree}, nil).Maybe()
 	usage.EXPECT().RefundCommitted(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
@@ -416,9 +416,9 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 	}{
 		{name: "committed session analyzes", enforce: true, aiCredit: true, voiceSlot: true, expectUsage: true},
 		{name: "grandfathered speech session analyzes without an event", enforce: true, speech: "engine-1", expectUsage: true},
-		{name: "only the credit key committed is 403", enforce: true, aiCredit: true, wantStatus: 403, wantCode: common.CodePremiumRequired, expectUsage: true},
-		{name: "only the voice key committed is 403", enforce: true, voiceSlot: true, wantStatus: 403, wantCode: common.CodePremiumRequired, expectUsage: true},
-		{name: "unpaid conversation is 403", enforce: true, wantStatus: 403, wantCode: common.CodePremiumRequired, expectUsage: true},
+		{name: "missing voice commit returns session_required", enforce: true, aiCredit: true, wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
+		{name: "missing credit commit returns session_required", enforce: true, voiceSlot: true, wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
+		{name: "missing voice session returns session_required", enforce: true, wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
 		{name: "usage check failure is 503", enforce: true, commitErr: errors.New("boom"), wantStatus: 503, wantCode: common.CodePolicyUnavailable, expectUsage: true},
 		{name: "shadow mode skips the check", enforce: false},
 	}
@@ -461,7 +461,7 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
 				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
 				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
-				fakeNotPremium{}, usageEvents, deps)
+				usageEvents, deps)
 
 			got, err := svc.AnalyzeTurn(context.Background(), "user_1", convID, 1, "")
 			if tt.wantStatus != 0 {
@@ -510,7 +510,7 @@ func TestStartScenarioPromptPayload(t *testing.T) {
 		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, personas, profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -555,7 +555,7 @@ func TestStartAdminBypassSkipsMetering(t *testing.T) {
 			policy, usage, deps := newAccessMocks(t, true)
 			conv := pendingConversation()
 			policy.EXPECT().Principal(mock.Anything, "user_1", tt.isAdmin).
-				Return(tt.principal, accessservices.TrialInfo{}, nil).Once()
+				Return(tt.principal, nil).Once()
 			if !tt.principal.IsAdmin {
 				policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, accessservices.ActionFreeTalkStart).
 					Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
@@ -601,14 +601,14 @@ func TestStartShadowModeToleratesStoreErrors(t *testing.T) {
 			name: "principal store error proceeds unmetered",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
-					Return(accessservices.Principal{}, accessservices.TrialInfo{}, errors.New("billing down")).Once()
+					Return(accessservices.Principal{}, errors.New("billing down")).Once()
 			},
 		},
 		{
 			name: "decide store error proceeds unmetered",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
-					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
+					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 				policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 					Return(accessservices.Decision{}, errors.New("usage store down")).Once()
 			},
@@ -672,7 +672,7 @@ func TestOfferEngine404RefundsCommittedSession(t *testing.T) {
 				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
 				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
 				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
-				fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), deps)
+				repomocks.NewMockUsageEventRepository(t), deps)
 
 			_, _, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`))
 			appErr := &common.AppError{}
@@ -705,7 +705,7 @@ func TestStartSendsLearnerLevelAndGoals(t *testing.T) {
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
 		repomocks.NewMockPersonaRepository(t), profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -732,7 +732,7 @@ func TestStartWithoutProfileStillStarts(t *testing.T) {
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
 		repomocks.NewMockPersonaRepository(t), profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -757,7 +757,7 @@ func TestStartFreeTalkUsesConfiguredDuration(t *testing.T) {
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
 		repomocks.NewMockPersonaRepository(t), profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -783,7 +783,7 @@ func TestStartMissingVoiceSettingsUsesDefault(t *testing.T) {
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
 		repomocks.NewMockPersonaRepository(t), profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -812,7 +812,7 @@ func TestStartClampsToHardCap(t *testing.T) {
 		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
-		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -847,7 +847,7 @@ func TestStartClampsToAbsoluteCapWhenMisconfigured(t *testing.T) {
 		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 0,
 		repomocks.NewMockFeedbackRepository(t), scenarios, nil,
-		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
@@ -892,7 +892,7 @@ func TestStartScenarioChargesScenarioStart(t *testing.T) {
 		conversations, repomocks.NewMockConversationTurnRepository(t), fakeVoice{start: engineStartResponse("engine-scenario")},
 		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, personas, profiles, settings,
-		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), deps,
+		repomocks.NewMockUsageEventRepository(t), deps,
 	)
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)

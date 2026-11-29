@@ -135,7 +135,7 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 			return nil, appErr
 		}
 		if !(aiCommitted && voiceCommitted) && conv.SpeechSessionID == "" {
-			return nil, common.Forbidden("this conversation has no active session").WithCode(common.CodePremiumRequired)
+			return nil, common.Forbidden("this conversation has no active session").WithCode(common.CodeSessionRequired)
 		}
 	}
 	languageName, ok := llm.ExplanationLanguage(language)

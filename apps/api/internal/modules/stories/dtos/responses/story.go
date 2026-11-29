@@ -28,7 +28,6 @@ type StoryItem struct {
 	AudioURL        string              `json:"audioUrl"`
 	Duration        float64             `json:"duration"`
 	Status          enums.PublishStatus `json:"status"`
-	IsPremium       bool                `json:"isPremium"`
 	CreatedAt       time.Time           `json:"createdAt"`
 }
 
@@ -43,7 +42,6 @@ type StoryDetail struct {
 	AudioURL        string              `json:"audioUrl"`
 	Duration        float64             `json:"duration"`
 	Status          enums.PublishStatus `json:"status"`
-	IsPremium       bool                `json:"isPremium"`
 	Sentences       []*StorySentence    `json:"sentences"`
 	CreatedAt       time.Time           `json:"createdAt"`
 }

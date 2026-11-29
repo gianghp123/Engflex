@@ -23,7 +23,7 @@ func NewEntitlementController(entitlements *services.EntitlementsService) *Entit
 
 // GetMy godoc
 // @Summary      My entitlements
-// @Description  Plan, credit and voice usage, trial state, and per-action costs
+// @Description  Plan, credit and voice usage, and per-action costs.
 // @Tags         premium
 // @Security     BearerAuth
 // @Produce      json

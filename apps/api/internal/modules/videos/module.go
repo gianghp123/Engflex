@@ -9,7 +9,6 @@ import (
 
 	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
-	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/modules/videos/controllers"
 	"engflex-api/internal/modules/videos/services"
 	"engflex-api/internal/server/middleware"
@@ -21,9 +20,7 @@ import (
 // an optional IP-keyed throttle (nil = disabled) applied BEFORE auth on the
 // engine-costly pronounce route, same precedent as the lessons module.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, sessionLimiter gin.HandlerFunc) {
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
-	exerciseSvc := services.NewVideoExerciseService(repositories.NewVideoExerciseRepository(db), premiumSvc)
+	exerciseSvc := services.NewVideoExerciseService(repositories.NewVideoExerciseRepository(db))
 	exerciseCtl := controllers.NewVideoExerciseController(exerciseSvc)
 
 	attemptSvc := services.NewVideoAttemptService(
@@ -32,14 +29,12 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 		repositories.NewVideoTranscriptRepository(db),
 		repositories.NewTransactionManager(db),
 		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
-		premiumSvc,
 	)
 	attemptCtl := controllers.NewVideoAttemptController(attemptSvc)
 
 	transcriptSvc := services.NewVideoTranscriptService(
 		repositories.NewVideoTranscriptRepository(db),
 		repositories.NewVideoExerciseRepository(db),
-		premiumSvc,
 	)
 	transcriptCtl := controllers.NewVideoTranscriptController(transcriptSvc)
 

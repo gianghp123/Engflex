@@ -48,8 +48,8 @@ func (_m *MockSavedItemRepository) EXPECT() *MockSavedItemRepository_Expecter {
 }
 
 // CountLibrary provides a mock function for the type MockSavedItemRepository
-func (_mock *MockSavedItemRepository) CountLibrary(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool) (int64, error) {
-	ret := _mock.Called(ctx, userID, contentType, search, isAdmin, isPremium)
+func (_mock *MockSavedItemRepository) CountLibrary(ctx context.Context, userID string, contentType string, search string, isAdmin bool) (int64, error) {
+	ret := _mock.Called(ctx, userID, contentType, search, isAdmin)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CountLibrary")
@@ -57,16 +57,16 @@ func (_mock *MockSavedItemRepository) CountLibrary(ctx context.Context, userID s
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, bool) (int64, error)); ok {
-		return returnFunc(ctx, userID, contentType, search, isAdmin, isPremium)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool) (int64, error)); ok {
+		return returnFunc(ctx, userID, contentType, search, isAdmin)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, bool) int64); ok {
-		r0 = returnFunc(ctx, userID, contentType, search, isAdmin, isPremium)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool) int64); ok {
+		r0 = returnFunc(ctx, userID, contentType, search, isAdmin)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, bool, bool) error); ok {
-		r1 = returnFunc(ctx, userID, contentType, search, isAdmin, isPremium)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, bool) error); ok {
+		r1 = returnFunc(ctx, userID, contentType, search, isAdmin)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -84,12 +84,11 @@ type MockSavedItemRepository_CountLibrary_Call struct {
 //   - contentType string
 //   - search string
 //   - isAdmin bool
-//   - isPremium bool
-func (_e *MockSavedItemRepository_Expecter) CountLibrary(ctx any, userID any, contentType any, search any, isAdmin any, isPremium any) *MockSavedItemRepository_CountLibrary_Call {
-	return &MockSavedItemRepository_CountLibrary_Call{Call: _e.mock.On("CountLibrary", ctx, userID, contentType, search, isAdmin, isPremium)}
+func (_e *MockSavedItemRepository_Expecter) CountLibrary(ctx any, userID any, contentType any, search any, isAdmin any) *MockSavedItemRepository_CountLibrary_Call {
+	return &MockSavedItemRepository_CountLibrary_Call{Call: _e.mock.On("CountLibrary", ctx, userID, contentType, search, isAdmin)}
 }
 
-func (_c *MockSavedItemRepository_CountLibrary_Call) Run(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool)) *MockSavedItemRepository_CountLibrary_Call {
+func (_c *MockSavedItemRepository_CountLibrary_Call) Run(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool)) *MockSavedItemRepository_CountLibrary_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -111,17 +110,12 @@ func (_c *MockSavedItemRepository_CountLibrary_Call) Run(run func(ctx context.Co
 		if args[4] != nil {
 			arg4 = args[4].(bool)
 		}
-		var arg5 bool
-		if args[5] != nil {
-			arg5 = args[5].(bool)
-		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
-			arg5,
 		)
 	})
 	return _c
@@ -132,7 +126,7 @@ func (_c *MockSavedItemRepository_CountLibrary_Call) Return(n int64, err error) 
 	return _c
 }
 
-func (_c *MockSavedItemRepository_CountLibrary_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool) (int64, error)) *MockSavedItemRepository_CountLibrary_Call {
+func (_c *MockSavedItemRepository_CountLibrary_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool) (int64, error)) *MockSavedItemRepository_CountLibrary_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -280,8 +274,8 @@ func (_c *MockSavedItemRepository_LibraryStats_Call) RunAndReturn(run func(ctx c
 }
 
 // ListLibrary provides a mock function for the type MockSavedItemRepository
-func (_mock *MockSavedItemRepository) ListLibrary(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool, limit int, offset int) ([]*models.SavedItem, error) {
-	ret := _mock.Called(ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)
+func (_mock *MockSavedItemRepository) ListLibrary(ctx context.Context, userID string, contentType string, search string, isAdmin bool, limit int, offset int) ([]*models.SavedItem, error) {
+	ret := _mock.Called(ctx, userID, contentType, search, isAdmin, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListLibrary")
@@ -289,18 +283,18 @@ func (_mock *MockSavedItemRepository) ListLibrary(ctx context.Context, userID st
 
 	var r0 []*models.SavedItem
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, bool, int, int) ([]*models.SavedItem, error)); ok {
-		return returnFunc(ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, int, int) ([]*models.SavedItem, error)); ok {
+		return returnFunc(ctx, userID, contentType, search, isAdmin, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, bool, int, int) []*models.SavedItem); ok {
-		r0 = returnFunc(ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, bool, int, int) []*models.SavedItem); ok {
+		r0 = returnFunc(ctx, userID, contentType, search, isAdmin, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.SavedItem)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, bool, bool, int, int) error); ok {
-		r1 = returnFunc(ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, bool, int, int) error); ok {
+		r1 = returnFunc(ctx, userID, contentType, search, isAdmin, limit, offset)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -318,14 +312,13 @@ type MockSavedItemRepository_ListLibrary_Call struct {
 //   - contentType string
 //   - search string
 //   - isAdmin bool
-//   - isPremium bool
 //   - limit int
 //   - offset int
-func (_e *MockSavedItemRepository_Expecter) ListLibrary(ctx any, userID any, contentType any, search any, isAdmin any, isPremium any, limit any, offset any) *MockSavedItemRepository_ListLibrary_Call {
-	return &MockSavedItemRepository_ListLibrary_Call{Call: _e.mock.On("ListLibrary", ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)}
+func (_e *MockSavedItemRepository_Expecter) ListLibrary(ctx any, userID any, contentType any, search any, isAdmin any, limit any, offset any) *MockSavedItemRepository_ListLibrary_Call {
+	return &MockSavedItemRepository_ListLibrary_Call{Call: _e.mock.On("ListLibrary", ctx, userID, contentType, search, isAdmin, limit, offset)}
 }
 
-func (_c *MockSavedItemRepository_ListLibrary_Call) Run(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool, limit int, offset int)) *MockSavedItemRepository_ListLibrary_Call {
+func (_c *MockSavedItemRepository_ListLibrary_Call) Run(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, limit int, offset int)) *MockSavedItemRepository_ListLibrary_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -347,17 +340,13 @@ func (_c *MockSavedItemRepository_ListLibrary_Call) Run(run func(ctx context.Con
 		if args[4] != nil {
 			arg4 = args[4].(bool)
 		}
-		var arg5 bool
+		var arg5 int
 		if args[5] != nil {
-			arg5 = args[5].(bool)
+			arg5 = args[5].(int)
 		}
 		var arg6 int
 		if args[6] != nil {
 			arg6 = args[6].(int)
-		}
-		var arg7 int
-		if args[7] != nil {
-			arg7 = args[7].(int)
 		}
 		run(
 			arg0,
@@ -367,7 +356,6 @@ func (_c *MockSavedItemRepository_ListLibrary_Call) Run(run func(ctx context.Con
 			arg4,
 			arg5,
 			arg6,
-			arg7,
 		)
 	})
 	return _c
@@ -378,7 +366,7 @@ func (_c *MockSavedItemRepository_ListLibrary_Call) Return(savedItems []*models.
 	return _c
 }
 
-func (_c *MockSavedItemRepository_ListLibrary_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, isPremium bool, limit int, offset int) ([]*models.SavedItem, error)) *MockSavedItemRepository_ListLibrary_Call {
+func (_c *MockSavedItemRepository_ListLibrary_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, search string, isAdmin bool, limit int, offset int) ([]*models.SavedItem, error)) *MockSavedItemRepository_ListLibrary_Call {
 	_c.Call.Return(run)
 	return _c
 }

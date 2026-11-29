@@ -60,15 +60,6 @@ func TestPricingCatalogSchemaRoundTrip(t *testing.T) {
 	assert.Equal(t, 3, freeTalk.Credits)
 	assert.Equal(t, "admin_1", freeTalk.UpdatedBy)
 
-	settings := repositories.NewTrialSettingRepository(tx)
-	setting, err := settings.Get(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 7, setting.DurationDays)
-	require.NoError(t, settings.Upsert(ctx, &models.TrialSetting{ID: true, DurationDays: 10, UpdatedBy: "admin_1"}))
-	setting, err = settings.Get(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 10, setting.DurationDays)
-
 	plans := repositories.NewPlanRepository(tx)
 	active, err := plans.ListActive(ctx)
 	require.NoError(t, err)

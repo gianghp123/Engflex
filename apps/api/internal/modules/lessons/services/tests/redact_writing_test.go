@@ -93,7 +93,6 @@ func TestRedactWriting(t *testing.T) {
 				llmmocks.NewMockLLMClient(t),
 				attempts,
 				mocks.NewMockLessonRepository(t),
-				fakePremiumChecker{},
 			)
 
 			got, err := svc.RedactWriting(context.Background(), tt.userID, redactAttemptID)

@@ -179,7 +179,7 @@ func (_c *MockPolicyDecider_Location_Call) RunAndReturn(run func() *time.Locatio
 }
 
 // Principal provides a mock function for the type MockPolicyDecider
-func (_mock *MockPolicyDecider) Principal(ctx context.Context, userID string, isAdmin bool) (accessservices.Principal, accessservices.TrialInfo, error) {
+func (_mock *MockPolicyDecider) Principal(ctx context.Context, userID string, isAdmin bool) (accessservices.Principal, error) {
 	ret := _mock.Called(ctx, userID, isAdmin)
 
 	if len(ret) == 0 {
@@ -187,9 +187,8 @@ func (_mock *MockPolicyDecider) Principal(ctx context.Context, userID string, is
 	}
 
 	var r0 accessservices.Principal
-	var r1 accessservices.TrialInfo
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (accessservices.Principal, accessservices.TrialInfo, error)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (accessservices.Principal, error)); ok {
 		return returnFunc(ctx, userID, isAdmin)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) accessservices.Principal); ok {
@@ -197,17 +196,12 @@ func (_mock *MockPolicyDecider) Principal(ctx context.Context, userID string, is
 	} else {
 		r0 = ret.Get(0).(accessservices.Principal)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) accessservices.TrialInfo); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) error); ok {
 		r1 = returnFunc(ctx, userID, isAdmin)
 	} else {
-		r1 = ret.Get(1).(accessservices.TrialInfo)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, bool) error); ok {
-		r2 = returnFunc(ctx, userID, isAdmin)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockPolicyDecider_Principal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Principal'
@@ -246,12 +240,12 @@ func (_c *MockPolicyDecider_Principal_Call) Run(run func(ctx context.Context, us
 	return _c
 }
 
-func (_c *MockPolicyDecider_Principal_Call) Return(principal accessservices.Principal, trialInfo accessservices.TrialInfo, err error) *MockPolicyDecider_Principal_Call {
-	_c.Call.Return(principal, trialInfo, err)
+func (_c *MockPolicyDecider_Principal_Call) Return(principal accessservices.Principal, err error) *MockPolicyDecider_Principal_Call {
+	_c.Call.Return(principal, err)
 	return _c
 }
 
-func (_c *MockPolicyDecider_Principal_Call) RunAndReturn(run func(ctx context.Context, userID string, isAdmin bool) (accessservices.Principal, accessservices.TrialInfo, error)) *MockPolicyDecider_Principal_Call {
+func (_c *MockPolicyDecider_Principal_Call) RunAndReturn(run func(ctx context.Context, userID string, isAdmin bool) (accessservices.Principal, error)) *MockPolicyDecider_Principal_Call {
 	_c.Call.Return(run)
 	return _c
 }
