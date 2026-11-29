@@ -23,6 +23,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 	rg.POST("/exam-categories", middleware.RequireAuth(), ctl.CreateCategory)
 	rg.GET("/exam-categories/:categoryId/tests", middleware.RequireAuth(), ctl.ListTests)
 	rg.GET("/exam-tests/:id", middleware.RequireAuth(), ctl.GetTest)
+	rg.GET("/exam-tests/by-slug/:slug", middleware.RequireAuth(), ctl.GetTestBySlug)
 	rg.POST("/exam-tests/:id/attempts", middleware.RequireAuth(), ctl.Start)
 	rg.GET("/exam-attempts", middleware.RequireAuth(), ctl.ListAttempts)
 	rg.GET("/exam-attempts/statistics", middleware.RequireAuth(), ctl.Statistics)

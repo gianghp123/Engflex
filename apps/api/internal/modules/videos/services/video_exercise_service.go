@@ -10,11 +10,13 @@ import (
 	"engflex-api/internal/modules/videos/dtos/requests"
 	"engflex-api/internal/utils"
 	"log/slog"
+	"strings"
 )
 
 type VideoExerciseService interface {
 	List(ctx context.Context, req requests.ListVideoExercises, limit int, offset int, isAdmin bool) ([]*models.VideoExercise, int64, error)
 	GetByID(ctx context.Context, id, userID string, isAdmin bool) (*models.VideoExercise, error)
+	GetBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.VideoExercise, error)
 	Create(ctx context.Context, req requests.CreateVideoExercise) (*models.VideoExercise, error)
 	Update(ctx context.Context, id string, req requests.UpdateVideoExercise) (*models.VideoExercise, error)
 	Delete(ctx context.Context, id string) error
@@ -24,6 +26,11 @@ type videoExerciseService struct {
 	repo    repositories.VideoExerciseRepository
 	premium common.PremiumChecker
 }
+
+// reservedVideoSlug would be shadowed on the web by
+// /videos/categories/$categorySlug, so the service refuses it instead of
+// creating an unreachable detail page.
+const reservedVideoSlug = "categories"
 
 func NewVideoExerciseService(repo repositories.VideoExerciseRepository, premium common.PremiumChecker) VideoExerciseService {
 	return &videoExerciseService{repo: repo, premium: premium}
@@ -77,6 +84,26 @@ func (s *videoExerciseService) GetByID(ctx context.Context, id, userID string, i
 	return lesson, nil
 }
 
+// GetBySlug mirrors GetByID for the slug-keyed route: a draft exercise is
+// invisible to non-admins (404), a published premium exercise stays visible
+// as an upsell but 403s unless the caller is admin or premium.
+func (s *videoExerciseService) GetBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.VideoExercise, error) {
+	m, err := s.repo.GetDetailBySlug(ctx, slug)
+	if err != nil {
+		appErr := common.FromDBError(err, "video exercise")
+		logger.Report(ctx, "failed to get video exercise by slug", appErr, "slug", slug)
+		return nil, appErr
+	}
+	if m.Status != enums.PublishStatusPublished && !isAdmin {
+		return nil, common.NotFound("video exercise not found")
+	}
+	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "video exercise found by slug", "video_exercise_id", m.ID, "slug", slug)
+	return m, nil
+}
+
 // Create is admin-only (route-gated) and always starts as draft — only an
 // explicit publish makes it visible to learners.
 func (s *videoExerciseService) Create(ctx context.Context, req requests.CreateVideoExercise) (*models.VideoExercise, error) {
@@ -84,6 +111,13 @@ func (s *videoExerciseService) Create(ctx context.Context, req requests.CreateVi
 	if err := utils.Map(lesson, req); err != nil {
 		logger.Report(ctx, "map create video exercise failed", err)
 		return nil, common.Internal()
+	}
+	lesson.Slug = strings.TrimSpace(lesson.Slug)
+	if lesson.Slug == "" {
+		lesson.Slug = utils.NewSuffixedSlug(lesson.Title)
+	}
+	if lesson.Slug == reservedVideoSlug {
+		return nil, common.BadRequest(`slug "categories" is reserved by the video category route`)
 	}
 	lesson.Status = enums.PublishStatusDraft
 	err := s.repo.Create(ctx, lesson)
@@ -103,9 +137,17 @@ func (s *videoExerciseService) Update(ctx context.Context, id string, req reques
 		logger.Report(ctx, "failed to get video exercise for update", appErr, "id", id)
 		return nil, appErr
 	}
+	oldSlug := lesson.Slug
 	if err := utils.Map(lesson, req); err != nil {
 		logger.Report(ctx, "map update video exercise failed", err, "id", id)
 		return nil, common.Internal()
+	}
+	lesson.Slug = strings.TrimSpace(lesson.Slug)
+	if lesson.Slug == "" {
+		lesson.Slug = oldSlug
+	}
+	if lesson.Slug == reservedVideoSlug {
+		return nil, common.BadRequest(`slug "categories" is reserved by the video category route`)
 	}
 	if req.Status != nil {
 		lesson.Status = *req.Status

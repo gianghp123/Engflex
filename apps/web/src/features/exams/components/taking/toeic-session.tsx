@@ -73,10 +73,13 @@ export function ToeicSession({
 						params: { id },
 						replace: true,
 					})
-				: test
+				: test?.category
 					? navigate({
 							to: APP_ROUTES.EXAMS.TOEIC.TEST,
-							params: { categoryId: test.categoryId, testId: test.id },
+							params: {
+								categorySlug: test.category.slug,
+								testSlug: test.slug,
+							},
 							replace: true,
 						})
 					: navigate({ to: APP_ROUTES.EXAMS.TOEIC.HISTORY, replace: true });

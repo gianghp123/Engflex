@@ -15,6 +15,7 @@ import {
 	endConversation,
 	getConversation,
 	getScenarioById,
+	getScenarioBySlug,
 	listConversations,
 	listScenarios,
 	listTopicsWithPreview,
@@ -164,6 +165,20 @@ export function useScenario(id: string | undefined) {
 	return useQuery({
 		...scenarioQueryOptions(id ?? "none"),
 		enabled: !!id,
+	});
+}
+
+export function scenarioBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: ["scenario", "slug", slug] as const,
+		queryFn: () => getScenarioBySlug(slug),
+	};
+}
+
+export function useScenarioBySlug(slug: string | undefined) {
+	return useQuery({
+		...scenarioBySlugQueryOptions(slug ?? "none"),
+		enabled: !!slug,
 	});
 }
 

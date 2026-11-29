@@ -26,6 +26,9 @@ type ScenarioRepository interface {
 	Count(ctx context.Context, topicID *string, onlyPublished bool) (int64, error)
 	GetByID(ctx context.Context, id string) (*models.Scenario, error)
 	GetDetail(ctx context.Context, id string) (*models.Scenario, error)
+	// GetDetailBySlug returns the scenario with its topic and persona joined,
+	// keyed on the unique slug instead of the uuid.
+	GetDetailBySlug(ctx context.Context, slug string) (*models.Scenario, error)
 	Create(ctx context.Context, s *models.Scenario) error
 	Update(ctx context.Context, s *models.Scenario) error
 	Delete(ctx context.Context, id string) error
@@ -101,6 +104,18 @@ func (r *scenarioRepository) GetDetail(ctx context.Context, id string) (*models.
 		Joins("Topic").
 		Joins("Persona").
 		Where("scenarios.id = ?", id).
+		First(&m).Error; err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func (r *scenarioRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.Scenario, error) {
+	var m models.Scenario
+	if err := r.db.WithContext(ctx).
+		Joins("Topic").
+		Joins("Persona").
+		Where("scenarios.slug = ?", slug).
 		First(&m).Error; err != nil {
 		return nil, err
 	}

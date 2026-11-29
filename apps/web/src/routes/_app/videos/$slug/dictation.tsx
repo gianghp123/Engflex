@@ -39,7 +39,7 @@ import { checkDictation, extractYouTubeId } from "#/features/videos/dictation";
 import { playDictationFeedback } from "#/features/videos/dictation-sound";
 import {
 	useOpenDictationAttempt,
-	videoDetailQueryOptions,
+	videoDetailBySlugQueryOptions,
 } from "#/features/videos/queries";
 import {
 	DICTATION_SPEEDS,
@@ -52,9 +52,9 @@ import {
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/_app/videos/$videoId/dictation")({
-	loader: ({ context: { queryClient }, params: { videoId } }) =>
-		loadOr404(queryClient, videoDetailQueryOptions(videoId)),
+export const Route = createFileRoute("/_app/videos/$slug/dictation")({
+	loader: ({ context: { queryClient }, params: { slug } }) =>
+		loadOr404(queryClient, videoDetailBySlugQueryOptions(slug)),
 	pendingComponent: DictationPending,
 	component: DictationPage,
 });

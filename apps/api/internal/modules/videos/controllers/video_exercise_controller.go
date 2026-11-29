@@ -126,6 +126,26 @@ func (h *VideoExerciseController) GetByID(c *gin.Context) {
 	common.OK(c, "video exercise found", dto)
 }
 
+// GetBySlug godoc
+// @Summary      Get one video exercise by slug with its category and transcripts
+// @Tags         Video Exercises
+// @Security     BearerAuth
+// @Produce      json
+// @Param        slug path string true "video exercise slug"
+// @Success      200 {object} common.ApiResponse{data=responses.VideoExerciseResponse}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /video-exercises/by-slug/{slug} [get]
+func (h *VideoExerciseController) GetBySlug(c *gin.Context) {
+	m, err := h.service.GetBySlug(c.Request.Context(), c.Param("slug"), middleware.UserID(c), middleware.Role(c) == enums.UserRoleAdmin)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.VideoExerciseResponse
+	_ = utils.Map(&dto, m)
+	common.OK(c, "video exercise found", dto)
+}
+
 // List godoc
 //
 //	@Summary		List lessons

@@ -30,16 +30,37 @@ func (s *CatalogService) GetTest(ctx context.Context, testID string) (*models.Ex
 		logger.Report(ctx, "get exam test failed", appErr, "testID", testID)
 		return nil, appErr
 	}
+	return s.parseCatalogTest(ctx, test, "testID", testID)
+}
+
+// GetTestBySlug is the additive slug-keyed read beside GetTest. The web
+// route passes the slug; the exam DTO already exposes it, so no contract
+// changes.
+func (s *CatalogService) GetTestBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error) {
+	test, err := s.tests.GetBySlug(ctx, slug)
+	if err != nil {
+		appErr := common.FromDBError(err, "exam test")
+		logger.Report(ctx, "get exam test by slug failed", appErr, "slug", slug)
+		return nil, appErr
+	}
+	return s.parseCatalogTest(ctx, test, "slug", slug)
+}
+
+// parseCatalogTest validates the category, parses the type-specific content,
+// and stamps the duration. The caller supplies the log key so id- and
+// slug-keyed reads stay greppable in logs.
+func (s *CatalogService) parseCatalogTest(ctx context.Context, test *models.ExamTestCatalog, key, value string) (*models.ExamTestCatalog, error) {
 	if test.Category == nil {
 		return nil, common.UnprocessableEntity("missing test category")
 	}
 
+	var err error
 	switch test.Category.Type {
 	case enums.ExamTypeTOEIC:
 		test.ParsedContent, err = toeic.ParseContent(test.Content)
 		if err != nil {
 			appErr := common.Internal()
-			logger.Report(ctx, "parse catalog exam failed", appErr, "testID", testID, "error", err)
+			logger.Report(ctx, "parse catalog exam failed", appErr, key, value, "error", err)
 			return nil, appErr
 		}
 		test.DurationMinutes = toeic.DurationMinutes
@@ -47,7 +68,7 @@ func (s *CatalogService) GetTest(ctx context.Context, testID string) (*models.Ex
 		test.ParsedIeltsContent, err = ielts.ParseContent(test.Content)
 		if err != nil {
 			appErr := common.Internal()
-			logger.Report(ctx, "parse catalog ielts exam failed", appErr, "testID", testID, "error", err)
+			logger.Report(ctx, "parse catalog ielts exam failed", appErr, key, value, "error", err)
 			return nil, appErr
 		}
 		skill := enums.ExamSkillReading
@@ -66,7 +87,7 @@ func (s *CatalogService) GetTest(ctx context.Context, testID string) (*models.Ex
 		return nil, common.UnprocessableEntity("unsupported exam type")
 	}
 
-	slog.InfoContext(ctx, "exam test retrieved", "testID", testID)
+	slog.InfoContext(ctx, "exam test retrieved", key, value)
 	return test, nil
 }
 

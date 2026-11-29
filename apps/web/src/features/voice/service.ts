@@ -162,6 +162,12 @@ export function getScenarioById(id: string): Promise<Scenario> {
 	});
 }
 
+export function getScenarioBySlug(slug: string): Promise<Scenario> {
+	return api<Scenario>(API_ROUTES.SCENARIOS.BY_SLUG(slug), undefined, {
+		withCredentials: true,
+	});
+}
+
 /** One page of the caller's finished conversations, newest first. */
 export function listConversations(params: {
 	scenarioId?: string;

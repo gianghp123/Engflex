@@ -41,6 +41,7 @@ import { VideoTranscriptsDialog } from "./video-transcripts-dialog";
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
 interface ExerciseFormState {
+	slug: string;
 	categoryId: string;
 	title: string;
 	description: string;
@@ -53,6 +54,7 @@ interface ExerciseFormState {
 }
 
 const EMPTY_FORM: ExerciseFormState = {
+	slug: "",
 	categoryId: "",
 	title: "",
 	description: "",
@@ -102,6 +104,7 @@ export function VideoExercisesPanel() {
 	function openEdit(exercise: VideoExerciseResponse) {
 		setEditing(exercise);
 		setForm({
+			slug: exercise.slug,
 			categoryId: exercise.categoryId ?? "",
 			title: exercise.title,
 			description: exercise.description,
@@ -122,6 +125,7 @@ export function VideoExercisesPanel() {
 			return;
 		}
 		const base = {
+			slug: form.slug.trim(),
 			categoryId: form.categoryId || undefined,
 			title: form.title.trim(),
 			description: form.description,
@@ -159,6 +163,7 @@ export function VideoExercisesPanel() {
 			{
 				id: exercise.id,
 				payload: {
+					slug: exercise.slug,
 					categoryId: exercise.categoryId,
 					title: exercise.title,
 					description: exercise.description,
@@ -390,6 +395,17 @@ export function VideoExercisesPanel() {
 						value={form.title}
 						onChange={(event) =>
 							setForm((current) => ({ ...current, title: event.target.value }))
+						}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="exercise-slug">Slug</FieldLabel>
+					<Input
+						id="exercise-slug"
+						value={form.slug}
+						placeholder="kebab-case; derived from the title when empty"
+						onChange={(event) =>
+							setForm((current) => ({ ...current, slug: event.target.value }))
 						}
 					/>
 				</Field>

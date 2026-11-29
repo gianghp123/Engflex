@@ -4,6 +4,7 @@ import {
 	getOpenDictationAttempt,
 	getOpenShadowingAttempt,
 	getVideo,
+	getVideoBySlug,
 	listCategoryPreviews,
 	listVideos,
 	pronounceShadowing,
@@ -16,6 +17,8 @@ export const videoKeys = {
 	list: (params: Partial<ListVideoExercises>) =>
 		[...videoKeys.all, "list", params] as const,
 	detail: (id: string) => [...videoKeys.all, "detail", id] as const,
+	detailBySlug: (slug: string) =>
+		[...videoKeys.all, "detail-by-slug", slug] as const,
 	openDictation: (id: string) =>
 		[...videoKeys.all, "dictation", "open", id] as const,
 	openShadowing: (id: string) =>
@@ -40,6 +43,13 @@ export function videoDetailQueryOptions(id: string) {
 	return {
 		queryKey: videoKeys.detail(id),
 		queryFn: () => getVideo(id),
+	};
+}
+
+export function videoDetailBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: videoKeys.detailBySlug(slug),
+		queryFn: () => getVideoBySlug(slug),
 	};
 }
 

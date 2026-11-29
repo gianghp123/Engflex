@@ -78,7 +78,7 @@ func (r *savedItemRepository) ListLibrary(ctx context.Context, userID, contentTy
 	err := r.filteredLibrary(ctx, userID, contentType, search, isAdmin, isPremium).
 		Select(`saved_items.*,
 			"Lesson".id AS "Lesson__id", "Lesson".title AS "Lesson__title", "Lesson".slug AS "Lesson__slug", "Lesson".description AS "Lesson__description",
-			"VideoExercise".id AS "VideoExercise__id", "VideoExercise".title AS "VideoExercise__title", "VideoExercise".description AS "VideoExercise__description",
+			"VideoExercise".id AS "VideoExercise__id", "VideoExercise".slug AS "VideoExercise__slug", "VideoExercise".title AS "VideoExercise__title", "VideoExercise".description AS "VideoExercise__description",
 			"Story".id AS "Story__id", "Story".title AS "Story__title", "Story".slug AS "Story__slug",
 			"VocabularyItem".id AS "VocabularyItem__id", "VocabularyItem".term AS "VocabularyItem__term", "VocabularyItem".definition AS "VocabularyItem__definition"`).
 		Order("saved_items.created_at DESC, saved_items.content_type, saved_items.content_id").

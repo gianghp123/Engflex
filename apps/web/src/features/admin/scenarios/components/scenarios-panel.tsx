@@ -57,6 +57,7 @@ interface ScenarioFormState {
 	topicId: string;
 	personaId: string;
 	title: string;
+	slug: string;
 	objective: string;
 	objectives: ObjectiveFormRow[];
 	cefrLevel: ScenarioDifficulty;
@@ -76,6 +77,7 @@ const EMPTY_FORM: ScenarioFormState = {
 	topicId: "",
 	personaId: "",
 	title: "",
+	slug: "",
 	objective: "",
 	objectives: [],
 	cefrLevel: "B1+",
@@ -129,6 +131,7 @@ export function ScenariosPanel() {
 			topicId: scenario.topic?.id ?? "",
 			personaId: scenario.persona?.id ?? "",
 			title: scenario.title,
+			slug: scenario.slug,
 			objective: scenario.objective,
 			objectives: (scenario.objectives ?? []).map(({ label, hint }) =>
 				objectiveRow(label, hint),
@@ -195,6 +198,7 @@ export function ScenariosPanel() {
 			topicId: form.topicId,
 			personaId: form.personaId || undefined,
 			title: form.title.trim(),
+			slug: form.slug.trim(),
 			objective: form.objective,
 			objectives: form.objectives
 				.map((objective) => ({
@@ -238,6 +242,7 @@ export function ScenariosPanel() {
 				id: scenario.id,
 				payload: {
 					status: nextStatus,
+					slug: scenario.slug,
 					objectives: (scenario.objectives ?? []).map(({ label, hint }) => ({
 						label,
 						hint,
@@ -389,6 +394,17 @@ export function ScenariosPanel() {
 						value={form.title}
 						onChange={(event) =>
 							setForm((current) => ({ ...current, title: event.target.value }))
+						}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="scenario-slug">Slug</FieldLabel>
+					<Input
+						id="scenario-slug"
+						value={form.slug}
+						placeholder="kebab-case; derived from the title when empty"
+						onChange={(event) =>
+							setForm((current) => ({ ...current, slug: event.target.value }))
 						}
 					/>
 				</Field>

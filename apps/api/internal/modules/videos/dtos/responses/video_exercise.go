@@ -13,6 +13,7 @@ type VideoPracticeStatus struct {
 
 type VideoExerciseResponse struct {
 	ID           string              `json:"id"`
+	Slug         string              `json:"slug"`
 	CategoryID   *string             `json:"categoryId"`
 	Title        string              `json:"title"`
 	Description  string              `json:"description"`

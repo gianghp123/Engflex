@@ -11,6 +11,7 @@ import (
 
 type ExamTestRepository interface {
 	GetByID(ctx context.Context, id string) (*models.ExamTestCatalog, error)
+	GetBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error)
 	ListByCategory(ctx context.Context, categoryID string, limit, offset int) ([]*models.ExamTestCatalog, error)
 	CountByCategory(ctx context.Context, categoryID string) (int64, error)
 	GetForUpdate(ctx context.Context, id string) (*models.ExamTest, error)
@@ -51,6 +52,14 @@ func (r *examTestRepository) GetByID(ctx context.Context, id string) (*models.Ex
 	}
 	var test models.ExamTestCatalog
 	if err := r.catalogQuery(ctx).Joins("Category").First(&test, "exam_tests.id = ?", parsed).Error; err != nil {
+		return nil, err
+	}
+	return &test, nil
+}
+
+func (r *examTestRepository) GetBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error) {
+	var test models.ExamTestCatalog
+	if err := r.catalogQuery(ctx).Joins("Category").First(&test, "exam_tests.slug = ?", slug).Error; err != nil {
 		return nil, err
 	}
 	return &test, nil

@@ -10,18 +10,18 @@ import { ScenarioDetailBody } from "#/features/voice/components/scenario-detail/
 import { ScenarioDetailHero } from "#/features/voice/components/scenario-detail/scenario-detail-hero";
 import { ScenarioDetailSide } from "#/features/voice/components/scenario-detail/scenario-detail-side";
 import {
-	scenarioQueryOptions,
+	scenarioBySlugQueryOptions,
 	useCreateConversation,
-	useScenario,
+	useScenarioBySlug,
 } from "#/features/voice/queries";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/_app/voice/scenarios/$scenarioId")({
+export const Route = createFileRoute("/_app/voice/scenarios/$slug")({
 	// Preload here: loader notFound() renders the 404 page; the component no
 	// longer special-cases 404s (see below).
-	loader: ({ context: { queryClient }, params: { scenarioId } }) =>
-		loadOr404(queryClient, scenarioQueryOptions(scenarioId)),
+	loader: ({ context: { queryClient }, params: { slug } }) =>
+		loadOr404(queryClient, scenarioBySlugQueryOptions(slug)),
 	component: ScenarioDetailPage,
 });
 
@@ -32,9 +32,9 @@ function ScenarioDetailPage() {
 		{ label: m["voice.crumb.scenarios"](), to: APP_ROUTES.VOICE.SCENARIOS },
 		{ label: m["voice.crumb.detail"]() },
 	]);
-	const { scenarioId } = Route.useParams();
+	const { slug } = Route.useParams();
 	const navigate = useNavigate();
-	const scenarioQuery = useScenario(scenarioId);
+	const scenarioQuery = useScenarioBySlug(slug);
 	const createConversation = useCreateConversation();
 
 	async function startRoleplay(id: string) {

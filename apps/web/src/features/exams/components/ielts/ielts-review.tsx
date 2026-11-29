@@ -234,13 +234,13 @@ export function IeltsReview({ attempt }: { attempt: ExamReviewAttempt }) {
 						})}
 					</CardShell>
 				))}
-				{attempt.examTest && (
+				{attempt.examTest?.category && (
 					<Button asChild>
 						<Link
 							to={APP_ROUTES.EXAMS.IELTS.TEST}
 							params={{
-								categoryId: attempt.examTest.categoryId,
-								testId: attempt.examTest.id,
+								categorySlug: attempt.examTest.category.slug,
+								testSlug: attempt.examTest.slug,
 							}}
 						>
 							{m["exams.ielts.result.retakeButton"]()}

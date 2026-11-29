@@ -35,7 +35,7 @@ function contentLink(item: SavedItem) {
 	if (item.videoExercise)
 		return {
 			to: APP_ROUTES.VIDEOS.SHADOWING,
-			params: { videoId: item.contentId },
+			params: { slug: item.videoExercise.slug },
 			search: { view: "watch" as const },
 		};
 	if (item.vocabularyItem)

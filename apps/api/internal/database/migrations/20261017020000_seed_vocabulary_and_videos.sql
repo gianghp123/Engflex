@@ -54,12 +54,12 @@ INSERT INTO video_categories (id, slug, name) VALUES
 ON CONFLICT (slug) DO NOTHING;
 
 -- Video exercises ----------------------------------------------------------------
-INSERT INTO video_exercises (id, category_id, title, description, video_url, thumbnail_url, cefr_level, duration, status) VALUES
- ('aaaaaaaa-0000-4000-8000-000000000001','99999999-0000-4000-8000-000000000001','Startup Pitch Trailer','A 90-second teaser for a product demo day.','https://example.com/videos/startup-pitch-trailer.mp4','','B1',95,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000002','99999999-0000-4000-8000-000000000002','Tech Podcast: Microservices','A clip from a podcast discussing microservice migration.','https://example.com/videos/podcast-microservices.mp4','','B2',420,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000003','Engineering Interview Walkthrough','A mock system-design interview walkthrough.','https://example.com/videos/interview-walkthrough.mp4','','B2',300,'draft'),
- ('aaaaaaaa-0000-4000-8000-000000000004','99999999-0000-4000-8000-000000000004','Docker Basics Tutorial','An introduction to containers and images.','https://example.com/videos/docker-basics.mp4','','A2',180,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000005','99999999-0000-4000-8000-000000000004','Kubernetes Deep Dive','An advanced tour of pods, services and deployments.','https://example.com/videos/kubernetes-deep-dive.mp4','','C1',600,'draft')
+INSERT INTO video_exercises (id, slug, category_id, title, description, video_url, thumbnail_url, cefr_level, duration, status) VALUES
+ ('aaaaaaaa-0000-4000-8000-000000000001','startup-pitch-trailer','99999999-0000-4000-8000-000000000001','Startup Pitch Trailer','A 90-second teaser for a product demo day.','https://example.com/videos/startup-pitch-trailer.mp4','','B1',95,'published'),
+ ('aaaaaaaa-0000-4000-8000-000000000002','tech-podcast-microservices','99999999-0000-4000-8000-000000000002','Tech Podcast: Microservices','A clip from a podcast discussing microservice migration.','https://example.com/videos/podcast-microservices.mp4','','B2',420,'published'),
+ ('aaaaaaaa-0000-4000-8000-000000000003','engineering-interview-walkthrough','99999999-0000-4000-8000-000000000003','Engineering Interview Walkthrough','A mock system-design interview walkthrough.','https://example.com/videos/interview-walkthrough.mp4','','B2',300,'draft'),
+ ('aaaaaaaa-0000-4000-8000-000000000004','docker-basics-tutorial','99999999-0000-4000-8000-000000000004','Docker Basics Tutorial','An introduction to containers and images.','https://example.com/videos/docker-basics.mp4','','A2',180,'published'),
+ ('aaaaaaaa-0000-4000-8000-000000000005','kubernetes-deep-dive','99999999-0000-4000-8000-000000000004','Kubernetes Deep Dive','An advanced tour of pods, services and deployments.','https://example.com/videos/kubernetes-deep-dive.mp4','','C1',600,'draft')
 ON CONFLICT (id) DO NOTHING;
 
 -- +goose Down

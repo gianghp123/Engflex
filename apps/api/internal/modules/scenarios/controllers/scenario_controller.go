@@ -134,6 +134,28 @@ func (h *ScenarioController) GetByID(c *gin.Context) {
 	common.OK(c, "scenario", dto)
 }
 
+// GetBySlug godoc
+// @Summary      Get one scenario by slug with detail content
+// @Tags         scenarios
+// @Security     BearerAuth
+// @Produce      json
+// @Param        slug path string true "scenario slug"
+// @Success      200 {object} common.ApiResponse{data=responses.Scenario}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /scenarios/by-slug/{slug} [get]
+func (h *ScenarioController) GetBySlug(c *gin.Context) {
+	m, err := h.service.GetDetailBySlug(c.Request.Context(), c.Param("slug"), middleware.UserID(c), middleware.Role(c) == enums.UserRoleAdmin)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.Scenario
+	_ = utils.Map(&dto, m)
+	decodeScenarioObjectives(&dto, m)
+	h.decorateScenario(&dto)
+	common.OK(c, "scenario", dto)
+}
+
 // Create godoc
 // @Summary      Create a scenario (admin)
 // @Tags         scenarios

@@ -35,6 +35,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, costs accessservices.Credi
 	g := rg.Group("/scenarios")
 	g.GET("", middleware.RequireAuth(), ctl.List)
 	g.GET("/:id", middleware.RequireAuth(), ctl.GetByID)
+	g.GET("/by-slug/:slug", middleware.RequireAuth(), ctl.GetBySlug)
 	g.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Create)
 	g.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Update)
 	g.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Delete)

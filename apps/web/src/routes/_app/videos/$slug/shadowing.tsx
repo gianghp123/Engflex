@@ -27,18 +27,18 @@ import { formatDuration } from "#/features/videos/format";
 import {
 	useOpenShadowingAttempt,
 	usePronounceShadowing,
-	videoDetailQueryOptions,
+	videoDetailBySlugQueryOptions,
 } from "#/features/videos/queries";
 import { shadowingPreferences } from "#/features/videos/store";
 import { useShadowingAttempt } from "#/features/videos/use-shadowing-attempt";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/_app/videos/$videoId/shadowing")({
+export const Route = createFileRoute("/_app/videos/$slug/shadowing")({
 	validateSearch: (search: Record<string, unknown>): { view?: View } =>
 		search.view === "watch" ? { view: "watch" } : {},
-	loader: ({ context: { queryClient }, params: { videoId } }) =>
-		loadOr404(queryClient, videoDetailQueryOptions(videoId)),
+	loader: ({ context: { queryClient }, params: { slug } }) =>
+		loadOr404(queryClient, videoDetailBySlugQueryOptions(slug)),
 	pendingComponent: ShadowingPending,
 	component: ShadowingPage,
 });

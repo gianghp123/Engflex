@@ -1,6 +1,7 @@
 -- +goose Up
 CREATE TABLE video_exercises (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug          text NOT NULL UNIQUE,
     category_id   uuid REFERENCES video_categories (id) ON DELETE SET NULL,
     title         text NOT NULL,
     description   text NOT NULL DEFAULT '',

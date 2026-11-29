@@ -59,6 +59,7 @@ export interface VideoPracticeStatus {
 }
 export interface VideoExerciseResponse {
   id: string;
+  slug: string;
   categoryId?: string;
   title: string;
   description: string;

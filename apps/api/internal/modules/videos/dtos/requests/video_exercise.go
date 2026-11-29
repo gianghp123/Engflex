@@ -15,6 +15,7 @@ type ListVideoExercises struct {
 }
 
 type CreateVideoExercise struct {
+	Slug         string      `json:"slug"`
 	CategoryID   *string     `json:"categoryId" binding:"omitempty,uuid"`
 	Title        string      `json:"title"`
 	Description  string      `json:"description"`
@@ -29,6 +30,7 @@ type CreateVideoExercise struct {
 // pointer field — optional, so a plain content edit never has to resend it
 // (mirrors UpdateVocabularyItem/UpdateVocabularyDeck).
 type UpdateVideoExercise struct {
+	Slug         *string              `json:"slug"`
 	CategoryID   *string              `json:"categoryId" binding:"omitempty,uuid"`
 	Title        string               `json:"title"`
 	Description  string               `json:"description"`

@@ -30,7 +30,7 @@ func TestVideoDetailPostgres(t *testing.T) {
 
 	category := &models.VideoCategory{Slug: uuid.NewString(), Name: "Video detail fixture"}
 	require.NoError(t, tx.Create(category).Error)
-	video := &models.VideoExercise{CategoryID: &category.ID, Title: "Fixture", VideoURL: "fixture"}
+	video := &models.VideoExercise{CategoryID: &category.ID, Slug: "fixture-video", Title: "Fixture", VideoURL: "fixture"}
 	require.NoError(t, tx.Create(video).Error)
 	require.NoError(t, tx.Create(&models.VideoTranscript{VideoExerciseID: video.ID, Sequence: 1, Content: "Caption"}).Error)
 

@@ -10,6 +10,7 @@ import {
 	getExamAttempt,
 	getExamStatistics,
 	getExamTest,
+	getExamTestBySlug,
 	getStudyPlan,
 	listExamAttempts,
 	listExamCategories,
@@ -29,6 +30,8 @@ export const examKeys = {
 		[...examKeys.all, "attempts", params] as const,
 	attempt: (id: string) => [...examKeys.all, "attempt", id] as const,
 	test: (id: string) => [...examKeys.all, "test", id] as const,
+	testBySlug: (slug: string) =>
+		[...examKeys.all, "test-by-slug", slug] as const,
 };
 
 export function useCancelExamAttempt() {
@@ -62,6 +65,13 @@ export function examTestQueryOptions(id: string) {
 	return {
 		queryKey: examKeys.test(id),
 		queryFn: () => getExamTest(id),
+	};
+}
+
+export function examTestBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: examKeys.testBySlug(slug),
+		queryFn: () => getExamTestBySlug(slug),
 	};
 }
 

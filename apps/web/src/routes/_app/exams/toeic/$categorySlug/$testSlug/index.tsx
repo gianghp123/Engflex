@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { Clock, FileText, Users } from "lucide-react";
 import { useRef, useState } from "react";
-import { z } from "zod";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -22,25 +21,29 @@ import { ToeicPartsBreakdown } from "#/features/exams/components/toeic-parts-bre
 import { toeicParts } from "#/features/exams/parts";
 import {
 	examKeys,
-	examTestQueryOptions,
+	examTestBySlugQueryOptions,
 	useStartExamAttempt,
 } from "#/features/exams/queries";
 import { ApiError } from "#/lib/api/api";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/_app/exams/toeic/$categoryId/$testId/")({
+export const Route = createFileRoute(
+	"/_app/exams/toeic/$categorySlug/$testSlug/",
+)({
 	loader: async ({
 		context: { queryClient },
-		params: { categoryId, testId },
+		params: { categorySlug, testSlug },
 	}) => {
+		const test = await loadOr404(
+			queryClient,
+			examTestBySlugQueryOptions(testSlug),
+		);
 		if (
-			!z.uuid().safeParse(categoryId).success ||
-			!z.uuid().safeParse(testId).success
+			!test.category ||
+			test.category.slug !== categorySlug ||
+			test.category.type !== "toeic"
 		)
-			throw notFound();
-		const test = await loadOr404(queryClient, examTestQueryOptions(testId));
-		if (test.categoryId !== categoryId || test.category?.type !== "toeic")
 			throw notFound();
 		return test;
 	},
@@ -94,11 +97,15 @@ function TestConfiguration({ test }: { test: ExamTestDetail }) {
 		(selectedMode !== "exam" || allParts.length === 7);
 	useBreadcrumbs([
 		{ label: m["exams.toeic.hub.title"](), to: APP_ROUTES.EXAMS.TOEIC.LIST },
-		{
-			label: test.category?.title ?? "",
-			to: APP_ROUTES.EXAMS.TOEIC.CATEGORY,
-			params: { categoryId: test.categoryId },
-		},
+		...(test.category
+			? [
+					{
+						label: test.category.title,
+						to: APP_ROUTES.EXAMS.TOEIC.CATEGORY,
+						params: { categorySlug: test.category.slug },
+					},
+				]
+			: []),
 		{ label: test.title },
 	]);
 
@@ -143,7 +150,7 @@ function TestConfiguration({ test }: { test: ExamTestDetail }) {
 			action={
 				<BackButton
 					to={APP_ROUTES.EXAMS.TOEIC.CATEGORY}
-					params={{ categoryId: test.categoryId }}
+					params={{ categorySlug: test.category?.slug ?? "" }}
 					label={m["exams.toeic.test.back"]()}
 				/>
 			}

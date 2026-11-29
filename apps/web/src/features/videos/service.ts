@@ -36,6 +36,10 @@ export function getVideo(id: string): Promise<VideoExerciseResponse> {
 	return api<VideoExerciseResponse>(API_ROUTES.VIDEOS.BY_ID(id));
 }
 
+export function getVideoBySlug(slug: string): Promise<VideoExerciseResponse> {
+	return api<VideoExerciseResponse>(API_ROUTES.VIDEOS.BY_SLUG(slug));
+}
+
 export async function getOpenDictationAttempt(videoId: string) {
 	try {
 		return await api<VideoAttemptResponse>(

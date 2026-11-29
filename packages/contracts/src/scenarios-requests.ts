@@ -58,6 +58,7 @@ export interface ScenarioObjectiveInput {
  * draft (service-enforced); Status is not accepted here.
  */
 export interface CreateScenario {
+  slug: string;
   topicId: string;
   personaId?: string;
   title: string;
@@ -74,6 +75,7 @@ export interface CreateScenario {
  * UpdateVocabularyItem/UpdateVideoExercise).
  */
 export interface UpdateScenario {
+  slug?: string;
   topicId?: string;
   personaId?: string;
   title?: string;
