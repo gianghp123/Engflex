@@ -101,7 +101,8 @@
         "expires": "Hết hạn",
         "created": "Ngày tạo",
         "allStatuses": "Tất cả trạng thái",
-        "allPlans": "Tất cả gói"
+        "allPlans": "Tất cả gói",
+        "note": "Ghi chú"
       },
       "limits": {
         "tab": "Hạn mức",

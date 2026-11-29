@@ -76,6 +76,18 @@ export function SubscriptionsPanel() {
 			header: m["admin.premium.subscriptions.created"](),
 			cell: (row) => formatDate(row.createdAt),
 		},
+		{
+			id: "note",
+			header: m["admin.premium.subscriptions.note"](),
+			// Only hand-granted rows carry one; a subscription that came
+			// from a payment has nothing to explain.
+			cell: (row) =>
+				row.note ? (
+					<span title={row.note}>{row.note}</span>
+				) : (
+					<span className="text-muted-foreground">—</span>
+				),
+		},
 	];
 
 	return (

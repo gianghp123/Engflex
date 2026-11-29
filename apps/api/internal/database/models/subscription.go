@@ -19,8 +19,11 @@ type Subscription struct {
 	Currency  string                   `gorm:"not null;default:VND" json:"currency"`
 	StartedAt *time.Time               `json:"startedAt"`
 	ExpiresAt *time.Time               `json:"expiresAt"`
-	CreatedAt time.Time                `gorm:"autoCreateTime;index:idx_subscriptions_user_created,priority:2,sort:desc" json:"createdAt"`
-	UpdatedAt time.Time                `gorm:"autoUpdateTime" json:"updatedAt"`
+	// Note records why an admin granted this by hand. Nil for rows created
+	// by a payment, which have nothing to explain.
+	Note      *string   `json:"note,omitempty"`
+	CreatedAt time.Time `gorm:"autoCreateTime;index:idx_subscriptions_user_created,priority:2,sort:desc" json:"createdAt"`
+	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (Subscription) TableName() string { return "subscriptions" }

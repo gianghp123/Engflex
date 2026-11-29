@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -55,6 +56,7 @@ func toSubscriptionResponse(m *models.Subscription) *responses.Subscription {
 		Currency:  m.Currency,
 		StartedAt: m.StartedAt,
 		ExpiresAt: m.ExpiresAt,
+		Note:      m.Note,
 		CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt,
 	}
@@ -120,12 +122,15 @@ func (s *subscriptionService) Grant(ctx context.Context, userID string, req requ
 		StartedAt: &now,
 		ExpiresAt: &end,
 	}
+	if note := strings.TrimSpace(req.Note); note != "" {
+		m.Note = &note
+	}
 	if err := s.repo.Create(ctx, m); err != nil {
 		appErr := common.FromDBError(err, "subscription")
 		logger.Report(ctx, "grant subscription failed", appErr, "user_id", userID)
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "subscription granted", "id", m.ID, "user_id", userID, "plan", req.Plan, "note", req.Note)
+	slog.InfoContext(ctx, "subscription granted", "id", m.ID, "user_id", userID, "plan", req.Plan)
 	return toSubscriptionResponse(m), nil
 }
 
