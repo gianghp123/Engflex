@@ -4,6 +4,7 @@ package tests
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"engflex-api/config"
+	"engflex-api/internal/metrics"
 	"engflex-api/internal/server"
 )
 
@@ -69,7 +71,7 @@ func TestSwaggerRouting(t *testing.T) {
 			// construction (gin-contrib/cors panics), so pass one
 			// origin here; these routes carry no CORS assertions.
 			cfg := config.Config{Cors: config.CorsConfig{AllowedOrigins: []string{"http://localhost:3000"}}}
-			r := server.NewRouter(nil, cfg)
+			r := server.NewRouter(nil, cfg, nil)
 
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
@@ -102,7 +104,7 @@ func TestCORSAllowedOrigins(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := config.Config{Cors: config.CorsConfig{AllowedOrigins: []string{configured}}}
-			r := server.NewRouter(nil, cfg)
+			r := server.NewRouter(nil, cfg, nil)
 
 			req := httptest.NewRequest(http.MethodOptions, "/api/v1/lessons", nil)
 			if tt.origin != "" {
@@ -114,5 +116,22 @@ func TestCORSAllowedOrigins(t *testing.T) {
 
 			assert.Equal(t, tt.wantHeader, w.Header().Get("Access-Control-Allow-Origin"))
 		})
+	}
+}
+
+func TestRouterRecordsMetricsWhenEnabled(t *testing.T) {
+	cfg := config.Config{Cors: config.CorsConfig{AllowedOrigins: []string{"http://localhost:3000"}}}
+	m := metrics.New()
+	r := server.NewRouter(nil, cfg, m)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	body := httptest.NewRecorder()
+	m.Handler().ServeHTTP(body, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if !strings.Contains(body.Body.String(), `route="/health"`) {
+		t.Fatalf("metrics did not record /health: %s", body.Body.String())
 	}
 }

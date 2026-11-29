@@ -10,6 +10,7 @@ import (
 	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/llm"
+	"engflex-api/internal/metrics"
 	"engflex-api/internal/modules/conversations/controllers"
 	"engflex-api/internal/modules/conversations/services"
 	paymentservices "engflex-api/internal/modules/payments/services"
@@ -21,11 +22,14 @@ import (
 // sessionLimiter is an optional IP-keyed throttle (nil = disabled) applied
 // BEFORE auth on engine-costly routes (sona parity: limiter precedes auth
 // because the userID is unavailable pre-auth).
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, llmCfg config.LLMConfig, sessionLimiter gin.HandlerFunc, accessDeps *services.AccessDependencies) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, llmCfg config.LLMConfig, sessionLimiter gin.HandlerFunc, accessDeps *services.AccessDependencies, appMetrics *metrics.Metrics) {
 	repo := repositories.NewConversationRepository(db)
 	turns := repositories.NewConversationTurnRepository(db)
 	feedbacks := repositories.NewFeedbackRepository(db)
 	engine := voice.NewHTTPVoiceClient(cfg)
+	if appMetrics != nil {
+		engine = appMetrics.WrapVoiceClient(engine)
+	}
 	pronounce := voice.NewHTTPPronounceEngine(cfg.PronounceURL, cfg.PronounceTimeout)
 	premiumSvc := paymentservices.NewSubscriptionService(
 		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))

@@ -19,6 +19,7 @@ import (
 	"engflex-api/config"
 	"engflex-api/internal/common"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/metrics"
 	"engflex-api/internal/observability"
 	"engflex-api/internal/server"
 )
@@ -84,7 +85,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	router, lifecycle := server.New(db, cfg)
+	appMetrics := metrics.New()
+	appMetrics.Start(cfg.Metrics.Addr)
+	router, lifecycle := server.New(db, cfg, appMetrics)
 	if err := lifecycle.Warm(ctx); err != nil {
 		slog.Warn("chat history warm failed, starting with empty replay", "error", err)
 	}

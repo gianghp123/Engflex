@@ -20,6 +20,7 @@ import (
 	chatbroker "engflex-api/internal/chat"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/directory"
+	"engflex-api/internal/metrics"
 	"engflex-api/internal/modules/access"
 	"engflex-api/internal/modules/attempts"
 	"engflex-api/internal/modules/bookmarks"
@@ -57,14 +58,14 @@ type Lifecycle struct {
 //
 // Deprecated: use New, which also returns the Lifecycle. This wrapper stays
 // for the route tests, which only exercise routing and pass a nil DB.
-func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
-	engine, _ := New(db, cfg)
+func NewRouter(db *gorm.DB, cfg config.Config, m *metrics.Metrics) *gin.Engine {
+	engine, _ := New(db, cfg, m)
 	return engine
 }
 
 // New builds the engine and the lifecycle hooks main needs for a clean
 // shutdown. Add domain modules here as they are implemented.
-func New(db *gorm.DB, cfg config.Config) (*gin.Engine, *Lifecycle) {
+func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engine, *Lifecycle) {
 	r := gin.New()
 	// Recovery mounts outermost (gin.Default semantics): sentrygin captures
 	// the panic first and repanics into Recovery, which writes the
@@ -75,6 +76,9 @@ func New(db *gorm.DB, cfg config.Config) (*gin.Engine, *Lifecycle) {
 		sentrygin.New(sentrygin.Options{Repanic: true, WaitForDelivery: false}),
 		middleware.RequestID(), middleware.RequestLogger(),
 	)
+	if appMetrics != nil {
+		r.Use(appMetrics.GinMiddleware())
+	}
 	// Trust X-Forwarded-For only from configured proxies so the IP-keyed
 	// limiter buckets by real client IP (sona parity). Empty
 	// RATE_LIMIT_TRUSTED_PROXIES trusts none: spoofed headers are ignored.
@@ -206,7 +210,7 @@ func New(db *gorm.DB, cfg config.Config) (*gin.Engine, *Lifecycle) {
 		Enforce: cfg.Access.Enforce,
 		Loc:     cfg.Access.Location(),
 		Tx:      repositories.NewTransactionManager(db),
-	})
+	}, appMetrics)
 	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)
 	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
