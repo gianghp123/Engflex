@@ -6,7 +6,6 @@ import {
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -17,7 +16,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import {
 	Tooltip,
@@ -49,7 +47,6 @@ interface ItemFormState {
 	cefr: CEFR;
 	partOfSpeech: (typeof VOCABULARY_PART_OF_SPEECH_VALUES)[number] | "";
 	status: "draft" | "published";
-	isPremium: boolean;
 }
 
 const EMPTY_FORM: ItemFormState = {
@@ -58,7 +55,6 @@ const EMPTY_FORM: ItemFormState = {
 	cefr: "B1",
 	partOfSpeech: "",
 	status: "draft",
-	isPremium: false,
 };
 
 export function DictionaryItemsPanel() {
@@ -90,7 +86,6 @@ export function DictionaryItemsPanel() {
 			cefr: item.cefr,
 			partOfSpeech: item.partOfSpeech ?? "",
 			status: item.status === "published" ? "published" : "draft",
-			isPremium: item.isPremium,
 		});
 		setError(null);
 		setDialogOpen(true);
@@ -111,7 +106,6 @@ export function DictionaryItemsPanel() {
 						cefr: form.cefr,
 						partOfSpeech: form.partOfSpeech || undefined,
 						status: form.status,
-						isPremium: form.isPremium,
 					},
 				},
 				{
@@ -129,7 +123,6 @@ export function DictionaryItemsPanel() {
 					definition: form.definition.trim(),
 					cefr: form.cefr,
 					partOfSpeech: form.partOfSpeech || undefined,
-					isPremium: form.isPremium,
 				},
 				{
 					onSuccess: () => {
@@ -188,14 +181,9 @@ export function DictionaryItemsPanel() {
 			header: m["admin.table.status"](),
 			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
@@ -354,18 +342,6 @@ export function DictionaryItemsPanel() {
 								...current,
 								definition: event.target.value,
 							}))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="item-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="item-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

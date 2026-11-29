@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 
 	"engflex-api/config"
 	"engflex-api/internal/common"
@@ -38,40 +37,34 @@ func requireAppError(t *testing.T, err error, expectedStatus int) *common.AppErr
 
 func usageCatalog() []*models.PlanFeatureLimit {
 	return []*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 15, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 3, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodTotal},
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodTotal},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 60, Period: enums.UsagePeriodMonth},
 	}
 }
 
-func newUsageSvc(t *testing.T, subs accessservices.SubscriptionPlanSource, trials *repomocks.MockUserTrialRepository, counters *repomocks.MockUsageCounterRepository, limits *repomocks.MockPlanFeatureLimitRepository, events *repomocks.MockUsageEventRepository) *accessservices.EntitlementsService {
+func newUsageSvc(t *testing.T, subs accessservices.SubscriptionPlanSource, counters *repomocks.MockUsageCounterRepository, limits *repomocks.MockPlanFeatureLimitRepository, events *repomocks.MockUsageEventRepository) *accessservices.EntitlementsService {
 	t.Helper()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Maybe()
 	return accessservices.NewEntitlementsService(
-		accessservices.NewPolicyService(subs, trials, counters, limits, costs, settings, config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"}),
+		accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"}),
 		events)
 }
 
-func freeUsageMocks(t *testing.T) (*repomocks.MockUserTrialRepository, *repomocks.MockUsageCounterRepository, *repomocks.MockPlanFeatureLimitRepository, *repomocks.MockUsageEventRepository) {
+func freeUsageMocks(t *testing.T) (*repomocks.MockUsageCounterRepository, *repomocks.MockPlanFeatureLimitRepository, *repomocks.MockUsageEventRepository) {
 	t.Helper()
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
-	trials.EXPECT().Get(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
-	return trials, counters, limits, events
+	return counters, limits, events
 }
 
 func TestMyUsageHistoryRendersEventAction(t *testing.T) {
-	trials, counters, limits, events := freeUsageMocks(t)
+	counters, limits, events := freeUsageMocks(t)
 	created := time.Now().UTC().Truncate(time.Second)
 	events.EXPECT().ListByUserStatus(mock.Anything, "user_1",
 		[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
@@ -83,7 +76,7 @@ func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 	}, nil).Once()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(2), nil).Once()
 
-	svc := newUsageSvc(t, fakeSubscriptions{}, trials, counters, limits, events)
+	svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
 	got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
 	require.NoError(t, err)
 	require.Len(t, got.History.Items, 2)
@@ -109,7 +102,7 @@ func TestMyUsageHistoryPagination(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			trials, counters, limits, events := freeUsageMocks(t)
+			counters, limits, events := freeUsageMocks(t)
 			events.EXPECT().ListByUserStatus(mock.Anything, "user_1",
 				[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
 				tt.wantLimit, tt.wantOffset).Return([]*models.UsageEvent{}, nil).Once()
@@ -117,7 +110,7 @@ func TestMyUsageHistoryPagination(t *testing.T) {
 				[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved}).
 				Return(int64(42), nil).Once()
 
-			svc := newUsageSvc(t, fakeSubscriptions{}, trials, counters, limits, events)
+			svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
 			got, err := svc.MyUsage(context.Background(), "user_1", false, tt.page, tt.pageSize)
 			require.NoError(t, err)
 			assert.Equal(t, enums.PlanKeyFree, got.Plan)
@@ -131,43 +124,14 @@ func TestMyUsageHistoryPagination(t *testing.T) {
 }
 
 func TestMyUsageCountersMirrorMe(t *testing.T) {
-	t.Run("trial uses the all period key and omits resetAt", func(t *testing.T) {
-		trials := repomocks.NewMockUserTrialRepository(t)
-		counters := repomocks.NewMockUsageCounterRepository(t)
-		limits := repomocks.NewMockPlanFeatureLimitRepository(t)
-		events := repomocks.NewMockUsageEventRepository(t)
-		limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
-		trials.EXPECT().Get(mock.Anything, "user_1").Return(trialRow(3), nil).Once()
-		counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
-			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "all", Used: 4},
-		}, nil).Once()
-		events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
-			Return([]*models.UsageEvent{}, nil).Once()
-		events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
-
-		svc := newUsageSvc(t, fakeSubscriptions{}, trials, counters, limits, events)
-		got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
-		require.NoError(t, err)
-		assert.Equal(t, enums.PlanKeyTrial, got.Plan)
-		require.Len(t, got.Counters, 2)
-		assert.Equal(t, enums.CounterKindAICredit, got.Counters[0].Counter)
-		assert.Equal(t, 30, got.Counters[0].Limit)
-		assert.Equal(t, 4, got.Counters[0].Used)
-		assert.Equal(t, 26, got.Counters[0].Remaining)
-		assert.Nil(t, got.Counters[0].ResetAt, "total-period limits never reset")
-		assert.Nil(t, got.Counters[1].ResetAt, "total-period limits never reset")
-		assert.Equal(t, enums.CounterKindVoiceSession, got.Counters[1].Counter)
-	})
-
 	t.Run("monthly plan matches the live period key", func(t *testing.T) {
 		policy := accessservices.NewPolicyService(fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-			repomocks.NewMockUserTrialRepository(t), repomocks.NewMockUsageCounterRepository(t),
+			repomocks.NewMockUsageCounterRepository(t),
 			repomocks.NewMockPlanFeatureLimitRepository(t),
-			repomocks.NewMockActionCreditCostRepository(t), repomocks.NewMockTrialSettingRepository(t),
+			repomocks.NewMockActionCreditCostRepository(t),
 			config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 		monthKey := policy.PeriodKey(enums.UsagePeriodMonth, time.Now().UTC())
 
-		trials := repomocks.NewMockUserTrialRepository(t)
 		counters := repomocks.NewMockUsageCounterRepository(t)
 		limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 		events := repomocks.NewMockUsageEventRepository(t)
@@ -181,7 +145,7 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 			Return([]*models.UsageEvent{}, nil).Once()
 		events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 
-		svc := newUsageSvc(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)}, trials, counters, limits, events)
+		svc := newUsageSvc(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)}, counters, limits, events)
 		got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
 		require.NoError(t, err)
 		assert.Equal(t, enums.PlanKey1M, got.Plan)
@@ -203,16 +167,14 @@ func TestMyUsageAdminMirrorsMe(t *testing.T) {
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Once()
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Once()
 	// No counter read: admins bypass metering with zero views, like /premium/me.
 	events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
 		Return([]*models.UsageEvent{}, nil).Once()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 
 	svc := accessservices.NewEntitlementsService(
-		accessservices.NewPolicyService(fakeSubscriptions{}, repomocks.NewMockUserTrialRepository(t),
-			repomocks.NewMockUsageCounterRepository(t), limits, costs, settings,
+		accessservices.NewPolicyService(fakeSubscriptions{},
+			repomocks.NewMockUsageCounterRepository(t), limits, costs,
 			config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"}),
 		events)
 	got, err := svc.MyUsage(context.Background(), "user_1", true, 1, 20)
@@ -240,12 +202,10 @@ func TestMyUsageStoreFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			trials := repomocks.NewMockUserTrialRepository(t)
 			counters := repomocks.NewMockUsageCounterRepository(t)
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			events := repomocks.NewMockUsageEventRepository(t)
 			limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
-			trials.EXPECT().Get(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Once()
 			if tt.counter != nil {
 				counters.EXPECT().ListByUser(mock.Anything, "user_1").Return(nil, tt.counter).Once()
 			} else {
@@ -268,7 +228,7 @@ func TestMyUsageStoreFailures(t *testing.T) {
 				}
 			}
 
-			svc := newUsageSvc(t, fakeSubscriptions{}, trials, counters, limits, events)
+			svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
 			_, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
 			appErr := requireAppError(t, err, http.StatusServiceUnavailable)
 			assert.Equal(t, common.CodePolicyUnavailable, appErr.Code)
@@ -280,7 +240,6 @@ func TestMyUsageStoreFailures(t *testing.T) {
 // Costs tables render the policy catalog snapshot (zero included), never
 // hardcoded literals.
 func TestUsageCostsComeFromPolicy(t *testing.T) {
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
@@ -292,15 +251,12 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 		{Action: enums.AccessActionExamReview, Credits: 0},
 		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, nil).Maybe()
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Maybe()
-	trials.EXPECT().Get(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
 	events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
 		Return([]*models.UsageEvent{}, nil).Maybe()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Maybe()
 
-	policy := accessservices.NewPolicyService(fakeSubscriptions{}, trials, counters, limits, costs, settings,
+	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	svc := accessservices.NewEntitlementsService(policy, events)
 

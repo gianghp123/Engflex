@@ -28,10 +28,8 @@ func pricingControllerSvc(t *testing.T) *accessservices.PricingService {
 	}, nil).Maybe()
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 15, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 3, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodTotal},
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodTotal},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 60, Period: enums.UsagePeriodMonth},
 	}, nil).Maybe()
@@ -42,11 +40,8 @@ func pricingControllerSvc(t *testing.T) *accessservices.PricingService {
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Maybe()
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Maybe()
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
-	policy := accessservices.NewPolicyService(fakeSubs{}, trials, counters, limits, costs, settings,
+	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	return accessservices.NewPricingService(plans, policy)
 }

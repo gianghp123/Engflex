@@ -19,7 +19,6 @@ type VocabularyItem struct {
 	PartOfSpeech    *enums.VocabularyPartOfSpeech `gorm:"column:part_of_speech" json:"partOfSpeech"`
 	CreatedByUserID *string                       `json:"createdByUserId"`
 	Status          enums.PublishStatus           `gorm:"not null;default:draft" json:"status"`
-	IsPremium       bool                          `gorm:"not null;default:false" json:"isPremium"`
 	Details         VocabularyDetails             `gorm:"type:jsonb;not null;default:'{}'" json:"details"`
 	CreatedAt       time.Time                     `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt       time.Time                     `gorm:"autoUpdateTime" json:"updatedAt"`

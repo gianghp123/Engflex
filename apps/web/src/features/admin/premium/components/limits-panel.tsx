@@ -48,7 +48,7 @@ function emptyDraft(): Draft {
 	return next;
 }
 
-const EDITABLE_PLANS = PLAN_KEY_VALUES.filter((plan) => plan !== "trial");
+const EDITABLE_PLANS = PLAN_KEY_VALUES;
 
 function PlanSection({
 	plan,
@@ -240,9 +240,6 @@ export function LimitsPanel() {
 					pending={updateMutation.isPending && savingPlan === plan}
 				/>
 			))}
-			<p className="text-xs text-muted-foreground">
-				{m["admin.premium.limits.trialMoved"]()}
-			</p>
 		</div>
 	);
 }

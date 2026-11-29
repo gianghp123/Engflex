@@ -9,7 +9,7 @@ import (
 
 // UsageCounterView is one metered resource's state on GET /premium/usage
 // (spec §10). Same shape as CounterView plus the counter key; ResetAt is
-// omitted for never-resetting total periods (trial).
+// omitted for never-resetting total periods.
 type UsageCounterView struct {
 	Counter   enums.CounterKind `json:"counter"`
 	Limit     int               `json:"limit"`

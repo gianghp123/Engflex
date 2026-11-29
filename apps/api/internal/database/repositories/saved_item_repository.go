@@ -10,8 +10,8 @@ import (
 )
 
 type SavedItemRepository interface {
-	ListLibrary(ctx context.Context, userID, contentType, search string, isAdmin, isPremium bool, limit, offset int) ([]*models.SavedItem, error)
-	CountLibrary(ctx context.Context, userID, contentType, search string, isAdmin, isPremium bool) (int64, error)
+	ListLibrary(ctx context.Context, userID, contentType, search string, isAdmin bool, limit, offset int) ([]*models.SavedItem, error)
+	CountLibrary(ctx context.Context, userID, contentType, search string, isAdmin bool) (int64, error)
 	LibraryStats(ctx context.Context, userID string) (*models.SavedLibrary, error)
 	GetTarget(ctx context.Context, contentType, contentID string) (*models.SavedItem, error)
 }
@@ -32,20 +32,20 @@ func (r *savedItemRepository) library(ctx context.Context, userID string) *gorm.
 	) AS saved_items`, userID, userID)
 }
 
-func joinSavedContent(q *gorm.DB, userID string, isAdmin, isPremium bool) *gorm.DB {
+func joinSavedContent(q *gorm.DB, userID string, isAdmin bool) *gorm.DB {
 	return q.
 		Joins(`LEFT JOIN lessons AS "Lesson" ON saved_items.content_type = 'lesson' AND "Lesson".id = saved_items.content_id
-			AND (? OR "Lesson".status = 'published') AND (? OR NOT "Lesson".is_premium)`, isAdmin, isAdmin || isPremium).
+			AND (? OR "Lesson".status = 'published')`, isAdmin).
 		Joins(`LEFT JOIN video_exercises AS "VideoExercise" ON saved_items.content_type = 'video' AND "VideoExercise".id = saved_items.content_id
-			AND (? OR "VideoExercise".status = 'published') AND (? OR NOT "VideoExercise".is_premium)`, isAdmin, isAdmin || isPremium).
+			AND (? OR "VideoExercise".status = 'published')`, isAdmin).
 		Joins(`LEFT JOIN stories AS "Story" ON saved_items.content_type = 'story' AND "Story".id = saved_items.content_id`).
 		Joins(`LEFT JOIN vocabulary_items AS "VocabularyItem" ON saved_items.content_type = 'vocab' AND "VocabularyItem".id = saved_items.content_id
-			AND (? OR "VocabularyItem".status = 'published') AND (? OR NOT "VocabularyItem".is_premium)
-			AND ("VocabularyItem".created_by_user_id IS NULL OR "VocabularyItem".created_by_user_id = ?)`, isAdmin, isAdmin || isPremium, userID)
+			AND (? OR "VocabularyItem".status = 'published')
+			AND ("VocabularyItem".created_by_user_id IS NULL OR "VocabularyItem".created_by_user_id = ?)`, isAdmin, userID)
 }
 
-func (r *savedItemRepository) filteredLibrary(ctx context.Context, userID, contentType, search string, isAdmin, isPremium bool) *gorm.DB {
-	q := joinSavedContent(r.library(ctx, userID), userID, isAdmin, isPremium)
+func (r *savedItemRepository) filteredLibrary(ctx context.Context, userID, contentType, search string, isAdmin bool) *gorm.DB {
+	q := joinSavedContent(r.library(ctx, userID), userID, isAdmin)
 	if contentType != "" {
 		q = q.Where("saved_items.content_type = ?", contentType)
 	}
@@ -62,10 +62,10 @@ func (r *savedItemRepository) GetTarget(ctx context.Context, contentType, conten
 	var item models.SavedItem
 	source := r.db.WithContext(ctx).Model(&models.SavedItem{}).
 		Table("(SELECT ?::text AS content_type, ?::uuid AS content_id) AS saved_items", contentType, contentID)
-	err := joinSavedContent(source, "", true, true).
+	err := joinSavedContent(source, "", true).
 		Select(`saved_items.*, "Story".id AS "Story__id",
-			"Lesson".id AS "Lesson__id", "Lesson".status AS "Lesson__status", "Lesson".is_premium AS "Lesson__is_premium",
-			"VideoExercise".id AS "VideoExercise__id", "VideoExercise".status AS "VideoExercise__status", "VideoExercise".is_premium AS "VideoExercise__is_premium"`).
+			"Lesson".id AS "Lesson__id", "Lesson".status AS "Lesson__status",
+			"VideoExercise".id AS "VideoExercise__id", "VideoExercise".status AS "VideoExercise__status"`).
 		Take(&item).Error
 	if err != nil {
 		return nil, err
@@ -73,9 +73,9 @@ func (r *savedItemRepository) GetTarget(ctx context.Context, contentType, conten
 	return &item, nil
 }
 
-func (r *savedItemRepository) ListLibrary(ctx context.Context, userID, contentType, search string, isAdmin, isPremium bool, limit, offset int) ([]*models.SavedItem, error) {
+func (r *savedItemRepository) ListLibrary(ctx context.Context, userID, contentType, search string, isAdmin bool, limit, offset int) ([]*models.SavedItem, error) {
 	items := make([]*models.SavedItem, 0)
-	err := r.filteredLibrary(ctx, userID, contentType, search, isAdmin, isPremium).
+	err := r.filteredLibrary(ctx, userID, contentType, search, isAdmin).
 		Select(`saved_items.*,
 			"Lesson".id AS "Lesson__id", "Lesson".title AS "Lesson__title", "Lesson".slug AS "Lesson__slug", "Lesson".description AS "Lesson__description",
 			"VideoExercise".id AS "VideoExercise__id", "VideoExercise".slug AS "VideoExercise__slug", "VideoExercise".title AS "VideoExercise__title", "VideoExercise".description AS "VideoExercise__description",
@@ -89,9 +89,9 @@ func (r *savedItemRepository) ListLibrary(ctx context.Context, userID, contentTy
 	return items, nil
 }
 
-func (r *savedItemRepository) CountLibrary(ctx context.Context, userID, contentType, search string, isAdmin, isPremium bool) (int64, error) {
+func (r *savedItemRepository) CountLibrary(ctx context.Context, userID, contentType, search string, isAdmin bool) (int64, error) {
 	var total int64
-	err := r.filteredLibrary(ctx, userID, contentType, search, isAdmin, isPremium).Count(&total).Error
+	err := r.filteredLibrary(ctx, userID, contentType, search, isAdmin).Count(&total).Error
 	return total, err
 }
 

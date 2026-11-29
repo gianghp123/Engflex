@@ -18,26 +18,16 @@ type CounterView struct {
 	ResetAt   *time.Time `json:"resetAt,omitempty"`
 }
 
-// TrialView reports the one-per-user trial state; null when never started.
-type TrialView struct {
-	Active         bool      `json:"active"`
-	EndsAt         time.Time `json:"endsAt"`
-	CreditsGranted int       `json:"creditsGranted"`
-}
-
 // ActionCost is one metered action's price for confirm dialogs and pricing.
 type ActionCost struct {
 	Action  enums.AccessAction `json:"action"`
 	Credits int                `json:"credits"`
 }
 
-// MyEntitlements is the GET /premium/me body (spec §10). IsPremium is true
-// only for a paid active subscription; a trial resolves to plan "trial" and
-// is reported separately.
+// MyEntitlements is the GET /premium/me body (spec §10): the caller's plan
+// plus both metered counter views.
 type MyEntitlements struct {
-	IsPremium bool          `json:"isPremium"`
 	Plan      enums.PlanKey `json:"plan"`
-	Trial     *TrialView    `json:"trial"`
 	ExpiresAt *time.Time    `json:"expiresAt"`
 	Credits   CounterView   `json:"credits"`
 	Voice     CounterView   `json:"voice"`

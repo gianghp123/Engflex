@@ -35,7 +35,7 @@ export function ErrorComponent({
 	primaryLabel: string;
 	/**
 	 * Where the primary button links to. Defaults to home (signed in) or
-	 * the landing page (signed out) — pass to override, e.g. the premium
+	 * the landing page (signed out) — pass to override, e.g. the quota
 	 * upgrade prompt pointing at /payments/pricing regardless of session.
 	 */
 	primaryTo?: string;

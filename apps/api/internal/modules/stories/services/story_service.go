@@ -27,12 +27,11 @@ type StoryService interface {
 
 type storyService struct {
 	repo         repositories.StoryRepository
-	premium      common.PremiumChecker
 	transactions repositories.TransactionManager
 }
 
-func NewStoryService(repo repositories.StoryRepository, premium common.PremiumChecker, transactions repositories.TransactionManager) StoryService {
-	return &storyService{repo: repo, premium: premium, transactions: transactions}
+func NewStoryService(repo repositories.StoryRepository, transactions repositories.TransactionManager) StoryService {
+	return &storyService{repo: repo, transactions: transactions}
 }
 
 // toSentenceModels converts the admin form's flat JSON input into rows
@@ -90,9 +89,6 @@ func (s *storyService) GetByID(ctx context.Context, id, userID string, isAdmin b
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("story not found")
 	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
-	}
 	slog.InfoContext(ctx, "story retrieved", "id", id)
 	return m, nil
 }
@@ -106,9 +102,6 @@ func (s *storyService) GetBySlug(ctx context.Context, slug, userID string, isAdm
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("story not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
 	}
 	slog.InfoContext(ctx, "story retrieved by slug", "slug", slug)
 	return m, nil
@@ -160,9 +153,6 @@ func (s *storyService) Update(ctx context.Context, id string, req requests.Updat
 	}
 	if req.Status != nil {
 		m.Status = *req.Status
-	}
-	if req.IsPremium != nil {
-		m.IsPremium = *req.IsPremium
 	}
 	err = s.transactions.Run(ctx, func(tx *gorm.DB) error {
 		repo := s.repo.WithTx(tx)

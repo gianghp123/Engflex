@@ -23,25 +23,25 @@ export function RouteNotFound() {
 }
 
 /** Route error boundary fallback (unexpected render/query failures). A 403
- *  from the API is never a crash — it's a learner hitting premium-gated
- *  content — so it gets its own upgrade-prompt copy instead of the generic
- *  retry page, and is never reported to Sentry as an exception. Quota
- *  denials (429 with an insufficient_credits/quota_exceeded code) get their
- *  own reset-date copy for the same reason. */
+ *  from the API is never a crash — it's a learner hitting a conversation
+ *  with no active session — so it gets its own start-a-session copy instead
+ *  of the generic retry page, and is never reported to Sentry as an
+ *  exception. Quota denials (429 with an insufficient_credits/quota_exceeded
+ *  code) get their own reset-date copy for the same reason. */
 export function RouteErrorFallback({ error }: { error: unknown }) {
-	const premiumRequired =
+	const sessionRequired =
 		error instanceof ApiError &&
 		error.status === 403 &&
-		(!error.code || error.code === "premium_required");
+		error.code === "session_required";
 	const quotaReached =
 		error instanceof ApiError &&
 		(error.code === "insufficient_credits" || error.code === "quota_exceeded");
 
 	useEffect(() => {
-		if (!premiumRequired && !quotaReached) {
+		if (!sessionRequired && !quotaReached) {
 			Sentry.captureException(error);
 		}
-	}, [error, premiumRequired, quotaReached]);
+	}, [error, sessionRequired, quotaReached]);
 
 	if (quotaReached) {
 		const raw = error instanceof ApiError ? error.data?.resetAt : undefined;
@@ -67,16 +67,16 @@ export function RouteErrorFallback({ error }: { error: unknown }) {
 		);
 	}
 
-	if (premiumRequired) {
+	if (sessionRequired) {
 		return (
 			<ErrorComponent
-				badge={m["errors.premiumRequired.badge"]()}
+				badge={m["errors.sessionRequired.badge"]()}
 				mascot="heart"
-				caption={m["errors.premiumRequired.caption"]()}
-				title={m["errors.premiumRequired.title"]()}
-				body={m["errors.premiumRequired.body"]()}
-				primaryLabel={m["errors.premiumRequired.primary"]()}
-				primaryTo={APP_ROUTES.PAYMENTS.PRICING}
+				caption={m["errors.sessionRequired.caption"]()}
+				title={m["errors.sessionRequired.title"]()}
+				body={m["errors.sessionRequired.body"]()}
+				primaryLabel={m["errors.sessionRequired.primary"]()}
+				primaryTo={APP_ROUTES.VOICE.LIST}
 				extraAction={
 					<Button asChild type="button" variant="outline">
 						<Link to={APP_ROUTES.HOME}>{m["common.actions.backHome"]()}</Link>

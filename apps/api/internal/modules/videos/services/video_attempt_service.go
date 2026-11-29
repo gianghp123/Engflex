@@ -36,11 +36,10 @@ type videoAttemptService struct {
 	transcripts  repositories.VideoTranscriptRepository
 	transactions repositories.TransactionManager
 	scorer       pronunciation.Scorer
-	premium      common.PremiumChecker
 }
 
-func NewVideoAttemptService(attempts repositories.AttemptRepository, exercises repositories.VideoExerciseRepository, transcripts repositories.VideoTranscriptRepository, transactions repositories.TransactionManager, scorer pronunciation.Scorer, premium common.PremiumChecker) VideoAttemptService {
-	return &videoAttemptService{attempts: attempts, exercises: exercises, transcripts: transcripts, transactions: transactions, scorer: scorer, premium: premium}
+func NewVideoAttemptService(attempts repositories.AttemptRepository, exercises repositories.VideoExerciseRepository, transcripts repositories.VideoTranscriptRepository, transactions repositories.TransactionManager, scorer pronunciation.Scorer) VideoAttemptService {
+	return &videoAttemptService{attempts: attempts, exercises: exercises, transcripts: transcripts, transactions: transactions, scorer: scorer}
 }
 
 func (s *videoAttemptService) StartAttempt(ctx context.Context, userID, videoExerciseID string, attemptType enums.AttemptType, req requests.StartVideoAttempt, isAdmin bool) (*models.Attempt, error) {
@@ -54,36 +53,12 @@ func (s *videoAttemptService) StartAttempt(ctx context.Context, userID, videoExe
 		(*req.Level != "easy" && *req.Level != "normal" && *req.Level != "hard")) {
 		return nil, common.BadRequest("invalid dictation level")
 	}
-	if common.ContentGatingEnabled() {
-		// Phase 0 gate (spec §5.4): premium-flagged video exercises block
-		// attempt starts for free users when content gating is on. Inert at
-		// launch — the switch ships false — but the check must exist so a
-		// future flag-on is airtight: the attempt route must not be the side
-		// door around the exercise detail gate.
-		if ex, err := s.exercises.GetByID(ctx, videoExerciseID); err == nil {
-			if appErr := common.RequirePremiumAccess(ctx, s.premium, userID, false, ex.IsPremium); appErr != nil {
-				return nil, appErr
-			}
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, videoAttemptError(ctx, "gate video attempt failed", videoExerciseID, err)
-		}
-		// A video exercise that does not exist still falls through to the
-		// locked read, which maps it to 404 exactly as before.
-	}
 
 	var attempt *models.Attempt
 	err := s.transactions.Run(ctx, func(tx *gorm.DB) error {
 		// Lock the parent before looking for an open attempt, so simultaneous starts reuse it.
-		// The same row answers the premium gate, so GetByID's rule (admin
-		// preview, otherwise a live subscription) applies here too — closing
-		// the gap where a free user could practice a premium video just by
-		// never opening its detail page.
-		exercise, err := s.exercises.WithTx(tx).GetByIDForUpdate(ctx, videoExerciseID)
-		if err != nil {
+		if _, err := s.exercises.WithTx(tx).GetByIDForUpdate(ctx, videoExerciseID); err != nil {
 			return common.FromDBError(err, "video exercise")
-		}
-		if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, exercise.IsPremium); err != nil {
-			return err
 		}
 		attempts := s.attempts.WithTx(tx)
 		open, err := attempts.GetVideoAttempt(ctx, userID, videoExerciseID, attemptType)

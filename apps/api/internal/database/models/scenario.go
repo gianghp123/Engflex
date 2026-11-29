@@ -30,7 +30,6 @@ type Scenario struct {
 	Details     ScenarioDetail           `gorm:"type:jsonb;not null" json:"details"`
 	Objectives  datatypes.JSON           `gorm:"type:jsonb;not null;default:'[]'" json:"objectives"`
 	Status      enums.PublishStatus      `gorm:"not null;default:draft" json:"status"`
-	IsPremium   bool                     `gorm:"not null;default:false" json:"isPremium"`
 	Topic       *ScenarioTopic           `json:"topic,omitempty"`
 	Persona     *Persona                 `json:"persona,omitempty"`
 	CreatedAt   time.Time                `gorm:"autoCreateTime" json:"createdAt"`

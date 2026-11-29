@@ -15,13 +15,11 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/bookmarks/services"
-	paymentservices "engflex-api/internal/modules/payments/services"
 )
 
 func newBookmarkService(t *testing.T, repo *mocks.MockBookmarkRepository, library *mocks.MockSavedItemRepository) services.BookmarkService {
 	t.Helper()
-	premium := paymentservices.NewSubscriptionService(mocks.NewMockSubscriptionRepository(t), mocks.NewMockPlanRepository(t))
-	return services.NewBookmarkService(repo, library, premium)
+	return services.NewBookmarkService(repo, library)
 }
 
 func requireAppError(t *testing.T, err error, expectedStatus int) *common.AppError {

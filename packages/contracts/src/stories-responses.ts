@@ -24,7 +24,6 @@ export interface StoryItem {
   audioUrl: string;
   duration: number /* float64 */;
   status: PublishStatus;
-  isPremium: boolean;
   createdAt: string /* RFC3339 */;
 }
 export interface StoryDetail {
@@ -38,7 +37,6 @@ export interface StoryDetail {
   audioUrl: string;
   duration: number /* float64 */;
   status: PublishStatus;
-  isPremium: boolean;
   sentences: (StorySentence | undefined)[];
   createdAt: string /* RFC3339 */;
 }

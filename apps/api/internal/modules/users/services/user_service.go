@@ -21,7 +21,7 @@ import (
 
 // UserService lists and manages roles for Clerk accounts. Clerk is the
 // only store — there is no local users table — so every method is a thin
-// wrapper over the Clerk Backend API. Premium status is the one field that
+// wrapper over the Clerk Backend API. Plan status is the one field that
 // does come from a local table, filled in via subscriptionLookup.
 type UserService interface {
 	List(ctx context.Context, req requests.ListUsers) ([]*responses.User, int64, error)
@@ -37,7 +37,7 @@ type clerkUserClient interface {
 }
 
 // subscriptionLookup is the minimal surface List needs to enrich a user
-// row with premium status — narrowed here (not imported as the full
+// row with plan status — narrowed here (not imported as the full
 // services.SubscriptionService) so this package only depends on the shape
 // it actually calls.
 type subscriptionLookup interface {
@@ -152,25 +152,26 @@ func (s *userService) List(ctx context.Context, req requests.ListUsers) ([]*resp
 	out := make([]*responses.User, 0, len(list.Users))
 	for _, u := range list.Users {
 		r := toUserResponse(u)
-		s.fillPremium(ctx, r)
+		s.fillPlan(ctx, r)
 		out = append(out, r)
 	}
 	slog.InfoContext(ctx, "users listed", "count", len(out), "total", list.TotalCount)
 	return out, list.TotalCount, nil
 }
 
-// fillPremium enriches a user row with its current subscription, if any. A
-// lookup failure degrades to "not premium" rather than failing the whole
-// list — one broken row's premium status must never break the directory.
-func (s *userService) fillPremium(ctx context.Context, r *responses.User) {
+// fillPlan enriches a user row with its current subscription plan, if any.
+// A lookup failure degrades to "no plan" rather than failing the whole
+// list — one broken row's plan status must never break the directory.
+func (s *userService) fillPlan(ctx context.Context, r *responses.User) {
 	sub, err := s.subs.GetActive(ctx, r.ID)
 	if err != nil {
-		logger.Report(ctx, "load premium status failed", err, "id", r.ID)
+		logger.Report(ctx, "load plan status failed", err, "id", r.ID)
 		return
 	}
 	if sub != nil {
-		r.Premium = true
-		r.PremiumExpiresAt = sub.ExpiresAt
+		plan := sub.Plan
+		r.Plan = &plan
+		r.PlanExpiresAt = sub.ExpiresAt
 	}
 }
 
@@ -194,6 +195,6 @@ func (s *userService) UpdateRole(ctx context.Context, callerUserID, id, role str
 	}
 	slog.InfoContext(ctx, "user role updated", "id", id, "role", role)
 	r := toUserResponse(updated)
-	s.fillPremium(ctx, r)
+	s.fillPlan(ctx, r)
 	return r, nil
 }

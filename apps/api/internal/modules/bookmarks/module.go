@@ -7,15 +7,13 @@ import (
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/modules/bookmarks/controllers"
 	"engflex-api/internal/modules/bookmarks/services"
-	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/server/middleware"
 )
 
 // RegisterRoutes mounts the bookmarks endpoints under /api/v1.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	repo := repositories.NewBookmarkRepository(db)
-	premium := paymentservices.NewSubscriptionService(repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
-	svc := services.NewBookmarkService(repo, repositories.NewSavedItemRepository(db), premium)
+	svc := services.NewBookmarkService(repo, repositories.NewSavedItemRepository(db))
 	ctl := controllers.NewBookmarkController(svc)
 
 	g := rg.Group("/bookmarks")

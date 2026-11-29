@@ -87,14 +87,3 @@ export interface SepayStatus {
   status: string;
   expiresAt?: string /* RFC3339 */;
 }
-/**
- * MyPremiumStatus is the caller's own premium status — the one piece of
- * subscription data exposed to a learner about themselves (everything else
- * under /admin/premium/* is admin-only). The frontend uses this to decide
- * whether a premium-gated card's action should proceed or redirect to
- * pricing, instead of always navigating in and finding out via a 403.
- */
-export interface MyPremiumStatus {
-  isPremium: boolean;
-  expiresAt?: string /* RFC3339 */;
-}

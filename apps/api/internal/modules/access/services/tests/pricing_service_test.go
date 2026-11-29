@@ -1,6 +1,6 @@
-// Public pricing catalog composition (spec §10): free limits, trial terms,
-// per-plan monthly limits, and the per-action cost table render from the
-// policy snapshot plus the active plans list. A plan read failure is a 503
+// Public pricing catalog composition (spec §10): free limits, per-plan
+// monthly limits, and the per-action cost table render from the policy
+// snapshot plus the active plans list. A plan read failure is a 503
 // policy_unavailable (paid surfaces fail closed).
 package tests
 
@@ -27,8 +27,6 @@ func TestPricingCatalogComposition(t *testing.T) {
 	plans := repomocks.NewMockPlanRepository(t)
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	costs := repomocks.NewMockActionCreditCostRepository(t)
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 
 	plans.EXPECT().ListActive(mock.Anything).Return([]*models.Plan{
@@ -41,18 +39,15 @@ func TestPricingCatalogComposition(t *testing.T) {
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 9}, nil).Once()
 
-	policy := accessservices.NewPolicyService(fakeSubscriptions{}, trials, counters, limits, costs, settings,
+	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, policy.SnapshotCatalog(ctx))
 	svc := accessservices.NewPricingService(plans, policy)
 	out, err := svc.Get(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 15, out.Free.Credits)
-	assert.Equal(t, 3, out.Free.VoiceSessions)
-	assert.Equal(t, 9, out.Trial.Days)
-	assert.Equal(t, 30, out.Trial.Credits)
+	assert.Equal(t, 30, out.Free.Credits)
+	assert.Equal(t, 7, out.Free.VoiceSessions)
 	require.Len(t, out.Plans, 1)
 	assert.Equal(t, 100, out.Plans[0].Credits)
 	assert.Equal(t, 60, out.Plans[0].VoiceSessions)
@@ -67,10 +62,8 @@ func TestPricingCatalogPlanReadFailureIs503(t *testing.T) {
 	plans.EXPECT().ListActive(mock.Anything).Return(nil, errors.New("db down")).Once()
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	costs := repomocks.NewMockActionCreditCostRepository(t)
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
-	policy := accessservices.NewPolicyService(fakeSubscriptions{}, trials, counters, limits, costs, settings,
+	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	svc := accessservices.NewPricingService(plans, policy)
 	out, err := svc.Get(context.Background())

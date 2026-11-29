@@ -96,7 +96,7 @@ func (h *UserController) ListSubscriptions(c *gin.Context) {
 }
 
 // GrantSubscription godoc
-// @Summary      Manually grant a premium subscription (admin)
+// @Summary      Manually grant a subscription (admin)
 // @Tags         users
 // @Security     BearerAuth
 // @Accept       json
@@ -120,7 +120,7 @@ func (h *UserController) GrantSubscription(c *gin.Context) {
 }
 
 // RevokeSubscription godoc
-// @Summary      Revoke a user's active premium subscription (admin)
+// @Summary      Revoke a user's active subscription (admin)
 // @Tags         users
 // @Security     BearerAuth
 // @Produce      json

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	accessservices "engflex-api/internal/modules/access/services"
 )
@@ -129,12 +130,11 @@ func TestEvaluateMatrix(t *testing.T) {
 			limits:    map[enums.CounterKind]accessservices.Limit{enums.CounterKindAICredit: limit(true, 15, enums.UsagePeriodMonth)},
 			usage:     accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 10, Reserved: 5}},
 			wantAllow: false, wantCode: "insufficient_credits"},
-		{name: "trial totals enforce like any limit", p: accessservices.Principal{Plan: enums.PlanKeyTrial},
-			action: accessservices.ActionFreeTalkStart,
+		{name: "total periods enforce like any limit", p: accessservices.Principal{Plan: enums.PlanKeyFree},
+			action: accessservices.ActionExamReview,
 			limits: map[enums.CounterKind]accessservices.Limit{
-				enums.CounterKindAICredit:     limit(true, 30, enums.UsagePeriodTotal),
-				enums.CounterKindVoiceSession: limit(true, 7, enums.UsagePeriodTotal),
-			}, usage: voiceUsage(30, 3),
+				enums.CounterKindAICredit: limit(true, 30, enums.UsagePeriodTotal),
+			}, usage: accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 30, Reserved: 0}},
 			wantAllow: false, wantCode: "insufficient_credits"},
 	}
 	for _, tt := range tests {
@@ -172,10 +172,8 @@ func TestEvaluateReportsTightestRemaining(t *testing.T) {
 func TestDefaultLimitsMatchSpecLaunchValues(t *testing.T) {
 	// The boot fallback snapshot when the DB is unreachable (spec §5.6).
 	got := accessservices.DefaultLimits()
-	require.Equal(t, 15, got[enums.PlanKeyFree][enums.CounterKindAICredit].Value)
-	require.Equal(t, 3, got[enums.PlanKeyFree][enums.CounterKindVoiceSession].Value)
-	require.Equal(t, 30, got[enums.PlanKeyTrial][enums.CounterKindAICredit].Value)
-	require.Equal(t, 7, got[enums.PlanKeyTrial][enums.CounterKindVoiceSession].Value)
+	require.Equal(t, common.DefaultFreeCredits, got[enums.PlanKeyFree][enums.CounterKindAICredit].Value)
+	require.Equal(t, common.DefaultFreeVoiceSessions, got[enums.PlanKeyFree][enums.CounterKindVoiceSession].Value)
 	for _, plan := range []enums.PlanKey{enums.PlanKey1M, enums.PlanKey3M, enums.PlanKey12M} {
 		require.Equal(t, 100, got[plan][enums.CounterKindAICredit].Value)
 		require.Equal(t, 60, got[plan][enums.CounterKindVoiceSession].Value)

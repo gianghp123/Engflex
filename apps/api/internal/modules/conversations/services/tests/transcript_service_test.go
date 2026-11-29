@@ -26,7 +26,7 @@ func newTranscriptService(t *testing.T) (*services.ConversationService, *repomoc
 	engine := voicemocks.NewMockVoiceClient(t)
 	pronounce := voicemocks.NewMockPronounceEngine(t)
 	svc := services.NewConversationService(repo, repomocks.NewMockConversationTurnRepository(t), engine, pronounce, llmmocks.NewMockLLMClient(t), 300,
-		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t), repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t), fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t))
+		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t), repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t), repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t))
 	return svc, repo, engine, pronounce
 }
 

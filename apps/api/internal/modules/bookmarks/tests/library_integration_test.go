@@ -36,8 +36,8 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	userID, otherUser := uuid.NewString(), uuid.NewString()
 	story := &models.Story{Slug: uuid.NewString(), Title: "Bookmark story", AudioURL: "fixture"}
 	require.NoError(t, tx.Create(story).Error)
-	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: enums.CEFR("B1"), Status: enums.PublishStatusPublished, IsPremium: true}
-	require.NoError(t, tx.Select("Term", "CEFR", "Status", "IsPremium").Create(word).Error)
+	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: enums.CEFR("B1"), Status: enums.PublishStatusPublished}
+	require.NoError(t, tx.Create(word).Error)
 	created := time.Now().UTC().Truncate(time.Second)
 	due := created.Add(time.Hour)
 	vocab := repositories.NewUserVocabularyRepository(tx)
@@ -75,7 +75,6 @@ func TestSavedLibraryPostgres(t *testing.T) {
 
 	tests := []struct {
 		name, kind, search string
-		premium            bool
 		offset             int
 		total              int64
 		wantKind           string
@@ -83,16 +82,15 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	}{
 		{name: "stable first page across both sources", total: 3, wantKind: "story", visible: true},
 		{name: "missing video remains removable", offset: 1, total: 3, wantKind: "video"},
-		{name: "premium title excluded from search", search: word.Term},
-		{name: "premium word visible with access", search: word.Term, premium: true, total: 1, wantKind: "vocab", visible: true},
-		{name: "private note visible without premium", kind: "vocab", search: "REMINDER", total: 1, wantKind: "vocab"},
+		{name: "word title searchable for every caller", search: word.Term, total: 1, wantKind: "vocab", visible: true},
+		{name: "private note visible to everyone", kind: "vocab", search: "REMINDER", total: 1, wantKind: "vocab"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			total, err := library.CountLibrary(ctx, userID, tt.kind, tt.search, false, tt.premium)
+			total, err := library.CountLibrary(ctx, userID, tt.kind, tt.search, false)
 			require.NoError(t, err)
 			require.Equal(t, tt.total, total)
-			items, err := library.ListLibrary(ctx, userID, tt.kind, tt.search, false, tt.premium, 1, tt.offset)
+			items, err := library.ListLibrary(ctx, userID, tt.kind, tt.search, false, 1, tt.offset)
 			require.NoError(t, err)
 			if tt.wantKind == "" {
 				require.Empty(t, items)

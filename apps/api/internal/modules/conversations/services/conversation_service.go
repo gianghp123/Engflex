@@ -47,7 +47,6 @@ type ConversationService struct {
 	personas      repositories.PersonaRepository
 	profiles      repositories.UserProfileRepository
 	voiceSettings repositories.VoiceSettingRepository
-	premium       common.PremiumChecker
 	usageEvents   repositories.UsageEventRepository
 	access        *AccessDependencies
 }
@@ -56,8 +55,8 @@ type ConversationService struct {
 // access must be non-nil: Start and AnalyzeTurn fail closed (503
 // policy_unavailable) when the bundle or its enforced dependencies are
 // missing, so a miswired service can never provision unmetered sessions.
-func NewConversationService(conversations repositories.ConversationRepository, turns repositories.ConversationTurnRepository, voice voice.VoiceClient, pronounce voice.PronounceEngine, llm llm.LLMClient, maxDuration int, feedbacks repositories.FeedbackRepository, scenarios repositories.ScenarioRepository, personas repositories.PersonaRepository, profiles repositories.UserProfileRepository, voiceSettings repositories.VoiceSettingRepository, premium common.PremiumChecker, usageEvents repositories.UsageEventRepository, access *AccessDependencies) *ConversationService {
-	return &ConversationService{conversations: conversations, turns: turns, voice: voice, pronounce: pronounce, llm: llm, maxDuration: maxDuration, feedbacks: feedbacks, scenarios: scenarios, personas: personas, profiles: profiles, voiceSettings: voiceSettings, premium: premium, usageEvents: usageEvents, access: access}
+func NewConversationService(conversations repositories.ConversationRepository, turns repositories.ConversationTurnRepository, voice voice.VoiceClient, pronounce voice.PronounceEngine, llm llm.LLMClient, maxDuration int, feedbacks repositories.FeedbackRepository, scenarios repositories.ScenarioRepository, personas repositories.PersonaRepository, profiles repositories.UserProfileRepository, voiceSettings repositories.VoiceSettingRepository, usageEvents repositories.UsageEventRepository, access *AccessDependencies) *ConversationService {
+	return &ConversationService{conversations: conversations, turns: turns, voice: voice, pronounce: pronounce, llm: llm, maxDuration: maxDuration, feedbacks: feedbacks, scenarios: scenarios, personas: personas, profiles: profiles, voiceSettings: voiceSettings, usageEvents: usageEvents, access: access}
 }
 
 // NewConversationServiceForTest is a constructor shim exposing the
@@ -74,21 +73,6 @@ func NewConversationServiceForTest(conversations repositories.ConversationReposi
 func (s *ConversationService) Create(ctx context.Context, userID string, req requests.StartConversation) (*models.Conversation, error) {
 	if req.Mode == enums.ConversationModeRoleplay && (req.ScenarioID == nil || *req.ScenarioID == "") {
 		return nil, common.BadRequest("scenarioId is required for roleplay")
-	}
-	if common.ContentGatingEnabled() && req.Mode == enums.ConversationModeRoleplay && req.ScenarioID != nil && *req.ScenarioID != "" {
-		// Phase 0 gate (spec §5.4): a roleplay conversation is the scenario's
-		// side door — Create must not provision a pending conversation for a
-		// premium scenario a free user cannot open. Inert while content gating
-		// ships off.
-		scenario, serr := s.scenarios.GetByID(ctx, *req.ScenarioID)
-		if serr != nil {
-			appErr := common.FromDBError(serr, "scenario")
-			logger.Report(ctx, "gate conversation scenario failed", appErr, "scenarioID", *req.ScenarioID)
-			return nil, appErr
-		}
-		if appErr := common.RequirePremiumAccess(ctx, s.premium, userID, false, scenario.IsPremium); appErr != nil {
-			return nil, appErr
-		}
 	}
 
 	m := &models.Conversation{}
@@ -190,7 +174,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		return nil, nil, appErr
 	}
 	if s.access.Policy != nil {
-		p, _, perr := s.access.Policy.Principal(ctx, userID, isAdmin)
+		p, perr := s.access.Policy.Principal(ctx, userID, isAdmin)
 		if perr != nil {
 			if s.access.Enforce {
 				logger.Report(ctx, "voice start principal failed", perr, "conversationID", conv.ID, "userID", userID)

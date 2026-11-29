@@ -104,7 +104,6 @@ func TestRespeak(t *testing.T) {
 				llmmocks.NewMockLLMClient(t),
 				mocks.NewMockAttemptRepository(t),
 				mocks.NewMockLessonRepository(t),
-				fakePremiumChecker{},
 			)
 
 			got, err := svc.Respeak(context.Background(), tt.text, audio, "audio/webm")

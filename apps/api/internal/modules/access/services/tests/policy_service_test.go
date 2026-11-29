@@ -1,4 +1,4 @@
-// PolicyService contract: plan resolution order (paid > active trial >
+// PolicyService contract: plan resolution order (paid subscription, else
 // free), snapshot fallback to defaults when the catalog is unreachable,
 // fail-closed Decide for paid AI when the usage store is down, and period
 // math in the configured timezone.
@@ -39,11 +39,6 @@ func paidSub(plan enums.SubscriptionPlan) *models.Subscription {
 	return &models.Subscription{Plan: plan, Status: enums.SubscriptionStatusActive, ExpiresAt: &ends}
 }
 
-func trialRow(daysLeft int) *models.UserTrial {
-	return &models.UserTrial{UserID: "user_1", StartedAt: time.Now().AddDate(0, 0, -7),
-		EndsAt: time.Now().Add(time.Duration(daysLeft) * 24 * time.Hour), CreditsGranted: 30}
-}
-
 func defaultCostRows() []*models.ActionCreditCost {
 	return []*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
@@ -53,14 +48,12 @@ func defaultCostRows() []*models.ActionCreditCost {
 	}
 }
 
-func newPolicy(t *testing.T, subs accessservices.SubscriptionPlanSource, trials *repomocks.MockUserTrialRepository, counters *repomocks.MockUsageCounterRepository, limits *repomocks.MockPlanFeatureLimitRepository) *accessservices.PolicyService {
+func newPolicy(t *testing.T, subs accessservices.SubscriptionPlanSource, counters *repomocks.MockUsageCounterRepository, limits *repomocks.MockPlanFeatureLimitRepository) *accessservices.PolicyService {
 	t.Helper()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Maybe()
-	return accessservices.NewPolicyService(subs, trials, counters, limits, costs, settings, config.AccessConfig{
-		Enforce: true, ContentGating: false, Timezone: "Asia/Ho_Chi_Minh",
+	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{
+		Enforce: true, Timezone: "Asia/Ho_Chi_Minh",
 	})
 }
 
@@ -69,35 +62,20 @@ func TestPrincipalResolutionPlanOrder(t *testing.T) {
 		name     string
 		sub      *models.Subscription
 		subErr   error
-		trial    *models.UserTrial
 		wantPlan enums.PlanKey
 	}{
-		{name: "paid subscription wins over trial", sub: paidSub(enums.SubscriptionPlanOneMonth), trial: trialRow(3), wantPlan: enums.PlanKey1M},
-		{name: "active trial applies without a subscription", trial: trialRow(3), wantPlan: enums.PlanKeyTrial},
-		{name: "expired trial falls back to free", trial: trialRow(-1), wantPlan: enums.PlanKeyFree},
-		{name: "no subscription and no trial is free", wantPlan: enums.PlanKeyFree},
-		{name: "subscription lookup error still honors an active trial", subErr: gorm.ErrInvalidDB, trial: trialRow(3), wantPlan: enums.PlanKeyTrial},
+		{name: "paid subscription resolves to its plan", sub: paidSub(enums.SubscriptionPlanOneMonth), wantPlan: enums.PlanKey1M},
+		{name: "no subscription is free", wantPlan: enums.PlanKeyFree},
+		{name: "subscription lookup error falls back to free", subErr: gorm.ErrInvalidDB, wantPlan: enums.PlanKeyFree},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			trials := repomocks.NewMockUserTrialRepository(t)
 			counters := repomocks.NewMockUsageCounterRepository(t)
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
-			// Principal consults the trial store unless a paid subscription
-			// wins first — including when the subscription lookup errors, so
-			// a billing-store flap never downgrades a trial user to free.
-			if tt.trial != nil {
-				trials.EXPECT().Get(mock.Anything, "user_1").Return(tt.trial, nil).Maybe()
-			} else {
-				trials.EXPECT().Get(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
-			}
-			svc := newPolicy(t, fakeSubscriptions{sub: tt.sub, err: tt.subErr}, trials, counters, limits)
-			p, trial, err := svc.Principal(context.Background(), "user_1", false)
+			svc := newPolicy(t, fakeSubscriptions{sub: tt.sub, err: tt.subErr}, counters, limits)
+			p, err := svc.Principal(context.Background(), "user_1", false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantPlan, p.Plan)
-			if tt.wantPlan == enums.PlanKeyTrial {
-				assert.True(t, trial.Active)
-			}
 		})
 	}
 }
@@ -112,7 +90,7 @@ func TestDecideServesSnapshotAndFailsClosed(t *testing.T) {
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-		repomocks.NewMockUserTrialRepository(t), counters, limits)
+		counters, limits)
 
 	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
 	require.NoError(t, err)
@@ -128,7 +106,7 @@ func TestDecidePolicyStoreUnavailable(t *testing.T) {
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return(nil, gorm.ErrInvalidDB).Once()
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-		repomocks.NewMockUserTrialRepository(t), counters, limits)
+		counters, limits)
 
 	_, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
 	appErr := &common.AppError{}
@@ -143,12 +121,10 @@ func TestDecidePolicyStoreUnavailable(t *testing.T) {
 	assert.True(t, d.Allow)
 }
 
-func TestCatalogSnapshotDrivesChargesAndTrialTerms(t *testing.T) {
+func TestCatalogSnapshotDrivesCharges(t *testing.T) {
 	ctx := context.Background()
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	costs := repomocks.NewMockActionCreditCostRepository(t)
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
@@ -158,9 +134,8 @@ func TestCatalogSnapshotDrivesChargesAndTrialTerms(t *testing.T) {
 		{Action: enums.AccessActionExamReview, Credits: 0},
 		{Action: enums.AccessActionStudyPlan, Credits: 5},
 	}, nil).Once()
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 10}, nil).Once()
 
-	svc := accessservices.NewPolicyService(fakeSubscriptions{}, trials, counters, limits, costs, settings,
+	svc := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, svc.SnapshotCatalog(ctx))
 
@@ -180,15 +155,12 @@ func TestCatalogSnapshotDrivesChargesAndTrialTerms(t *testing.T) {
 		{Action: accessservices.ActionExamReview, Credits: 0},
 		{Action: accessservices.ActionStudyPlan, Credits: 5},
 	}, svc.ActionCosts())
-	assert.Equal(t, accessservices.TrialTerms{Days: 10, Credits: 30, VoiceSessions: 7}, svc.TrialTerms())
 }
 
 func TestDecideZeroCostSkipsUsageReads(t *testing.T) {
 	ctx := context.Background()
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	costs := repomocks.NewMockActionCreditCostRepository(t)
-	settings := repomocks.NewMockTrialSettingRepository(t)
-	trials := repomocks.NewMockUserTrialRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	subs := fakeSubscriptions{}
 
@@ -199,10 +171,8 @@ func TestDecideZeroCostSkipsUsageReads(t *testing.T) {
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
-	settings.EXPECT().Get(mock.Anything).Return(&models.TrialSetting{ID: true, DurationDays: 7}, nil).Once()
-	trials.EXPECT().Get(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Once()
 
-	svc := accessservices.NewPolicyService(subs, trials, counters, limits, costs, settings,
+	svc := accessservices.NewPolicyService(subs, counters, limits, costs,
 		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, svc.SnapshotCatalog(ctx))
 	d, err := svc.Decide(ctx, "user_1", false, accessservices.ActionExamReview)
@@ -216,11 +186,11 @@ func TestSnapshotFallsBackToDefaults(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return(nil, gorm.ErrInvalidDB).Once()
 	svc := newPolicy(t, fakeSubscriptions{},
-		repomocks.NewMockUserTrialRepository(t), repomocks.NewMockUsageCounterRepository(t), limits)
+		repomocks.NewMockUsageCounterRepository(t), limits)
 	require.NoError(t, svc.SnapshotCatalog(context.Background()), "a catalog outage must never fail the process (spec §5.6)")
 	got, err := svc.LimitsForPlan(context.Background(), enums.PlanKeyFree)
 	require.NoError(t, err)
-	assert.Equal(t, 15, got[enums.CounterKindAICredit].Value)
+	assert.Equal(t, common.DefaultFreeCredits, got[enums.CounterKindAICredit].Value)
 }
 
 func TestSnapshotKeepsLastGoodCatalogOnReloadFailure(t *testing.T) {
@@ -230,7 +200,7 @@ func TestSnapshotKeepsLastGoodCatalogOnReloadFailure(t *testing.T) {
 	}, nil).Once()
 	limits.EXPECT().ListAll(mock.Anything).Return(nil, gorm.ErrInvalidDB).Once()
 	svc := newPolicy(t, fakeSubscriptions{},
-		repomocks.NewMockUserTrialRepository(t), repomocks.NewMockUsageCounterRepository(t), limits)
+		repomocks.NewMockUsageCounterRepository(t), limits)
 	ctx := context.Background()
 	require.NoError(t, svc.SnapshotCatalog(ctx))
 	require.NoError(t, svc.SnapshotCatalog(ctx), "a failed reload must not fail the process")
@@ -239,33 +209,22 @@ func TestSnapshotKeepsLastGoodCatalogOnReloadFailure(t *testing.T) {
 	assert.Equal(t, 42, got[enums.CounterKindAICredit].Value, "the last-good catalog survives a reload failure")
 }
 
-func TestDecideTrialPlanWithinLimits(t *testing.T) {
-	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
-	limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodTotal},
-		{PlanKey: enums.PlanKeyTrial, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodTotal},
-	}, nil).Once()
-	trials := repomocks.NewMockUserTrialRepository(t)
-	trials.EXPECT().Get(mock.Anything, "user_1").Return(trialRow(30), nil).Once()
-	counters := repomocks.NewMockUsageCounterRepository(t)
-	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
-	svc := newPolicy(t, fakeSubscriptions{}, trials, counters, limits)
-
-	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionFreeTalkStart)
-	require.NoError(t, err)
-	require.True(t, d.Allow)
-	assert.Equal(t, enums.PlanKeyTrial, d.Plan)
-}
-
 func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 	tests := []struct {
-		name       string
-		setting    *models.TrialSetting
-		settingErr error
-		wantLog    string
+		name        string
+		costs       []*models.ActionCreditCost
+		wantMissing string
+		checkAction accessservices.Action
+		wantCost    int
 	}{
-		{name: "missing trial setting warns", setting: nil, settingErr: gorm.ErrRecordNotFound, wantLog: "trial setting missing; using fallback"},
-		{name: "non-positive duration warns", setting: &models.TrialSetting{ID: true, DurationDays: 0}, settingErr: nil, wantLog: "trial setting invalid; using fallback"},
+		{name: "missing study plan cost warns", costs: []*models.ActionCreditCost{
+			{Action: enums.AccessActionFreeTalkStart, Credits: 3},
+			{Action: enums.AccessActionExamReview, Credits: 0},
+		}, wantMissing: "study_plan", checkAction: accessservices.ActionStudyPlan, wantCost: 2},
+		{name: "missing voice start cost warns", costs: []*models.ActionCreditCost{
+			{Action: enums.AccessActionExamReview, Credits: 0},
+			{Action: enums.AccessActionStudyPlan, Credits: 5},
+		}, wantMissing: "free_talk_start", checkAction: accessservices.ActionFreeTalkStart, wantCost: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -277,29 +236,22 @@ func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 			ctx := context.Background()
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			costs := repomocks.NewMockActionCreditCostRepository(t)
-			settings := repomocks.NewMockTrialSettingRepository(t)
 
 			limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
-			// The study-plan cost row is absent: the snapshot must warn and
-			// fall back to the default instead of silently serving it.
-			costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-				{Action: enums.AccessActionFreeTalkStart, Credits: 3},
-				{Action: enums.AccessActionExamReview, Credits: 0},
-			}, nil).Once()
-			settings.EXPECT().Get(mock.Anything).Return(tt.setting, tt.settingErr).Once()
+			// One cost row is absent: the snapshot must warn and fall back
+			// to the default instead of silently serving it.
+			costs.EXPECT().List(mock.Anything).Return(tt.costs, nil).Once()
 
 			svc := accessservices.NewPolicyService(fakeSubscriptions{},
-				repomocks.NewMockUserTrialRepository(t), repomocks.NewMockUsageCounterRepository(t),
-				limits, costs, settings,
+				repomocks.NewMockUsageCounterRepository(t),
+				limits, costs,
 				config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
 			require.NoError(t, svc.SnapshotCatalog(ctx), "a missing row must never fail the snapshot")
 
 			out := buf.String()
 			require.Contains(t, out, "action credit cost missing; using fallback")
-			require.Contains(t, out, "study_plan", "the warning names the absent action")
-			require.Contains(t, out, tt.wantLog)
-			assert.Equal(t, 2, svc.CreditCost(accessservices.ActionStudyPlan), "missing cost row falls back to the default")
-			assert.Equal(t, accessservices.TrialTerms{Days: common.DefaultTrialDays, Credits: 30, VoiceSessions: 7}, svc.TrialTerms())
+			require.Contains(t, out, tt.wantMissing, "the warning names the absent action")
+			assert.Equal(t, tt.wantCost, svc.CreditCost(tt.checkAction), "missing cost row falls back to the default")
 		})
 	}
 }
@@ -311,7 +263,7 @@ func TestDecideAdminBypassesUsageStore(t *testing.T) {
 	}, nil).Once()
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	svc := newPolicy(t, fakeSubscriptions{},
-		repomocks.NewMockUserTrialRepository(t), counters, limits)
+		counters, limits)
 
 	d, err := svc.Decide(context.Background(), "user_1", true, accessservices.ActionFreeTalkStart)
 	require.NoError(t, err)
@@ -328,7 +280,7 @@ func TestDecideDayPeriodFiltering(t *testing.T) {
 	}, nil).Once()
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-		repomocks.NewMockUserTrialRepository(t), counters, limits)
+		counters, limits)
 	dayKey := svc.PeriodKey(enums.UsagePeriodDay, time.Now().UTC())
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
 		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: dayKey, Used: 1, Reserved: 0},
@@ -347,7 +299,7 @@ func TestDecideIgnoresUsageForCountersAbsentFromLimits(t *testing.T) {
 	}, nil).Once()
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-		repomocks.NewMockUserTrialRepository(t), counters, limits)
+		counters, limits)
 	monthKey := svc.PeriodKey(enums.UsagePeriodMonth, time.Now().UTC())
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
 		{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: monthKey, Used: 9999, Reserved: 0},
@@ -360,7 +312,7 @@ func TestDecideIgnoresUsageForCountersAbsentFromLimits(t *testing.T) {
 
 func TestPeriodKeysCutInConfiguredTimezone(t *testing.T) {
 	svc := newPolicy(t, fakeSubscriptions{},
-		repomocks.NewMockUserTrialRepository(t), repomocks.NewMockUsageCounterRepository(t),
+		repomocks.NewMockUsageCounterRepository(t),
 		repomocks.NewMockPlanFeatureLimitRepository(t))
 	// 2026-11-26 23:30 UTC is already 2026-11-27 in Ho_Chi_Minh (+07).
 	now := time.Date(2026, 11, 26, 23, 30, 0, 0, time.UTC)
@@ -391,8 +343,6 @@ func TestAppErrorMapsDenials(t *testing.T) {
 		{name: "insufficient credits is 429", decision: deny(common.CodeInsufficientCredits), wantStatus: 429, wantCode: common.CodeInsufficientCredits},
 		{name: "quota exceeded is 429", decision: deny(common.CodeQuotaExceeded), wantStatus: 429, wantCode: common.CodeQuotaExceeded},
 		{name: "feature not in plan is 403", decision: deny(common.CodeFeatureNotInPlan), wantStatus: 403, wantCode: common.CodeFeatureNotInPlan},
-		{name: "premium required is 403", decision: deny(common.CodePremiumRequired), wantStatus: 403, wantCode: common.CodePremiumRequired},
-		{name: "trial expired is 403", decision: deny(common.CodeTrialExpired), wantStatus: 403, wantCode: common.CodeTrialExpired},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -426,7 +376,7 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 		countersRepo := repomocks.NewMockUsageCounterRepository(t)
 		countersRepo.EXPECT().ListByUser(mock.Anything, "user_1").Return(counters, nil).Once()
 		return newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
-			repomocks.NewMockUserTrialRepository(t), countersRepo, limitsRepo)
+			countersRepo, limitsRepo)
 	}
 	tests := []struct {
 		name       string

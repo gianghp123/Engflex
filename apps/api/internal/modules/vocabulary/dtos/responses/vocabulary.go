@@ -61,7 +61,6 @@ type VocabularyItem struct {
 	CEFR         enums.CEFR                    `json:"cefr"`
 	Definition   string                        `json:"definition"`
 	Status       enums.PublishStatus           `json:"status"`
-	IsPremium    bool                          `json:"isPremium"`
 	Details      *VocabularyDetails            `json:"details"`
 	UserState    *UserVocabularyState          `json:"userState"`
 }

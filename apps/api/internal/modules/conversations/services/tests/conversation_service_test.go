@@ -48,7 +48,7 @@ func newService(t *testing.T) (*services.ConversationService, *repomocks.MockCon
 	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
 	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
-		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turns, engine, scenarios
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turns, engine, scenarios
 }
 
 func pendingConv() *models.Conversation {

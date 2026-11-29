@@ -37,10 +37,6 @@
 			"month": "month",
 			"total": "total"
 		},
-		"trial": {
-			"title": "Try Premium free",
-			"body": "{days} days free with {credits} AI credits and {sessions} voice sessions."
-		},
 		"costs": {
 			"title": "What each AI action costs",
 			"free": "Free"

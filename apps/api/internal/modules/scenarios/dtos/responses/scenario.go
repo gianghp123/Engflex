@@ -22,7 +22,6 @@ type Scenario struct {
 	MaxDuration  int                      `json:"maxDuration"`
 	Details      ScenarioDetail           `json:"details"`
 	Status       enums.PublishStatus      `json:"status"`
-	IsPremium    bool                     `json:"isPremium"`
 	AICreditCost int                      `json:"aiCreditCost"`
 }
 

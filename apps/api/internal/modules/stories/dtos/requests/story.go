@@ -32,7 +32,6 @@ type CreateStory struct {
 	ThumbnailURL    *string         `json:"thumbnailUrl"`
 	AudioURL        string          `json:"audioUrl"`
 	Duration        float64         `json:"duration"`
-	IsPremium       bool            `json:"isPremium"`
 	Sentences       []SentenceInput `json:"sentences"`
 }
 
@@ -51,6 +50,5 @@ type UpdateStory struct {
 	AudioURL        string               `json:"audioUrl"`
 	Duration        float64              `json:"duration"`
 	Status          *enums.PublishStatus `json:"status" binding:"omitempty,oneof=draft published"`
-	IsPremium       *bool                `json:"isPremium"`
 	Sentences       []SentenceInput      `json:"sentences,omitempty"`
 }

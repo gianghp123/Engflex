@@ -3,8 +3,8 @@
   "payments": {
     "pricing": {
       "crumb": "Premium",
-      "title": "Upgrade to Premium",
-      "subtitle": "Pick a plan to unlock the full speaking practice.",
+      "title": "Upgrade for more AI",
+      "subtitle": "All content is included on every plan. Paid plans add more AI credits and voice sessions each month.",
       "loading": "Loading plans...",
       "error": "Couldn't load plans. Please try again.",
       "plan": {
@@ -15,10 +15,6 @@
       "perMonth": "{amount}/month",
       "cta": "Upgrade now",
       "checkoutError": "Couldn't start checkout. Please try again.",
-      "trial": {
-        "title": "Free {days}-day trial included",
-        "body": "{credits} AI credits and {sessions} voice sessions to try everything."
-      },
       "costs": {
         "title": "Credit costs",
         "item": "{action}: {credits} credits",
@@ -52,7 +48,7 @@
       "pill": "✦ {remaining} AI credits",
       "modal": {
         "title": "You're out of AI credits",
-        "body": "Premium includes monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",
+        "body": "Paid plans include monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",
         "upgrade": "See Premium",
         "later": "Maybe later",
         "noReset": "the start of next month"
@@ -84,9 +80,9 @@
       },
       "step4": {
         "title": "Resets, not rollover",
-        "body": "Your balance and reset date are shown on this page. Trial credits are a one-time total; there are no top-ups.",
+        "body": "Your balance and reset date are shown on this page. Monthly credits reset with your plan period; there are no top-ups.",
         "action": "balance",
-        "footer": "Trial credits do not roll over."
+        "footer": "Unused credits do not roll over."
       }
     },
     "usage": {

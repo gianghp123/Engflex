@@ -19,13 +19,11 @@ import (
 type ScenarioService struct {
 	scenarios repositories.ScenarioRepository
 	topics    repositories.ScenarioTopicRepository
-	premium   common.PremiumChecker
 }
 
-// NewScenarioService builds the service over the repository interfaces and
-// the premium checker.
-func NewScenarioService(scenarios repositories.ScenarioRepository, topics repositories.ScenarioTopicRepository, premium common.PremiumChecker) *ScenarioService {
-	return &ScenarioService{scenarios: scenarios, topics: topics, premium: premium}
+// NewScenarioService builds the service over the repository interfaces.
+func NewScenarioService(scenarios repositories.ScenarioRepository, topics repositories.ScenarioTopicRepository) *ScenarioService {
+	return &ScenarioService{scenarios: scenarios, topics: topics}
 }
 
 // List pages catalog scenarios, optionally topic-filtered. isAdmin widens
@@ -92,16 +90,12 @@ func (s *ScenarioService) GetDetail(ctx context.Context, id, userID string, isAd
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("scenario not found")
 	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
-	}
 	slog.InfoContext(ctx, "scenario detail found", "scenarioID", m.ID)
 	return m, nil
 }
 
 // GetDetailBySlug mirrors GetDetail for the slug-keyed route: a draft
-// scenario is invisible to non-admins (404), a published premium one 403s
-// unless the caller is admin or premium.
+// scenario is invisible to non-admins (404).
 func (s *ScenarioService) GetDetailBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.Scenario, error) {
 	m, err := s.scenarios.GetDetailBySlug(ctx, slug)
 	if err != nil {
@@ -111,9 +105,6 @@ func (s *ScenarioService) GetDetailBySlug(ctx context.Context, slug, userID stri
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("scenario not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
 	}
 	slog.InfoContext(ctx, "scenario detail found by slug", "scenarioID", m.ID, "slug", slug)
 	return m, nil

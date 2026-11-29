@@ -55,35 +55,30 @@
       "status": "Trạng thái",
       "actions": "Hành động"
     },
-    "content": {
-      "isPremium": "Yêu cầu Premium",
-      "premiumBadge": "Premium"
-    },
     "users": {
-      "premium": {
-        "column": "Premium",
-        "badgeActive": "Premium",
+      "plan": {
+        "column": "Gói",
         "badgeNone": "Miễn phí",
         "expiresOn": "Hết hạn {date}",
-        "grantAction": "Cấp Premium",
-        "grantTitle": "Cấp Premium cho {email}",
+        "grantAction": "Cấp subscription",
+        "grantTitle": "Cấp subscription cho {email}",
         "grantDescription": "Kích hoạt ngay, không qua thanh toán.",
-        "revokeTitle": "Xoá Premium của {email}",
-        "revokeDescription": "Xoá Premium ngay — hủy mọi subscription đang hoạt động.",
+        "revokeTitle": "Xoá subscription của {email}",
+        "revokeDescription": "Xoá subscription ngay — hủy mọi subscription đang hoạt động.",
         "planLabel": "Gói",
-        "planNone": "Không (xoá Premium)",
+        "planNone": "Không (xoá subscription)",
         "noteLabel": "Ghi chú (không bắt buộc)"
       }
     },
     "premium": {
       "title": "Quản trị Premium",
-      "description": "Quản lý giá các gói, tính năng yêu cầu premium và danh sách subscription.",
+      "description": "Quản lý giá các gói, hạn mức quota và chi phí AI.",
       "loadError": "Không tải được cài đặt giá.",
       "tabs": {
         "plans": "Giá gói",
         "features": "Tính năng",
         "subscriptions": "Subscription",
-        "pricing": "Chi phí & dùng thử"
+        "pricing": "Chi phí"
       },
       "plans": {
         "plan": "Gói",
@@ -121,8 +116,7 @@
         "voiceSession": "Buổi luyện nói",
         "periodDay": "Ngày",
         "periodMonth": "Tháng",
-        "periodTotal": "Tổng",
-        "trialMoved": "Hạn mức dùng thử được chỉnh trong tab Chi phí & dùng thử."
+        "periodTotal": "Tổng"
       },
       "costs": {
         "title": "Chi phí AI theo hành động",
@@ -136,18 +130,6 @@
         "studyPlan": "Lộ trình học",
         "save": "Lưu chi phí",
         "saved": "Đã cập nhật chi phí hành động"
-      },
-      "trial": {
-        "title": "Điều khoản dùng thử",
-        "description": "Áp dụng cho lượt dùng thử mới. Ngày kết thúc và credit đã cấp không thay đổi.",
-        "setting": "Thiết lập",
-        "value": "Giá trị",
-        "updated": "Cập nhật lần cuối {date}",
-        "days": "Thời hạn (ngày)",
-        "credits": "Credit",
-        "voiceSessions": "Buổi luyện nói",
-        "save": "Lưu điều khoản dùng thử",
-        "saved": "Đã cập nhật điều khoản dùng thử"
       }
     },
     "scenarios": {

@@ -23,8 +23,7 @@ type VideoExerciseService interface {
 }
 
 type videoExerciseService struct {
-	repo    repositories.VideoExerciseRepository
-	premium common.PremiumChecker
+	repo repositories.VideoExerciseRepository
 }
 
 // reservedVideoSlug would be shadowed on the web by
@@ -32,8 +31,8 @@ type videoExerciseService struct {
 // creating an unreachable detail page.
 const reservedVideoSlug = "categories"
 
-func NewVideoExerciseService(repo repositories.VideoExerciseRepository, premium common.PremiumChecker) VideoExerciseService {
-	return &videoExerciseService{repo: repo, premium: premium}
+func NewVideoExerciseService(repo repositories.VideoExerciseRepository) VideoExerciseService {
+	return &videoExerciseService{repo: repo}
 }
 
 func (s *videoExerciseService) List(ctx context.Context, req requests.ListVideoExercises, limit, offset int, isAdmin bool) ([]*models.VideoExercise, int64, error) {
@@ -77,16 +76,12 @@ func (s *videoExerciseService) GetByID(ctx context.Context, id, userID string, i
 	if lesson.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("video exercise not found")
 	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, lesson.IsPremium); err != nil {
-		return nil, err
-	}
 	slog.InfoContext(ctx, "video exercise found", "video_exercise_id", lesson.ID)
 	return lesson, nil
 }
 
 // GetBySlug mirrors GetByID for the slug-keyed route: a draft exercise is
-// invisible to non-admins (404), a published premium exercise stays visible
-// as an upsell but 403s unless the caller is admin or premium.
+// invisible to non-admins (404).
 func (s *videoExerciseService) GetBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.VideoExercise, error) {
 	m, err := s.repo.GetDetailBySlug(ctx, slug)
 	if err != nil {
@@ -96,9 +91,6 @@ func (s *videoExerciseService) GetBySlug(ctx context.Context, slug, userID strin
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("video exercise not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
 	}
 	slog.InfoContext(ctx, "video exercise found by slug", "video_exercise_id", m.ID, "slug", slug)
 	return m, nil
@@ -151,9 +143,6 @@ func (s *videoExerciseService) Update(ctx context.Context, id string, req reques
 	}
 	if req.Status != nil {
 		lesson.Status = *req.Status
-	}
-	if req.IsPremium != nil {
-		lesson.IsPremium = *req.IsPremium
 	}
 	if err := s.repo.Update(ctx, lesson); err != nil {
 		appErr := common.FromDBError(err, "video exercise")

@@ -58,15 +58,14 @@ type lessonActivityService struct {
 	llm      llm.LLMClient
 	attempts repositories.AttemptRepository
 	lessons  repositories.LessonRepository
-	premium  common.PremiumChecker
 	writing  *userRateLimiter
 	inflight *inflightGuard
 }
 
 // NewLessonActivityService builds the service over repository and client
 // interfaces (never concretes, never nil).
-func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, lessons repositories.LessonRepository, premium common.PremiumChecker) LessonActivityService {
-	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, lessons: lessons, premium: premium,
+func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, lessons repositories.LessonRepository) LessonActivityService {
+	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, lessons: lessons,
 		writing:  newUserRateLimiter(writingRequestsPerMinute, time.Minute),
 		inflight: newInflightGuard(1),
 	}
@@ -112,24 +111,6 @@ func (s *lessonActivityService) loadActivity(ctx context.Context, id string) (*m
 func (s *lessonActivityService) StartAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error) {
 	if _, err := uuid.Parse(lessonID); err != nil {
 		return nil, common.BadRequest("invalid lesson id")
-	}
-	if common.ContentGatingEnabled() {
-		// Phase 0 gate: premium-flagged lessons block attempt starts for free
-		// users when content gating is on (spec §5.4). Inert at launch — the
-		// switch ships false — but the check must exist so a future flag-on is
-		// airtight: the attempt route must not be the side door around the
-		// lesson detail gate.
-		if m, err := s.lessons.GetByID(ctx, lessonID); err == nil {
-			if appErr := common.RequirePremiumAccess(ctx, s.premium, userID, false, m.IsPremium); appErr != nil {
-				return nil, appErr
-			}
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			appErr := common.FromDBError(err, "lesson")
-			logger.Report(ctx, "gate lesson attempt failed", appErr, "lessonID", lessonID)
-			return nil, appErr
-		}
-		// A lesson that does not exist still falls through to the FK: the
-		// attempt Create maps it to 404 exactly as before.
 	}
 	if open, err := s.attempts.GetOpenAttempt(ctx, userID, lessonID); err == nil {
 		return open, nil

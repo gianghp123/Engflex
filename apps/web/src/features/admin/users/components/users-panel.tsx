@@ -54,7 +54,7 @@ function planLabel(plan: GrantPlanChoice): string {
 		case "12m":
 			return m["payments.pricing.plan.12m"]();
 		case "none":
-			return m["admin.users.premium.planNone"]();
+			return m["admin.users.plan.planNone"]();
 	}
 }
 
@@ -163,23 +163,21 @@ export function UsersPanel() {
 			cell: (row) => formatDate(row.lastActiveAt),
 		},
 		{
-			id: "premium",
-			header: m["admin.users.premium.column"](),
+			id: "plan",
+			header: m["admin.users.plan.column"](),
 			className: "w-36",
 			cell: (row) => (
 				<div className="flex flex-col gap-1">
-					<Badge variant={row.premium ? "default" : "secondary"}>
-						{row.premium
-							? m["admin.users.premium.badgeActive"]()
-							: m["admin.users.premium.badgeNone"]()}
+					<Badge variant={row.plan ? "default" : "secondary"}>
+						{row.plan ? planLabel(row.plan) : m["admin.users.plan.badgeNone"]()}
 					</Badge>
-					{row.premium && row.premiumExpiresAt && (
+					{row.plan && row.planExpiresAt ? (
 						<span className="text-xs text-muted-foreground">
-							{m["admin.users.premium.expiresOn"]({
-								date: formatDate(row.premiumExpiresAt),
+							{m["admin.users.plan.expiresOn"]({
+								date: formatDate(row.planExpiresAt),
 							})}
 						</span>
-					)}
+					) : null}
 				</div>
 			),
 		},
@@ -218,14 +216,14 @@ export function UsersPanel() {
 								type="button"
 								variant="outline"
 								size="icon-sm"
-								aria-label={m["admin.users.premium.grantAction"]()}
+								aria-label={m["admin.users.plan.grantAction"]()}
 								onClick={() => openGrantDialog(row)}
 							>
 								<Crown />
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent>
-							{m["admin.users.premium.grantAction"]()}
+							{m["admin.users.plan.grantAction"]()}
 						</TooltipContent>
 					</Tooltip>
 				</div>
@@ -283,23 +281,23 @@ export function UsersPanel() {
 				onOpenChange={(open) => !open && setGrantTarget(null)}
 				title={
 					grantPlan === "none"
-						? m["admin.users.premium.revokeTitle"]({
+						? m["admin.users.plan.revokeTitle"]({
 								email: grantTarget?.email ?? "",
 							})
-						: m["admin.users.premium.grantTitle"]({
+						: m["admin.users.plan.grantTitle"]({
 								email: grantTarget?.email ?? "",
 							})
 				}
 				description={
 					grantPlan === "none"
-						? m["admin.users.premium.revokeDescription"]()
-						: m["admin.users.premium.grantDescription"]()
+						? m["admin.users.plan.revokeDescription"]()
+						: m["admin.users.plan.grantDescription"]()
 				}
 				onSubmit={confirmGrant}
 				pending={grantMutation.isPending || revokeMutation.isPending}
 			>
 				<Field>
-					<FieldLabel>{m["admin.users.premium.planLabel"]()}</FieldLabel>
+					<FieldLabel>{m["admin.users.plan.planLabel"]()}</FieldLabel>
 					<Select
 						value={grantPlan}
 						onValueChange={(value) => setGrantPlan(value as GrantPlanChoice)}
@@ -319,7 +317,7 @@ export function UsersPanel() {
 				{grantPlan === "none" ? null : (
 					<Field>
 						<FieldLabel htmlFor="grant-note">
-							{m["admin.users.premium.noteLabel"]()}
+							{m["admin.users.plan.noteLabel"]()}
 						</FieldLabel>
 						<Textarea
 							id="grant-note"

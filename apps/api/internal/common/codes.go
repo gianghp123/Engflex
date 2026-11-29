@@ -5,9 +5,9 @@ package common
 // human message text. Values mirror the spec §9 contract and the OpenMeter
 // reason taxonomy (spec §16.4).
 const (
-	// CodePremiumRequired marks a 403: the caller's plan does not include
-	// the feature at all.
-	CodePremiumRequired = "premium_required"
+	// CodeSessionRequired marks a 403: the conversation has no active session,
+	// so its turn cannot be analyzed.
+	CodeSessionRequired = "session_required"
 	// CodeFeatureNotInPlan marks a 403: the counter/feature exists but is
 	// disabled for the plan.
 	CodeFeatureNotInPlan = "feature_not_in_plan"
@@ -18,8 +18,6 @@ const (
 	CodeQuotaExceeded = "quota_exceeded"
 	// CodeRateLimited marks a 429: inline-AI per-user rate limit.
 	CodeRateLimited = "rate_limited"
-	// CodeTrialExpired marks a 403: the trial ended; free plan applies.
-	CodeTrialExpired = "trial_expired"
 	// CodePolicyUnavailable marks a 503: the policy/usage store is down;
 	// paid AI fails closed (spec §12).
 	CodePolicyUnavailable = "policy_unavailable"

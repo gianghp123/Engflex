@@ -17,7 +17,6 @@ type Story struct {
 	AudioURL        string              `gorm:"type:text;not null" json:"audioUrl"`
 	Duration        float64             `gorm:"type:double precision;not null;default:0" json:"duration"`
 	Status          enums.PublishStatus `gorm:"not null;default:draft" json:"status"`
-	IsPremium       bool                `gorm:"not null;default:false" json:"isPremium"`
 	CreatedAt       time.Time           `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt       time.Time           `gorm:"autoUpdateTime" json:"updatedAt"`
 

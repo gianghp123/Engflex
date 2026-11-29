@@ -22,11 +22,10 @@ type BookmarkService interface {
 type bookmarkService struct {
 	repo    repositories.BookmarkRepository
 	library repositories.SavedItemRepository
-	premium common.PremiumChecker
 }
 
-func NewBookmarkService(repo repositories.BookmarkRepository, library repositories.SavedItemRepository, premium common.PremiumChecker) BookmarkService {
-	return &bookmarkService{repo: repo, library: library, premium: premium}
+func NewBookmarkService(repo repositories.BookmarkRepository, library repositories.SavedItemRepository) BookmarkService {
+	return &bookmarkService{repo: repo, library: library}
 }
 
 func (s *bookmarkService) ListByUser(ctx context.Context, userID, contentType string) ([]*models.Bookmark, error) {
@@ -81,28 +80,19 @@ func (s *bookmarkService) UpdateNote(ctx context.Context, userID, contentType, c
 }
 
 func (s *bookmarkService) Library(ctx context.Context, userID, contentType, search string, isAdmin bool, limit, offset int) (*models.SavedLibrary, int64, error) {
-	isPremium := false
-	if !isAdmin {
-		var err error
-		isPremium, err = s.premium.IsPremium(ctx, userID)
-		if err != nil {
-			logger.Report(ctx, "check saved library access failed", err)
-			return nil, 0, err
-		}
-	}
 	library, err := s.library.LibraryStats(ctx, userID)
 	if err != nil {
 		appErr := common.FromDBError(err, "saved library")
 		logger.Report(ctx, "read saved library stats failed", appErr)
 		return nil, 0, appErr
 	}
-	library.Items, err = s.library.ListLibrary(ctx, userID, contentType, search, isAdmin, isPremium, limit, offset)
+	library.Items, err = s.library.ListLibrary(ctx, userID, contentType, search, isAdmin, limit, offset)
 	if err != nil {
 		appErr := common.FromDBError(err, "saved library")
 		logger.Report(ctx, "list saved library failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.library.CountLibrary(ctx, userID, contentType, search, isAdmin, isPremium)
+	total, err := s.library.CountLibrary(ctx, userID, contentType, search, isAdmin)
 	if err != nil {
 		appErr := common.FromDBError(err, "saved library")
 		logger.Report(ctx, "count saved library failed", appErr)
@@ -119,24 +109,17 @@ func (s *bookmarkService) checkTarget(ctx context.Context, userID string, conten
 		logger.Report(ctx, "bookmark target lookup failed", appErr, "contentID", contentID)
 		return appErr
 	}
-	isPremium := false
 	switch {
 	case item.Lesson != nil:
 		if !isAdmin && item.Lesson.Status != enums.PublishStatusPublished {
 			return common.NotFound("bookmark content not found")
 		}
-		isPremium = item.Lesson.IsPremium
 	case item.VideoExercise != nil:
 		if !isAdmin && item.VideoExercise.Status != enums.PublishStatusPublished {
 			return common.NotFound("bookmark content not found")
 		}
-		isPremium = item.VideoExercise.IsPremium
 	case item.Story == nil:
 		return common.NotFound("bookmark content not found")
-	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, isPremium); err != nil {
-		logger.Report(ctx, "bookmark target access failed", err, "contentID", contentID)
-		return err
 	}
 	slog.InfoContext(ctx, "bookmark target verified", "contentID", contentID)
 	return nil

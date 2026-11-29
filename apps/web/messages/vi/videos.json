@@ -15,7 +15,6 @@
       "seeAll": "Xem tất cả"
     },
     "card": {
-      "pro": "PRO",
       "views": "{count} lượt nghe",
       "duration": "Thời lượng {time}",
       "source": {

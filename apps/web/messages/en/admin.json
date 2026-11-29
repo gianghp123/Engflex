@@ -55,35 +55,30 @@
       "status": "Status",
       "actions": "Actions"
     },
-    "content": {
-      "isPremium": "Requires Premium",
-      "premiumBadge": "Premium"
-    },
     "users": {
-      "premium": {
-        "column": "Premium",
-        "badgeActive": "Premium",
+      "plan": {
+        "column": "Plan",
         "badgeNone": "Free",
         "expiresOn": "Expires {date}",
-        "grantAction": "Grant premium",
-        "grantTitle": "Grant premium to {email}",
+        "grantAction": "Grant subscription",
+        "grantTitle": "Grant subscription to {email}",
         "grantDescription": "Activates immediately, no payment required.",
-        "revokeTitle": "Revoke premium from {email}",
-        "revokeDescription": "Removes premium immediately — any active subscription is cancelled.",
+        "revokeTitle": "Revoke subscription from {email}",
+        "revokeDescription": "Removes the subscription immediately — any active subscription is cancelled.",
         "planLabel": "Plan",
-        "planNone": "None (remove premium)",
+        "planNone": "None (remove subscription)",
         "noteLabel": "Note (optional)"
       }
     },
     "premium": {
       "title": "Premium console",
-      "description": "Manage plan pricing, premium-gated features, and the subscription list.",
+      "description": "Manage plan prices, quota limits, and AI action costs.",
       "loadError": "Couldn't load pricing settings.",
       "tabs": {
         "plans": "Pricing",
         "features": "Features",
         "subscriptions": "Subscriptions",
-        "pricing": "Costs & trial"
+        "pricing": "Costs"
       },
       "plans": {
         "plan": "Plan",
@@ -121,8 +116,7 @@
         "voiceSession": "Voice sessions",
         "periodDay": "Day",
         "periodMonth": "Month",
-        "periodTotal": "Total",
-        "trialMoved": "Trial limits are edited on the Costs & trial tab."
+        "periodTotal": "Total"
       },
       "costs": {
         "title": "AI action costs",
@@ -136,18 +130,6 @@
         "studyPlan": "Study plan",
         "save": "Save costs",
         "saved": "Action costs updated"
-      },
-      "trial": {
-        "title": "Trial terms",
-        "description": "Applies to new trials. Existing trial end dates and granted credits do not change.",
-        "setting": "Setting",
-        "value": "Value",
-        "updated": "Last updated {date}",
-        "days": "Duration (days)",
-        "credits": "Credits",
-        "voiceSessions": "Voice sessions",
-        "save": "Save trial terms",
-        "saved": "Trial terms updated"
       }
     },
     "scenarios": {

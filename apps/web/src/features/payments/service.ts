@@ -1,7 +1,6 @@
 import type {
 	Checkout,
 	CheckoutSession,
-	MyPremiumStatus,
 	PricingCatalog,
 	SepayCheckoutSession,
 	SepayStatus,
@@ -20,10 +19,6 @@ export function startCheckout(body: Checkout): Promise<CheckoutSession> {
 		method: "POST",
 		body: JSON.stringify(body),
 	});
-}
-
-export function getMyPremiumStatus(): Promise<MyPremiumStatus> {
-	return api<MyPremiumStatus>(API_ROUTES.PAYMENTS.ME);
 }
 
 export function startSepayCheckout(

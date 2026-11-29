@@ -120,7 +120,7 @@ func TestListProgress(t *testing.T) {
 			repo := mocks.NewMockLessonActivityRepository(t)
 			attempts := mocks.NewMockAttemptRepository(t)
 			tt.setup(attempts)
-			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t), fakePremiumChecker{})
+			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
 			got, err := svc.ListProgress(context.Background(), userID)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)

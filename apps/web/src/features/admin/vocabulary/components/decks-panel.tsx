@@ -3,7 +3,6 @@ import { DefaultPageSize } from "@engflex/contracts";
 import { Eye, EyeOff, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -14,7 +13,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import {
 	Tooltip,
@@ -45,7 +43,6 @@ interface DeckFormState {
 	thumbnailUrl: string;
 	level: string;
 	status: "draft" | "published";
-	isPremium: boolean;
 }
 
 const EMPTY_FORM: DeckFormState = {
@@ -55,7 +52,6 @@ const EMPTY_FORM: DeckFormState = {
 	thumbnailUrl: "",
 	level: "",
 	status: "draft",
-	isPremium: false,
 };
 
 export function DecksPanel() {
@@ -94,7 +90,6 @@ export function DecksPanel() {
 			thumbnailUrl: deck.thumbnailUrl,
 			level: deck.level,
 			status: deck.status === "published" ? "published" : "draft",
-			isPremium: deck.isPremium,
 		});
 		setError(null);
 		setDialogOpen(true);
@@ -116,7 +111,6 @@ export function DecksPanel() {
 						thumbnailUrl: form.thumbnailUrl,
 						level: form.level,
 						status: form.status,
-						isPremium: form.isPremium,
 					},
 				},
 				{
@@ -135,7 +129,6 @@ export function DecksPanel() {
 					description: form.description,
 					thumbnailUrl: form.thumbnailUrl,
 					level: form.level,
-					isPremium: form.isPremium,
 				},
 				{
 					onSuccess: () => {
@@ -194,14 +187,9 @@ export function DecksPanel() {
 			header: m["admin.table.status"](),
 			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
@@ -377,18 +365,6 @@ export function DecksPanel() {
 								...current,
 								thumbnailUrl: event.target.value,
 							}))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="deck-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="deck-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

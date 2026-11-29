@@ -21,9 +21,10 @@ import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/vocabulary/$itemId")({
-	// Preload here: a draft/unpublished word 404s, a premium-gated word 403s
-	// (RouteErrorFallback renders the upgrade prompt), both via loadOr404's
-	// shared routing — the component below never special-cases either.
+	// Preload here: a draft/unpublished word 404s, a missing active voice
+	// session is session_required (RouteErrorFallback renders the session
+	// start prompt), both via loadOr404's shared routing — the component
+	// below never special-cases either.
 	loader: ({ context: { queryClient }, params: { itemId } }) =>
 		loadOr404(queryClient, vocabularyItemQueryOptions(itemId)),
 	component: WordDetailPage,

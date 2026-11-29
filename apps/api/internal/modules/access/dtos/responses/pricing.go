@@ -4,7 +4,6 @@ import "engflex-api/internal/common/enums"
 
 type PricingCatalog struct {
 	Free  PricingEntitlements `json:"free"`
-	Trial PricingTrial        `json:"trial"`
 	Plans []PricingPlan       `json:"plans"`
 	Costs []ActionCost        `json:"costs"`
 }
@@ -14,12 +13,6 @@ type PricingEntitlements struct {
 	VoiceSessions int               `json:"voiceSessions"`
 	CreditsPeriod enums.UsagePeriod `json:"creditsPeriod"`
 	VoicePeriod   enums.UsagePeriod `json:"voicePeriod"`
-}
-
-type PricingTrial struct {
-	Days          int `json:"days"`
-	Credits       int `json:"credits"`
-	VoiceSessions int `json:"voiceSessions"`
 }
 
 type PricingPlan struct {

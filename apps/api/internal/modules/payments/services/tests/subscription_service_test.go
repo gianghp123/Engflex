@@ -16,30 +16,6 @@ import (
 	"engflex-api/internal/modules/payments/dtos/requests"
 )
 
-func TestSubscriptionService_IsPremium(t *testing.T) {
-	t.Run("active unexpired subscription reports premium", func(t *testing.T) {
-		svc, mockRepo, _ := setupSubscription(t)
-		expires := time.Now().Add(24 * time.Hour)
-		mockRepo.On("GetActiveByUserID", mock.Anything, "user_1").
-			Return(&models.Subscription{ID: "sub_1", UserID: "user_1", Status: enums.SubscriptionStatusActive, ExpiresAt: &expires}, nil)
-
-		isPremium, err := svc.IsPremium(context.Background(), "user_1")
-
-		require.NoError(t, err)
-		assert.True(t, isPremium)
-	})
-
-	t.Run("no active subscription reports non-premium, not an error", func(t *testing.T) {
-		svc, mockRepo, _ := setupSubscription(t)
-		mockRepo.On("GetActiveByUserID", mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound)
-
-		isPremium, err := svc.IsPremium(context.Background(), "user_1")
-
-		require.NoError(t, err)
-		assert.False(t, isPremium)
-	})
-}
-
 func TestSubscriptionService_GetActive(t *testing.T) {
 	t.Run("returns the active subscription", func(t *testing.T) {
 		svc, mockRepo, _ := setupSubscription(t)

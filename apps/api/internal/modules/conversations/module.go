@@ -12,7 +12,6 @@ import (
 	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/conversations/controllers"
 	"engflex-api/internal/modules/conversations/services"
-	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/voice"
 )
@@ -27,12 +26,10 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, ll
 	feedbacks := repositories.NewFeedbackRepository(db)
 	engine := voice.NewHTTPVoiceClient(cfg)
 	pronounce := voice.NewHTTPPronounceEngine(cfg.PronounceURL, cfg.PronounceTimeout)
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
 	svc := services.NewConversationService(repo, turns, engine, pronounce, llm.NewHTTPLLMClient(llmCfg), cfg.MaxDurationSec, feedbacks,
 		repositories.NewScenarioRepository(db), repositories.NewPersonaRepository(db),
 		repositories.NewUserProfileRepository(db), repositories.NewVoiceSettingRepository(db),
-		premiumSvc, repositories.NewUsageEventRepository(db), accessDeps)
+		repositories.NewUsageEventRepository(db), accessDeps)
 	ctl := controllers.NewConversationController(svc)
 
 	g := rg.Group("/conversations")
