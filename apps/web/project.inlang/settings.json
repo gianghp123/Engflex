@@ -30,7 +30,9 @@
       "./messages/{locale}/landing.json",
       "./messages/{locale}/stories.json",
       "./messages/{locale}/exams.json",
-      "./messages/{locale}/notes.json"
+      "./messages/{locale}/notes.json",
+      "./messages/{locale}/comments.json",
+      "./messages/{locale}/chat.json"
     ]
   }
 }

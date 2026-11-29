@@ -17,6 +17,7 @@ import { Route as ErrorRouteImport } from './routes/error'
 import { Route as NotFoundRouteImport } from './routes/not-found'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminExamsRouteImport } from './routes/admin/exams'
@@ -41,6 +42,7 @@ import { Route as AppVocabularyIndexRouteImport } from './routes/_app/vocabulary
 import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabulary/$itemId'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
+import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
 import { Route as ApiMediaSplatRouteImport } from './routes/api/media/$'
 import { Route as AppExamsIeltsIndexRouteImport } from './routes/_app/exams/ielts/index'
 import { Route as AppExamsIeltsHistoryRouteImport } from './routes/_app/exams/ielts/history'
@@ -106,6 +108,11 @@ const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppChatRoute = AppChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AppRouteRoute,
 } as any)
 const AppHomeRoute = AppHomeRouteImport.update({
   id: '/home',
@@ -226,6 +233,11 @@ const AppVoicePreviewRoute = AppVoicePreviewRouteImport.update({
   id: '/voice/preview',
   path: '/voice/preview',
   getParentRoute: () => AppRouteRoute,
+} as any)
+const ApiChatStreamRoute = ApiChatStreamRouteImport.update({
+  id: '/api/chat/stream',
+  path: '/api/chat/stream',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMediaSplatRoute = ApiMediaSplatRouteImport.update({
   id: '/api/media/$',
@@ -382,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
@@ -399,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/voice/preview': typeof AppVoicePreviewRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons/': typeof AppLessonsIndexRoute
   '/mistakes/': typeof AppMistakesIndexRoute
@@ -440,6 +454,7 @@ export interface FileRoutesByTo {
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
@@ -457,6 +472,7 @@ export interface FileRoutesByTo {
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/voice/preview': typeof AppVoicePreviewRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons': typeof AppLessonsIndexRoute
   '/mistakes': typeof AppMistakesIndexRoute
@@ -501,6 +517,7 @@ export interface FileRoutesById {
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/_app/chat': typeof AppChatRoute
   '/_app/home': typeof AppHomeRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
@@ -518,6 +535,7 @@ export interface FileRoutesById {
   '/_app/stories/$slug': typeof AppStoriesSlugRoute
   '/_app/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/_app/voice/preview': typeof AppVoicePreviewRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/_app/lessons/': typeof AppLessonsIndexRoute
   '/_app/mistakes/': typeof AppMistakesIndexRoute
@@ -562,6 +580,7 @@ export interface FileRouteTypes {
     | '/not-found'
     | '/onboarding'
     | '/pricing'
+    | '/chat'
     | '/home'
     | '/admin/exams'
     | '/admin/lessons'
@@ -579,6 +598,7 @@ export interface FileRouteTypes {
     | '/stories/$slug'
     | '/vocabulary/$itemId'
     | '/voice/preview'
+    | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons/'
     | '/mistakes/'
@@ -620,6 +640,7 @@ export interface FileRouteTypes {
     | '/not-found'
     | '/onboarding'
     | '/pricing'
+    | '/chat'
     | '/home'
     | '/admin/exams'
     | '/admin/lessons'
@@ -637,6 +658,7 @@ export interface FileRouteTypes {
     | '/stories/$slug'
     | '/vocabulary/$itemId'
     | '/voice/preview'
+    | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons'
     | '/mistakes'
@@ -680,6 +702,7 @@ export interface FileRouteTypes {
     | '/not-found'
     | '/onboarding'
     | '/pricing'
+    | '/_app/chat'
     | '/_app/home'
     | '/admin/exams'
     | '/admin/lessons'
@@ -697,6 +720,7 @@ export interface FileRouteTypes {
     | '/_app/stories/$slug'
     | '/_app/vocabulary/$itemId'
     | '/_app/voice/preview'
+    | '/api/chat/stream'
     | '/api/media/$'
     | '/_app/lessons/'
     | '/_app/mistakes/'
@@ -743,6 +767,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   SignInSplatRoute: typeof SignInSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
+  ApiChatStreamRoute: typeof ApiChatStreamRoute
   ApiMediaSplatRoute: typeof ApiMediaSplatRoute
   ApiVoiceConversationIdOfferRoute: typeof ApiVoiceConversationIdOfferRoute
   ApiVoiceConversationIdStartRoute: typeof ApiVoiceConversationIdStartRoute
@@ -805,6 +830,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/chat': {
+      id: '/_app/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AppChatRouteImport
+      parentRoute: typeof AppRouteRoute
     }
     '/_app/home': {
       id: '/_app/home'
@@ -973,6 +1005,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/voice/preview'
       preLoaderRoute: typeof AppVoicePreviewRouteImport
       parentRoute: typeof AppRouteRoute
+    }
+    '/api/chat/stream': {
+      id: '/api/chat/stream'
+      path: '/api/chat/stream'
+      fullPath: '/api/chat/stream'
+      preLoaderRoute: typeof ApiChatStreamRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/media/$': {
       id: '/api/media/$'
@@ -1160,6 +1199,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteRouteChildren {
+  AppChatRoute: typeof AppChatRoute
   AppHomeRoute: typeof AppHomeRoute
   AppPaymentsPricingRoute: typeof AppPaymentsPricingRoute
   AppPaymentsUsageRoute: typeof AppPaymentsUsageRoute
@@ -1199,6 +1239,7 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppChatRoute: AppChatRoute,
   AppHomeRoute: AppHomeRoute,
   AppPaymentsPricingRoute: AppPaymentsPricingRoute,
   AppPaymentsUsageRoute: AppPaymentsUsageRoute,
@@ -1282,6 +1323,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   SignInSplatRoute: SignInSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
+  ApiChatStreamRoute: ApiChatStreamRoute,
   ApiMediaSplatRoute: ApiMediaSplatRoute,
   ApiVoiceConversationIdOfferRoute: ApiVoiceConversationIdOfferRoute,
   ApiVoiceConversationIdStartRoute: ApiVoiceConversationIdStartRoute,

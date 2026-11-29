@@ -49,8 +49,8 @@ import { m } from "#/paraglide/messages";
 
 /** File-picker + upload button for one URL field: picks a file, uploads it
  *  to the stories MinIO bucket, and hands the resulting same-origin media
- *  URL back to the caller to drop into its text
- *  input. The text input stays editable too — pasting an external URL
+ *  URL (see APP_ROUTES.MEDIA.DETAIL) back to the caller to drop into its
+ *  text input. The text input stays editable too — pasting an external URL
  *  still works, this is just an alternative to typing one in. */
 function UploadButton({
 	accept,

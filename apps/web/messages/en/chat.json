@@ -1,0 +1,19 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "chat": {
+    "crumb": "Community",
+    "title": "Community room",
+    "subtitle": "Practise with other learners in English.",
+    "placeholder": "Write a message...",
+    "send": "Send",
+    "empty": "No messages yet. Say hello.",
+    "error": "Couldn't load messages. Please try again.",
+    "sendError": "Couldn't send your message. Please try again.",
+    "anonymous": "Learner",
+    "status": {
+      "open": "Connected",
+      "connecting": "Reconnecting...",
+      "closed": "Disconnected"
+    }
+  }
+}

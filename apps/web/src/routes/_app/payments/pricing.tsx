@@ -94,6 +94,9 @@ function SepayQrDialog({
 									queryKey: entitlementKeys.me,
 								});
 								onOpenChange(false);
+								// Home, not the landing page: the buyer is signed in and
+								// mid-session, so the marketing front door is the wrong
+								// place to drop them after a purchase.
 								void navigate({ to: APP_ROUTES.HOME });
 							}}
 						>

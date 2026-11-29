@@ -1,0 +1,187 @@
+import { useAuth } from "@clerk/tanstack-react-start";
+import type { ChatMessage } from "@engflex/contracts";
+import { cn } from "cn";
+import { Loader2, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { Button } from "#/components/ui/button";
+import { Card, CardContent } from "#/components/ui/card";
+import { Input } from "#/components/ui/input";
+import { Skeleton } from "#/components/ui/skeleton";
+import {
+	mergeChatMessages,
+	useChatHistory,
+	useSendChatMessage,
+} from "#/features/chat/queries";
+import {
+	type ChatConnection,
+	useChatStream,
+} from "#/features/chat/use-chat-stream";
+import { m } from "#/paraglide/messages";
+
+function initials(name: string): string {
+	const parts = name.trim().split(/\s+/).slice(0, 2);
+	return parts.map((part) => part[0]?.toUpperCase() ?? "").join("") || "?";
+}
+
+function formatTime(iso: string): string {
+	return new Date(iso).toLocaleTimeString([], {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+}
+
+function StatusDot({ status }: { status: ChatConnection }) {
+	return (
+		<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+			<span
+				className={cn(
+					"size-2 rounded-full",
+					status === "open"
+						? "bg-emerald-500"
+						: status === "connecting"
+							? "bg-amber-500"
+							: "bg-muted-foreground",
+				)}
+			/>
+			{status === "open"
+				? m["chat.status.open"]()
+				: status === "connecting"
+					? m["chat.status.connecting"]()
+					: m["chat.status.closed"]()}
+		</span>
+	);
+}
+
+function MessageRow({
+	message,
+	isMine,
+}: {
+	message: ChatMessage;
+	isMine: boolean;
+}) {
+	const name = message.author?.name ?? m["chat.anonymous"]();
+	return (
+		<div className={cn("flex gap-2.5", isMine && "flex-row-reverse")}>
+			<Avatar className="size-8 shrink-0">
+				{message.author?.avatarUrl ? (
+					<AvatarImage src={message.author.avatarUrl} alt={name} />
+				) : null}
+				<AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
+			</Avatar>
+			<div
+				className={cn("flex max-w-[75%] flex-col gap-1", isMine && "items-end")}
+			>
+				<div className="flex items-baseline gap-2">
+					<span className="text-xs font-semibold">{name}</span>
+					<span className="text-[11px] text-muted-foreground">
+						{formatTime(message.createdAt)}
+					</span>
+				</div>
+				<p
+					className={cn(
+						"whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm",
+						isMine
+							? "bg-primary text-primary-foreground"
+							: "bg-muted text-foreground",
+					)}
+				>
+					{message.body}
+				</p>
+			</div>
+		</div>
+	);
+}
+
+export function ChatRoom() {
+	const { isSignedIn, userId } = useAuth();
+	const { data: history, isPending, isError } = useChatHistory();
+	const { live, status } = useChatStream(Boolean(isSignedIn));
+	const send = useSendChatMessage();
+	const [draft, setDraft] = useState("");
+
+	const messages = mergeChatMessages(history, live);
+	const bottomRef = useRef<HTMLDivElement | null>(null);
+	const lastId = messages.at(-1)?.id;
+
+	// Keyed on the newest id rather than the array: the merge rebuilds the
+	// array every render, so depending on it would scroll on every keystroke.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
+	useEffect(() => {
+		bottomRef.current?.scrollIntoView({ block: "end" });
+	}, [lastId]);
+
+	function submit() {
+		const body = draft.trim();
+		if (!body || send.isPending) return;
+		setDraft("");
+		send.mutate(body, {
+			onError: () => {
+				// Put the text back so a failed send is not lost.
+				setDraft(body);
+				toast.error(m["chat.sendError"]());
+			},
+		});
+	}
+
+	return (
+		<Card className="flex h-[70vh] flex-col">
+			<div className="flex items-center justify-between border-b px-4 py-2">
+				<span className="text-sm font-semibold">{m["chat.title"]()}</span>
+				<StatusDot status={status} />
+			</div>
+
+			<CardContent className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4">
+				{isPending ? (
+					<>
+						<Skeleton className="h-12 w-2/3" />
+						<Skeleton className="h-12 w-1/2 self-end" />
+					</>
+				) : null}
+				{isError ? (
+					<p className="text-sm text-destructive">{m["chat.error"]()}</p>
+				) : null}
+				{!isPending && !isError && messages.length === 0 ? (
+					<p className="text-sm text-muted-foreground">{m["chat.empty"]()}</p>
+				) : null}
+				{messages.map((message) => (
+					<MessageRow
+						key={message.id}
+						message={message}
+						isMine={message.userId === userId}
+					/>
+				))}
+				<div ref={bottomRef} />
+			</CardContent>
+
+			<form
+				className="flex items-center gap-2 border-t p-3"
+				onSubmit={(event) => {
+					event.preventDefault();
+					submit();
+				}}
+			>
+				<Input
+					value={draft}
+					placeholder={m["chat.placeholder"]()}
+					maxLength={2000}
+					disabled={!isSignedIn}
+					onChange={(event) => setDraft(event.target.value)}
+				/>
+				<Button
+					type="submit"
+					size="icon"
+					disabled={!isSignedIn || draft.trim().length === 0 || send.isPending}
+					aria-label={m["chat.send"]()}
+				>
+					{send.isPending ? (
+						<Loader2 className="size-4 animate-spin" />
+					) : (
+						<Send className="size-4" />
+					)}
+				</Button>
+			</form>
+		</Card>
+	);
+}

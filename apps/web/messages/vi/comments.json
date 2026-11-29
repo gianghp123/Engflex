@@ -1,0 +1,26 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "comments": {
+    "title": "Thảo luận",
+    "count": "{count} bình luận",
+    "empty": "Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ.",
+    "error": "Không thể tải bình luận. Vui lòng thử lại.",
+    "placeholder": "Viết bình luận...",
+    "replyPlaceholder": "Viết câu trả lời...",
+    "submit": "Gửi",
+    "cancel": "Huỷ",
+    "save": "Lưu",
+    "reply": "Trả lời",
+    "edit": "Sửa",
+    "delete": "Xoá",
+    "edited": "đã sửa",
+    "signedOut": "Đăng nhập để tham gia thảo luận.",
+    "deleteTitle": "Xoá bình luận này?",
+    "deleteBody": "Không thể hoàn tác. Các câu trả lời cho nó vẫn hiển thị.",
+    "createError": "Không thể gửi bình luận. Vui lòng thử lại.",
+    "updateError": "Không thể lưu chỉnh sửa. Vui lòng thử lại.",
+    "deleteError": "Không thể xoá bình luận. Vui lòng thử lại.",
+    "anonymous": "Học viên",
+    "showMore": "Xem thêm bình luận"
+  }
+}

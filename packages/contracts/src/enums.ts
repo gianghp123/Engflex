@@ -102,7 +102,12 @@ export type CEFR = typeof CEFRA1 | typeof CEFRA2 | typeof CEFRB1 | typeof CEFRB2
 export const ContentTypeLesson = "lesson";
 export const ContentTypeVideo = "video";
 export const ContentTypeStory = "story";
-export type ContentType = typeof ContentTypeLesson | typeof ContentTypeVideo | typeof ContentTypeStory;
+/**
+ * ContentTypeExam is commentable but not bookmarkable — the bookmarks
+ * table's CHECK constraint deliberately still omits it.
+ */
+export const ContentTypeExam = "exam";
+export type ContentType = typeof ContentTypeLesson | typeof ContentTypeVideo | typeof ContentTypeStory | typeof ContentTypeExam;
 
 //////////
 // source: conversation_mode.go
