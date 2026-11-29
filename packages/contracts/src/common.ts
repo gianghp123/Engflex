@@ -4,10 +4,10 @@
 // source: codes.go
 
 /**
- * CodePremiumRequired marks a 403: the caller's plan does not include
- * the feature at all.
+ * CodeSessionRequired marks a 403: the conversation has no active session,
+ * so its turn cannot be analyzed.
  */
-export const CodePremiumRequired = "premium_required";
+export const CodeSessionRequired = "session_required";
 /**
  * CodeFeatureNotInPlan marks a 403: the counter/feature exists but is
  * disabled for the plan.
@@ -26,10 +26,6 @@ export const CodeQuotaExceeded = "quota_exceeded";
  * CodeRateLimited marks a 429: inline-AI per-user rate limit.
  */
 export const CodeRateLimited = "rate_limited";
-/**
- * CodeTrialExpired marks a 403: the trial ended; free plan applies.
- */
-export const CodeTrialExpired = "trial_expired";
 /**
  * CodePolicyUnavailable marks a 503: the policy/usage store is down;
  * paid AI fails closed (spec §12).
@@ -101,18 +97,6 @@ export const NoteMaxLength = 2000;
 export interface UpdateSavedNote {
   note?: string;
 }
-
-//////////
-// source: premium.go
-
-/**
- * PremiumChecker is the minimal surface admin-curated content services
- * need to gate a premium-only item. Defined here (not in the payments
- * module) so every content module can depend on it without an inter-module
- * import; services.SubscriptionService satisfies this structurally, no
- * adapter needed — same shape as middleware.PremiumChecker.
- */
-export type PremiumChecker = any;
 
 //////////
 // source: response.go

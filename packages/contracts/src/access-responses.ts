@@ -17,13 +17,6 @@ export interface UserUsage {
   counters: (unknown /* models.UsageCounter */ | undefined)[];
   events: (unknown /* models.UsageEvent */ | undefined)[];
 }
-/**
- * TrialStatus is the POST /premium/trial and admin grant body: whether this
- * call started a trial. Full trial detail stays on GET /premium/me.
- */
-export interface TrialStatus {
-  started: boolean;
-}
 
 //////////
 // source: admin_pricing.go
@@ -41,16 +34,6 @@ export interface AdminActionCost {
  * AdminActionCosts is the GET /admin/premium/action-costs body.
  */
 export type AdminActionCosts = AdminActionCost[];
-/**
- * AdminTrialTerms is the GET /admin/premium/trial-terms body.
- */
-export interface AdminTrialTerms {
-  days: number /* int */;
-  credits: number /* int */;
-  voiceSessions: number /* int */;
-  updatedAt: string /* RFC3339 */;
-  updatedBy: string;
-}
 
 //////////
 // source: ai_review.go
@@ -94,14 +77,6 @@ export interface CounterView {
   resetAt?: string /* RFC3339 */;
 }
 /**
- * TrialView reports the one-per-user trial state; null when never started.
- */
-export interface TrialView {
-  active: boolean;
-  endsAt: string /* RFC3339 */;
-  creditsGranted: number /* int */;
-}
-/**
  * ActionCost is one metered action's price for confirm dialogs and pricing.
  */
 export interface ActionCost {
@@ -109,14 +84,11 @@ export interface ActionCost {
   credits: number /* int */;
 }
 /**
- * MyEntitlements is the GET /premium/me body (spec §10). IsPremium is true
- * only for a paid active subscription; a trial resolves to plan "trial" and
- * is reported separately.
+ * MyEntitlements is the GET /premium/me body (spec §10): the caller's plan
+ * plus both metered counter views.
  */
 export interface MyEntitlements {
-  isPremium: boolean;
   plan: PlanKey;
-  trial?: TrialView;
   expiresAt?: string /* RFC3339 */;
   credits: CounterView;
   voice: CounterView;
@@ -128,7 +100,6 @@ export interface MyEntitlements {
 
 export interface PricingCatalog {
   free: PricingEntitlements;
-  trial: PricingTrial;
   plans: PricingPlan[];
   costs: ActionCost[];
 }
@@ -137,11 +108,6 @@ export interface PricingEntitlements {
   voiceSessions: number /* int */;
   creditsPeriod: UsagePeriod;
   voicePeriod: UsagePeriod;
-}
-export interface PricingTrial {
-  days: number /* int */;
-  credits: number /* int */;
-  voiceSessions: number /* int */;
 }
 export interface PricingPlan {
   plan: SubscriptionPlan;
@@ -161,7 +127,7 @@ Package responses holds the access module's wire DTOs (tygo inputs).
 /**
  * UsageCounterView is one metered resource's state on GET /premium/usage
  * (spec §10). Same shape as CounterView plus the counter key; ResetAt is
- * omitted for never-resetting total periods (trial).
+ * omitted for never-resetting total periods.
  */
 export interface UsageCounterView {
   counter: CounterKind;

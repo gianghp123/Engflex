@@ -29,7 +29,6 @@ export interface CreateStory {
   thumbnailUrl?: string;
   audioUrl: string;
   duration: number /* float64 */;
-  isPremium: boolean;
   sentences: SentenceInput[];
 }
 /**
@@ -49,6 +48,5 @@ export interface UpdateStory {
   audioUrl: string;
   duration: number /* float64 */;
   status?: PublishStatus;
-  isPremium?: boolean;
   sentences?: SentenceInput[];
 }

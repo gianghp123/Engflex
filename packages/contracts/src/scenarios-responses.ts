@@ -38,7 +38,6 @@ export interface Scenario {
   maxDuration: number /* int */;
   details: ScenarioDetail;
   status: PublishStatus;
-  isPremium: boolean;
   aiCreditCost: number /* int */;
 }
 /**

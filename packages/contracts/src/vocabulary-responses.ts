@@ -65,7 +65,6 @@ export interface VocabularyItem {
   cefr: CEFR;
   definition: string;
   status: PublishStatus;
-  isPremium: boolean;
   details?: VocabularyDetails;
   userState?: UserVocabularyState;
 }
@@ -109,7 +108,6 @@ export interface VocabularyDeckDetail {
   level: string;
   isDefault: boolean;
   status: PublishStatus;
-  isPremium: boolean;
   category?: VocabularyCategoryResponse;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;

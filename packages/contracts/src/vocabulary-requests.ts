@@ -33,8 +33,7 @@ export interface UpdateVocabularyCategory {
 /**
  * CreateVocabularyDeck creates a flashcard deck (personal via
  * /vocabulary-decks, or system-curated via the admin endpoint — the service
- * method called decides which). IsPremium is only ever honored on the
- * system-deck path (service-enforced); a personal deck ignores it.
+ * method called decides which).
  */
 export interface CreateVocabularyDeck {
   categoryId?: string;
@@ -42,12 +41,9 @@ export interface CreateVocabularyDeck {
   description: string;
   thumbnailUrl: string;
   level: string;
-  isPremium: boolean;
 }
 /**
- * UpdateVocabularyDeck renames or re-categorises a deck. Status and
- * IsPremium only take effect for a system deck updated by an admin
- * (service-enforced).
+ * UpdateVocabularyDeck renames or re-categorises a deck.
  */
 export interface UpdateVocabularyDeck {
   categoryId?: string;
@@ -56,7 +52,6 @@ export interface UpdateVocabularyDeck {
   thumbnailUrl?: string;
   level?: string;
   status?: PublishStatus;
-  isPremium?: boolean;
 }
 /**
  * CreateVocabularyDeckItem adds one flashcard row to a deck.
@@ -81,15 +76,12 @@ export interface UpdateVocabularyDeckItem {
 }
 /**
  * CreateVocabularyItem adds a shared dictionary entry or a custom word.
- * IsPremium is only ever honored on the admin system-entry path
- * (service-enforced); a personal custom word ignores it.
  */
 export interface CreateVocabularyItem {
   term: string;
   definition: string;
   cefr: string;
   partOfSpeech?: VocabularyPartOfSpeech;
-  isPremium: boolean;
 }
 /**
  * UpdateVocabularyItem edits a shared dictionary entry (admin-only, and
@@ -102,7 +94,6 @@ export interface UpdateVocabularyItem {
   cefr?: string;
   partOfSpeech?: VocabularyPartOfSpeech;
   status?: PublishStatus;
-  isPremium?: boolean;
 }
 /**
  * SaveUserVocabulary saves per-user state over a shared item (idempotent).

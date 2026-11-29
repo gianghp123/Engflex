@@ -313,16 +313,15 @@ export type PaymentTransactionStatus = typeof PaymentTransactionStatusPending | 
 
 /**
  * PlanKey is the entitlement plan a principal resolves to: the paid
- * subscription plan keys, the free default, the trial, and the admin
+ * subscription plan keys, the free default, and the admin
  * bypass. Wire values are stable (contracts generate from these).
  */
 export const PlanKeyFree = "free";
-export const PlanKeyTrial = "trial";
 export const PlanKey1M = "1m";
 export const PlanKey3M = "3m";
 export const PlanKey12M = "12m";
 export const PlanKeyAdmin = "admin";
-export type PlanKey = typeof PlanKeyFree | typeof PlanKeyTrial | typeof PlanKey1M | typeof PlanKey3M | typeof PlanKey12M | typeof PlanKeyAdmin;
+export type PlanKey = typeof PlanKeyFree | typeof PlanKey1M | typeof PlanKey3M | typeof PlanKey12M | typeof PlanKeyAdmin;
 
 //////////
 // source: publish_status.go
@@ -434,7 +433,7 @@ export type UsageEventStatus = typeof UsageEventStatusReserved | typeof UsageEve
 /**
  * UsagePeriod is the window a limit applies over. month cuts at 00:00 in
  * APP_TIMEZONE (YYYY-MM key), day at YYYY-MM-DD, total never rolls
- * (trial credits, key "all").
+ * (one-time total allowances, key "all").
  */
 export const UsagePeriodDay = "day";
 export const UsagePeriodMonth = "month";
