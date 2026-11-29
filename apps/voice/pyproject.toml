@@ -11,6 +11,8 @@ dependencies = [
   "piper-tts>=1.8.0",
   "pydantic-settings>=2.4",
   "loguru>=0.7.2",
+  # Dispatcher /metrics (src/metrics.py); direct because the endpoint is ours.
+  "prometheus-client>=0.21",
   "aiohttp>=3.10",
   # Imported at module level by src/analysis.py; transitive-only today via
   # pipecat-ai, so pin it directly instead of relying on the resolver.

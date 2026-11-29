@@ -77,3 +77,12 @@ def test_the_right_secret_reaches_the_route():
             headers={"X-Internal-Secret": SECRET},
         )
         assert resp.status_code == 422
+
+
+def test_metrics_is_open_internally():
+    # /metrics is a scrape endpoint on the internal network; it is exempt
+    # from the internal secret by design (spec §7.1).
+    with _client() as client:
+        resp = client.get("/metrics")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/plain")

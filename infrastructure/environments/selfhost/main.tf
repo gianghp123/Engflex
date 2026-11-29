@@ -13,8 +13,9 @@ locals {
 
   # Same for services (names consumed by hosts below + module blocks).
   services = {
-    minio  = { name = "engflex-minio" }
-    tunnel = { name = "engflex-cloudflared" }
+    minio      = { name = "engflex-minio" }
+    tunnel     = { name = "engflex-cloudflared" }
+    monitoring = { name = "engflex-monitoring" }
   }
 
   api_host   = "${local.apps.api.name}.${local.ip_dashed}.sslip.io"
@@ -27,6 +28,12 @@ locals {
   api_url   = "http://${local.api_host}"
   web_url   = "http://${local.web_host}"
   minio_url = "http://${local.minio_host}"
+  # Grafana is the monitoring stack's only public surface. Coolify routes
+  # this domain to the compose service `grafana:3000`.
+  grafana_host = "engflex-grafana.${local.ip_dashed}.sslip.io"
+  grafana_url  = "http://${local.grafana_host}"
+  # One effective URL for the compose domain map, GRAFANA_ROOT_URL, and output.
+  grafana_public_url = var.grafana_root_url != "" ? var.grafana_root_url : local.grafana_url
 
   # All remaining literals, grouped by domain. Call sites compose URLs from
   # these + the maps above — never retype a value (plan-diff guard proves
@@ -47,6 +54,9 @@ locals {
   # engine value — single source enforces they match).
   voice_limits         = { max_duration_sec = "300", idle_timeout_sec = "300" }
   pronounce_timeout_ms = "120000"
+
+  # Prometheus TSDB caps (spec §4); both flags applied by the compose file.
+  monitoring_retention = { time = "30d", size = "5GB" }
 
   # Request throttling budgets (apps/api RATE_LIMIT_*): ulule/limiter rates.
   # Opt-in by design — an unset rate means no limiter — so prod must declare
@@ -138,10 +148,12 @@ module "api_app" {
     VOICE_SERVICE_URL          = "http://${local.apps.voice.name}:${local.apps.voice.port}"
     VOICE_INTERNAL_SECRET      = var.voice_internal_secret
     VOICE_MAX_DURATION_SEC     = local.voice_limits.max_duration_sec
-    PRONOUNCE_SERVICE_URL      = "http://${local.apps.pronounce.name}:${local.apps.pronounce.port}"
-    PRONOUNCE_TIMEOUT_MS       = local.pronounce_timeout_ms
-    APP_ENV                    = local.environment
-    LOG_FORMAT                 = local.logging.format
+    # Internal Prometheus listener, never the publicly routed API port.
+    METRICS_ADDR          = ":9091"
+    PRONOUNCE_SERVICE_URL = "http://${local.apps.pronounce.name}:${local.apps.pronounce.port}"
+    PRONOUNCE_TIMEOUT_MS  = local.pronounce_timeout_ms
+    APP_ENV               = local.environment
+    LOG_FORMAT            = local.logging.format
   }
   deploy_commit = data.external.origin_head.result.sha
 }
@@ -248,6 +260,41 @@ module "pronounce_app" {
   # the deployment flapping against the unhealthy threshold meanwhile.
   health_check_start_period = 120
   deploy_commit             = data.external.origin_head.result.sha
+}
+
+# Monitoring stack: the only public surface is Grafana (domain map below);
+# Prometheus/Alertmanager/cAdvisor are internal-only on the coolify network.
+# Health checks live in the compose file (Coolify ignores the app-level path
+# for compose apps). Rollout is TF-owned like the other applications.
+module "monitoring_app" {
+  source         = "../../modules/application"
+  name           = local.services.monitoring.name
+  project_uuid   = coolify_project.engflex.uuid
+  server_uuid    = var.server_uuid
+  git_repository = var.git_repository
+  git_branch     = var.git_branch
+
+  build_pack              = "dockercompose"
+  base_directory          = "/"
+  docker_compose_location = "/infrastructure/composes/monitoring/compose.yaml"
+  ports_exposes           = "3000"
+
+  # Coolify assigns the domain to the `grafana` compose service, not the
+  # first service (Prometheus) and never to the internal ones.
+  docker_compose_domains = jsonencode([{ name = "grafana", domain = local.grafana_public_url }])
+  health_check_path      = "/api/health"
+  is_force_https_enabled = false
+
+  environment_variables = {
+    GRAFANA_ADMIN_USER        = var.grafana_admin_user
+    GRAFANA_ADMIN_PASSWORD    = var.grafana_admin_password
+    GRAFANA_ROOT_URL          = local.grafana_public_url
+    PROMETHEUS_RETENTION_TIME = local.monitoring_retention.time
+    PROMETHEUS_RETENTION_SIZE = local.monitoring_retention.size
+  }
+
+  deploy_commit      = data.external.origin_head.result.sha
+  deployment_timeout = "10m"
 }
 
 module "minio" {

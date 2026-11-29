@@ -11,6 +11,7 @@ from pipecat.transports.base_transport import BaseTransport
 
 from app.schemas import PersonaBody, ScenarioBody
 from config import settings
+from metrics import Metrics, build_observers
 from pipeline.services import build_llm, build_stt, build_tts
 from transcript.capture import TurnCollector
 
@@ -26,6 +27,7 @@ async def create_voice_bot_worker(
     scenario: ScenarioBody | None = None,
     level: str | None = None,
     goals: list[str] | None = None,
+    metrics: Metrics | None = None,
 ) -> tuple[
     PipelineWorker,
     agg.LLMUserAggregator,
@@ -65,6 +67,8 @@ async def create_voice_bot_worker(
         ]
     )
 
+    observers = build_observers(metrics) if metrics is not None else None
+
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(
@@ -73,6 +77,7 @@ async def create_voice_bot_worker(
             audio_in_sample_rate=16000,
             audio_out_sample_rate=settings.audio_out_sample_rate,
         ),
+        observers=observers,
         idle_timeout_secs=settings.idle_timeout_sec,
         cancel_on_idle_timeout=False,
     )

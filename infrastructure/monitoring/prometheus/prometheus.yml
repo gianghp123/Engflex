@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    env: production
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: voice-dispatcher
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/voice.json"]
+        refresh_interval: 30s
+
+  - job_name: api
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/api.json"]
+        refresh_interval: 30s
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          service: containers

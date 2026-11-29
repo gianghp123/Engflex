@@ -74,8 +74,11 @@ def test_dev_path_mounts_routes_and_env_beats_dotenv(tmp_path):
                 "import bot; bot.register_dev_routes(); "
                 "from pipecat.runner.run import app as runner_app; "
                 "from config import settings; "
+                "from fastapi.testclient import TestClient; "
                 "print(settings.api_url); "
-                "print(any(getattr(r, 'path', None) == '/analyze' for r in runner_app.routes))"
+                "print('analyze', any(getattr(r, 'path', None) == '/analyze' for r in runner_app.routes)); "
+                "resp = TestClient(runner_app).get('/metrics'); "
+                "print('metrics', resp.status_code, resp.headers.get('content-type', '').split(';')[0])"
             ),
         ],
         cwd=tmp_path,
@@ -87,7 +90,8 @@ def test_dev_path_mounts_routes_and_env_beats_dotenv(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "http://from-process:1234" in result.stdout, result.stdout
-    assert "True" in result.stdout, result.stdout
+    assert "analyze True" in result.stdout, result.stdout
+    assert "metrics 200 text/plain" in result.stdout, result.stdout
 
 
 def test_level_precedence_learner_over_scenario():

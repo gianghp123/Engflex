@@ -1,0 +1,107 @@
+{
+  "uid": "voice-capacity",
+  "title": "Voice — Capacity",
+  "tags": ["engflex", "voice"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Utilization (max over instances)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(voice_sessions_active / clamp_min(voice_sessions_capacity, 1))" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.8 },
+              { "color": "red", "value": 0.95 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Draining",
+      "gridPos": { "h": 6, "w": 4, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(voice_draining)" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "no" }, "1": { "text": "yes" } } }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Rejections (1h)",
+      "gridPos": { "h": 6, "w": 4, "x": 10, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(voice_sessions_rejected_total[1h]))" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Sessions vs capacity",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(voice_sessions_active)", "legendFormat": "active" },
+        { "refId": "B", "expr": "sum(voice_sessions_pending)", "legendFormat": "pending" },
+        { "refId": "C", "expr": "sum(voice_sessions_capacity)", "legendFormat": "capacity" },
+        { "refId": "D", "expr": "sum(voice_sessions_pending_capacity)", "legendFormat": "pending max" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Admission rejections by reason",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (reason) (rate(voice_sessions_rejected_total[5m]))", "legendFormat": "{{reason}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Starts and completions",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(voice_sessions_started_total[5m]))", "legendFormat": "starts/s" },
+        { "refId": "B", "expr": "sum(rate(voice_sessions_completed_total[5m]))", "legendFormat": "completions/s" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Lease invariant delta (must stay 0)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(voice_sessions_started_total) - sum(voice_sessions_completed_total) - sum(voice_sessions_expired_total) - sum(voice_sessions_dropped_total) - sum(voice_drain_pending_cancelled_total)) - (sum(voice_sessions_active) + sum(voice_sessions_pending))",
+          "legendFormat": "delta"
+        }
+      ]
+    }
+  ]
+}

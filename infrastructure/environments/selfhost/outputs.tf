@@ -50,6 +50,14 @@ output "voice_app_uuid" {
   value = module.voice_app.uuid
 }
 
+output "monitoring_app_uuid" {
+  value = module.monitoring_app.uuid
+}
+
+output "grafana_url" {
+  value = local.grafana_public_url
+}
+
 output "pronounce_app_uuid" {
   value = module.pronounce_app.uuid
 }

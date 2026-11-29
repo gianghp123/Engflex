@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["engflex-voice:7860"],
+    "labels": { "service": "voice" }
+  }
+]

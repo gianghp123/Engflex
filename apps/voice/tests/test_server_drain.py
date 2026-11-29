@@ -30,7 +30,7 @@ def stack(exit_calls, monkeypatch):
     cfg.drain_grace_sec = 1
     cfg.max_sessions = 4
 
-    async def fake_run_session(runner_args, *, registry):
+    async def fake_run_session(runner_args, *, registry, metrics=None):
         try:
             await asyncio.Event().wait()
         except asyncio.CancelledError:
@@ -102,6 +102,7 @@ def test_drain_refuses_new_starts_and_reports_counts(stack, exit_calls):
         time.sleep(0.05)
     assert exit_calls, "drain never completed"
     assert app.state.registry.live_count() == 0
+    assert "voice_drain_seconds_count 1" in client.get("/metrics").text
 
 
 def test_drain_requires_auth(stack):

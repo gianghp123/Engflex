@@ -21,6 +21,7 @@ from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from app.routes import register_routes
 from app.schemas import RunnerBody
 from events import register_event_handlers
+from metrics import Metrics, default_metrics
 from observability import bind_session, init_sentry
 from pipeline.services import build_context
 from pipeline.tasks import create_voice_bot_worker
@@ -42,7 +43,7 @@ logger.info(
 )
 
 
-async def bot(runner_args: RunnerArguments):
+async def bot(runner_args: RunnerArguments, *, metrics: Metrics | None = None):
     if not isinstance(runner_args, SmallWebRTCRunnerArguments):
         logger.error("unsupported runner args", kind=type(runner_args).__name__)
         return
@@ -50,6 +51,7 @@ async def bot(runner_args: RunnerArguments):
         raise ValueError("runner body is required")
 
     body = RunnerBody.model_validate(runner_args.body)
+    metrics = metrics or default_metrics(settings.voice_version)
     log = bind_session(body.userId, body.conversationId)
     log.info("session starting", max_duration=body.maxDuration)
 
@@ -76,6 +78,7 @@ async def bot(runner_args: RunnerArguments):
         scenario=body.scenario,
         level=level,
         goals=goals,
+        metrics=metrics,
     )
     register(
         body.conversationId,
@@ -108,7 +111,12 @@ async def bot(runner_args: RunnerArguments):
         unregister(body.conversationId)
 
 
-async def run_session(runner_args: RunnerArguments, *, registry: SessionRegistry) -> None:
+async def run_session(
+    runner_args: RunnerArguments,
+    *,
+    registry: SessionRegistry,
+    metrics: Metrics | None = None,
+) -> None:
     """Run one dispatcher session: the pipeline, then guaranteed cleanup.
 
     server.py's offer callback starts this as a task. Whatever bot() does —
@@ -118,7 +126,7 @@ async def run_session(runner_args: RunnerArguments, *, registry: SessionRegistry
     connection = getattr(runner_args, "webrtc_connection", None)
     reason = "finished"
     try:
-        await bot(runner_args)
+        await bot(runner_args, metrics=metrics)
     except asyncio.CancelledError:
         reason = "cancelled"
         raise
@@ -132,7 +140,9 @@ async def run_session(runner_args: RunnerArguments, *, registry: SessionRegistry
                     await connection.disconnect()
             except Exception:  # noqa: BLE001 - cleanup must never mask the reason
                 logger.warning("connection close failed", session_id=runner_args.session_id)
-        registry.end_live(runner_args.session_id, reason)
+        live = registry.end_live(runner_args.session_id, reason)
+        if metrics is not None and live is not None:
+            metrics.observe_session_duration(time.time() - live.started_at)
 
 
 def register_dev_routes() -> None:
@@ -146,6 +156,22 @@ def register_dev_routes() -> None:
     from pipecat.runner.run import app as runner_app
 
     register_routes(runner_app)
+
+    # Localhost monitoring: the dev runner has no SessionRegistry, so this
+    # endpoint exposes the process-default quality metrics only. Capacity and
+    # lease series come from the production dispatcher (`src/server.py`).
+    if not any(getattr(route, "path", None) == "/metrics" for route in runner_app.routes):
+        from fastapi import Response
+
+        from metrics import default_metrics
+
+        @runner_app.get("/metrics")
+        async def metrics():
+            process_metrics = default_metrics(settings.voice_version)
+            return Response(
+                content=process_metrics.render(),
+                media_type=process_metrics.content_type,
+            )
 
 
 if __name__ == "__main__":

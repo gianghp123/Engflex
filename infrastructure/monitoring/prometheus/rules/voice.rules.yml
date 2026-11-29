@@ -1,0 +1,140 @@
+groups:
+  - name: voice:recording
+    interval: 15s
+    rules:
+      - record: voice:session_start_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(voice_session_start_seconds_bucket[5m])))
+      - record: voice:offer_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(voice_offer_seconds_bucket[5m])))
+      - record: voice:user_bot_latency_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(voice_user_bot_latency_seconds_bucket[5m])))
+
+  - name: voice:alerts
+    interval: 30s
+    rules:
+      - alert: VoiceWorkerSaturated
+        expr: max(voice_sessions_active / clamp_min(voice_sessions_capacity, 1)) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Voice worker above 80% capacity
+          description: "{{ $value | humanizePercentage }} of MAX_SESSIONS is in use."
+          runbook: infrastructure/monitoring/README.md#voiceworkersaturated
+
+      - alert: VoiceWorkerExhausted
+        expr: max(voice_sessions_active / clamp_min(voice_sessions_capacity, 1)) > 0.95
+        for: 2m
+        labels:
+          severity: critical
+          service: voice
+        annotations:
+          summary: Voice worker nearly exhausted
+          description: New starts will be rejected (429) imminently.
+          runbook: infrastructure/monitoring/README.md#voiceworkerexhausted
+
+      - alert: VoiceRejectionsSustained
+        expr: sum(rate(voice_sessions_rejected_total[5m])) > 0.02
+        for: 10m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Sustained admission rejections
+          description: Capacity or the pending flood guard is refusing starts.
+          runbook: infrastructure/monitoring/README.md#voicerejectionssustained
+
+      - alert: VoiceLeaseInvariantBroken
+        expr: >-
+          (sum(voice_sessions_started_total)
+           - sum(voice_sessions_completed_total)
+           - sum(voice_sessions_expired_total)
+           - sum(voice_sessions_dropped_total)
+           - sum(voice_drain_pending_cancelled_total))
+          - (sum(voice_sessions_active) + sum(voice_sessions_pending)) > 0
+        for: 10m
+        labels:
+          severity: critical
+          service: voice
+        annotations:
+          summary: Session lease invariant is broken
+          description: A lease leaked or a counter path is wrong; inspect session logs.
+          runbook: infrastructure/monitoring/README.md#voiceleaseinvariantbroken
+
+      - alert: VoiceDrainStuck
+        expr: voice_draining == 1 and voice_sessions_active > 0
+        for: 6m
+        labels:
+          severity: critical
+          service: voice
+        annotations:
+          summary: Drain is stuck
+          description: Grace is 330 s; a session refused to end past it.
+          runbook: infrastructure/monitoring/README.md#voicedrainstuck
+
+      - alert: VoiceOfferP95High
+        expr: voice:offer_seconds:p95 > 1
+        for: 10m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Offer negotiation p95 above 1 s
+          description: SDP/ICE negotiation is slow; check aiortc/TURN and host CPU.
+          runbook: infrastructure/monitoring/README.md#voiceofferp95high
+
+      - alert: VoiceStartP95High
+        expr: voice:session_start_seconds:p95 > 2
+        for: 10m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Session start p95 above 2 s
+          description: Lease-to-LIVE is slow; correlate with offer latency and CPU.
+          runbook: infrastructure/monitoring/README.md#voicestartp95high
+
+      - alert: VoiceUserBotLatencyP95High
+        expr: voice:user_bot_latency_seconds:p95 > 2.5
+        for: 10m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Tutor response p95 above 2.5 s
+          description: Inspect TTFA/TTFB panels and provider status.
+          runbook: infrastructure/monitoring/README.md#voiceuserbotlatencyp95high
+
+      - alert: VoiceSweepFailing
+        expr: increase(voice_sweep_failures_total[15m]) > 3
+        for: 0m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Dispatcher sweeper is failing
+          description: Find "sweep pass failed" in the voice logs.
+          runbook: infrastructure/monitoring/README.md#voicesweepfailing
+
+      - alert: VoiceTargetDown
+        expr: up{job="voice-dispatcher"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: voice
+        annotations:
+          summary: Voice dispatcher unreachable
+          description: The scrape target is down; check Coolify and container logs.
+          runbook: infrastructure/monitoring/README.md#voicetargetdown
+
+      - alert: VoiceContainerMemoryHigh
+        expr: container_memory_working_set_bytes{name=~"engflex-voice.*"} > 1.5e9
+        for: 10m
+        labels:
+          severity: warning
+          service: voice
+        annotations:
+          summary: Voice container RSS above 1.5 GiB
+          description: Calibrate after measurement; investigate leaks before raising the cap.
+          runbook: infrastructure/monitoring/README.md#voicecontainermemoryhigh

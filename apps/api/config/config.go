@@ -7,6 +7,7 @@ import (
 // Config aggregates every configuration section of the API.
 type Config struct {
 	Server    ServerConfig
+	Metrics   MetricsConfig
 	Database  DatabaseConfig
 	Auth      AuthConfig
 	Cors      CorsConfig
@@ -34,8 +35,10 @@ func Load(dotEnvPaths ...string) (Config, error) {
 	}
 
 	server := LoadServerConfig()
+	metrics := LoadMetricsConfig()
 	return Config{
 		Server:    server,
+		Metrics:   metrics,
 		Database:  LoadDatabaseConfig(),
 		Auth:      LoadAuthConfig(),
 		Cors:      LoadCorsConfig(),

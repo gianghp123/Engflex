@@ -47,3 +47,21 @@ uv run ruff check src tests
 | `PIPECAT_ICE_SERVERS` | ICE list (JSON array, object, or comma URLs); malformed fails at boot |
 | `VOICE_HOST` / `VOICE_PORT` | Dispatcher listener |
 | `VOICE_VERSION` | Reported by `GET /status` |
+
+## Monitoring
+
+`GET /metrics` exposes Prometheus metrics on the dispatcher's internal port
+(no `X-Internal-Secret`; the container publishes no ports). `GET /status`
+remains the human/Coolify probe. The full stack, dashboards, and runbook live
+in `infrastructure/monitoring/README.md`; the design is
+`docs/superpowers/specs/2026-11-29-voice-monitoring-design.md`.
+
+Voice-quality series come from Pipecat observers
+(`ServiceMetricsObserver`, `StartupTimingObserver`, `UserBotLatencyObserver`,
+`TurnTrackingObserver`); `SentryMetrics` remains wired through
+`pipeline/services.py`.
+
+For localhost monitoring, bind to all interfaces so Dockerized Prometheus can
+reach the process: `uv run src/server.py` (full dispatcher metrics) or
+`uv run python src/bot.py --host 0.0.0.0` (dev runner; quality/info series
+only). See `infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host`.

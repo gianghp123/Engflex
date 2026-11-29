@@ -77,13 +77,21 @@ class SessionRegistry:
         self.draining = False
         self.started_total = 0
         self.completed_total = 0
-        self.rejected_total = 0
+        self.expired_total = 0
+        self.dropped_total = 0
+        self.rejected_max_sessions = 0
+        self.rejected_max_pending = 0
         self._lock = asyncio.Lock()
         self._pending: dict[str, PendingSession] = {}
         self._live: dict[str, LiveSession] = {}
         self._by_conversation: dict[str, str] = {}
 
     # --- reads --------------------------------------------------------------
+
+    @property
+    def rejected_total(self) -> int:
+        """Total admission rejections (sum of the per-reason counters)."""
+        return self.rejected_max_sessions + self.rejected_max_pending
 
     def pending_count(self) -> int:
         return len(self._pending)
@@ -132,10 +140,10 @@ class SessionRegistry:
                     return entry
                 self._expire_pending(existing_id)  # stale: a fresh lease below
             if len(self._pending) + len(self._live) >= self.max_sessions:
-                self.rejected_total += 1
+                self.rejected_max_sessions += 1
                 raise CapacityFull("MAX_SESSIONS")
             if len(self._pending) >= self.max_pending:
-                self.rejected_total += 1
+                self.rejected_max_pending += 1
                 raise CapacityFull("MAX_PENDING")
             entry = PendingSession(
                 session_id=str(uuid.uuid4()),
@@ -169,8 +177,10 @@ class SessionRegistry:
                 return None
             if time.time() > pending.expires_at:
                 # The TTL won the race with negotiation: drop the
-                # conversation mapping and refuse to go live.
+                # conversation mapping and refuse to go live. The lease is
+                # released as an expiry so the invariant stays exact.
                 self._by_conversation.pop(pending.conversation_id, None)
+                self.expired_total += 1
                 return None
             live = LiveSession(
                 session_id=session_id,
@@ -208,6 +218,7 @@ class SessionRegistry:
         entry = self._pending.pop(session_id, None)
         if entry is not None:
             self._by_conversation.pop(entry.conversation_id, None)
+            self.expired_total += 1
             logger.info("session_expired", session_id=session_id)
 
     def drop_pending(self, session_id: str) -> None:
@@ -217,6 +228,7 @@ class SessionRegistry:
         entry = self._pending.pop(session_id, None)
         if entry is not None:
             self._by_conversation.pop(entry.conversation_id, None)
+            self.dropped_total += 1
             logger.warning("session dropped after offer failure", session_id=session_id)
 
     # --- sweeper -----------------------------------------------------------
@@ -244,13 +256,18 @@ class SessionRegistry:
 
     # --- drain ---------------------------------------------------------------
 
-    def begin_drain(self) -> None:
+    def begin_drain(self) -> int:
         """Flip the admission gate and cancel every PENDING session. Live
-        sessions keep running; wait_drain bounds the rest."""
+        sessions keep running; wait_drain bounds the rest.
+
+        Returns the number of pending leases cancelled (metrics + logging).
+        """
         self.draining = True
+        cancelled = len(self._pending)
         for session_id in list(self._pending):
             self._expire_pending(session_id)
-        logger.info("drain_start", active=len(self._live), pending=0)
+        logger.info("drain_start", active=len(self._live), pending_cancelled=cancelled)
+        return cancelled
 
     async def wait_drain(self) -> dict[str, int]:
         """Wait for live sessions to end naturally, then force the rest."""
@@ -289,4 +306,6 @@ class SessionRegistry:
             "startedTotal": self.started_total,
             "completedTotal": self.completed_total,
             "rejectedTotal": self.rejected_total,
+            "expiredTotal": self.expired_total,
+            "droppedTotal": self.dropped_total,
         }

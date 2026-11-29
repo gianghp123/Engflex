@@ -1,0 +1,17 @@
+# Default receiver: null. Alerts are visible in the Alertmanager UI only until
+# an operator configures a webhook (Slack/Telegram/email) below.
+route:
+  receiver: default
+  group_by: [alertname, service]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+  # Example Slack receiver (uncomment and set the webhook URL):
+  # - name: slack
+  #   slack_configs:
+  #     - api_url: https://hooks.slack.com/services/REPLACE/ME
+  #       channel: "#engflex-alerts"
+  #       send_resolved: true

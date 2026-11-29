@@ -1,0 +1,65 @@
+{
+  "uid": "voice-sessions",
+  "title": "Voice — Session Health",
+  "tags": ["engflex", "voice"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Start and offer p95",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "voice:session_start_seconds:p95", "legendFormat": "start p95" },
+        { "refId": "B", "expr": "voice:offer_seconds:p95", "legendFormat": "offer p95" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Session duration p50 / p95",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(voice_session_duration_seconds_bucket[5m])))", "legendFormat": "p50" },
+        { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(voice_session_duration_seconds_bucket[5m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Expired and dropped leases",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(voice_sessions_expired_total[5m]))", "legendFormat": "expired/s" },
+        { "refId": "B", "expr": "sum(rate(voice_sessions_dropped_total[5m]))", "legendFormat": "dropped/s" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Sweeper failures",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "increase(voice_sweep_failures_total[15m])", "legendFormat": "failures/15m" },
+        { "refId": "B", "expr": "sum(rate(voice_sweep_runs_total[5m])) * 60", "legendFormat": "runs/min" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Busiest instances",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "topk(5, voice_sessions_active)", "format": "table", "instant": true }]
+    }
+  ]
+}
