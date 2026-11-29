@@ -16,8 +16,11 @@ type Subscription struct {
 	Currency  string                   `json:"currency"`
 	StartedAt *time.Time               `json:"startedAt"`
 	ExpiresAt *time.Time               `json:"expiresAt"`
-	CreatedAt time.Time                `json:"createdAt"`
-	UpdatedAt time.Time                `json:"updatedAt"`
+	// Note is the admin's reason for granting this by hand; absent on
+	// subscriptions that came from a payment.
+	Note      *string   `json:"note,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // Plan is one fixed-duration package's current price, admin-editable.

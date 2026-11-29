@@ -127,14 +127,23 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, page,
 		logger.Report(ctx, "list exam tests failed", appErr, "categoryID", categoryID)
 		return nil, 0, appErr
 	}
+	// A row whose content will not parse is dropped from the page rather
+	// than failing it. This loop used to return Internal on the first bad
+	// test, which meant one unreadable row took down the whole category
+	// listing for every learner — and listing it with nil content is no
+	// better, since opening it would only fail again in GetTest. The cost
+	// is that `total` below counts a test the page does not show; that is
+	// a cosmetic artefact of a state that should not occur, and far
+	// cheaper than a 500.
+	listable := tests[:0]
 	for _, test := range tests {
 		switch category.Type {
 		case enums.ExamTypeTOEIC:
 			test.DurationMinutes = toeic.DurationMinutes
 			test.ParsedContent, err = toeic.ParseContent(test.Content)
 			if err != nil {
-				logger.Report(ctx, "parse catalog exam failed", common.Internal(), "testID", test.ID)
-				return nil, 0, common.Internal()
+				logger.Report(ctx, "skipping unparseable exam in catalog", err, "testID", test.ID, "type", category.Type)
+				continue
 			}
 		case enums.ExamTypeIELTS:
 			skill := enums.ExamSkillReading
@@ -151,11 +160,13 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, page,
 			}
 			test.ParsedIeltsContent, err = ielts.ParseContent(test.Content)
 			if err != nil {
-				logger.Report(ctx, "parse catalog ielts exam failed", common.Internal(), "testID", test.ID)
-				return nil, 0, common.Internal()
+				logger.Report(ctx, "skipping unparseable exam in catalog", err, "testID", test.ID, "type", category.Type)
+				continue
 			}
 		}
+		listable = append(listable, test)
 	}
+	tests = listable
 	total, err := s.tests.CountByCategory(ctx, categoryID)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")

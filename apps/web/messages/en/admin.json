@@ -101,7 +101,8 @@
         "expires": "Expires",
         "created": "Created",
         "allStatuses": "All statuses",
-        "allPlans": "All plans"
+        "allPlans": "All plans",
+        "note": "Note"
       },
       "limits": {
         "tab": "Limits",

@@ -20,7 +20,10 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 	attempts := repositories.NewAttemptRepository(db)
 	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
 	rg.GET("/exam-categories", middleware.RequireAuth(), ctl.ListCategories)
-	rg.POST("/exam-categories", middleware.RequireAuth(), ctl.CreateCategory)
+	// Admin-gated: creating a category shapes the public catalogue, and
+	// this route shipped with RequireAuth alone, so any signed-in learner
+	// could add one.
+	rg.POST("/exam-categories", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.CreateCategory)
 	rg.GET("/exam-categories/:categoryId/tests", middleware.RequireAuth(), ctl.ListTests)
 	rg.GET("/exam-tests/:id", middleware.RequireAuth(), ctl.GetTest)
 	rg.GET("/exam-tests/by-slug/:slug", middleware.RequireAuth(), ctl.GetTestBySlug)
