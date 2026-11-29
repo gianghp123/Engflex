@@ -78,7 +78,7 @@ func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 		20, 0).Return([]*models.UsageEvent{
 		{ID: "evt-1", UserID: "user_1", Action: enums.AccessActionExamReview, Amount: 2,
 			Status: enums.UsageEventStatusCommitted, RefType: enums.UsageRefTypeExamAttempt, RefID: "ref-1", CreatedAt: created},
-		{ID: "evt-2", UserID: "user_1", Action: enums.AccessActionVoiceStart, Amount: 1,
+		{ID: "evt-2", UserID: "user_1", Action: enums.AccessActionFreeTalkStart, Amount: 1,
 			Status: enums.UsageEventStatusReserved, RefType: enums.UsageRefTypeConversation, RefID: "ref-2", CreatedAt: created},
 	}, nil).Once()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(2), nil).Once()
@@ -89,7 +89,7 @@ func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 	require.Len(t, got.History.Items, 2)
 	assert.Equal(t, string(enums.AccessActionExamReview), got.History.Items[0].Action, "history renders the ledger action, never a re-derived name")
 	assert.Equal(t, 2, got.History.Items[0].Credits, "the row is amount-misleading on purpose: old amount-sniffing would render study_plan")
-	assert.Equal(t, string(enums.AccessActionVoiceStart), got.History.Items[1].Action)
+	assert.Equal(t, string(enums.AccessActionFreeTalkStart), got.History.Items[1].Action)
 	assert.Equal(t, enums.UsageEventStatusReserved, got.History.Items[1].Status)
 }
 
@@ -287,7 +287,8 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 4},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 0},
 		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, nil).Maybe()
@@ -306,7 +307,8 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
 	require.NoError(t, err)
 	assert.Equal(t, []responses.ActionCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 4},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 0},
 		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, got.Costs)

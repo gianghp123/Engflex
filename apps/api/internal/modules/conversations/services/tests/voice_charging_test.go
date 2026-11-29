@@ -38,9 +38,13 @@ type fakeVoice struct {
 	startErr   error
 	analyze    *voice.AnalyzeTurnResponse
 	analyzeErr error
+	startReq   **voice.StartRequest
 }
 
 func (f fakeVoice) Start(ctx context.Context, req voice.StartRequest) (*voice.StartResponse, error) {
+	if f.startReq != nil {
+		*f.startReq = &req
+	}
 	return f.start, f.startErr
 }
 
@@ -103,7 +107,7 @@ func expectVoicePrincipal(t *testing.T, policy *accessmocks.MockPolicyDecider) {
 func expectTxSettle(t *testing.T, conversations *repomocks.MockConversationRepository, usage *accessmocks.MockUsageMeter, sessionID string, rows int64, commitErr error) {
 	t.Helper()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", sessionID, mock.Anything).Return(rows, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", sessionID, mock.Anything, mock.Anything).Return(rows, nil).Once()
 	if commitErr != nil {
 		usage.EXPECT().CommitTx(mock.Anything, mock.Anything, mock.Anything).Return(commitErr).Once()
 	} else {
@@ -127,14 +131,23 @@ func shadowAccessBundle(t *testing.T) *services.AccessDependencies {
 	return &services.AccessDependencies{Policy: policy, Usage: usage, Tx: &trackingTx{}}
 }
 
+func newTestService(t *testing.T, conversations *repomocks.MockConversationRepository, usage *repomocks.MockUsageEventRepository, engine voice.VoiceClient, deps *services.AccessDependencies) *services.ConversationService {
+	t.Helper()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	return services.NewConversationServiceForTest(conversations, usage, engine, deps, profiles, settings)
+}
+
 func TestStartChargesVoiceSession(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart,
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{
 			{Counter: enums.CounterKindAICredit, Amount: 1},
 			{Counter: enums.CounterKindVoiceSession, Amount: 1},
@@ -147,7 +160,7 @@ func TestStartChargesVoiceSession(t *testing.T) {
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 	expectTxSettle(t, conversations, usage, "engine-1", 1, nil)
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-1"),
 	}, deps)
 	got, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -166,7 +179,7 @@ func TestStartCachedNeverCharges(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
 	_, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	require.NoError(t, err)
 	require.NotNil(t, ice, "cached ICE replays without touching the access services")
@@ -176,13 +189,13 @@ func TestStartDeniedByPolicy(t *testing.T) {
 	policy, _, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
 
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -194,7 +207,7 @@ func TestStartEngineFailureReleases(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
@@ -205,7 +218,7 @@ func TestStartEngineFailureReleases(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{startErr: errors.New("boom")}, deps)
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{startErr: errors.New("boom")}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -220,7 +233,7 @@ func TestStartCacheWriteFailureReleases(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -231,10 +244,10 @@ func TestStartCacheWriteFailureReleases(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything).
+	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything, mock.Anything).
 		Return(int64(0), errors.New("boom")).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-1"),
 	}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -252,7 +265,7 @@ func TestStartSettleFailureRollsBackAndReleases(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -263,7 +276,7 @@ func TestStartSettleFailureRollsBackAndReleases(t *testing.T) {
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 	expectTxSettle(t, conversations, usage, "engine-9", 1, errors.New("settle down"))
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-9"),
 	}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -277,7 +290,7 @@ func TestStartRaceLoserReleasesReservation(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
@@ -291,10 +304,10 @@ func TestStartRaceLoserReleasesReservation(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(int64(0), nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(int64(0), nil).Once()
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(raced, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-loser"),
 	}, deps)
 	_, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -306,7 +319,7 @@ func TestStartInProgressReplayReturns409(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
@@ -317,7 +330,7 @@ func TestStartInProgressReplayReturns409(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -332,7 +345,7 @@ func TestStartCommittedReplayReplaysCache(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t, true)
 	conv := pendingConversation()
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -345,7 +358,7 @@ func TestStartCommittedReplayReplaysCache(t *testing.T) {
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(winner, nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		startErr: errors.New("engine must not be called on a committed replay"),
 	}, deps)
 	got, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -361,14 +374,14 @@ func TestStartShadowModeSkipsMetering(t *testing.T) {
 	// Shadow mode still resolves the principal and evaluates the decision
 	// for logging; it just never reserves or commits.
 	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree}, nil).Once()
 
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything).Return(int64(1), nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 
-	svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-1"),
 	}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -447,6 +460,7 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 			svc := services.NewConversationService(conversations, turns, engine,
 				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
 				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
+				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
 				fakeNotPremium{}, usageEvents, deps)
 
 			got, err := svc.AnalyzeTurn(context.Background(), "user_1", convID, 1, "")
@@ -463,6 +477,54 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 		})
 	}
 }
+
+func TestStartScenarioPromptPayload(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	const personaID = "00000000-0000-0000-0000-000000000202"
+	const scenarioID = "00000000-0000-0000-0000-000000000303"
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	scenario := &models.Scenario{
+		ID: scenarioID, PersonaID: ptr(personaID), Title: "Coffee", Objective: "Order a drink.",
+		CEFRLevel: enums.ScenarioDifficultyB2, MaxDuration: 8,
+		Details: models.ScenarioDetail{
+			Role: "Customer", InterlocutorRole: "Barista", GoalFormat: "4-6 turns",
+			Context: []string{"At the cafe."}, Opening: models.DetailOpening{Label: "Maya", Text: "Hi there!"},
+			Vocab: []string{"to go"},
+		},
+	}
+	persona := &models.Persona{ID: personaID, Name: "Maya", RoleTitle: "Barista", Gender: enums.GenderFemale}
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(scenario, nil).Once()
+	personas := repomocks.NewMockPersonaRepository(t)
+	personas.EXPECT().GetByID(mock.Anything, personaID).Return(persona, nil).Once()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 480, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), scenarios, personas, profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 480, got.Body.MaxDuration)
+	require.NotNil(t, got.Body.Scenario)
+	require.NotNil(t, got.Body.Scenario.Details)
+	assert.Equal(t, "Barista", got.Body.Scenario.Details.InterlocutorRole)
+	assert.Equal(t, "Hi there!", got.Body.Scenario.Details.Opening.Text)
+	assert.Equal(t, []string{"to go"}, got.Body.Scenario.Details.Vocab)
+	assert.Equal(t, 480, conv.MaxDurationSec)
+}
+
+func ptr[T any](v T) *T { return &v }
 
 // Admin bypass on the paid voice path (spec §5.5): after Principal reports
 // an admin, a denial-shaped Decide is ignored and no hold is ever reserved
@@ -495,21 +557,21 @@ func TestStartAdminBypassSkipsMetering(t *testing.T) {
 			policy.EXPECT().Principal(mock.Anything, "user_1", tt.isAdmin).
 				Return(tt.principal, accessservices.TrialInfo{}, nil).Once()
 			if !tt.principal.IsAdmin {
-				policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, accessservices.ActionVoiceStart).
+				policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, accessservices.ActionFreeTalkStart).
 					Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
 			} else {
-				policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, accessservices.ActionVoiceStart).
+				policy.EXPECT().Decide(mock.Anything, "user_1", tt.isAdmin, accessservices.ActionFreeTalkStart).
 					Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyAdmin}, nil).Once()
 			}
 
 			conversations := repomocks.NewMockConversationRepository(t)
 			conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
 			if tt.wantStatus == 0 {
-				conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-admin", mock.Anything).
+				conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-admin", mock.Anything, mock.Anything).
 					Return(int64(1), nil).Once()
 			}
 
-			svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+			svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 				start: engineStartResponse("engine-admin"),
 			}, deps)
 			got, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", tt.isAdmin)
@@ -547,7 +609,7 @@ func TestStartShadowModeToleratesStoreErrors(t *testing.T) {
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
 					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.TrialInfo{}, nil).Once()
-				policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionVoiceStart).
+				policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 					Return(accessservices.Decision{}, errors.New("usage store down")).Once()
 			},
 		},
@@ -560,9 +622,9 @@ func TestStartShadowModeToleratesStoreErrors(t *testing.T) {
 
 			conversations := repomocks.NewMockConversationRepository(t)
 			conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
-			conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything).Return(int64(1), nil).Once()
+			conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", "engine-1", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 
-			svc := services.NewConversationServiceForTest(conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
+			svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 				start: engineStartResponse("engine-1"),
 			}, deps)
 			_, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
@@ -609,6 +671,7 @@ func TestOfferEngine404RefundsCommittedSession(t *testing.T) {
 			svc := services.NewConversationService(conversations, turns, engine,
 				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
 				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
+				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
 				fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), deps)
 
 			_, _, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`))
@@ -617,4 +680,221 @@ func TestOfferEngine404RefundsCommittedSession(t *testing.T) {
 			require.Equal(t, 409, appErr.Status)
 		})
 	}
+}
+
+func TestStartSendsLearnerLevelAndGoals(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	conv := pendingConversation()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(&models.UserProfile{
+		UserID: "user_1",
+		Preferences: models.Preferences{
+			Level: enums.LevelIntermediate,
+			Goals: []enums.Goal{enums.GoalTravel, enums.GoalWork},
+		},
+	}, nil).Once()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
+		repomocks.NewMockPersonaRepository(t), profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.NotNil(t, got.Body.Learner)
+	assert.Equal(t, "B1", got.Body.Learner.Level)
+	assert.Equal(t, []string{"travel", "work"}, got.Body.Learner.Goals)
+}
+
+func TestStartWithoutProfileStillStarts(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	conv := pendingConversation()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Once()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
+		repomocks.NewMockPersonaRepository(t), profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Nil(t, got.Body.Learner)
+}
+
+func TestStartFreeTalkUsesConfiguredDuration(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	conv := pendingConversation()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 7}, nil).Once()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 420, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
+		repomocks.NewMockPersonaRepository(t), profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 420, got.Body.MaxDuration)
+	assert.Equal(t, 420, conv.MaxDurationSec)
+}
+
+func TestStartMissingVoiceSettingsUsesDefault(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	conv := pendingConversation()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(nil, gorm.ErrRecordNotFound).Once()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 300, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), repomocks.NewMockScenarioRepository(t),
+		repomocks.NewMockPersonaRepository(t), profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 300, got.Body.MaxDuration)
+}
+
+func TestStartClampsToHardCap(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	const scenarioID = "00000000-0000-0000-0000-000000000303"
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(&models.Scenario{
+		ID: scenarioID, Title: "Long", MaxDuration: 90,
+	}, nil).Once()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 3600, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
+		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 3600, got.Body.MaxDuration)
+	assert.Equal(t, 3600, conv.MaxDurationSec)
+}
+
+// TestStartClampsToAbsoluteCapWhenMisconfigured pins the engine hard cap:
+// a legacy 90-minute scenario row with a misconfigured (<= 0) service cap
+// still provisions at common.MaxVoiceDurationSec, never above it. The nil
+// persona repo exercises the promptInputs nil guard on the same path.
+func TestStartClampsToAbsoluteCapWhenMisconfigured(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	const scenarioID = "00000000-0000-0000-0000-000000000303"
+	const personaID = "00000000-0000-0000-0000-000000000202"
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(&models.Scenario{
+		ID: scenarioID, PersonaID: ptr(personaID), Title: "Long", MaxDuration: 90,
+	}, nil).Once()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 3600, mock.Anything).Return(int64(1), nil).Once()
+	var got *voice.StartRequest
+	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), engine,
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 0,
+		repomocks.NewMockFeedbackRepository(t), scenarios, nil,
+		profiles, settings, fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t),
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, 3600, got.Body.MaxDuration)
+	assert.Equal(t, 3600, conv.MaxDurationSec)
+}
+
+func TestStartScenarioChargesScenarioStart(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	const personaID = "00000000-0000-0000-0000-000000000202"
+	const scenarioID = "00000000-0000-0000-0000-000000000303"
+	policy, usage, deps := newAccessMocks(t, true)
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	expectVoicePrincipal(t, policy)
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionScenarioStart).
+		Return(allowVoiceDecision(), nil).Once()
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionScenarioStart,
+		[]accessservices.Charge{
+			{Counter: enums.CounterKindAICredit, Amount: 1},
+			{Counter: enums.CounterKindVoiceSession, Amount: 1},
+		},
+		"conversation:"+convID, enums.UsageRefTypeConversation, convID,
+		common.VoiceLeaseTTL, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-scenario", Status: accessservices.ReservationStatusReserved}, nil).Once()
+
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(&models.Scenario{
+		ID: scenarioID, PersonaID: ptr(personaID), Title: "T", MaxDuration: 8,
+	}, nil).Once()
+	personas := repomocks.NewMockPersonaRepository(t)
+	personas.EXPECT().GetByID(mock.Anything, personaID).Return(&models.Persona{ID: personaID, Name: "Maya", RoleTitle: "Barista"}, nil).Once()
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	expectTxSettle(t, conversations, usage, "engine-scenario", 1, nil)
+
+	svc := services.NewConversationService(
+		conversations, repomocks.NewMockConversationTurnRepository(t), fakeVoice{start: engineStartResponse("engine-scenario")},
+		voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), scenarios, personas, profiles, settings,
+		fakeNotPremium{}, repomocks.NewMockUsageEventRepository(t), deps,
+	)
+	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
+	require.NoError(t, err)
+	assert.Equal(t, 1, deps.Tx.(*trackingTx).runs)
 }

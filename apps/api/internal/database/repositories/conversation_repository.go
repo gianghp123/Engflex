@@ -21,7 +21,8 @@ type ConversationRepository interface {
 	ListByUser(ctx context.Context, userID string, scenarioID *string, limit, offset int) ([]*models.Conversation, error)
 
 	CountByUser(ctx context.Context, userID string, scenarioID *string) (int64, error)
-	SetSpeechStart(ctx context.Context, id, speechSessionID string, startResponse []byte) (int64, error)
+	SetSpeechStart(ctx context.Context, id, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error)
+
 	ClearSpeechStart(ctx context.Context, id string) (int64, error)
 	SetStatus(ctx context.Context, id string, from, to enums.ConversationStatus) (int64, error)
 	SetEnded(ctx context.Context, id string, durationSec *int) (int64, error)
@@ -136,7 +137,7 @@ func (r *conversationRepository) CreateClosingActive(ctx context.Context, m *mod
 	})
 }
 
-func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechSessionID string, startResponse []byte) (int64, error) {
+func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error) {
 	if _, err := parseID(id, "conversationId"); err != nil {
 		return 0, err
 	}
@@ -146,6 +147,7 @@ func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechS
 		Updates(map[string]any{
 			"speech_session_id":     speechSessionID,
 			"speech_start_response": datatypes.JSON(startResponse),
+			"max_duration_sec":      maxDurationSec,
 			"updated_at":            gorm.Expr("now()"),
 		})
 	return res.RowsAffected, res.Error

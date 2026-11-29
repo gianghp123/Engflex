@@ -41,24 +41,24 @@ func TestPricingCatalogSchemaRoundTrip(t *testing.T) {
 	costs := repositories.NewActionCreditCostRepository(tx)
 	rows, err := costs.List(ctx)
 	require.NoError(t, err)
-	require.Len(t, rows, 3)
+	require.Len(t, rows, 4)
 	assert.Equal(t, 1, rows[0].Credits)
 	assert.Equal(t, "system", rows[0].UpdatedBy)
 
 	require.NoError(t, costs.UpsertBatch(ctx, []*models.ActionCreditCost{
-		{Action: enums.AccessActionVoiceStart, Credits: 3, UpdatedBy: "admin_1"},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 3, UpdatedBy: "admin_1"},
 	}))
 	rows, err = costs.List(ctx)
 	require.NoError(t, err)
-	var voice *models.ActionCreditCost
+	var freeTalk *models.ActionCreditCost
 	for _, row := range rows {
-		if row.Action == enums.AccessActionVoiceStart {
-			voice = row
+		if row.Action == enums.AccessActionFreeTalkStart {
+			freeTalk = row
 		}
 	}
-	require.NotNil(t, voice)
-	assert.Equal(t, 3, voice.Credits)
-	assert.Equal(t, "admin_1", voice.UpdatedBy)
+	require.NotNil(t, freeTalk)
+	assert.Equal(t, 3, freeTalk.Credits)
+	assert.Equal(t, "admin_1", freeTalk.UpdatedBy)
 
 	settings := repositories.NewTrialSettingRepository(tx)
 	setting, err := settings.Get(ctx)
@@ -92,13 +92,13 @@ func TestPricingCatalogSchemaRoundTrip(t *testing.T) {
 		IdempotencyKey: "it:" + user,
 		RefType:        enums.UsageRefTypeConversation,
 		RefID:          "00000000-0000-0000-0000-000000000002",
-		Action:         enums.AccessActionVoiceStart,
+		Action:         enums.AccessActionScenarioStart,
 		ExpiresAt:      ptrTime(time.Now().Add(time.Minute)),
 	}))
 	stored, err := events.ListByUser(ctx, user, 10)
 	require.NoError(t, err)
 	require.Len(t, stored, 1)
-	assert.Equal(t, enums.AccessActionVoiceStart, stored[0].Action)
+	assert.Equal(t, enums.AccessActionScenarioStart, stored[0].Action)
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }

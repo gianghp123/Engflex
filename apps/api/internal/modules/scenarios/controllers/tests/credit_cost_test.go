@@ -97,7 +97,7 @@ func TestScenarioCostFollowsInjectedReader(t *testing.T) {
 }
 
 // TestScenarioListStampsCreditCost pins the card badge at the HTTP layer:
-// every scenario on the list carries aiCreditCost == 1 (voice start).
+// every scenario on the list carries aiCreditCost == 1 (scenario start).
 func TestScenarioListStampsCreditCost(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	scenarios := repomocks.NewMockScenarioRepository(t)

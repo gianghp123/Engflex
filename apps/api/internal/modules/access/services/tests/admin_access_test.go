@@ -204,7 +204,8 @@ func TestUserUsageRead(t *testing.T) {
 
 func validCostReq() requests.UpdateActionCosts {
 	return requests.UpdateActionCosts{Costs: []requests.ActionCostInput{
-		{Action: enums.AccessActionVoiceStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
+		{Action: enums.AccessActionScenarioStart, Credits: 1},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}}
@@ -244,7 +245,7 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 			if tt.wantErr == 0 {
 				costs.EXPECT().UpsertBatch(mock.Anything, mock.Anything).RunAndReturn(
 					func(ctx context.Context, rows []*models.ActionCreditCost) error {
-						require.Len(t, rows, 3)
+						require.Len(t, rows, 4)
 						assert.Equal(t, "admin_1", rows[0].UpdatedBy)
 						return nil
 					}).Once()

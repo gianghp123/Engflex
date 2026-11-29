@@ -13,7 +13,8 @@ type VoiceConfig struct {
 	ServiceURL string
 	// InternalSecret authenticates Go -> engine and engine -> Go callbacks.
 	InternalSecret string
-	// MaxDurationSec is the session time box sent to the engine.
+	// MaxDurationSec is the hard cap sent to the engine, not the per-session
+	// default. The per-session value comes from scenarios / voice_settings.
 	MaxDurationSec int
 	// StartTimeout bounds the engine /start call.
 	StartTimeout time.Duration
@@ -34,7 +35,7 @@ func LoadVoiceConfig() VoiceConfig {
 	return VoiceConfig{
 		ServiceURL:       utils.GetEnv("VOICE_SERVICE_URL", "http://localhost:7860"),
 		InternalSecret:   utils.MustGetEnv("VOICE_INTERNAL_SECRET"),
-		MaxDurationSec:   utils.GetEnvInt("VOICE_MAX_DURATION_SEC", 300),
+		MaxDurationSec:   utils.GetEnvInt("VOICE_MAX_DURATION_SEC", 3600),
 		StartTimeout:     time.Duration(utils.GetEnvInt("VOICE_START_TIMEOUT_MS", 15000)) * time.Millisecond,
 		OfferTimeout:     time.Duration(utils.GetEnvInt("VOICE_OFFER_TIMEOUT_MS", 10000)) * time.Millisecond,
 		AnalyzeTimeout:   time.Duration(utils.GetEnvInt("VOICE_ANALYZE_TIMEOUT_MS", 60000)) * time.Millisecond,

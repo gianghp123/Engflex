@@ -108,7 +108,7 @@ func TestReserveReplayMatrix(t *testing.T) {
 
 			if tt.wantStatus == accessservices.ReservationStatusReserved {
 				for _, e := range tt.existing {
-					events.EXPECT().ReuseAsReserved(mock.Anything, e.ID, mock.Anything, accessservices.ActionVoiceStart, 1, mock.Anything).Return(true, nil).Once()
+					events.EXPECT().ReuseAsReserved(mock.Anything, e.ID, mock.Anything, accessservices.ActionFreeTalkStart, 1, mock.Anything).Return(true, nil).Once()
 				}
 				missing := 2 - len(tt.existing)
 				for i := 0; i < missing; i++ {
@@ -118,7 +118,7 @@ func TestReserveReplayMatrix(t *testing.T) {
 				counters.EXPECT().Reserve(mock.Anything, user, enums.CounterKindVoiceSession, "2026-11", 1, 3).Return(true, nil).Once()
 			}
 
-			res, err := svc.Reserve(context.Background(), user, enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+			res, err := svc.Reserve(context.Background(), user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 				"conversation:"+convID, enums.UsageRefTypeConversation, convID, 2*time.Minute, fixedNow, time.UTC)
 			if tt.wantErrCode != "" {
 				appErr := &common.AppError{}
@@ -158,7 +158,7 @@ func TestReserveInsufficientCreditsRollsBack(t *testing.T) {
 		{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: "2026-11", Used: 3, Reserved: 0},
 	}, nil).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f2", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f2", 2*time.Minute, fixedNow, time.UTC)
 	appErr := &common.AppError{}
@@ -219,7 +219,7 @@ func TestReserveFailsClosedOnStoreError(t *testing.T) {
 	events.EXPECT().WithTx(mock.Anything).Return(events).Once()
 	events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).
 		Return(nil, gorm.ErrInvalidDB).Once()
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f3", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f3", 2*time.Minute, fixedNow, time.UTC)
 	appErr := &common.AppError{}
@@ -252,7 +252,7 @@ func TestReserveReuseGuardsFailClosed(t *testing.T) {
 	}
 	reserve := func(t *testing.T, svc *accessservices.UsageService) error {
 		t.Helper()
-		_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+		_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 			"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 			"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 		return err
@@ -330,7 +330,7 @@ func TestReserveDuplicateInsertReportsInProgress(t *testing.T) {
 	dupErr := &pgconn.PgError{Code: "23505", Message: `duplicate key value violates unique constraint "usage_events_user_id_idem"`}
 	events.EXPECT().Insert(mock.Anything, mock.Anything).Return(dupErr).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 	appErr := &common.AppError{}
@@ -478,12 +478,12 @@ func TestReserveWritesActionOnEvents(t *testing.T) {
 	events.EXPECT().WithTx(mock.Anything).Return(events).Once()
 	events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).Return(nil, nil).Once()
 	events.EXPECT().Insert(mock.Anything, mock.MatchedBy(func(e *models.UsageEvent) bool {
-		return e.Action == enums.AccessActionVoiceStart
+		return e.Action == enums.AccessActionFreeTalkStart
 	})).Return(nil).Twice()
 	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 1, 15).Return(true, nil).Once()
 	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindVoiceSession, "2026-11", 1, 3).Return(true, nil).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionVoiceStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 	require.NoError(t, err)

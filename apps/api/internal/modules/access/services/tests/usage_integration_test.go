@@ -258,7 +258,7 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 			<-start
 			// voiceCharges reserves ai_credit + voice_session under the
 			// shared base: a whole-group hold.
-			_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionVoiceStart,
+			_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
 				[]accessservices.Charge{
 					{Counter: enums.CounterKindAICredit, Amount: 1},
 					{Counter: enums.CounterKindVoiceSession, Amount: 1},
@@ -322,7 +322,7 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 		{Counter: enums.CounterKindVoiceSession, Amount: 1},
 	}
 
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionVoiceStart, charges,
+	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
 		base, enums.UsageRefTypeConversation, "conv-refund",
 		2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -338,7 +338,7 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 
 	// A fresh Reserve reuses the released rows under a new group id: a new
 	// hold, no new audit rows.
-	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionVoiceStart, charges,
+	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
 		base, enums.UsageRefTypeConversation, "conv-refund",
 		2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)

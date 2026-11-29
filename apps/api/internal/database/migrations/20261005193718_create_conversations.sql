@@ -10,6 +10,8 @@ CREATE TABLE conversations (
     speech_session_id     text,
     speech_start_response jsonb,
     duration_sec          int,
+    max_duration_sec      int NOT NULL DEFAULT 0
+        CONSTRAINT chk_conversations_max_duration CHECK (max_duration_sec >= 0),
     started_at            timestamptz NOT NULL DEFAULT now(),
     ended_at              timestamptz,
     created_at            timestamptz NOT NULL DEFAULT now(),

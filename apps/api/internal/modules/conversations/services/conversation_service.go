@@ -45,6 +45,8 @@ type ConversationService struct {
 	feedbacks     repositories.FeedbackRepository
 	scenarios     repositories.ScenarioRepository
 	personas      repositories.PersonaRepository
+	profiles      repositories.UserProfileRepository
+	voiceSettings repositories.VoiceSettingRepository
 	premium       common.PremiumChecker
 	usageEvents   repositories.UsageEventRepository
 	access        *AccessDependencies
@@ -54,15 +56,15 @@ type ConversationService struct {
 // access must be non-nil: Start and AnalyzeTurn fail closed (503
 // policy_unavailable) when the bundle or its enforced dependencies are
 // missing, so a miswired service can never provision unmetered sessions.
-func NewConversationService(conversations repositories.ConversationRepository, turns repositories.ConversationTurnRepository, voice voice.VoiceClient, pronounce voice.PronounceEngine, llm llm.LLMClient, maxDuration int, feedbacks repositories.FeedbackRepository, scenarios repositories.ScenarioRepository, personas repositories.PersonaRepository, premium common.PremiumChecker, usageEvents repositories.UsageEventRepository, access *AccessDependencies) *ConversationService {
-	return &ConversationService{conversations: conversations, turns: turns, voice: voice, pronounce: pronounce, llm: llm, maxDuration: maxDuration, feedbacks: feedbacks, scenarios: scenarios, personas: personas, premium: premium, usageEvents: usageEvents, access: access}
+func NewConversationService(conversations repositories.ConversationRepository, turns repositories.ConversationTurnRepository, voice voice.VoiceClient, pronounce voice.PronounceEngine, llm llm.LLMClient, maxDuration int, feedbacks repositories.FeedbackRepository, scenarios repositories.ScenarioRepository, personas repositories.PersonaRepository, profiles repositories.UserProfileRepository, voiceSettings repositories.VoiceSettingRepository, premium common.PremiumChecker, usageEvents repositories.UsageEventRepository, access *AccessDependencies) *ConversationService {
+	return &ConversationService{conversations: conversations, turns: turns, voice: voice, pronounce: pronounce, llm: llm, maxDuration: maxDuration, feedbacks: feedbacks, scenarios: scenarios, personas: personas, profiles: profiles, voiceSettings: voiceSettings, premium: premium, usageEvents: usageEvents, access: access}
 }
 
 // NewConversationServiceForTest is a constructor shim exposing the
 // enforcement-relevant dependency set for black-box tests. Production
 // wiring uses NewConversationService. access must be non-nil, as above.
-func NewConversationServiceForTest(conversations repositories.ConversationRepository, usageEvents repositories.UsageEventRepository, voice voice.VoiceClient, access *AccessDependencies) *ConversationService {
-	return &ConversationService{conversations: conversations, usageEvents: usageEvents, voice: voice, access: access}
+func NewConversationServiceForTest(conversations repositories.ConversationRepository, usageEvents repositories.UsageEventRepository, voice voice.VoiceClient, access *AccessDependencies, profiles repositories.UserProfileRepository, voiceSettings repositories.VoiceSettingRepository) *ConversationService {
+	return &ConversationService{conversations: conversations, usageEvents: usageEvents, voice: voice, access: access, maxDuration: common.MaxVoiceDurationSec, profiles: profiles, voiceSettings: voiceSettings}
 }
 
 // Create provisions a pending conversation. The close of the caller's other
@@ -196,7 +198,11 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 			}
 			logger.Report(ctx, "voice start principal failed, proceeding unmetered", perr, "conversationID", conv.ID, "userID", userID)
 		} else {
-			d, derr := s.access.Policy.Decide(ctx, userID, isAdmin, accessservices.ActionVoiceStart)
+			action := accessservices.ActionFreeTalkStart
+			if conv.ScenarioID != nil && *conv.ScenarioID != "" {
+				action = accessservices.ActionScenarioStart
+			}
+			d, derr := s.access.Policy.Decide(ctx, userID, isAdmin, action)
 			if derr != nil {
 				if s.access.Enforce {
 					logger.Report(ctx, "voice start decide failed", derr, "conversationID", conv.ID, "userID", userID)
@@ -211,7 +217,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 					return nil, nil, accessservices.AppError(d)
 				}
 			} else if s.access.Enforce {
-				reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, d.Charges)
+				reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, action, d.Charges)
 				if err != nil {
 					logger.Report(ctx, "voice start reserve failed", err, "conversationID", conv.ID, "userID", userID)
 					return nil, nil, err
@@ -226,16 +232,20 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		}
 	}
 
-	persona, scenario := s.promptInputs(ctx, conv)
+	persona, scenario, scenarioMin := s.promptInputs(ctx, conv)
+	learner := s.learner(ctx, userID)
+	maxDurationSec := s.effectiveMaxDuration(ctx, conv, scenarioMin)
+	conv.MaxDurationSec = maxDurationSec
 	res, err := s.voice.Start(ctx, voice.StartRequest{
 		Transport:               "webrtc",
 		EnableDefaultICEServers: true,
 		Body: voice.VoiceSessionBody{
 			UserID:         userID,
 			ConversationID: conv.ID,
-			MaxDuration:    s.maxDuration,
+			MaxDuration:    maxDurationSec,
 			Persona:        persona,
 			Scenario:       scenario,
+			Learner:        learner,
 		},
 	})
 	if err != nil {
@@ -268,7 +278,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 			return nil, nil, appErr
 		}
 		txErr := s.access.Tx.Run(ctx, func(tx *gorm.DB) error {
-			affected, err := s.conversations.WithTx(tx).SetSpeechStart(ctx, conv.ID, res.SessionID, raw)
+			affected, err := s.conversations.WithTx(tx).SetSpeechStart(ctx, conv.ID, res.SessionID, maxDurationSec, raw)
 			if err != nil {
 				return err
 			}
@@ -287,7 +297,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 			return nil, nil, appErr
 		}
 	} else {
-		affected, err := s.conversations.SetSpeechStart(ctx, conv.ID, res.SessionID, raw)
+		affected, err := s.conversations.SetSpeechStart(ctx, conv.ID, res.SessionID, maxDurationSec, raw)
 		if err != nil {
 			appErr := common.FromDBError(err, "conversation")
 			logger.Report(ctx, "cache voice start failed", appErr, "conversationID", conv.ID)
@@ -310,8 +320,8 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 // the hold is a committed replay — the caller re-reads and replays the
 // cached ICE instead of calling the engine. Denials and live-hold (409s)
 // come back as errors.
-func (s *ConversationService) reserveVoice(ctx context.Context, userID string, conv *models.Conversation, plan enums.PlanKey, charges []accessservices.Charge) (*accessservices.Reservation, error) {
-	reservation, err := s.access.Usage.Reserve(ctx, userID, plan, accessservices.ActionVoiceStart, charges,
+func (s *ConversationService) reserveVoice(ctx context.Context, userID string, conv *models.Conversation, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge) (*accessservices.Reservation, error) {
+	reservation, err := s.access.Usage.Reserve(ctx, userID, plan, action, charges,
 		"conversation:"+conv.ID, enums.UsageRefTypeConversation, conv.ID,
 		common.VoiceLeaseTTL, time.Now().UTC(), s.access.Loc)
 	if err != nil {
@@ -600,21 +610,64 @@ func joinUserTurns(turns []*models.ConversationTurn, maxChars int) string {
 	return b.String()
 }
 
-// promptInputs resolves the conversation's scenario, persona, and learner for
+// learner resolves the onboarding profile into the engine's learner body. A
+// missing profile never blocks a session: the engine falls back to the scenario
+// CEFR / B1. Goals are mapped independently of the level.
+func (s *ConversationService) learner(ctx context.Context, userID string) *voice.VoiceLearnerBody {
+	if s.profiles == nil {
+		return nil
+	}
+	profile, err := s.profiles.GetByUserID(ctx, userID)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Report(ctx, "learner profile read failed; using engine default", err, "userID", userID)
+		}
+		return nil
+	}
+	if profile == nil {
+		return nil
+	}
+	var goals []string
+	if err := utils.MapSlice(&goals, profile.Preferences.Goals); err != nil {
+		logger.Report(ctx, "map learner goals failed", err, "userID", userID)
+		return nil
+	}
+	out := &voice.VoiceLearnerBody{
+		Level: profile.Preferences.Level.CEFR(),
+		Goals: goals,
+	}
+	if out.Level == "" && len(out.Goals) == 0 {
+		return nil
+	}
+	return out
+}
+
+// promptInputs resolves the conversation's scenario and persona for
 // the session prompt. A missing scenario or persona is not fatal: log a
 // warning and fall back to the engine's generic free-talk prompt, because a
 // learner who clicked through should still be able to talk.
-func (s *ConversationService) promptInputs(ctx context.Context, conv *models.Conversation) (*voice.VoicePersonaBody, *voice.VoiceScenarioBody) {
+func (s *ConversationService) promptInputs(ctx context.Context, conv *models.Conversation) (*voice.VoicePersonaBody, *voice.VoiceScenarioBody, int) {
+	if s.scenarios == nil {
+		return nil, nil, 0
+	}
 	if conv.ScenarioID == nil || *conv.ScenarioID == "" {
-		return nil, nil
+		return nil, nil, 0
 	}
 	scenario, err := s.scenarios.GetByID(ctx, *conv.ScenarioID)
 	if err != nil || scenario == nil {
 		logger.Report(ctx, "resolve scenario failed", common.NotFound("scenario not found"), "scenarioID", *conv.ScenarioID)
-		return nil, nil
+		return nil, nil, 0
 	}
-	var scenarioBody voice.VoiceScenarioBody
-	_ = utils.Map(&scenarioBody, scenario)
+	scenarioBody := voice.VoiceScenarioBody{
+		Title:     scenario.Title,
+		Objective: scenario.Objective,
+		CEFRLevel: string(scenario.CEFRLevel),
+	}
+	if !scenarioDetailsEmpty(scenario.Details) {
+		var details voice.VoiceScenarioDetails
+		_ = utils.Map(&details, scenario.Details)
+		scenarioBody.Details = &details
+	}
 	var objs []models.ScenarioObjective
 	if len(conv.Objectives) > 0 {
 		_ = json.Unmarshal(conv.Objectives, &objs)
@@ -625,17 +678,69 @@ func (s *ConversationService) promptInputs(ctx context.Context, conv *models.Con
 		scenarioBody.Objectives = append(scenarioBody.Objectives, voice.VoiceObjectiveBody{ID: o.ID, Label: o.Label, Hint: o.Hint})
 	}
 	out := &scenarioBody
+	if s.personas == nil {
+		return nil, out, scenario.MaxDuration
+	}
 	if scenario.PersonaID == nil || *scenario.PersonaID == "" {
-		return nil, out
+		return nil, out, scenario.MaxDuration
 	}
 	persona, err := s.personas.GetByID(ctx, *scenario.PersonaID)
 	if err != nil || persona == nil {
 		logger.Report(ctx, "resolve persona failed", common.NotFound("persona not found"), "personaID", *scenario.PersonaID)
-		return nil, out
+		return nil, out, scenario.MaxDuration
 	}
 	var personaBody voice.VoicePersonaBody
 	_ = utils.Map(&personaBody, persona)
-	return &personaBody, out
+	return &personaBody, out, scenario.MaxDuration
+}
+
+// effectiveMaxDuration resolves the per-session limit in seconds:
+// roleplay -> scenario.MaxDuration * 60; free talk -> voice_settings minutes * 60;
+// clamp to the configured hard cap. A missing scenario falls back to free talk.
+func (s *ConversationService) effectiveMaxDuration(ctx context.Context, conv *models.Conversation, scenarioMin int) int {
+	requested := 0
+	if conv.ScenarioID != nil && *conv.ScenarioID != "" && scenarioMin > 0 {
+		requested = scenarioMin * 60
+	} else {
+		requested = s.freeTalkMaxDurationMin(ctx) * 60
+	}
+	if requested <= 0 {
+		requested = s.maxDuration
+	}
+	if s.maxDuration > 0 && requested > s.maxDuration {
+		requested = s.maxDuration
+	}
+	if requested > common.MaxVoiceDurationSec {
+		requested = common.MaxVoiceDurationSec
+	}
+	if requested <= 0 {
+		requested = common.MaxVoiceDurationSec
+	}
+	return requested
+}
+
+// freeTalkMaxDurationMin reads the singleton; a missing/broken row never blocks
+// a session and never 500s the user path.
+func (s *ConversationService) freeTalkMaxDurationMin(ctx context.Context) int {
+	if s.voiceSettings == nil {
+		return common.DefaultFreeTalkDurationMin
+	}
+	setting, err := s.voiceSettings.Get(ctx)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Report(ctx, "voice settings read failed; using default", err)
+		}
+		return common.DefaultFreeTalkDurationMin
+	}
+	if setting == nil || setting.FreeTalkMaxDurationMin < 1 {
+		return common.DefaultFreeTalkDurationMin
+	}
+	return setting.FreeTalkMaxDurationMin
+}
+
+func scenarioDetailsEmpty(d models.ScenarioDetail) bool {
+	return d.Role == "" && d.InterlocutorRole == "" && d.GoalFormat == "" &&
+		len(d.Context) == 0 && d.Opening.Label == "" && d.Opening.Text == "" && len(d.Vocab) == 0
 }
 
 func (s *ConversationService) getOwned(ctx context.Context, userID, id string) (*models.Conversation, error) {
