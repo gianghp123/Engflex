@@ -22,14 +22,19 @@ export type { ConversationObjective, ConversationSummaryDTO };
 /**
  * Generate (or return the stored) post-session summary. Idempotent:
  * the first view computes it from turns and stores it, later views read
- * the stored column (`POST /conversations/:id/summarize`).
+ * the stored column (`POST /conversations/:id/summarize`). The language is
+ * read at request time, so a new recap is generated in the chosen
+ * explanation language; an already-stored recap keeps its language.
  */
 export function summarizeConversation(
 	id: string,
 ): Promise<ConversationSummaryDTO> {
 	return api<ConversationSummaryDTO>(
 		API_ROUTES.CONVERSATIONS.SUMMARIZE(id),
-		{ method: "POST" },
+		{
+			method: "POST",
+			body: JSON.stringify({ language: explanationLanguage() }),
+		},
 		{ withCredentials: true },
 	);
 }

@@ -21,6 +21,13 @@ type AnalyzeBody struct {
 	llm.LanguageParam `tstype:",extends"`
 }
 
+// SummarizeBody is the optional POST /conversations/{id}/summarize body. The
+// language only steers the language the recap prose is written in ("" = the
+// default brief); a stored summary keeps the language it was generated in.
+type SummarizeBody struct {
+	llm.LanguageParam `tstype:",extends"`
+}
+
 // ListConversations pages the caller's finished conversations, optionally
 // scoped to one scenario.
 type ListConversations struct {

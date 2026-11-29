@@ -116,7 +116,7 @@ func TestScoreWritingStillAttachesPartWhenLLMDown(t *testing.T) {
 
 	svc := services.NewLessonActivityService(activities, fakeScorer{}, fakeLLM{err: errors.New("llm down")}, attempts,
 		repomocks.NewMockLessonRepository(t))
-	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good")
+	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good", "")
 	require.Nil(t, dto)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -153,7 +153,7 @@ func TestScoreWritingRetryOverwritesFallbackPart(t *testing.T) {
 
 	svc := services.NewLessonActivityService(activities, fakeScorer{}, fakeLLM{out: retryFeedback()}, attempts,
 		repomocks.NewMockLessonRepository(t))
-	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good because it is cheap")
+	dto, err := svc.ScoreWriting(context.Background(), "user_1", "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000a1", "I think it is good because it is cheap", "")
 	require.NoError(t, err)
 	require.NotNil(t, dto)
 	require.Equal(t, enums.AttemptStatusCompleted, saved[0].Status)

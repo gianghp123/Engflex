@@ -45,7 +45,7 @@ type LessonActivityService interface {
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
 	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
 	AttachPartResult(ctx context.Context, userID, attemptID, activityID string, entry PartEntry) (*models.Attempt, error)
-	ScoreWriting(ctx context.Context, userID, id, attemptID, text string) (*responses.WritingScoreResponse, error)
+	ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error)
 	RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
 	Create(ctx context.Context, req requests.CreateLessonActivity) (*models.LessonActivity, error)
 	Update(ctx context.Context, id string, req requests.UpdateLessonActivity) (*models.LessonActivity, error)
@@ -585,7 +585,7 @@ func (s *lessonActivityService) Respeak(ctx context.Context, expectedText string
 // the result to the lesson attempt. Completion-critical AI (spec §3.3): an
 // LLM or shape failure still attaches an ai_unavailable part (so the lesson
 // finalizes) and returns a retryable 503; a later retry overwrites the part.
-func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, attemptID, text string) (*responses.WritingScoreResponse, error) {
+func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
 		return nil, common.BadRequest("text is required")
@@ -593,6 +593,10 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	words := countWords(trimmed)
 	if words > maxWritingWords {
 		return nil, common.New(http.StatusRequestEntityTooLarge, "text too long")
+	}
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
 	}
 	m, err := s.loadActivity(ctx, id)
 	if err != nil {
@@ -613,7 +617,7 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	if !s.writing.allow(userID, time.Now()) {
 		return nil, common.TooManyRequests("too many writing scores, retry shortly").WithCode(common.CodeRateLimited)
 	}
-	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words)
+	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words, languageName)
 	var out schemas.WritingFeedback
 	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
 		if _, aerr := s.mergeWritingUnavailable(ctx, am, id); aerr != nil {

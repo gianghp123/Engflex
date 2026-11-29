@@ -363,15 +363,24 @@ func (h *ConversationController) Pronounce(c *gin.Context) {
 
 // Summarize godoc
 // @Summary      Generate the post-session summary once
-// @Description  Idempotent: returns the stored summary when present, else computes from turns and stores it
+// @Description  Idempotent: returns the stored summary when present, else computes from turns and stores it. The optional body only steers the recap language.
 // @Tags         conversations
 // @Security     BearerAuth
+// @Accept       json
 // @Produce      json
 // @Param        id path string true "Conversation ID"
+// @Param        body body requests.SummarizeBody false "explanation language"
 // @Success      200 {object} common.ApiResponse{data=responses.ConversationSummaryDTO}
 // @Router       /conversations/{id}/summarize [post]
 func (h *ConversationController) Summarize(c *gin.Context) {
-	out, err := h.service.Summarize(c.Request.Context(), middleware.UserID(c), c.Param("id"))
+	// The body is optional: a stored summary is returned regardless of
+	// language, and an omitted body keeps the default brief for a new one.
+	var req requests.SummarizeBody
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		common.Fail(c, common.BadRequest("invalid body"))
+		return
+	}
+	out, err := h.service.Summarize(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language)
 	if err != nil {
 		common.Fail(c, err)
 		return

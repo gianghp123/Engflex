@@ -513,7 +513,13 @@ func (s *ConversationService) IngestTurns(ctx context.Context, id string, req ca
 // Summarize generates the post-session summary once, on first view, and
 // stores it. Idempotent: a stored summary is returned without an LLM call.
 // Live sessions are rejected (409); sessions with no learner turns get 422.
-func (s *ConversationService) Summarize(ctx context.Context, userID, id string) (*models.ConversationSummary, error) {
+// language steers the language of the recap prose; a stored summary keeps the
+// language it was generated in, so the setting applies to new summaries.
+func (s *ConversationService) Summarize(ctx context.Context, userID, id, language string) (*models.ConversationSummary, error) {
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
+	}
 	conv, err := s.getOwned(ctx, userID, id)
 	if err != nil {
 		return nil, err
@@ -540,7 +546,7 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id string) 
 	var objs []models.ScenarioObjective
 	_ = json.Unmarshal(conv.Objectives, &objs)
 	transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
-	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript)
+	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
 	var out schemas.SessionSummaryLLM
 	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
 		logger.Report(ctx, "session summary failed", err, "conversationID", id)

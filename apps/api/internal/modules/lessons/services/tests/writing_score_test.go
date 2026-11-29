@@ -102,7 +102,7 @@ func TestScoreWriting(t *testing.T) {
 					Return(nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				require.NoError(t, err)
 				require.NotNil(t, got)
@@ -156,7 +156,7 @@ func TestScoreWriting(t *testing.T) {
 					Return(errors.New("boom")).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				appErr := requireAppError(t, err, http.StatusServiceUnavailable)
 				assert.Equal(t, common.CodeAIUnavailable, appErr.Code)
@@ -188,7 +188,7 @@ func TestScoreWriting(t *testing.T) {
 				expectLLMCanned(llm, bad)
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				appErr := requireAppError(t, err, http.StatusServiceUnavailable)
 				assert.Equal(t, common.CodeAIUnavailable, appErr.Code)
@@ -218,7 +218,7 @@ func TestScoreWriting(t *testing.T) {
 				expectLLMCanned(llm, bad)
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				appErr := requireAppError(t, err, http.StatusServiceUnavailable)
 				assert.Equal(t, common.CodeAIUnavailable, appErr.Code)
@@ -231,6 +231,48 @@ func TestScoreWriting(t *testing.T) {
 			},
 		},
 		{
+			name: "vietnamese language reaches the score prompt",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t)
+				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingOpenAttempt(), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
+				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
+				var prompt string
+				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+					Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
+						prompt = got
+						*output.(*schemas.WritingFeedback) = writingCanned()
+					}).Return(nil).Once()
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "vi")
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				assert.Contains(t, prompt, "in Vietnamese only")
+				assert.Contains(t, prompt, "task.answersNote")
+			},
+		},
+		{
+			name: "unsupported language maps to 400 without llm",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t)
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "zz")
+
+				requireAppError(t, err, http.StatusBadRequest)
+				assert.Nil(t, got)
+				llm.AssertNotCalled(t, "CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+				attempts.AssertNotCalled(t, "Update", mock.Anything, mock.Anything)
+			},
+		},
+		{
 			name: "non-writing activity maps to 422",
 			run: func(t *testing.T) {
 				repo := mocks.NewMockLessonActivityRepository(t)
@@ -240,7 +282,7 @@ func TestScoreWriting(t *testing.T) {
 				repo.EXPECT().GetByID(mock.Anything, reading.ID).Return(reading, nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, reading.ID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, reading.ID, writingOpenID, writingText, "")
 
 				requireAppError(t, err, http.StatusUnprocessableEntity)
 				assert.Nil(t, got)
@@ -256,7 +298,7 @@ func TestScoreWriting(t *testing.T) {
 				llm := llmmocks.NewMockLLMClient(t)
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, "   ")
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, "   ", "")
 
 				requireAppError(t, err, http.StatusBadRequest)
 				assert.Nil(t, got)
@@ -272,7 +314,7 @@ func TestScoreWriting(t *testing.T) {
 				llm := llmmocks.NewMockLLMClient(t)
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, strings.Repeat("word ", 501))
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, strings.Repeat("word ", 501), "")
 
 				requireAppError(t, err, http.StatusRequestEntityTooLarge)
 				assert.Nil(t, got)
@@ -292,7 +334,7 @@ func TestScoreWriting(t *testing.T) {
 				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(foreign, nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				requireAppError(t, err, http.StatusNotFound)
 				assert.Nil(t, got)
@@ -309,7 +351,7 @@ func TestScoreWriting(t *testing.T) {
 				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(nil, gorm.ErrRecordNotFound).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
-				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText)
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				requireAppError(t, err, http.StatusNotFound)
 				assert.Nil(t, got)
