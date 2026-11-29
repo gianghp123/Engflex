@@ -219,7 +219,70 @@ def test_status_reports_the_operational_counters():
             "startedTotal": 2,
             "completedTotal": 0,
             "rejectedTotal": 0,
+            "expiredTotal": 0,
+            "droppedTotal": 0,
         }
+        await _cancel(task)
+
+    asyncio.run(scenario())
+
+
+def test_rejection_counters_split_by_reason():
+    async def capacity_case():
+        registry = make_registry(max_sessions=1, max_pending=1)
+        await registry.start("c1", {}, None)
+        with pytest.raises(CapacityFull):
+            await registry.start("c2", {}, None)
+        assert registry.rejected_max_sessions == 1
+        assert registry.rejected_max_pending == 0
+        assert registry.rejected_total == 1
+
+    async def pending_case():
+        registry = make_registry(max_sessions=4, max_pending=1)
+        await registry.start("c1", {}, None)
+        with pytest.raises(CapacityFull):
+            await registry.start("c2", {}, None)
+        assert registry.rejected_max_sessions == 0
+        assert registry.rejected_max_pending == 1
+        assert registry.rejected_total == 1
+
+    asyncio.run(capacity_case())
+    asyncio.run(pending_case())
+
+
+def test_expiry_and_drop_counters_track_released_leases():
+    async def scenario():
+        registry = make_registry(max_sessions=4, max_pending=4, pending_ttl_sec=1)
+
+        expired = await registry.start("c-expired", {}, None)
+        await asyncio.sleep(1.1)
+        assert registry.get_pending(expired.session_id) is None
+        assert registry.expired_total == 1
+
+        dropped = await registry.start("c-dropped", {}, None)
+        registry.drop_pending(dropped.session_id)
+        assert registry.dropped_total == 1
+
+        await registry.sweep_once()
+        assert registry.expired_total == 1
+        assert registry.dropped_total == 1
+
+    asyncio.run(scenario())
+
+
+def test_begin_drain_returns_the_cancelled_pending_count():
+    async def scenario():
+        registry = make_registry(max_sessions=4, max_pending=4)
+        await registry.start("c1", {}, None)
+        await registry.start("c2", {}, None)
+        _, task = await _live_session(registry, "c3")
+
+        cancelled = registry.begin_drain()
+
+        assert cancelled == 2
+        assert registry.pending_count() == 0
+        assert registry.expired_total == 2
+        assert registry.draining is True
         await _cancel(task)
 
     asyncio.run(scenario())

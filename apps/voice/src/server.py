@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRouter
 from loguru import logger
@@ -36,6 +36,7 @@ from pipecat.transports.smallwebrtc.request_handler import (
 from app.routes import router as data_routes
 from bot import run_session
 from config import Settings, settings
+from metrics import Metrics
 from session import CapacityFull, Draining, SessionActive, SessionRegistry
 
 SWEEP_INTERVAL_SEC = 5
@@ -101,17 +102,21 @@ def _request_process_exit() -> None:
     os.kill(os.getpid(), signal.SIGINT)
 
 
-async def _sweep_loop(registry: SessionRegistry) -> None:
+async def _sweep_loop(registry: SessionRegistry, metrics: Metrics) -> None:
     while True:
         await asyncio.sleep(SWEEP_INTERVAL_SEC)
         try:
             await registry.sweep_once()
+            metrics.sweeper_run(failed=False)
         except Exception:  # noqa: BLE001 - one bad pass must not kill the sweeper
+            metrics.sweeper_run(failed=True)
             logger.exception("sweep pass failed")
 
 
 async def _drain_then_exit(app: FastAPI) -> None:
+    started = time.time()
     await app.state.registry.wait_drain()
+    app.state.metrics.observe_drain(time.time() - started)
     _request_process_exit()
 
 
@@ -188,8 +193,12 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
             drain_grace_sec=cfg.drain_grace_sec,
             max_duration_sec=cfg.max_duration_sec,
         )
+        app.state.metrics = Metrics(cfg.voice_version)
+        app.state.metrics.attach(app.state.registry)
         app.state.started_at = time.time()
-        app.state.sweeper = asyncio.create_task(_sweep_loop(app.state.registry))
+        app.state.sweeper = asyncio.create_task(
+            _sweep_loop(app.state.registry, app.state.metrics)
+        )
         logger.info(
             f"dispatcher up max_sessions={cfg.max_sessions} "
             f"max_pending={app.state.registry.max_pending} "
@@ -205,7 +214,11 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
                 pass
             # SIGTERM lands here after uvicorn stopped accepting: block the
             # exit until live sessions drained or the grace expired.
-            await app.state.registry.drain()
+            drain_started = time.time()
+            cancelled = app.state.registry.begin_drain()
+            app.state.metrics.count_drain_pending_cancelled(cancelled)
+            await app.state.registry.wait_drain()
+            app.state.metrics.observe_drain(time.time() - drain_started)
             await webrtc_handler.close()
             logger.info("dispatcher down")
 
@@ -333,22 +346,31 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
             runner_args = SmallWebRTCRunnerArguments(
                 webrtc_connection=connection, body=entry.body, session_id=session_id
             )
-            task = asyncio.create_task(run_session(runner_args, registry=registry))
+            task = asyncio.create_task(
+                run_session(
+                    runner_args,
+                    registry=registry,
+                    metrics=request.app.state.metrics,
+                )
+            )
             if await registry.mark_live(session_id, connection.pc_id, connection, task) is None:
                 # mark_live lost the TTL race: undo the just-started pipeline.
                 task.cancel()
                 await _close_connection(connection)
+                return
+            request.app.state.metrics.observe_session_start(time.time() - entry.created_at)
 
+        offer_started = time.perf_counter()
         try:
             answer = await request.app.state.handler.handle_web_request(
                 request=webrtc_request, webrtc_connection_callback=connection_callback
             )
         except Exception:
-            # Offer failure releases the lease (spec §9): the client can
-            # /start again instead of waiting out the TTL. The 500 this
-            # becomes is spec §6.2's "handler/pipeline start failure".
+            # Offer failure releases the lease (spec §9) and is observed too.
             registry.drop_pending(session_id)
             raise
+        finally:
+            request.app.state.metrics.observe_offer(time.perf_counter() - offer_started)
         logger.info("session_offer", session_id=session_id, ok=True)
         return answer
 
@@ -385,7 +407,8 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
         """
         registry: SessionRegistry = request.app.state.registry
         if not registry.draining:
-            registry.begin_drain()
+            cancelled = registry.begin_drain()
+            request.app.state.metrics.count_drain_pending_cancelled(cancelled)
             asyncio.create_task(_drain_then_exit(request.app))
         return JSONResponse(
             status_code=202,
@@ -406,6 +429,14 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/metrics")
+    async def metrics(request: Request):
+        """Prometheus scrape endpoint (internal network only, no secret)."""
+        return Response(
+            content=request.app.state.metrics.render(),
+            media_type=request.app.state.metrics.content_type,
+        )
 
     @app.get("/ready")
     async def ready(request: Request):

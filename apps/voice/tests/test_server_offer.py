@@ -28,7 +28,7 @@ def client(monkeypatch, captured):
     cfg.internal_secret = SECRET
     cfg.drain_grace_sec = 1  # fast teardown at TestClient exit
 
-    async def fake_run_session(runner_args, *, registry):
+    async def fake_run_session(runner_args, *, registry, metrics=None):
         captured.append(runner_args)
         try:
             await asyncio.Event().wait()
