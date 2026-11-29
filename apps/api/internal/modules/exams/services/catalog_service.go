@@ -23,8 +23,10 @@ func NewCatalogService(categories repositories.ExamCategoryRepository, tests rep
 	return &CatalogService{categories: categories, tests: tests}
 }
 
-func (s *CatalogService) GetTest(ctx context.Context, testID string) (*models.ExamTestCatalog, error) {
-	test, err := s.tests.GetByID(ctx, testID)
+// onlyPublished is passed down from the caller's role: a learner may
+// only open a published test, an admin may preview a draft.
+func (s *CatalogService) GetTest(ctx context.Context, testID string, onlyPublished bool) (*models.ExamTestCatalog, error) {
+	test, err := s.tests.GetByID(ctx, testID, onlyPublished)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "get exam test failed", appErr, "testID", testID)
@@ -36,8 +38,8 @@ func (s *CatalogService) GetTest(ctx context.Context, testID string) (*models.Ex
 // GetTestBySlug is the additive slug-keyed read beside GetTest. The web
 // route passes the slug; the exam DTO already exposes it, so no contract
 // changes.
-func (s *CatalogService) GetTestBySlug(ctx context.Context, slug string) (*models.ExamTestCatalog, error) {
-	test, err := s.tests.GetBySlug(ctx, slug)
+func (s *CatalogService) GetTestBySlug(ctx context.Context, slug string, onlyPublished bool) (*models.ExamTestCatalog, error) {
+	test, err := s.tests.GetBySlug(ctx, slug, onlyPublished)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "get exam test by slug failed", appErr, "slug", slug)
@@ -105,7 +107,7 @@ func (s *CatalogService) ListCategories(ctx context.Context, examType enums.Exam
 	return categories, nil
 }
 
-func (s *CatalogService) ListTests(ctx context.Context, categoryID string, page, pageSize int) ([]*models.ExamTestCatalog, int64, error) {
+func (s *CatalogService) ListTests(ctx context.Context, categoryID string, onlyPublished bool, page, pageSize int) ([]*models.ExamTestCatalog, int64, error) {
 	category, err := s.categories.GetByID(ctx, categoryID)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
@@ -121,7 +123,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, page,
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
 	}
-	tests, err := s.tests.ListByCategory(ctx, categoryID, pageSize, utils.Offset(page, pageSize))
+	tests, err := s.tests.ListByCategory(ctx, categoryID, onlyPublished, pageSize, utils.Offset(page, pageSize))
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "list exam tests failed", appErr, "categoryID", categoryID)
@@ -167,7 +169,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, page,
 		listable = append(listable, test)
 	}
 	tests = listable
-	total, err := s.tests.CountByCategory(ctx, categoryID)
+	total, err := s.tests.CountByCategory(ctx, categoryID, onlyPublished)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "count exam tests failed", appErr, "categoryID", categoryID)

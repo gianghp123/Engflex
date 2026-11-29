@@ -79,7 +79,10 @@ func (h *ExamController) ListCategories(c *gin.Context) {
 // @Router /exam-categories/{categoryId}/tests [get]
 func (h *ExamController) ListTests(c *gin.Context) {
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), page, pageSize)
+	// Learners see published tests only; admins get drafts too so they
+	// can preview what they are authoring.
+	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
+	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), onlyPublished, page, pageSize)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -105,7 +108,8 @@ func (h *ExamController) ListTests(c *gin.Context) {
 // @Failure 404 {object} common.ApiResponse
 // @Router /exam-tests/{id} [get]
 func (h *ExamController) GetTest(c *gin.Context) {
-	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"))
+	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
+	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"), onlyPublished)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -128,7 +132,8 @@ func (h *ExamController) GetTest(c *gin.Context) {
 // @Failure      404 {object} common.ApiResponse
 // @Router       /exam-tests/by-slug/{slug} [get]
 func (h *ExamController) GetTestBySlug(c *gin.Context) {
-	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"))
+	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
+	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"), onlyPublished)
 	if err != nil {
 		common.Fail(c, err)
 		return

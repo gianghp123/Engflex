@@ -151,10 +151,18 @@ func (h *ChatController) Stream(c *gin.Context) {
 
 		case m, ok := <-sub.Events:
 			if !ok {
-				if errors.Is(sub.Err(), chat.ErrSubscriberOverflow) {
+				// Drain closes the quit channel and this one together, and
+				// select picks at random between two ready cases — so a
+				// shutdown reaches the handler through whichever fires
+				// first. Both have to say `bye`, or the frame is sent only
+				// about half the time.
+				switch {
+				case errors.Is(sub.Err(), chat.ErrSubscriberOverflow):
 					_ = write(encodeEvent("overflow", gin.H{"reason": "too_slow"}))
 					slog.WarnContext(c.Request.Context(), "sse subscriber evicted",
 						"user_id", middleware.UserID(c))
+				case errors.Is(sub.Err(), chat.ErrDrained):
+					_ = write(encodeEvent("bye", gin.H{"reason": "shutdown"}))
 				}
 				return
 			}

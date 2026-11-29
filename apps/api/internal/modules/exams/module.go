@@ -19,6 +19,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 	tests := repositories.NewExamTestRepository(db)
 	attempts := repositories.NewAttemptRepository(db)
 	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
+	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests))
+	admin := []gin.HandlerFunc{middleware.RequireAuth(), middleware.RequireAdmin()}
 	rg.GET("/exam-categories", middleware.RequireAuth(), ctl.ListCategories)
 	// Admin-gated: creating a category shapes the public catalogue, and
 	// this route shipped with RequireAuth alone, so any signed-in learner
@@ -33,6 +35,16 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 	rg.POST("/exam-attempts/:id/cancel", middleware.RequireAuth(), ctl.CancelAttempt)
 	rg.PATCH("/exam-attempts/:id", middleware.RequireAuth(), ctl.PatchAttempt)
 	rg.GET("/exam-attempts/:id", middleware.RequireAuth(), ctl.GetAttempt)
+
+	// Authoring. The raw-content read lives under /admin because the
+	// learner-facing GET /exam-tests/:id deliberately strips answer keys;
+	// widening that one would leak the exam.
+	rg.GET("/admin/exam-tests/:id", append(admin, authoringCtl.GetAuthoringTest)...)
+	rg.POST("/exam-tests", append(admin, authoringCtl.CreateTest)...)
+	rg.PUT("/exam-tests/:id", append(admin, authoringCtl.UpdateTest)...)
+	rg.DELETE("/exam-tests/:id", append(admin, authoringCtl.DeleteTest)...)
+	rg.POST("/exam-tests/:id/publish", append(admin, authoringCtl.PublishTest)...)
+	rg.POST("/exam-tests/:id/unpublish", append(admin, authoringCtl.UnpublishTest)...)
 
 	aiReviews := accessservices.NewAIReviewService(
 		attempts, tests, repositories.NewAIOutputRepository(db),

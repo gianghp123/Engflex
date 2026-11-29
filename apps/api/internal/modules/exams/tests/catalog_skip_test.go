@@ -62,13 +62,13 @@ func TestListTestsDropsUnparseableRowsInsteadOfFailingThePage(t *testing.T) {
 				Return(&models.ExamCategory{ID: categoryID, Type: enums.ExamTypeTOEIC}, nil)
 
 			testRepo := repomocks.NewMockExamTestRepository(t)
-			testRepo.On("ListByCategory", mock.Anything, categoryID, mock.Anything, mock.Anything).
+			testRepo.On("ListByCategory", mock.Anything, categoryID, mock.Anything, mock.Anything, mock.Anything).
 				Return(tt.rows, nil)
-			testRepo.On("CountByCategory", mock.Anything, categoryID).
+			testRepo.On("CountByCategory", mock.Anything, categoryID, mock.Anything).
 				Return(tt.wantTotal, nil)
 
 			got, total, err := services.NewCatalogService(categories, testRepo).
-				ListTests(context.Background(), categoryID, 1, 20)
+				ListTests(context.Background(), categoryID, true, 1, 20)
 
 			require.NoError(t, err)
 			require.Equal(t, tt.wantTotal, total)
