@@ -25,13 +25,20 @@ async def create_voice_bot_worker(
     persona: PersonaBody | None = None,
     scenario: ScenarioBody | None = None,
     level: str | None = None,
+    goals: list[str] | None = None,
 ) -> tuple[
     PipelineWorker,
     agg.LLMUserAggregator,
     agg.LLMAssistantAggregator,
 ]:
     stt = build_stt()
-    llm = build_llm(conversation_id=conversation_id, persona=persona, scenario=scenario, level=level)
+    llm = build_llm(
+        conversation_id=conversation_id,
+        persona=persona,
+        scenario=scenario,
+        level=level,
+        goals=goals,
+    )
     tts = build_tts(persona)
 
     user_agg, assistant_agg = agg.LLMContextAggregatorPair(

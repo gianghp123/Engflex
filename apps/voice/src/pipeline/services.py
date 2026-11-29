@@ -38,6 +38,7 @@ def build_llm(
     persona: PersonaBody | None = None,
     scenario: ScenarioBody | None = None,
     level: str | None = None,
+    goals: list[str] | None = None,
 ) -> OpenAILLMService:
     # The LLM return type stays concrete: `LLMService` is generic over its
     # adapter and that parameter is invariant, so the base class cannot
@@ -59,7 +60,7 @@ def build_llm(
             extra=extra,
             max_tokens=200,
             system_instruction=build_system_prompt(
-                level or "B1", persona=persona, scenario=scenario
+                level or "B1", persona=persona, scenario=scenario, goals=goals
             ),
         ),
         default_headers=headers,

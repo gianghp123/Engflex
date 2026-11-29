@@ -70,7 +70,9 @@ class Settings(BaseSettings):
     internal_secret: str
 
     # Session
-    max_duration_sec: int = 300
+    # Hard cap, not the per-session default: Go sends the scenario/free-talk
+    # value and this only bounds it (the RunnerBody allows up to 3600).
+    max_duration_sec: int = 3600
     idle_timeout_sec: int = 300
     # Turn batch callback to Go (at-most-once; a failed batch is dropped).
     turns_post_timeout_sec: int = 30
