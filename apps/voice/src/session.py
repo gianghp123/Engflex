@@ -177,8 +177,10 @@ class SessionRegistry:
                 return None
             if time.time() > pending.expires_at:
                 # The TTL won the race with negotiation: drop the
-                # conversation mapping and refuse to go live.
+                # conversation mapping and refuse to go live. The lease is
+                # released as an expiry so the invariant stays exact.
                 self._by_conversation.pop(pending.conversation_id, None)
+                self.expired_total += 1
                 return None
             live = LiveSession(
                 session_id=session_id,

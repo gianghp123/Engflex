@@ -286,3 +286,31 @@ def test_begin_drain_returns_the_cancelled_pending_count():
         await _cancel(task)
 
     asyncio.run(scenario())
+
+
+def test_mark_live_after_ttl_counts_an_expiry_and_keeps_the_invariant():
+    async def scenario():
+        registry = make_registry(max_sessions=2, max_pending=2)
+        pending = await registry.start("c-race", {}, None)
+        # Force the exact race: get_pending saw a live lease, then the TTL
+        # passed before mark_live took the lock.
+        pending.expires_at = time.time() - 1
+        task = asyncio.create_task(_park())
+        try:
+            live = await registry.mark_live(pending.session_id, "pc-1", object(), task)
+            assert live is None
+        finally:
+            await _cancel(task)
+
+        assert registry.pending_count() == 0
+        assert registry.live_count() == 0
+        assert registry.expired_total == 1
+        released = (
+            registry.completed_total
+            + registry.expired_total
+            + registry.dropped_total
+        )
+        held = registry.live_count() + registry.pending_count()
+        assert registry.started_total - released - held == 0
+
+    asyncio.run(scenario())
