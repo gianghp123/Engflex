@@ -23,6 +23,7 @@ type_mappings:
   "enums.Goal": "Goal"
   "enums.Gender": "Gender"
   "enums.InterestTopic": "InterestTopic"
+  "enums.ExamOrigin": "ExamOrigin"
   "enums.LessonStatus": "LessonStatus"
   "enums.Level": "Level"
   "enums.PublishStatus": "PublishStatus"

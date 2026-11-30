@@ -31,6 +31,11 @@ export interface Subscription {
   currency: string;
   startedAt?: string /* RFC3339 */;
   expiresAt?: string /* RFC3339 */;
+  /**
+   * Note is the admin's reason for granting this by hand; absent on
+   * subscriptions that came from a payment.
+   */
+  note?: string;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
 }

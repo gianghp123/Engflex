@@ -383,7 +383,10 @@ func loadTestContent(ctx context.Context, tests repositories.ExamTestRepository,
 	if tests == nil || m == nil || m.ExamTestID == nil || *m.ExamTestID == "" {
 		return nil
 	}
-	t, err := tests.GetByID(ctx, *m.ExamTestID)
+	// Not restricted to published: the attempt proves the test was live
+	// when it started, and unpublishing later should not break a review
+	// the learner already earned.
+	t, err := tests.GetByID(ctx, *m.ExamTestID, false)
 	if err != nil || t == nil {
 		return nil
 	}

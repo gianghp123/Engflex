@@ -44,9 +44,9 @@ func TestGetCatalogTest(t *testing.T) {
 			if tt.test != nil {
 				catalog = &models.ExamTestCatalog{ExamTest: *tt.test}
 			}
-			repo.On("GetByID", mock.Anything, "test").Return(catalog, tt.err)
+			repo.On("GetByID", mock.Anything, "test", mock.Anything).Return(catalog, tt.err)
 			svc := services.NewCatalogService(categories, repo)
-			got, err := svc.GetTest(context.Background(), "test")
+			got, err := svc.GetTest(context.Background(), "test", true)
 			if tt.status != http.StatusOK {
 				var appErr *common.AppError
 				require.ErrorAs(t, err, &appErr)
@@ -91,10 +91,10 @@ func TestGetCatalogIeltsTest(t *testing.T) {
 	categories := repomocks.NewMockExamCategoryRepository(t)
 	repo := repomocks.NewMockExamTestRepository(t)
 	catalog := &models.ExamTestCatalog{ExamTest: *ieltsTest}
-	repo.On("GetByID", mock.Anything, "ielts-test-id").Return(catalog, nil)
+	repo.On("GetByID", mock.Anything, "ielts-test-id", mock.Anything).Return(catalog, nil)
 
 	svc := services.NewCatalogService(categories, repo)
-	got, err := svc.GetTest(context.Background(), "ielts-test-id")
+	got, err := svc.GetTest(context.Background(), "ielts-test-id", true)
 	require.NoError(t, err)
 	require.NotNil(t, got.ParsedIeltsContent)
 	require.Len(t, got.ParsedIeltsContent.Sections, 3)
@@ -127,10 +127,10 @@ func TestGetCatalogTestBySlug(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			categories := repomocks.NewMockExamCategoryRepository(t)
 			repo := repomocks.NewMockExamTestRepository(t)
-			repo.On("GetBySlug", mock.Anything, "ets-2024-test-01").Return(tt.test, tt.err)
+			repo.On("GetBySlug", mock.Anything, "ets-2024-test-01", mock.Anything).Return(tt.test, tt.err)
 
 			svc := services.NewCatalogService(categories, repo)
-			got, err := svc.GetTestBySlug(context.Background(), "ets-2024-test-01")
+			got, err := svc.GetTestBySlug(context.Background(), "ets-2024-test-01", true)
 
 			if tt.status != http.StatusOK {
 				var appErr *common.AppError

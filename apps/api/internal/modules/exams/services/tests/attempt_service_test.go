@@ -57,9 +57,9 @@ func TestStartMapsRepositoryAndContentFailures(t *testing.T) {
 		status            int
 	}{
 		{"missing test", nil, gorm.ErrRecordNotFound, nil, http.StatusNotFound},
-		{"unsupported type", &models.ExamTest{Category: &models.ExamCategory{Type: "other"}}, nil, nil, http.StatusUnprocessableEntity},
-		{"invalid content", &models.ExamTest{Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC}, Content: datatypes.JSON(`{}`)}, nil, nil, http.StatusInternalServerError},
-		{"write failure", &models.ExamTest{ID: "test", Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC}, Content: datatypes.JSON(raw)}, nil, errors.New("database failed"), http.StatusInternalServerError},
+		{"unsupported type", &models.ExamTest{Status: enums.PublishStatusPublished, Category: &models.ExamCategory{Type: "other"}}, nil, nil, http.StatusUnprocessableEntity},
+		{"invalid content", &models.ExamTest{Status: enums.PublishStatusPublished, Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC}, Content: datatypes.JSON(`{}`)}, nil, nil, http.StatusInternalServerError},
+		{"write failure", &models.ExamTest{ID: "test", Status: enums.PublishStatusPublished, Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC}, Content: datatypes.JSON(raw)}, nil, errors.New("database failed"), http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -204,6 +204,7 @@ func TestStartIeltsAttempt(t *testing.T) {
 	subTypeAcademic := enums.ExamSubTypeAcademic
 	ieltsTest := &models.ExamTest{
 		ID:       "ielts-1",
+		Status:   enums.PublishStatusPublished,
 		Skill:    &skillReading,
 		SubType:  &subTypeAcademic,
 		Content:  datatypes.JSON(ieltsJSON),

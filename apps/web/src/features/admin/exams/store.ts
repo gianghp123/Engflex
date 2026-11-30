@@ -1,23 +1,30 @@
-import type { ExamCategory, ExamReviewContent } from "@engflex/contracts";
-import { Store } from "@tanstack/store";
+import type { ExamReviewContent } from "@engflex/contracts";
 
-// Local authoring drafts only: no admin read/write endpoint exists yet.
+/**
+ * The editor's in-memory shape for one test.
+ *
+ * It is no longer the persistence model — the admin endpoints own that,
+ * see features/admin/exams/{service,queries}.ts — just the buffer the
+ * editor dialog mutates while someone types. `sourceKey` is intentionally
+ * absent: it is server-generated into the "admin:<uuid>" namespace, and
+ * letting the editor touch it would mean admins could land in a state the
+ * DB's own CHECK constraint forbids.
+ *
+ * `id` keeps a client-only UUID on a brand-new draft so the editor's
+ * inner state has something to key on; it is discarded on Create. On
+ * Update we carry the server id instead.
+ */
 export interface ExamDraft {
 	id: string;
 	slug: string;
-	sourceKey: string;
 	content: ExamReviewContent;
 }
-export type CategoryDraft = Pick<
-	ExamCategory,
-	"id" | "slug" | "title" | "type"
-> & { tests: ExamDraft[] };
+
 export function newExamDraft(): ExamDraft {
 	const id = crypto.randomUUID();
 	return {
 		id,
 		slug: "",
-		sourceKey: "",
 		content: {
 			schemaVersion: "0.1.0",
 			collectionId: "",
@@ -30,72 +37,22 @@ export function newExamDraft(): ExamDraft {
 		},
 	};
 }
-export function createExamsStore() {
-	return new Store<CategoryDraft[]>([
-		{
-			id: "demo-category",
-			slug: "sample-collection",
-			title: "Sample TOEIC Collection",
-			type: "toeic",
-			tests: [
-				{
-					id: "demo-test",
-					slug: "sample-test",
-					sourceKey: "sample:test:1",
-					content: {
-						schemaVersion: "0.1.0",
-						collectionId: "sample-collection",
-						testId: "demo-test",
-						testNumber: 1,
-						title: "Sample TOEIC Test",
-						audioAssetId: "",
-						assets: [],
-						parts: [
-							{
-								partNumber: 5,
-								section: "reading",
-								items: [
-									{
-										id: "sample-item",
-										type: "single",
-										questions: [
-											{
-												id: "sample-question",
-												questionNumber: 101,
-												stem: "The meeting starts ___ nine.",
-												options: [
-													{ key: "A", text: "at" },
-													{ key: "B", text: "on" },
-													{ key: "C", text: "in" },
-													{ key: "D", text: "by" },
-												],
-												correctKey: "A",
-												explanation: "Use at for a specific time.",
-												vietnameseText: null,
-												vocabulary: [],
-												targetIds: [],
-											},
-										],
-										passages: [],
-										transcript: [],
-										media: [],
-										itemAudio: null,
-										stimulusAudio: null,
-									},
-								],
-							},
-						],
-					},
-				},
-			],
-		},
-	]);
-}
 
-/** Draft integrity, not a claim that an incomplete draft is publishable. */
+// The legacy in-memory TanStack store and its CategoryDraft shape used to
+// seed a demo category and test at mount — useful when there was no
+// backend, misleading now that writes go to the server. Both removed.
+
+/**
+ * Draft integrity, not a claim that an incomplete draft is publishable.
+ *
+ * This is a UX affordance only — it gates the Save button and highlights
+ * fields. The authoritative validator is on the server (toeic.ParseContent
+ * / ielts.ParseContent), which is strictly stricter: a draft that fails
+ * this one is definitely not publishable, and one that passes still might
+ * not be.
+ */
 export function validExamDraft(test: ExamDraft): boolean {
-	if (!test.slug.trim() || !test.sourceKey.trim() || !test.content.title.trim())
-		return false;
+	if (!test.slug.trim() || !test.content.title.trim()) return false;
 	const ids = new Set<string>(),
 		numbers = new Set<number>(),
 		parts = new Set<number>();

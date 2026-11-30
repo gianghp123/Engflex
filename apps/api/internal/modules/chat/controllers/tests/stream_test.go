@@ -3,7 +3,6 @@ package tests
 import (
 	"bufio"
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -120,24 +119,32 @@ func TestStream_DrainSendsByeAndClosesTheStream(t *testing.T) {
 	_, reader := openStream(t, srv)
 	readFrame(t, reader) // retry
 
+	// Read on a goroutine but assert on the test's own: readFrame calls
+	// t.Fatalf, and from a spawned goroutine that only runtime.Goexit's
+	// the reader, leaving the real failure to surface as an unrelated
+	// timeout. Hand the bytes back instead and judge them here.
 	done := make(chan string, 1)
 	go func() {
-		frame := readFrame(t, reader)
-		// After `bye` the handler returns, so the body hits EOF.
-		_, err := io.ReadAll(reader)
-		if err != nil && err != io.EOF {
-			done <- "read error: " + err.Error()
-			return
+		var rest strings.Builder
+		for {
+			line, err := reader.ReadString('\n')
+			rest.WriteString(line)
+			if err != nil {
+				break
+			}
 		}
-		done <- frame
+		done <- rest.String()
 	}()
 
 	broker.Drain()
 
 	select {
-	case frame := <-done:
-		if !strings.Contains(frame, "event: bye") {
-			t.Fatalf("frame on drain = %q, want event: bye", frame)
+	case tail := <-done:
+		// Both arms of the handler's select have to announce the
+		// shutdown; Drain closes the quit channel and the subscriber
+		// channel together, so which one wins is a coin toss.
+		if !strings.Contains(tail, "event: bye") {
+			t.Fatalf("frames after drain = %q, want one carrying event: bye", tail)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("stream stayed open through Drain — Shutdown would hang on it")

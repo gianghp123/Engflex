@@ -12,6 +12,7 @@ export const CONVERSATION_MODE_VALUES = ["free_talk", "roleplay"] as const satis
 export const CONVERSATION_STATUS_VALUES = ["pending", "live", "ended", "failed"] as const satisfies readonly Enums.ConversationStatus[];
 export const ERROR_TYPE_VALUES = ["verb_tense", "subject_verb_agreement", "article", "preposition", "plural", "word_order", "spelling", "punctuation", "lexical_choice", "collocation", "other"] as const satisfies readonly Enums.ErrorType[];
 export const EXAM_MODE_VALUES = ["exam", "practice"] as const satisfies readonly Enums.ExamMode[];
+export const EXAM_ORIGIN_VALUES = ["import", "admin"] as const satisfies readonly Enums.ExamOrigin[];
 export const EXAM_SKILL_VALUES = ["reading", "listening", "writing", "speaking", "full"] as const satisfies readonly Enums.ExamSkill[];
 export const EXAM_SUB_TYPE_VALUES = ["academic", "general_training"] as const satisfies readonly Enums.ExamSubType[];
 export const EXAM_TYPE_VALUES = ["toeic", "ielts"] as const satisfies readonly Enums.ExamType[];

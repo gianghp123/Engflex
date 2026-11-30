@@ -13,6 +13,44 @@ export interface StartAttempt {
 }
 
 //////////
+// source: authoring.go
+
+/**
+ * CreateExamTest starts a new admin-authored test. sourceKey is absent on
+ * purpose: it is server-generated into the "admin:" namespace so a later
+ * re-import of the same Study4 source cannot collide with it.
+ */
+export interface CreateExamTest {
+  categoryId: string;
+  slug: string;
+  title: string;
+  skill?: ExamSkill;
+  subType?: ExamSubType;
+  /**
+   * Content is the whole question document, passed through unparsed.
+   * Validation happens in the service against the same parser the
+   * import scripts use, so the rules live in exactly one place.
+   * swaggertype is required: swag cannot resolve json.RawMessage and
+   * fails doc generation outright without it.
+   */
+  content: unknown;
+}
+/**
+ * UpdateExamTest replaces the document wholesale. Part- or question-level
+ * endpoints were considered and rejected: the invariants are
+ * cross-document (question numbers 1-200 with no gaps, audio ranges
+ * non-decreasing across parts), so a narrower write would have to
+ * re-validate everything anyway.
+ */
+export interface UpdateExamTest {
+  slug: string;
+  title: string;
+  skill?: ExamSkill;
+  subType?: ExamSubType;
+  content: unknown;
+}
+
+//////////
 // source: category.go
 
 export interface CreateCategory {
