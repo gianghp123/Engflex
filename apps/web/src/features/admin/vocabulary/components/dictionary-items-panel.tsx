@@ -44,6 +44,7 @@ const POS_OPTIONS = enumOptions(VOCABULARY_PART_OF_SPEECH_VALUES);
 interface ItemFormState {
 	term: string;
 	definition: string;
+	ipa: string;
 	cefr: CEFR;
 	partOfSpeech: (typeof VOCABULARY_PART_OF_SPEECH_VALUES)[number] | "";
 	status: "draft" | "published";
@@ -52,6 +53,7 @@ interface ItemFormState {
 const EMPTY_FORM: ItemFormState = {
 	term: "",
 	definition: "",
+	ipa: "",
 	cefr: "B1",
 	partOfSpeech: "",
 	status: "draft",
@@ -83,6 +85,7 @@ export function DictionaryItemsPanel() {
 		setForm({
 			term: item.term,
 			definition: item.definition,
+			ipa: item.details?.ipa ?? "",
 			cefr: item.cefr,
 			partOfSpeech: item.partOfSpeech ?? "",
 			status: item.status === "published" ? "published" : "draft",
@@ -103,6 +106,7 @@ export function DictionaryItemsPanel() {
 					payload: {
 						term: form.term.trim(),
 						definition: form.definition.trim(),
+						ipa: form.ipa.trim(),
 						cefr: form.cefr,
 						partOfSpeech: form.partOfSpeech || undefined,
 						status: form.status,
@@ -121,6 +125,7 @@ export function DictionaryItemsPanel() {
 				{
 					term: form.term.trim(),
 					definition: form.definition.trim(),
+					ipa: form.ipa.trim(),
 					cefr: form.cefr,
 					partOfSpeech: form.partOfSpeech || undefined,
 				},
@@ -280,6 +285,17 @@ export function DictionaryItemsPanel() {
 						onChange={(event) =>
 							setForm((current) => ({ ...current, term: event.target.value }))
 						}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="item-ipa">IPA</FieldLabel>
+					<Input
+						id="item-ipa"
+						value={form.ipa}
+						onChange={(event) =>
+							setForm((current) => ({ ...current, ipa: event.target.value }))
+						}
+						className="font-mono"
 					/>
 				</Field>
 				<div className="grid gap-3 sm:grid-cols-2">

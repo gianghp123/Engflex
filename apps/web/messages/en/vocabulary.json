@@ -28,6 +28,7 @@
       "mastered": "Mastered",
       "markAsMastered": "Mark as mastered",
       "share": "Share",
+      "ipaSource": "IPA from Wiktionary",
       "fullDefinition": "Full definition"
     },
     "hub": {
@@ -78,6 +79,7 @@
       "title": "Add custom engineering phrase",
       "description": "Saved to your personal list with a Custom source.",
       "termLabel": "Term or phrase",
+      "ipaLabel": "IPA",
       "cefrLabel": "CEFR tier",
       "definitionLabel": "Definition",
       "save": "Save to vocabulary",

@@ -4,6 +4,7 @@ import type {
 	Pagination,
 	SaveUserVocabulary,
 	UserVocabularyState,
+	VocabularyIPA,
 	VocabularyItem,
 	VocabularyLookup,
 	WordDraft,
@@ -52,6 +53,12 @@ export function unsaveUserVocabulary(itemId: string): Promise<void> {
 
 export function lookupVocabulary(term: string): Promise<VocabularyLookup> {
 	return api<VocabularyLookup>(API_ROUTES.VOCABULARY_ITEMS.LOOKUP, undefined, {
+		query: { term },
+	});
+}
+
+export function getVocabularyIPA(term: string): Promise<VocabularyIPA> {
+	return api<VocabularyIPA>(API_ROUTES.VOCABULARY_ITEMS.IPA, undefined, {
 		query: { term },
 	});
 }

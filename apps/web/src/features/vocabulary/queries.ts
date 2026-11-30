@@ -8,6 +8,7 @@ import { savedLibraryKey } from "#/features/bookmarks/service";
 import {
 	addVocabularyWord,
 	generateWordDraft,
+	getVocabularyIPA,
 	getVocabularyItem,
 	listUserVocabulary,
 	listVocabularyItems,
@@ -131,6 +132,18 @@ export function useLookupVocabulary(term: string | null) {
 		queryFn: () => lookupVocabulary(term ?? ""),
 		enabled: !!term,
 		staleTime: 60_000,
+	});
+}
+
+export function useVocabularyIPA(term: string | null, enabled: boolean) {
+	return useQuery({
+		queryKey: ["vocabulary-ipa", term ?? ""],
+		queryFn: () => getVocabularyIPA(term ?? ""),
+		enabled: enabled && !!term,
+		// Best-effort lookup: retrying a provider 503 multiplies the shared
+		// outbound budget during exactly the outage this path must survive.
+		retry: false,
+		staleTime: 10 * 60_000,
 	});
 }
 

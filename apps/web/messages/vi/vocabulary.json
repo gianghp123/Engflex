@@ -28,6 +28,7 @@
       "mastered": "Đã thuộc",
       "markAsMastered": "Đánh dấu đã thuộc",
       "share": "Chia sẻ",
+      "ipaSource": "Phiên âm từ Wiktionary",
       "fullDefinition": "Định nghĩa đầy đủ"
     },
     "hub": {
@@ -78,6 +79,7 @@
       "title": "Thêm cụm từ kỹ thuật tùy chỉnh",
       "description": "Lưu vào danh sách cá nhân của bạn.",
       "termLabel": "Từ hoặc cụm từ",
+      "ipaLabel": "Phiên âm IPA",
       "cefrLabel": "Cấp độ CEFR",
       "definitionLabel": "Định nghĩa",
       "save": "Lưu vào từ vựng",

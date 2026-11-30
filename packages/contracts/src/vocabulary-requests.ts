@@ -82,6 +82,7 @@ export interface CreateVocabularyItem {
   definition: string;
   cefr: string;
   partOfSpeech?: VocabularyPartOfSpeech;
+  ipa: string;
 }
 /**
  * UpdateVocabularyItem edits a shared dictionary entry (admin-only, and
@@ -94,6 +95,7 @@ export interface UpdateVocabularyItem {
   cefr?: string;
   partOfSpeech?: VocabularyPartOfSpeech;
   status?: PublishStatus;
+  ipa?: string;
 }
 /**
  * SaveUserVocabulary saves per-user state over a shared item (idempotent).
@@ -128,6 +130,7 @@ export interface AddUserVocabularyWord {
  * structural typing keeps them assignable.
  */
 export interface VocabularyDetails {
+  ipa: string;
   audioUs: string;
   audioUk: string;
   syllables: string;

@@ -43,7 +43,14 @@ export function WordHeroCard({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="chip font-mono text-xs">{item.ipa}</span>
+				{item.details?.ipa ? (
+					<span
+						className="chip font-mono text-xs"
+						title={m["vocabulary.card.ipaSource"]()}
+					>
+						/{item.details.ipa}/
+					</span>
+				) : null}
 				<AudioButton label={m["vocabulary.card.listenUs"]()} />
 				<AudioButton label={m["vocabulary.card.listenUk"]()} />
 			</div>

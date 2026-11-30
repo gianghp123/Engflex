@@ -41,12 +41,14 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
+import { isTermCandidate } from "#/features/selection/selection";
 import type { SelectionSource } from "#/features/selection/types";
 import { POS_LABELS } from "#/features/vocabulary/components/pos-label";
 import {
 	useAddVocabularyWord,
 	useGenerateWordDraft,
 	useLookupVocabulary,
+	useVocabularyIPA,
 } from "#/features/vocabulary/queries";
 import { ApiError } from "#/lib/api";
 import { enumOptions } from "#/lib/enum-options";
@@ -61,6 +63,20 @@ const EMPTY_FORM = {
 	partOfSpeech: "noun" as VocabularyPartOfSpeech,
 	definition: "",
 	details: null as VocabularyDetails | null,
+};
+
+const EMPTY_DETAILS: VocabularyDetails = {
+	ipa: "",
+	audioUs: "",
+	audioUk: "",
+	syllables: "",
+	stressTip: "",
+	commonSlip: "",
+	longDefinition: "",
+	etymology: "",
+	contexts: [],
+	collocations: [],
+	wordForms: [],
 };
 
 /**
@@ -109,6 +125,19 @@ export function AddWordDialog({
 	const hit = lookup.data?.item;
 	const inDictionary = Boolean(hit);
 	const alreadySaved = lookup.data?.saved ?? false;
+	const storedIPA = hit?.details?.ipa ?? "";
+	const ipaQuery = useVocabularyIPA(
+		debouncedTerm.trim() || null,
+		open && isTermCandidate(debouncedTerm) && !storedIPA,
+	);
+	const ipa = storedIPA || ipaQuery.data?.ipa || "";
+
+	function detailsWithIPA(): VocabularyDetails {
+		return {
+			...(form.details ?? EMPTY_DETAILS),
+			ipa: ipa || form.details?.ipa || "",
+		};
+	}
 
 	function close() {
 		setOpen(false);
@@ -159,7 +188,7 @@ export function AddWordDialog({
 				cefr: form.cefr,
 				partOfSpeech: form.partOfSpeech,
 				context: initialContext ?? "",
-				details: form.details ?? undefined,
+				details: detailsWithIPA(),
 				sourceType: source?.type ?? "",
 				sourceId: source?.id,
 			},
@@ -247,6 +276,7 @@ export function AddWordDialog({
 									onChange={(event) => setTerm(event.target.value)}
 								/>
 							</Field>
+							<IpaLine ipa={ipa} />
 							<p className="text-sm font-bold text-muted-foreground">
 								{lookup.data?.personal
 									? m["selection.yourWord"]()
@@ -291,6 +321,7 @@ export function AddWordDialog({
 										onChange={(event) => setTerm(event.target.value)}
 									/>
 								</Field>
+								<IpaLine ipa={ipa} />
 								<div className="grid gap-3 sm:grid-cols-2">
 									<Field>
 										<FieldLabel>
@@ -377,7 +408,7 @@ export function AddWordDialog({
 									</SubmitButton>
 								</div>
 								{form.details ? (
-									<DetailsPreview details={form.details} />
+									<DetailsPreview details={detailsWithIPA()} />
 								) : null}
 								{error ? <FieldError>{error}</FieldError> : null}
 							</FieldGroup>
@@ -401,6 +432,21 @@ export function AddWordDialog({
 	);
 }
 
+function IpaLine({ ipa }: { ipa: string }) {
+	if (!ipa) return null;
+	return (
+		<p
+			className="font-mono text-xs text-muted-foreground"
+			title={m["vocabulary.card.ipaSource"]()}
+		>
+			<span className="font-sans font-bold">
+				{m["vocabulary.addWord.ipaLabel"]()}
+			</span>{" "}
+			/{ipa}/
+		</p>
+	);
+}
+
 function DetailsPreview({ details }: { details: VocabularyDetails }) {
 	return (
 		<Collapsible>
@@ -416,6 +462,14 @@ function DetailsPreview({ details }: { details: VocabularyDetails }) {
 				</Button>
 			</CollapsibleTrigger>
 			<CollapsibleContent className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs">
+				{details.ipa ? (
+					<p>
+						<span className="font-bold">
+							{m["vocabulary.addWord.ipaLabel"]()}
+						</span>{" "}
+						/{details.ipa}/
+					</p>
+				) : null}
 				{details.syllables ? (
 					<p>
 						<span className="font-bold">

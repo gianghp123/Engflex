@@ -30,6 +30,7 @@ export interface WordForm {
  * word-detail screen renders beyond the core columns.
  */
 export interface VocabularyDetails {
+  ipa: string;
   audioUs: string;
   audioUk: string;
   syllables: string;
@@ -60,7 +61,6 @@ export interface UserVocabularyState {
 export interface VocabularyItem {
   id: string;
   term: string;
-  ipa: string;
   partOfSpeech?: VocabularyPartOfSpeech;
   cefr: CEFR;
   definition: string;
@@ -76,6 +76,13 @@ export interface VocabularyLookup {
   item?: VocabularyItem;
   personal: boolean;
   saved: boolean;
+}
+/**
+ * VocabularyIPA is the dictionary provider's answer for a term. An empty IPA
+ * is a normal answer (a phrase or a sparse entry), not an error.
+ */
+export interface VocabularyIPA {
+  ipa: string;
 }
 /**
  * VocabularyStats aggregates the hub's four stat cards (computed by
