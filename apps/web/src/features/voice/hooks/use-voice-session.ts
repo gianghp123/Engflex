@@ -1,6 +1,8 @@
 import type { ConversationSession } from "@engflex/contracts";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
+import { invalidateEntitlements } from "#/features/payments/entitlements";
 import { useConversation, useEndConversation } from "#/features/voice/queries";
 import { authToken } from "#/lib/auth-token";
 
@@ -16,6 +18,7 @@ export function useVoiceSession(
 ) {
 	const conversation = useConversation(conversationId);
 	const endConversation = useEndConversation(conversationId);
+	const queryClient = useQueryClient();
 	const [mounted, setMounted] = useState(false);
 	const [authHeaders, setAuthHeaders] = useState<Headers | null>(null);
 	const [connectionLost, setConnectionLost] = useState(false);
@@ -72,6 +75,11 @@ export function useVoiceSession(
 
 	const transformStartResponse = useCallback(
 		(response: unknown) => {
+			// /start commits the credit + voice-session charge before it returns,
+			// and the browser only sees this proxy response — no mutation of ours
+			// runs. This callback is the one client-side signal that the counters
+			// moved, so refresh them before the room settles into the session.
+			void invalidateEntitlements(queryClient);
 			const data = (
 				response as { data?: ConversationSession } | null | undefined
 			)?.data;
@@ -97,7 +105,7 @@ export function useVoiceSession(
 					: undefined,
 			};
 		},
-		[conversationId, authHeaders],
+		[conversationId, authHeaders, queryClient],
 	);
 
 	const maxDurationSec =

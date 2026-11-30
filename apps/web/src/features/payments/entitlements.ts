@@ -16,7 +16,9 @@ export const entitlementKeys = {
  *  after anything that moves a counter or the plan: a paid AI generation, a
  *  voice start (charged server-side in the /start proxy), or a completed
  *  checkout. Without it the header pill keeps the page-load balance. */
-export function invalidateEntitlements(queryClient: QueryClient): Promise<void> {
+export function invalidateEntitlements(
+	queryClient: QueryClient,
+): Promise<void> {
 	return queryClient.invalidateQueries({ queryKey: entitlementKeys.all });
 }
 

@@ -2,7 +2,6 @@ import type {
 	SepayCheckoutSession,
 	SubscriptionPlan,
 } from "@engflex/contracts";
-import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -27,7 +26,6 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { usageActionLabel } from "#/features/payments/components/usage/usage-history-list";
-import { entitlementKeys } from "#/features/payments/entitlements";
 import {
 	usePricingCatalog,
 	useSepayStatus,
@@ -65,7 +63,6 @@ function SepayQrDialog({
 	onOpenChange: (open: boolean) => void;
 }) {
 	const navigate = useNavigate();
-	const queryClient = useQueryClient();
 	const statusQuery = useSepayStatus(session.reference, true);
 	const status = statusQuery.data?.status ?? "pending";
 
@@ -86,13 +83,6 @@ function SepayQrDialog({
 						<Button
 							type="button"
 							onClick={() => {
-								// The cached premium status still says "not premium" —
-								// everything gated on it (the sidebar's upsell entry,
-								// every locked card) would keep showing the pre-payment
-								// state until that query happened to refetch.
-								void queryClient.invalidateQueries({
-									queryKey: entitlementKeys.me,
-								});
 								onOpenChange(false);
 								// Home, not the landing page: the buyer is signed in and
 								// mid-session, so the marketing front door is the wrong

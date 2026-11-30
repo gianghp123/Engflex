@@ -228,9 +228,17 @@ function ReviewSection({
 		mutationFn: () => generateAiReview(attemptId),
 		onSuccess: (data) => {
 			queryClient.setQueryData(aiReviewQueryOptions(attemptId).queryKey, data);
+			// The POST committed the credit charge; the cached balance is now
+			// one generation behind.
+			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) setQuotaError(error);
+			if (isQuotaError(error)) {
+				setQuotaError(error);
+				// A denial is the server's counter talking: the local cache is
+				// already behind, so resync it rather than keep showing credits.
+				void invalidateEntitlements(queryClient);
+			}
 		},
 	});
 
@@ -312,9 +320,17 @@ function PlanSection({
 		mutationFn: () => generateStudyPlan(attemptId),
 		onSuccess: (data) => {
 			queryClient.setQueryData(studyPlanQueryOptions(attemptId).queryKey, data);
+			// The POST committed the credit charge; the cached balance is now
+			// one generation behind.
+			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) setQuotaError(error);
+			if (isQuotaError(error)) {
+				setQuotaError(error);
+				// A denial is the server's counter talking: the local cache is
+				// already behind, so resync it rather than keep showing credits.
+				void invalidateEntitlements(queryClient);
+			}
 		},
 	});
 
