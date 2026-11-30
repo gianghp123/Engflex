@@ -82,7 +82,6 @@ func TestDecideServesSnapshotAndFailsClosed(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 60, Period: enums.UsagePeriodMonth},
 	}, nil).Once()
 
 	counters := repomocks.NewMockUsageCounterRepository(t)
@@ -139,12 +138,10 @@ func TestCatalogSnapshotDrivesCharges(t *testing.T) {
 
 	assert.Equal(t, []accessservices.Charge{
 		{Counter: enums.CounterKindAICredit, Amount: 3},
-		{Counter: enums.CounterKindVoiceSession, Amount: 1},
 	}, svc.Charges(accessservices.ActionFreeTalkStart))
 	assert.Equal(t, []accessservices.Charge{
 		{Counter: enums.CounterKindAICredit, Amount: 1},
-		{Counter: enums.CounterKindVoiceSession, Amount: 1},
-	}, svc.Charges(accessservices.ActionScenarioStart), "scenario start charges a credit and a slot like free talk")
+	}, svc.Charges(accessservices.ActionScenarioStart), "scenario start charges the configured credits")
 	assert.Empty(t, svc.Charges(accessservices.ActionExamReview), "zero credits = free for an exam review")
 	assert.Equal(t, 5, svc.CreditCost(accessservices.ActionStudyPlan))
 	assert.Equal(t, []accessservices.CostEntry{
@@ -222,7 +219,7 @@ func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 		{name: "missing voice start cost warns", costs: []*models.ActionCreditCost{
 			{Action: enums.AccessActionExamReview, Credits: 0},
 			{Action: enums.AccessActionStudyPlan, Credits: 5},
-		}, wantMissing: "free_talk_start", checkAction: accessservices.ActionFreeTalkStart, wantCost: 1},
+		}, wantMissing: "free_talk_start", checkAction: accessservices.ActionFreeTalkStart, wantCost: 5},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -300,7 +297,7 @@ func TestDecideIgnoresUsageForCountersAbsentFromLimits(t *testing.T) {
 		counters, limits)
 	monthKey := svc.PeriodKey(enums.UsagePeriodMonth, time.Now().UTC())
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
-		{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: monthKey, Used: 9999, Reserved: 0},
+		{UserID: "user_1", CounterKey: enums.CounterKind("legacy_voice"), PeriodKey: monthKey, Used: 9999, Reserved: 0},
 	}, nil).Once()
 
 	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
@@ -339,7 +336,6 @@ func TestAppErrorMapsDenials(t *testing.T) {
 	}{
 		{name: "allow maps to nil", decision: accessservices.Decision{Allow: true}},
 		{name: "insufficient credits is 429", decision: deny(common.CodeInsufficientCredits), wantStatus: 429, wantCode: common.CodeInsufficientCredits},
-		{name: "quota exceeded is 429", decision: deny(common.CodeQuotaExceeded), wantStatus: 429, wantCode: common.CodeQuotaExceeded},
 		{name: "feature not in plan is 403", decision: deny(common.CodeFeatureNotInPlan), wantStatus: 403, wantCode: common.CodeFeatureNotInPlan},
 	}
 	for _, tt := range tests {
@@ -389,7 +385,7 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 				{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 1, Period: enums.UsagePeriodMonth},
 			},
 			counters: []*models.UsageCounter{
-				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 1},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: currentMonthKey(), Used: 1},
 			},
 			wantReset: true,
 		},

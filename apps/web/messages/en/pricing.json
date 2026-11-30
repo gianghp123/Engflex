@@ -27,8 +27,7 @@
 				"12m": "Plus · 12 months"
 			},
 			"entitlements": {
-				"credits": "{credits} AI credits / {period}",
-				"voice": "{sessions} voice sessions / {period}"
+				"credits": "{credits} AI credits / {period}"
 			},
 			"perMonth": "{amount} / month"
 		},

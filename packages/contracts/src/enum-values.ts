@@ -3,14 +3,13 @@ import type * as Enums from "./enums.ts";
 
 export const ACCESS_ACTION_VALUES = ["free_talk_start", "scenario_start", "exam_ai_review", "study_plan", "writing_score", "pronunciation"] as const satisfies readonly Enums.AccessAction[];
 export const ACTIVITY_TYPE_VALUES = ["reading", "listening", "writing", "speaking"] as const satisfies readonly Enums.ActivityType[];
-export const AIOUTPUT_KIND_VALUES = ["exam_review", "writing_review", "study_plan", "turn_analysis"] as const satisfies readonly Enums.AIOutputKind[];
+export const AIOUTPUT_KIND_VALUES = ["exam_review", "writing_review", "study_plan"] as const satisfies readonly Enums.AIOutputKind[];
 export const ATTEMPT_STATUS_VALUES = ["in_progress", "completed", "abandoned"] as const satisfies readonly Enums.AttemptStatus[];
 export const ATTEMPT_TYPE_VALUES = ["reading", "listening", "writing", "speaking", "shadowing", "flashcard", "benchmark", "dictation", "lesson", "exam"] as const satisfies readonly Enums.AttemptType[];
 export const CEFR_VALUES = ["A1", "A2", "B1", "B2", "C1", "C2"] as const satisfies readonly Enums.CEFR[];
 export const CONTENT_TYPE_VALUES = ["lesson", "video", "story", "exam"] as const satisfies readonly Enums.ContentType[];
 export const CONVERSATION_MODE_VALUES = ["free_talk", "roleplay"] as const satisfies readonly Enums.ConversationMode[];
 export const CONVERSATION_STATUS_VALUES = ["pending", "live", "ended", "failed"] as const satisfies readonly Enums.ConversationStatus[];
-export const COUNTER_KIND_VALUES = ["ai_credit", "voice_session"] as const satisfies readonly Enums.CounterKind[];
 export const ERROR_TYPE_VALUES = ["verb_tense", "subject_verb_agreement", "article", "preposition", "plural", "word_order", "spelling", "punctuation", "lexical_choice", "collocation", "other"] as const satisfies readonly Enums.ErrorType[];
 export const EXAM_MODE_VALUES = ["exam", "practice"] as const satisfies readonly Enums.ExamMode[];
 export const EXAM_SKILL_VALUES = ["reading", "listening", "writing", "speaking", "full"] as const satisfies readonly Enums.ExamSkill[];

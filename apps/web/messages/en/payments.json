@@ -4,7 +4,7 @@
     "pricing": {
       "crumb": "Premium",
       "title": "Upgrade for more AI",
-      "subtitle": "All content is included on every plan. Paid plans add more AI credits and voice sessions each month.",
+      "subtitle": "All content is included on every plan. Paid plans add more AI credits each month.",
       "loading": "Loading plans...",
       "error": "Couldn't load plans. Please try again.",
       "plan": {
@@ -68,9 +68,9 @@
       },
       "step2": {
         "title": "Voice sessions · {freeTalk} credits free talk · {scenario} credits scenario",
-        "body": "Start a %icon%; free talk uses {freeTalk} credit and one voice slot; a scenario uses {scenario}. Refreshing or retrying the same start does not charge again.",
+        "body": "Start a %icon%; free talk uses {freeTalk} credits; a scenario uses {scenario}. Refreshing or retrying the same start does not charge again.",
         "action": "voice room",
-        "footer": "One voice slot per started session."
+        "footer": "Each started session is charged once."
       },
       "step3": {
         "title": "Exam AI · review {review} · plan {plan} credit cost",
@@ -89,14 +89,12 @@
       "crumb": "Usage",
       "back": "Premium",
       "title": "Usage",
-      "subtitle": "Your AI credits, voice sessions, and recent activity.",
+      "subtitle": "Your AI credits and recent activity.",
       "error": "Couldn't load your usage. Please try again.",
       "retry": "Try again",
       "balance": {
         "creditsTitle": "AI credits",
         "creditsValue": "{remaining} of {limit} left",
-        "voiceTitle": "Voice sessions",
-        "voiceValue": "{used} of {limit} used",
         "resetOn": "Resets {date}",
         "noReset": "Never resets"
       },

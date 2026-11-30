@@ -88,7 +88,7 @@ func TestScenarioCostFollowsInjectedReader(t *testing.T) {
 }
 
 // TestScenarioListStampsCreditCost pins the card badge at the HTTP layer:
-// every scenario on the list carries aiCreditCost == 1 (scenario start).
+// every scenario on the list carries aiCreditCost == 4 (scenario start).
 func TestScenarioListStampsCreditCost(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	scenarios := repomocks.NewMockScenarioRepository(t)
@@ -109,7 +109,7 @@ func TestScenarioListStampsCreditCost(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &envelope))
 	require.Len(t, envelope.Data, 1)
-	assert.Equal(t, 1, envelope.Data[0].AICreditCost)
+	assert.Equal(t, 4, envelope.Data[0].AICreditCost)
 }
 
 // TestScenarioDetailStampsCreditCost pins the badge on the detail page.
@@ -123,7 +123,7 @@ func TestScenarioDetailStampsCreditCost(t *testing.T) {
 	newScenarioRouter(scenarios, topics).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/scenarios/s1", nil))
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, float64(1), decodeData(t, w)["aiCreditCost"])
+	assert.Equal(t, float64(4), decodeData(t, w)["aiCreditCost"])
 }
 
 // TestScenarioTopicPreviewStampsCreditCost pins the badge on every nested
@@ -153,6 +153,6 @@ func TestScenarioTopicPreviewStampsCreditCost(t *testing.T) {
 	require.Len(t, envelope.Data, 1)
 	require.Len(t, envelope.Data[0].Scenarios, 2)
 	for _, s := range envelope.Data[0].Scenarios {
-		assert.Equal(t, 1, s.AICreditCost)
+		assert.Equal(t, 4, s.AICreditCost)
 	}
 }

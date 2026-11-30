@@ -37,7 +37,7 @@ type CreateScenario struct {
 	Objective   string                   `json:"objective"`
 	Objectives  []ScenarioObjectiveInput `json:"objectives" binding:"max=3,dive"`
 	CEFRLevel   enums.ScenarioDifficulty `json:"cefrLevel" binding:"required,oneof=B1+ B2 C1"`
-	MaxDuration int                      `json:"maxDuration" binding:"required,min=1,max=60"`
+	MaxDuration int                      `json:"maxDuration" binding:"required,min=1,max=10"`
 	Details     ScenarioDetailInput      `json:"details"`
 }
 
@@ -52,7 +52,7 @@ type UpdateScenario struct {
 	Objective   *string                   `json:"objective"`
 	Objectives  []ScenarioObjectiveInput  `json:"objectives" binding:"max=3,dive"`
 	CEFRLevel   *enums.ScenarioDifficulty `json:"cefrLevel" binding:"omitempty,oneof=B1+ B2 C1"`
-	MaxDuration *int                      `json:"maxDuration" binding:"omitempty,min=1,max=60"`
+	MaxDuration *int                      `json:"maxDuration" binding:"omitempty,min=1,max=10"`
 	Details     *ScenarioDetailInput      `json:"details"`
 	Status      *enums.PublishStatus      `json:"status" binding:"omitempty,oneof=draft published"`
 }

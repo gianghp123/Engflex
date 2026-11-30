@@ -26,16 +26,15 @@ export function RouteNotFound() {
  *  from the API is never a crash — it's a learner hitting a conversation
  *  with no active session — so it gets its own start-a-session copy instead
  *  of the generic retry page, and is never reported to Sentry as an
- *  exception. Quota denials (429 with an insufficient_credits/quota_exceeded
- *  code) get their own reset-date copy for the same reason. */
+ *  exception. Quota denials (429 with an insufficient_credits code) get
+ *  their own reset-date copy for the same reason. */
 export function RouteErrorFallback({ error }: { error: unknown }) {
 	const sessionRequired =
 		error instanceof ApiError &&
 		error.status === 403 &&
 		error.code === "session_required";
 	const quotaReached =
-		error instanceof ApiError &&
-		(error.code === "insufficient_credits" || error.code === "quota_exceeded");
+		error instanceof ApiError && error.code === "insufficient_credits";
 
 	useEffect(() => {
 		if (!sessionRequired && !quotaReached) {

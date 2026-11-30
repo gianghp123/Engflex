@@ -49,7 +49,6 @@ export interface Plan {
    * plan_feature_limits catalog, not hardcoded, so admin edits flow through.
    */
   credits: number /* int */;
-  voiceSessions: number /* int */;
 }
 /**
  * CheckoutSession is the VNPay hand-off: the learner's browser is

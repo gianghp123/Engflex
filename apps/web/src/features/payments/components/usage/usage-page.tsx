@@ -54,8 +54,8 @@ function resetLabel(resetAt?: string): string {
 function UsagePending() {
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
-				{[0, 1].map((card) => (
+			<div className="grid gap-4 md:grid-cols-1">
+				{[0].map((card) => (
 					<StatCard
 						key={card}
 						title=""
@@ -79,7 +79,7 @@ function UsagePending() {
 	);
 }
 
-/** The caller's usage surface: both balance cards, the per-action costs
+/** The caller's usage surface: the balance card, the per-action costs
  *  table (numbers always from the response, never hardcoded), and the
  *  paginated charge history. Errors render inline with a retry — the same
  *  convention as the sibling authed pages (pricing, notes). */
@@ -104,7 +104,6 @@ export function UsagePage({
 
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
-	const voice = counters.find((counter) => counter.counter === "voice_session");
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -137,7 +136,7 @@ export function UsagePage({
 				</CardShell>
 			) : (
 				<>
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 md:grid-cols-1">
 						<StatCard
 							title={m["payments.usage.balance.creditsTitle"]()}
 							value={
@@ -162,31 +161,6 @@ export function UsagePage({
 						>
 							<span className="text-xs text-muted-foreground">
 								{resetLabel(credits?.resetAt)}
-							</span>
-						</StatCard>
-						<StatCard
-							title={m["payments.usage.balance.voiceTitle"]()}
-							value={
-								voice
-									? m["payments.usage.balance.voiceValue"]({
-											used: voice.used,
-											limit: voice.limit,
-										})
-									: "–"
-							}
-							aside={
-								voice ? (
-									<ProgressRing
-										tone="violet"
-										value={
-											voice.limit > 0 ? (voice.used / voice.limit) * 100 : 0
-										}
-									/>
-								) : null
-							}
-						>
-							<span className="text-xs text-muted-foreground">
-								{resetLabel(voice?.resetAt)}
 							</span>
 						</StatCard>
 					</div>

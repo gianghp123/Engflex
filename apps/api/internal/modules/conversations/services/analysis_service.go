@@ -3,8 +3,14 @@ package services
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
+
+	"golang.org/x/sync/singleflight"
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -18,6 +24,15 @@ import (
 // analysisContextTurns is how many prior lines the engine sees: enough for
 // coherence, cheap enough to stay inside the caller's 60s budget.
 const analysisContextTurns = 5
+
+// maxAnalysesPerTurn bounds the LLM generations for one turn across locale
+// changes. Cache hits for the current locale never consume the budget.
+const maxAnalysesPerTurn = 5
+
+// analyzeGroup dedupes concurrent analyzes for the same user+turn in this
+// process. A double-click must not buy two LLM calls; a different locale for
+// the same turn is serialized so the generation count cannot lose an update.
+var analyzeGroup singleflight.Group
 
 // NormalizeLanguageFeedback validates the engine payload and returns it as
 // the stored document. The engine already validated with pydantic; this is
@@ -85,13 +100,19 @@ func (s *ConversationService) BuildAnalyzeRequest(ctx context.Context, conversat
 		logger.Report(ctx, "analyze turn context failed", appErr, "conversationID", conversationID)
 		return voice.AnalyzeTurnRequest{}, appErr
 	}
+	return s.buildAnalyzeRequest(turn, all, languageName), nil
+}
+
+// buildAnalyzeRequest assembles the engine payload from an already-loaded
+// turn and transcript, so the cache path does not re-read them.
+func (s *ConversationService) buildAnalyzeRequest(turn *models.ConversationTurn, all []*models.ConversationTurn, languageName string) voice.AnalyzeTurnRequest {
 	return voice.AnalyzeTurnRequest{
-		ConversationID: conversationID,
+		ConversationID: turn.ConversationID,
 		TurnID:         turn.ID,
 		Text:           turn.Text,
 		Context:        priorTurns(all, turn.ID, analysisContextTurns),
 		Language:       languageName,
-	}, nil
+	}
 }
 
 // AnalyzeTurn runs one synchronous analysis pass for one learner turn and
@@ -103,11 +124,11 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 	if err != nil {
 		return nil, err
 	}
-	// Per-turn analysis is included in the charged session (spec §8.1): it
-	// requires BOTH committed session counters (ai_credit AND voice_session).
-	// A conversation with a speech session but no event is pre-launch
-	// (grandfathered) and still analyzes. Enforcement is unconditional, so a
-	// missing meter fails closed rather than skipping the check.
+	// Per-turn analysis is included in the charged session: it requires the
+	// committed ai_credit event. A conversation with a speech session but no
+	// event is pre-launch (grandfathered) and still analyzes. Enforcement is
+	// unconditional, so a missing meter fails closed rather than skipping the
+	// check.
 	if s.access == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "analyze turn miswired: access dependencies missing", appErr, "conversationID", conversationID)
@@ -126,25 +147,72 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 		logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
 		return nil, appErr
 	}
-	voiceCommitted, err := s.usageEvents.HasCommitted(ctx, userID, []string{
-		"conversation:" + conversationID + ":" + string(enums.CounterKindVoiceSession),
-	})
-	if err != nil {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
-		return nil, appErr
-	}
-	if !(aiCommitted && voiceCommitted) && conv.SpeechSessionID == "" {
+	if !aiCommitted && conv.SpeechSessionID == "" {
 		return nil, common.Forbidden("this conversation has no active session").WithCode(common.CodeSessionRequired)
 	}
 	languageName, ok := llm.ExplanationLanguage(language)
 	if !ok {
 		return nil, common.BadRequest("unsupported language")
 	}
-	req, err := s.BuildAnalyzeRequest(ctx, conversationID, position, languageName)
+	turn, err := s.turns.GetTurnByPosition(ctx, conversationID, position)
+	if err != nil {
+		appErr := common.FromDBError(err, "conversation turn")
+		logger.Report(ctx, "analyze turn lookup failed", appErr, "conversationID", conversationID, "position", position)
+		return nil, appErr
+	}
+	if turn.Role != enums.TurnRoleUser {
+		return nil, common.BadRequest("only learner turns can be analyzed")
+	}
+	languageKey := llm.LanguageKey(languageName)
+	textHash := analysisTextHash(turn.Text)
+
+	result, err, _ := analyzeGroup.Do(userID+":"+turn.ID, func() (any, error) {
+		return s.analyzeGenerated(ctx, userID, conversationID, position, turn, languageName, languageKey, textHash)
+	})
 	if err != nil {
 		return nil, err
 	}
+	feedback, ok := result.(*models.Feedback)
+	if !ok || feedback == nil {
+		appErr := common.Internal()
+		logger.Report(ctx, "analyze turn returned no feedback", appErr, "conversationID", conversationID, "position", position)
+		return nil, appErr
+	}
+	return feedback, nil
+}
+
+// analyzeGenerated runs the cache read, the engine call, and the upsert for
+// one turn. The singleflight wrapper above serializes calls for the same
+// user+turn, so the generation count cannot race.
+func (s *ConversationService) analyzeGenerated(ctx context.Context, userID, conversationID string, position int, turn *models.ConversationTurn, languageName, languageKey, textHash string) (*models.Feedback, error) {
+	var generations int
+	stored, err := s.feedbacks.GetByTurnID(ctx, turn.ID)
+	switch {
+	case err == nil && stored.Language == languageKey && stored.TextHash == textHash:
+		slog.InfoContext(ctx, "turn analysis cache hit", "conversationID", conversationID, "position", position, "language", languageKey)
+		return stored, nil
+	case err == nil:
+		generations = stored.AnalysisCount
+		if generations >= maxAnalysesPerTurn {
+			appErr := common.TooManyRequests("analysis limit reached for this turn").WithCode(common.CodeRateLimited)
+			logger.Report(ctx, "analyze turn cap reached", appErr, "conversationID", conversationID, "position", position, "generations", generations)
+			return nil, appErr
+		}
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		// first generation
+	default:
+		appErr := common.FromDBError(err, "feedback")
+		logger.Report(ctx, "analyze cache read failed", appErr, "conversationID", conversationID, "position", position)
+		return nil, appErr
+	}
+
+	all, err := s.turns.ListTurns(ctx, conversationID)
+	if err != nil {
+		appErr := common.FromDBError(err, "conversation turn")
+		logger.Report(ctx, "analyze turn context failed", appErr, "conversationID", conversationID)
+		return nil, appErr
+	}
+	req := s.buildAnalyzeRequest(turn, all, languageName)
 
 	res, err := s.voice.AnalyzeTurn(ctx, req)
 	if err != nil || res == nil || len(bytes.TrimSpace(res.Feedback)) == 0 {
@@ -163,19 +231,31 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 	}
 
 	feedback := &models.Feedback{
-		UserID:      userID,
-		SubjectType: enums.FeedbackSubjectConversationTurn,
-		SubjectID:   req.TurnID,
-		Payload:     payload,
+		UserID:        userID,
+		TurnID:        turn.ID,
+		Payload:       payload,
+		Language:      languageKey,
+		AnalysisCount: generations + 1,
+		TextHash:      textHash,
 	}
 	if err := s.feedbacks.Upsert(ctx, feedback); err != nil {
 		appErr := common.FromDBError(err, "feedback")
 		logger.Report(ctx, "store turn feedback failed", appErr, "conversationID", conversationID, "position", position)
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "turn analyzed", "conversationID", conversationID, "position", position)
+	slog.InfoContext(ctx, "turn analyzed", "conversationID", conversationID, "position", position, "language", languageKey, "generation", generations+1)
 	return feedback, nil
 }
+
+// analysisTextHash is the source-text receipt: a corrected turn keeps its id
+// but changes the text, so a matching language alone is not a cache hit.
+func analysisTextHash(text string) string {
+	h := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(h[:])
+}
+
+// AnalysisTextHashForTest exposes the same receipt for black-box tests.
+func AnalysisTextHashForTest(text string) string { return analysisTextHash(text) }
 
 // priorTurns returns the turns preceding target, oldest first, capped at limit.
 func priorTurns(all []*models.ConversationTurn, targetID string, limit int) []voice.ContextTurn {

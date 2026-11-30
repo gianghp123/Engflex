@@ -5,6 +5,7 @@ package tests
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -18,6 +19,17 @@ import (
 	accessservices "engflex-api/internal/modules/access/services"
 )
 
+// currentMonthKey matches the service's live period key in the app timezone.
+// The fixtures used to hardcode "2026-11", which fails on the first of the
+// next month because the service filters counters by the live key.
+func currentMonthKey() string {
+	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		loc = time.UTC
+	}
+	return time.Now().In(loc).Format("2006-01")
+}
+
 func TestMyEntitlementsShape(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -30,8 +42,7 @@ func TestMyEntitlementsShape(t *testing.T) {
 			name: "paid user with usage",
 			sub:  paidSub(enums.SubscriptionPlanOneMonth),
 			counters: []*models.UsageCounter{
-				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 12},
-				{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: "2026-11", Used: 3},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: currentMonthKey(), Used: 12},
 			},
 			wantPlan:    enums.PlanKey1M,
 			wantCredits: responses.CounterView{Limit: 100, Used: 12, Reserved: 0, Remaining: 88},
@@ -40,7 +51,7 @@ func TestMyEntitlementsShape(t *testing.T) {
 			name:        "free user with no usage",
 			counters:    []*models.UsageCounter{},
 			wantPlan:    enums.PlanKeyFree,
-			wantCredits: responses.CounterView{Limit: 30, Used: 0, Reserved: 0, Remaining: 30},
+			wantCredits: responses.CounterView{Limit: 20, Used: 0, Reserved: 0, Remaining: 20},
 		},
 	}
 	for _, tt := range tests {
@@ -48,10 +59,8 @@ func TestMyEntitlementsShape(t *testing.T) {
 			counters := repomocks.NewMockUsageCounterRepository(t)
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
-				{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
-				{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
+				{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 20, Period: enums.UsagePeriodMonth},
 				{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
-				{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 60, Period: enums.UsagePeriodMonth},
 			}, nil).Once()
 			counters.EXPECT().ListByUser(mock.Anything, "user_1").Return(tt.counters, nil).Once()
 
@@ -69,7 +78,6 @@ func TestMyEntitlementsShape(t *testing.T) {
 			assert.Equal(t, tt.wantCredits.Reserved, got.Credits.Reserved)
 			assert.Equal(t, tt.wantCredits.Remaining, got.Credits.Remaining)
 			require.NotNil(t, got.Credits.ResetAt, "resetAt must be present for period limits")
-			require.NotNil(t, got.Voice.ResetAt, "resetAt must be present for period limits")
 			assert.NotEmpty(t, got.Costs, "costs table for the pricing surfaces")
 		})
 	}

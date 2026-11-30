@@ -129,6 +129,14 @@ type WritingPartDetail struct {
 	RawHash   string                  `json:"rawHash"`
 	WordCount int                     `json:"wordCount"`
 	RawText   string                  `json:"rawText,omitempty"`
+	Language  string                  `json:"language,omitempty"`
+}
+
+// WritingHashForTest is the same sha256 hex the service stores; tests build
+// stored details that match a submission.
+func WritingHashForTest(text string) string {
+	h := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(h[:])
 }
 
 // decodePartMap reads the attempt result map; a broken blob self-heals to

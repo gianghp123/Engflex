@@ -78,7 +78,7 @@ const EMPTY_FORM: ScenarioFormState = {
 	objective: "",
 	objectives: [],
 	cefrLevel: "B1+",
-	maxDuration: "15",
+	maxDuration: "8",
 	role: "",
 	interlocutorRole: "",
 	goalFormat: "",
@@ -492,7 +492,7 @@ export function ScenariosPanel() {
 							id="scenario-duration"
 							type="number"
 							min={1}
-							max={60}
+							max={10}
 							value={form.maxDuration}
 							onChange={(event) =>
 								setForm((current) => ({

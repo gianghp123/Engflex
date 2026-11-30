@@ -1,9 +1,9 @@
 -- +goose Up
 -- Audit ledger + reservation record (spec §6.3). Rows are never deleted;
 -- the only mutation is the status transition reserved -> committed |
--- released | expired. One row per counter charge: a voice session writes
--- two rows in one transaction. UNIQUE (user_id, idempotency_key) is the
--- double-charge guard.
+-- released | expired. One row per counter charge (the single-currency
+-- economy writes one ai_credit row per action). UNIQUE (user_id,
+-- idempotency_key) is the double-charge guard.
 CREATE TABLE usage_events (
     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     reservation_id   uuid        NOT NULL,

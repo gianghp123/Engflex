@@ -37,10 +37,8 @@ func requireAppError(t *testing.T, err error, expectedStatus int) *common.AppErr
 
 func usageCatalog() []*models.PlanFeatureLimit {
 	return []*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 20, Period: enums.UsagePeriodMonth},
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 60, Period: enums.UsagePeriodMonth},
 	}
 }
 
@@ -139,7 +137,6 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 		counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
 			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: monthKey, Used: 12},
 			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2000-01", Used: 999},
-			{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: monthKey, Used: 3, Reserved: 1},
 		}, nil).Once()
 		events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
 			Return([]*models.UsageEvent{}, nil).Once()
@@ -153,11 +150,6 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 		assert.Equal(t, 12, got.Counters[0].Used, "stale-period rows are ignored")
 		assert.Equal(t, 88, got.Counters[0].Remaining)
 		require.NotNil(t, got.Counters[0].ResetAt)
-		assert.Equal(t, 60, got.Counters[1].Limit)
-		assert.Equal(t, 3, got.Counters[1].Used)
-		assert.Equal(t, 1, got.Counters[1].Reserved)
-		assert.Equal(t, 56, got.Counters[1].Remaining)
-		require.NotNil(t, got.Counters[1].ResetAt)
 	})
 }
 

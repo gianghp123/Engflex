@@ -91,7 +91,6 @@ export interface MyEntitlements {
   plan: PlanKey;
   expiresAt?: string /* RFC3339 */;
   credits: CounterView;
-  voice: CounterView;
   costs: ActionCost[];
 }
 
@@ -105,9 +104,7 @@ export interface PricingCatalog {
 }
 export interface PricingEntitlements {
   credits: number /* int */;
-  voiceSessions: number /* int */;
   creditsPeriod: UsagePeriod;
-  voicePeriod: UsagePeriod;
 }
 export interface PricingPlan {
   plan: SubscriptionPlan;
@@ -115,7 +112,6 @@ export interface PricingPlan {
   amount: number /* int64 */;
   currency: string;
   credits: number /* int */;
-  voiceSessions: number /* int */;
 }
 
 //////////

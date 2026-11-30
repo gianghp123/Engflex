@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
@@ -64,11 +67,12 @@ func TestAnalyzeTurn(t *testing.T) {
 					func(req voice.AnalyzeTurnRequest) bool {
 						return req.Text == "I go yesterday." && req.TurnID == turnID
 					})).Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				fb.On("Upsert", mock.Anything, mock.Anything).Return(nil)
 			},
 			check: func(t *testing.T, f *models.Feedback) {
-				assert.Equal(t, enums.FeedbackSubjectConversationTurn, f.SubjectType)
-				assert.Equal(t, turnID, f.SubjectID)
+				assert.Equal(t, turnID, f.TurnID)
 				assert.Equal(t, userID, f.UserID)
 				raw, err := json.Marshal(f.Payload)
 				require.NoError(t, err)
@@ -98,11 +102,13 @@ func TestAnalyzeTurn(t *testing.T) {
 		},
 		{
 			name: "engine failure persists nothing",
-			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, _ *repomocks.MockFeedbackRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, fb *repomocks.MockFeedbackRepository) {
 				repo.On("GetByID", mock.Anything, convID).
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(nil, errors.New("engine 500"))
 			},
@@ -110,11 +116,13 @@ func TestAnalyzeTurn(t *testing.T) {
 		},
 		{
 			name: "empty engine feedback persists nothing",
-			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, _ *repomocks.MockFeedbackRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, fb *repomocks.MockFeedbackRepository) {
 				repo.On("GetByID", mock.Anything, convID).
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage("")}, nil)
 			},
@@ -122,11 +130,13 @@ func TestAnalyzeTurn(t *testing.T) {
 		},
 		{
 			name: "non-object feedback persists nothing",
-			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, _ *repomocks.MockFeedbackRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, fb *repomocks.MockFeedbackRepository) {
 				repo.On("GetByID", mock.Anything, convID).
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(`[1,2,3]`)}, nil)
 			},
@@ -134,11 +144,13 @@ func TestAnalyzeTurn(t *testing.T) {
 		},
 		{
 			name: "wrong-shape feedback persists nothing",
-			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, _ *repomocks.MockFeedbackRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, engine *voicemocks.MockVoiceClient, fb *repomocks.MockFeedbackRepository) {
 				repo.On("GetByID", mock.Anything, convID).
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				// The engine's pydantic validation should have caught this, but
 				// Go is the last gate before the database.
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
@@ -197,6 +209,8 @@ func TestAnalyze_SendsUpToFiveContextTurns(t *testing.T) {
 	engine.On("AnalyzeTurn", mock.Anything, mock.MatchedBy(
 		func(req voice.AnalyzeTurnRequest) bool { return len(req.Context) == 5 },
 	)).Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil)
+	fb.On("GetByTurnID", mock.Anything, turnID).
+		Return(nil, gorm.ErrRecordNotFound).Once()
 	fb.On("Upsert", mock.Anything, mock.Anything).Return(nil)
 
 	_, err := svc.AnalyzeTurn(context.Background(), userID, convID, 1, "")
@@ -246,8 +260,8 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 				{
 					ID: turnID, ConversationID: convID, Position: 1,
 					Feedback: &models.Feedback{
-						SubjectID: turnID,
-						Payload:   models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+						TurnID:  turnID,
+						Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 					},
 				},
 				{ID: "44444444-4444-4444-4444-444444444444", ConversationID: convID, Position: 2, Role: enums.TurnRoleAI},
@@ -260,7 +274,7 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 			turns: []*models.ConversationTurn{
 				{
 					ID: turnID, ConversationID: convID, Position: 1,
-					Feedback: &models.Feedback{SubjectID: turnID},
+					Feedback: &models.Feedback{TurnID: turnID},
 				},
 			},
 		},
@@ -286,4 +300,154 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 			assert.Nil(t, turns[0].Feedback)
 		})
 	}
+}
+
+func TestAnalyzeTurnCache(t *testing.T) {
+	textHash := services.AnalysisTextHashForTest(userTurn().Text)
+	tests := []struct {
+		name       string
+		stored     *models.Feedback
+		language   string
+		wantStatus int
+		wantCalls  int
+		wantLang   string
+		wantCount  int
+	}{
+		{
+			name: "same locale returns the stored analysis without an engine call",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English", AnalysisCount: 1, TextHash: textHash,
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "same locale at the cap is still served from cache",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "changed locale regenerates and increments the count",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English", AnalysisCount: 1, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "Vietnamese",
+			wantCount:  2,
+		},
+		{
+			name: "changed text invalidates the cache",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English", AnalysisCount: 1, TextHash: "stale-text-hash",
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "English",
+			wantCount:  2,
+		},
+		{
+			name: "sixth generation is denied",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusTooManyRequests,
+			wantCalls:  0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, repo, turnsRepo, engine, fb := newAnalysisService(t)
+			repo.On("GetByID", mock.Anything, convID).
+				Return(&models.Conversation{ID: convID, UserID: userID}, nil)
+			turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
+			fb.On("GetByTurnID", mock.Anything, turnID).
+				Return(tt.stored, nil)
+
+			if tt.wantCalls == 1 {
+				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil).Once()
+				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
+					Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil).Once()
+				fb.On("Upsert", mock.Anything, mock.MatchedBy(func(f *models.Feedback) bool {
+					return f.Language == tt.wantLang && f.AnalysisCount == tt.wantCount && f.TextHash == textHash
+				})).Return(nil).Once()
+			}
+
+			got, err := svc.AnalyzeTurn(context.Background(), userID, convID, 1, tt.language)
+
+			if tt.wantStatus == http.StatusOK {
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				if tt.wantCalls == 0 {
+					assert.Equal(t, tt.stored.Payload, got.Payload)
+					assert.Equal(t, tt.stored.Language, got.Language)
+					assert.Equal(t, tt.stored.AnalysisCount, got.AnalysisCount)
+				} else {
+					assert.Equal(t, "I went yesterday.", got.Payload.Corrected)
+					assert.Equal(t, tt.wantLang, got.Language)
+					assert.Equal(t, tt.wantCount, got.AnalysisCount)
+				}
+				return
+			}
+			requireAppError(t, err, tt.wantStatus)
+			var appErr *common.AppError
+			require.ErrorAs(t, err, &appErr)
+			assert.Equal(t, common.CodeRateLimited, appErr.Code)
+			assert.Nil(t, got)
+		})
+	}
+}
+
+// A double-click on a cold cache must produce one LLM call: singleflight
+// serializes the second request into the first result and the count only
+// increments once.
+func TestAnalyzeTurnDoubleClickDedupes(t *testing.T) {
+	svc, repo, turnsRepo, engine, fb := newAnalysisService(t)
+	repo.On("GetByID", mock.Anything, convID).
+		Return(&models.Conversation{ID: convID, UserID: userID}, nil)
+	turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil).Maybe()
+	turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil).Once()
+	fb.On("GetByTurnID", mock.Anything, turnID).
+		Return(nil, gorm.ErrRecordNotFound).Once()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
+		Run(func(mock.Arguments) { close(started); <-release }).
+		Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil).Once()
+	fb.On("Upsert", mock.Anything, mock.Anything).Return(nil).Once()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = svc.AnalyzeTurn(context.Background(), userID, convID, 1, "")
+	}()
+	<-started
+	go func() {
+		defer wg.Done()
+		_, _ = svc.AnalyzeTurn(context.Background(), userID, convID, 1, "")
+	}()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
 }

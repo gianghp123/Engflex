@@ -1,10 +1,9 @@
 package enums
 
-// CounterKind names a metered resource. Two exist at launch: ai_credit is
-// the single user-facing unit; voice_session is the cost sub-cap.
+// CounterKind names a metered resource. The single-currency economy has one:
+// ai_credit. The voice allowance is the action price plus the duration cap.
 type CounterKind string
 
 const (
-	CounterKindAICredit     CounterKind = "ai_credit"
-	CounterKindVoiceSession CounterKind = "voice_session"
+	CounterKindAICredit CounterKind = "ai_credit"
 )

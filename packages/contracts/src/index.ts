@@ -54,6 +54,11 @@ declare global {
   type ContentType = Enums.ContentType;
 }
 
+// tygo collapses a one-member union to `string`, so gen-enum-values.mjs
+// cannot emit this array. Keep the closed list here; the admin binding's
+// `oneof=ai_credit` is the server guard.
+export const COUNTER_KIND_VALUES = ['ai_credit'] as const satisfies readonly Enums.CounterKind[];
+
 export * from './common.ts';
 export * from './llm.ts';
 export * from './enums.ts';

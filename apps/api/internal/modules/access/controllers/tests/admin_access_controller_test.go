@@ -35,7 +35,7 @@ func TestAdminUpdatePlanLimitsBinding(t *testing.T) {
 		{
 			name: "valid batch upsert",
 			plan: "free",
-			body: `{"counters":[{"counterKey":"ai_credit","isEnabled":true,"limitValue":15,"period":"month"},{"counterKey":"voice_session","isEnabled":true,"limitValue":3,"period":"month"}]}`,
+			body: `{"counters":[{"counterKey":"ai_credit","isEnabled":true,"limitValue":15,"period":"month"}]}`,
 			want: http.StatusOK,
 		},
 		{

@@ -30,6 +30,5 @@ type MyEntitlements struct {
 	Plan      enums.PlanKey `json:"plan"`
 	ExpiresAt *time.Time    `json:"expiresAt"`
 	Credits   CounterView   `json:"credits"`
-	Voice     CounterView   `json:"voice"`
 	Costs     []ActionCost  `json:"costs"`
 }

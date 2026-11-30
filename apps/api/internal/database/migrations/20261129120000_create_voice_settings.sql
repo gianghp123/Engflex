@@ -8,7 +8,7 @@ CREATE TABLE voice_settings (
     updated_by                text        NOT NULL DEFAULT 'system'
 );
 
-INSERT INTO voice_settings (id, free_talk_max_duration_min) VALUES (true, 5);
+INSERT INTO voice_settings (id, free_talk_max_duration_min) VALUES (true, 15);
 
 -- +goose Down
 DROP TABLE IF EXISTS voice_settings;

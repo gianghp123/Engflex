@@ -13,9 +13,6 @@ const (
 	CodeFeatureNotInPlan = "feature_not_in_plan"
 	// CodeInsufficientCredits marks a 429: the ai_credit limit is reached.
 	CodeInsufficientCredits = "insufficient_credits"
-	// CodeQuotaExceeded marks a 429: a non-credit counter (voice_session)
-	// is reached.
-	CodeQuotaExceeded = "quota_exceeded"
 	// CodeRateLimited marks a 429: inline-AI per-user rate limit.
 	CodeRateLimited = "rate_limited"
 	// CodePolicyUnavailable marks a 503: the policy/usage store is down;

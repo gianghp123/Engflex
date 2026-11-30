@@ -48,6 +48,16 @@ func ExplanationLanguage(code string) (string, bool) {
 	return name, true
 }
 
+// LanguageKey canonicalizes a resolved language name for cache keys: the
+// default English brief ("") and an explicit English tag both resolve to
+// "English" prose, so they share one cached row.
+func LanguageKey(name string) string {
+	if name == "" {
+		return "English"
+	}
+	return name
+}
+
 // nonLanguageTags are well-formed codes that name no single language; the
 // model cannot write explanations in them.
 var nonLanguageTags = []language.Tag{

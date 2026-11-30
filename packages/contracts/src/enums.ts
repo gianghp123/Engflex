@@ -42,8 +42,7 @@ export const AIOutputKindExamReview = "exam_review";
  */
 export const AIOutputKindWritingReview = "writing_review";
 export const AIOutputKindStudyPlan = "study_plan";
-export const AIOutputKindTurnAnalysis = "turn_analysis";
-export type AIOutputKind = typeof AIOutputKindExamReview | typeof AIOutputKindWritingReview | typeof AIOutputKindStudyPlan | typeof AIOutputKindTurnAnalysis;
+export type AIOutputKind = typeof AIOutputKindExamReview | typeof AIOutputKindWritingReview | typeof AIOutputKindStudyPlan;
 
 //////////
 // source: attempt_status.go
@@ -136,12 +135,11 @@ export type ConversationStatus = typeof ConversationStatusPending | typeof Conve
 // source: counter_kind.go
 
 /**
- * CounterKind names a metered resource. Two exist at launch: ai_credit is
- * the single user-facing unit; voice_session is the cost sub-cap.
+ * CounterKind names a metered resource. The single-currency economy has one:
+ * ai_credit. The voice allowance is the action price plus the duration cap.
  */
-export const CounterKindAICredit = "ai_credit";
-export const CounterKindVoiceSession = "voice_session";
-export type CounterKind = typeof CounterKindAICredit | typeof CounterKindVoiceSession;
+export type CounterKind = string;
+export const CounterKindAICredit: CounterKind = "ai_credit";
 
 //////////
 // source: error_type.go
@@ -206,28 +204,6 @@ export type ExamSubType = typeof ExamSubTypeAcademic | typeof ExamSubTypeGeneral
 export const ExamTypeTOEIC = "toeic";
 export const ExamTypeIELTS = "ielts";
 export type ExamType = typeof ExamTypeTOEIC | typeof ExamTypeIELTS;
-
-//////////
-// source: feedback_subject_type.go
-
-/**
- * FeedbackSubjectType names what a feedback row is about. The subject is a
- * polymorphic reference: there is no foreign key, so ownership is verified
- * in the service before a row is written (spec section 3.1).
- */
-export type FeedbackSubjectType = string;
-/**
- * FeedbackSubjectConversationTurn is one learner turn in a voice
- * conversation. Its payload carries the language block; the speech block
- * stays absent until a provider is chosen (P3).
- */
-export const FeedbackSubjectConversationTurn: FeedbackSubjectType = "conversation_turn";
-/**
- * FeedbackSubjectWritingResponse and FeedbackSubjectReadingAnswer are
- * reserved for the writing and reading activities; unused in P2.
- */
-export const FeedbackSubjectWritingResponse: FeedbackSubjectType = "writing_response";
-export const FeedbackSubjectReadingAnswer: FeedbackSubjectType = "reading_answer";
 
 //////////
 // source: gender.go

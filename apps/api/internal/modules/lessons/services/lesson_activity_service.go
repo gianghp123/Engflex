@@ -614,6 +614,18 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	if err != nil {
 		return nil, err
 	}
+	rawHash := sha256.Sum256([]byte(trimmed))
+	hash := hex.EncodeToString(rawHash[:])
+	parts := decodePartMap(am)
+	if entry, ok := parts[id]; ok && entry.Status == PartStatusScored {
+		if raw, merr := json.Marshal(entry.Detail); merr == nil {
+			var stored WritingPartDetail
+			if json.Unmarshal(raw, &stored) == nil && stored.RawHash == hash && stored.Language == llm.LanguageKey(languageName) {
+				slog.InfoContext(ctx, "writing score cache hit", "activityID", id, "attemptID", attemptID)
+				return s.writingResponse(ctx, stored, am, coverageScore(stored.Feedback.Task.Verdicts), cfg, id)
+			}
+		}
+	}
 	if !s.writing.allow(userID, time.Now()) {
 		return nil, common.TooManyRequests("too many writing scores, retry shortly").WithCode(common.CodeRateLimited)
 	}
@@ -637,29 +649,33 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 		return nil, common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable)
 	}
 	score := coverageScore(scored.Task.Verdicts)
-	rawHash := sha256.Sum256([]byte(trimmed))
-	detail := WritingPartDetail{Feedback: scored, RawHash: hex.EncodeToString(rawHash[:]), WordCount: words, RawText: trimmed}
-	parts := decodePartMap(am)
+	detail := WritingPartDetail{Feedback: scored, RawHash: hash, WordCount: words, RawText: trimmed, Language: llm.LanguageKey(languageName)}
 	parts[id] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusScored, Score: score, Detail: detail}
 	attached, err := s.attachWithMap(ctx, am, parts)
 	if err != nil {
 		return nil, err
 	}
+	return s.writingResponse(ctx, detail, attached, score, cfg, id)
+}
+
+// writingResponse assembles the wire DTO from a stored or freshly scored
+// detail. Both paths share it so the shapes cannot drift.
+func (s *lessonActivityService) writingResponse(ctx context.Context, detail WritingPartDetail, am *models.Attempt, score float64, cfg activityconfig.WritingConfig, id string) (*responses.WritingScoreResponse, error) {
 	var dto responses.WritingScoreResponse
-	if err := utils.Map(&dto, scored); err != nil {
+	if err := utils.Map(&dto, detail.Feedback); err != nil {
 		logger.Report(ctx, "writing map failed", common.Internal(), "id", id)
 		return nil, common.Internal()
 	}
 	dto.Summary = responses.ScoreSummary{
-		PointsCovered: countCovered(scored.Task.Verdicts),
-		PointsTotal:   len(scored.Task.Verdicts),
+		PointsCovered: countCovered(detail.Feedback.Task.Verdicts),
+		PointsTotal:   len(detail.Feedback.Task.Verdicts),
 		Score:         score,
-		WordCount:     words,
+		WordCount:     detail.WordCount,
 		MinWords:      cfg.MinWords,
 		MaxWords:      cfg.MaxWords,
 	}
-	dto.Attempt = responses.AttemptSummary{ID: attached.ID, Status: string(attached.Status), Score: attached.Score}
-	slog.InfoContext(ctx, "writing scored", "activityID", id, "score", score)
+	dto.Attempt = responses.AttemptSummary{ID: am.ID, Status: string(am.Status), Score: am.Score}
+	slog.InfoContext(ctx, "writing score resolved", "activityID", id, "score", score)
 	return &dto, nil
 }
 

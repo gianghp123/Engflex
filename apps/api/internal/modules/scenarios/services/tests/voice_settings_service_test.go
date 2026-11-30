@@ -54,8 +54,9 @@ func TestUpdateVoiceSettings(t *testing.T) {
 		wantErr int
 	}{
 		{name: "valid update", minutes: 7},
+		{name: "fifteen accepted", minutes: 15},
 		{name: "zero rejected", minutes: 0, wantErr: 400},
-		{name: "over ceiling rejected", minutes: common.MaxVoiceDurationMin + 1, wantErr: 400},
+		{name: "over ceiling rejected", minutes: common.MaxFreeTalkDurationMin + 1, wantErr: 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

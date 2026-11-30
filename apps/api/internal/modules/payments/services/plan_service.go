@@ -18,8 +18,8 @@ import (
 // table. *accessservices.PolicyService satisfies it structurally via
 // PlanMonthlyLimits.
 type PlanLimitsReader interface {
-	// PlanMonthlyLimits returns (ai_credit, voice_session) monthly limits.
-	PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, voice int, err error)
+	// PlanMonthlyLimits returns the plan's ai_credit monthly limit.
+	PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, err error)
 }
 
 // PlanService owns the admin-editable price of each fixed-duration
@@ -72,13 +72,12 @@ func (s *planService) toPlanResponse(ctx context.Context, m *models.Plan) *respo
 	if s.limits == nil {
 		return out
 	}
-	credits, voice, err := s.limits.PlanMonthlyLimits(ctx, m.Plan)
+	credits, err := s.limits.PlanMonthlyLimits(ctx, m.Plan)
 	if err != nil {
 		logger.Report(ctx, "plan limits lookup failed", common.Internal(), "plan", m.Plan)
 		return out
 	}
 	out.Credits = credits
-	out.VoiceSessions = voice
 	return out
 }
 

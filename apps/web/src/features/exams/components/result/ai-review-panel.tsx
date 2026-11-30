@@ -105,10 +105,7 @@ function cachedRetry(count: number, error: unknown): boolean {
 }
 
 function isQuotaError(error: unknown): error is ApiError {
-	return (
-		error instanceof ApiError &&
-		(error.code === "insufficient_credits" || error.code === "quota_exceeded")
-	);
+	return error instanceof ApiError && error.code === "insufficient_credits";
 }
 
 function isMissing(error: unknown): boolean {

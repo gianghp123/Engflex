@@ -62,28 +62,19 @@ function costActionLabel(action: AccessAction): string {
 	}
 }
 
-/** The two live entitlement lines every plan card shows: AI credits and voice
- *  sessions, each with its own localized period. */
+/** The live entitlement line every plan card shows: the monthly AI credits. */
 function EntitlementLines({
 	entitlements,
 }: {
 	entitlements: PricingEntitlements;
 }) {
 	return (
-		<>
-			<li>
-				{m["pricing.plans.entitlements.credits"]({
-					credits: entitlements.credits,
-					period: periodLabel(entitlements.creditsPeriod),
-				})}
-			</li>
-			<li>
-				{m["pricing.plans.entitlements.voice"]({
-					sessions: entitlements.voiceSessions,
-					period: periodLabel(entitlements.voicePeriod),
-				})}
-			</li>
-		</>
+		<li>
+			{m["pricing.plans.entitlements.credits"]({
+				credits: entitlements.credits,
+				period: periodLabel(entitlements.creditsPeriod),
+			})}
+		</li>
 	);
 }
 
@@ -176,16 +167,14 @@ export function PricingPageMarkup({ catalog }: { catalog: PricingCatalog }) {
 									</span>
 								</div>
 								<ul className="l-plan-list">
-									{/* Plan credits/voice are monthly limits by contract
+									{/* Plan credits are monthly limits by contract
 									    (Get composes each plan with PlanMonthlyLimits) —
 									    only the counts ride the wire, so "month" is
 									    the period here, not a guess. */}
 									<EntitlementLines
 										entitlements={{
 											credits: plan.credits,
-											voiceSessions: plan.voiceSessions,
 											creditsPeriod: "month",
-											voicePeriod: "month",
 										}}
 									/>
 								</ul>

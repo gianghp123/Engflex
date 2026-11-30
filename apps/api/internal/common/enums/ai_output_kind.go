@@ -9,5 +9,4 @@ const (
 	// WritingReview is a future Phase 2b output; allowed value only.
 	AIOutputKindWritingReview AIOutputKind = "writing_review"
 	AIOutputKindStudyPlan     AIOutputKind = "study_plan"
-	AIOutputKindTurnAnalysis  AIOutputKind = "turn_analysis"
 )

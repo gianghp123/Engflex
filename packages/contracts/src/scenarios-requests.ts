@@ -129,7 +129,7 @@ export interface UpdatePersona {
 
 /**
  * UpdateVoiceSettings is the admin PUT body. The ceiling equals
- * common.MaxVoiceDurationMin (guarded by limits_test.go).
+ * common.MaxFreeTalkDurationMin (guarded by limits_test.go).
  */
 export interface UpdateVoiceSettings {
   freeTalkMaxDurationMin: number /* int */;

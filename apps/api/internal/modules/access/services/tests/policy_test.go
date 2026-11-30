@@ -20,8 +20,13 @@ func limit(enabled bool, value int, period enums.UsagePeriod) accessservices.Lim
 
 func premiumLimits() map[enums.CounterKind]accessservices.Limit {
 	return map[enums.CounterKind]accessservices.Limit{
-		enums.CounterKindAICredit:     limit(true, 100, enums.UsagePeriodMonth),
-		enums.CounterKindVoiceSession: limit(true, 60, enums.UsagePeriodMonth),
+		enums.CounterKindAICredit: limit(true, 100, enums.UsagePeriodMonth),
+	}
+}
+
+func creditUsage(credits int) accessservices.UsageSnapshot {
+	return accessservices.UsageSnapshot{
+		enums.CounterKindAICredit: {Used: credits, Reserved: 0},
 	}
 }
 
@@ -31,10 +36,10 @@ func TestActionCharges(t *testing.T) {
 		action accessservices.Action
 		want   []accessservices.Charge
 	}{
-		{name: "free talk charges credit and slot", action: accessservices.ActionFreeTalkStart,
-			want: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}, {Counter: enums.CounterKindVoiceSession, Amount: 1}}},
-		{name: "scenario charges credit and slot", action: accessservices.ActionScenarioStart,
-			want: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}, {Counter: enums.CounterKindVoiceSession, Amount: 1}}},
+		{name: "free talk charges five credits", action: accessservices.ActionFreeTalkStart,
+			want: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}}},
+		{name: "scenario charges four credits", action: accessservices.ActionScenarioStart,
+			want: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 4}}},
 		{name: "exam review is one credit", action: accessservices.ActionExamReview,
 			want: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}},
 		{name: "study plan is two credits", action: accessservices.ActionStudyPlan,
@@ -55,8 +60,8 @@ func TestCreditCost(t *testing.T) {
 		action accessservices.Action
 		want   int
 	}{
-		{name: "free talk start costs one credit (session slot is not a credit)", action: accessservices.ActionFreeTalkStart, want: 1},
-		{name: "scenario start costs one credit (session slot is not a credit)", action: accessservices.ActionScenarioStart, want: 1},
+		{name: "free talk start costs five credits", action: accessservices.ActionFreeTalkStart, want: 5},
+		{name: "scenario start costs four credits", action: accessservices.ActionScenarioStart, want: 4},
 		{name: "exam review costs one credit", action: accessservices.ActionExamReview, want: 1},
 		{name: "study plan costs two credits", action: accessservices.ActionStudyPlan, want: 2},
 		{name: "writing score is free", action: accessservices.ActionWritingScore, want: 0},
@@ -70,8 +75,8 @@ func TestCreditCost(t *testing.T) {
 }
 
 func TestDefaultCreditCostMatchesLaunchValues(t *testing.T) {
-	assert.Equal(t, 1, accessservices.DefaultCreditCost(accessservices.ActionFreeTalkStart))
-	assert.Equal(t, 1, accessservices.DefaultCreditCost(accessservices.ActionScenarioStart))
+	assert.Equal(t, 5, accessservices.DefaultCreditCost(accessservices.ActionFreeTalkStart))
+	assert.Equal(t, 4, accessservices.DefaultCreditCost(accessservices.ActionScenarioStart))
 	assert.Equal(t, 1, accessservices.DefaultCreditCost(accessservices.ActionExamReview))
 	assert.Equal(t, 2, accessservices.DefaultCreditCost(accessservices.ActionStudyPlan))
 	assert.Equal(t, 0, accessservices.DefaultCreditCost(accessservices.ActionWritingScore))
@@ -79,12 +84,6 @@ func TestDefaultCreditCostMatchesLaunchValues(t *testing.T) {
 }
 
 func TestEvaluateMatrix(t *testing.T) {
-	voiceUsage := func(credits, sessions int) accessservices.UsageSnapshot {
-		return accessservices.UsageSnapshot{
-			enums.CounterKindAICredit:     {Used: credits, Reserved: 0},
-			enums.CounterKindVoiceSession: {Used: sessions, Reserved: 0},
-		}
-	}
 	tests := []struct {
 		name      string
 		p         accessservices.Principal
@@ -95,22 +94,19 @@ func TestEvaluateMatrix(t *testing.T) {
 		wantCode  string
 	}{
 		{name: "admin always bypasses", p: accessservices.Principal{Plan: enums.PlanKeyAdmin, IsAdmin: true},
-			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: voiceUsage(999, 999),
+			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: creditUsage(999),
 			wantAllow: true, wantCode: "admin_bypass"},
-		{name: "premium voice allowed under both caps", p: accessservices.Principal{Plan: enums.PlanKey1M},
-			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: voiceUsage(99, 59),
+		{name: "premium voice allowed under the credit cap", p: accessservices.Principal{Plan: enums.PlanKey1M},
+			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: creditUsage(90),
 			wantAllow: true},
 		{name: "credits exhausted denies insufficient_credits", p: accessservices.Principal{Plan: enums.PlanKey1M},
-			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: voiceUsage(100, 10),
+			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: creditUsage(96),
 			wantAllow: false, wantCode: "insufficient_credits"},
-		{name: "voice sub cap exhausted denies quota_exceeded", p: accessservices.Principal{Plan: enums.PlanKey1M},
-			action: accessservices.ActionFreeTalkStart, limits: premiumLimits(), usage: voiceUsage(10, 60),
-			wantAllow: false, wantCode: "quota_exceeded"},
 		{name: "exam review needs only credits", p: accessservices.Principal{Plan: enums.PlanKey1M},
-			action: accessservices.ActionExamReview, limits: premiumLimits(), usage: voiceUsage(100, 0),
+			action: accessservices.ActionExamReview, limits: premiumLimits(), usage: creditUsage(100),
 			wantAllow: false, wantCode: "insufficient_credits"},
 		{name: "study plan needs two credits", p: accessservices.Principal{Plan: enums.PlanKey1M},
-			action: accessservices.ActionStudyPlan, limits: premiumLimits(), usage: voiceUsage(99, 0),
+			action: accessservices.ActionStudyPlan, limits: premiumLimits(), usage: creditUsage(99),
 			wantAllow: false, wantCode: "insufficient_credits"},
 		{name: "free writing score is always allowed", p: accessservices.Principal{Plan: enums.PlanKeyFree},
 			action: accessservices.ActionWritingScore, limits: map[enums.CounterKind]accessservices.Limit{}, usage: nil,
@@ -118,23 +114,22 @@ func TestEvaluateMatrix(t *testing.T) {
 		{name: "disabled counter denies feature_not_in_plan", p: accessservices.Principal{Plan: enums.PlanKeyFree},
 			action: accessservices.ActionFreeTalkStart,
 			limits: map[enums.CounterKind]accessservices.Limit{
-				enums.CounterKindAICredit:     limit(false, 15, enums.UsagePeriodMonth),
-				enums.CounterKindVoiceSession: limit(true, 3, enums.UsagePeriodMonth),
-			}, usage: voiceUsage(0, 0),
+				enums.CounterKindAICredit: limit(false, 20, enums.UsagePeriodMonth),
+			}, usage: creditUsage(0),
 			wantAllow: false, wantCode: "feature_not_in_plan"},
 		{name: "missing limit row denies feature_not_in_plan", p: accessservices.Principal{Plan: enums.PlanKeyFree},
 			action: accessservices.ActionExamReview, limits: map[enums.CounterKind]accessservices.Limit{}, usage: nil,
 			wantAllow: false, wantCode: "feature_not_in_plan"},
 		{name: "reserved holds count toward the limit", p: accessservices.Principal{Plan: enums.PlanKeyFree},
 			action:    accessservices.ActionExamReview,
-			limits:    map[enums.CounterKind]accessservices.Limit{enums.CounterKindAICredit: limit(true, 15, enums.UsagePeriodMonth)},
-			usage:     accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 10, Reserved: 5}},
+			limits:    map[enums.CounterKind]accessservices.Limit{enums.CounterKindAICredit: limit(true, 20, enums.UsagePeriodMonth)},
+			usage:     accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 19, Reserved: 1}},
 			wantAllow: false, wantCode: "insufficient_credits"},
 		{name: "total periods enforce like any limit", p: accessservices.Principal{Plan: enums.PlanKeyFree},
 			action: accessservices.ActionExamReview,
 			limits: map[enums.CounterKind]accessservices.Limit{
-				enums.CounterKindAICredit: limit(true, 30, enums.UsagePeriodTotal),
-			}, usage: accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 30, Reserved: 0}},
+				enums.CounterKindAICredit: limit(true, 20, enums.UsagePeriodTotal),
+			}, usage: accessservices.UsageSnapshot{enums.CounterKindAICredit: {Used: 20, Reserved: 0}},
 			wantAllow: false, wantCode: "insufficient_credits"},
 	}
 	for _, tt := range tests {
@@ -144,26 +139,25 @@ func TestEvaluateMatrix(t *testing.T) {
 			if tt.wantCode != "" {
 				assert.Equal(t, tt.wantCode, d.Code)
 			}
-			if d.Allow && (tt.action == accessservices.ActionFreeTalkStart || tt.action == accessservices.ActionScenarioStart) {
-				assert.Equal(t, []accessservices.Charge{
-					{Counter: enums.CounterKindAICredit, Amount: 1},
-					{Counter: enums.CounterKindVoiceSession, Amount: 1},
-				}, d.Charges)
+			if d.Allow {
+				switch tt.action {
+				case accessservices.ActionFreeTalkStart:
+					assert.Equal(t, []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}}, d.Charges)
+				case accessservices.ActionScenarioStart:
+					assert.Equal(t, []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 4}}, d.Charges)
+				}
 			}
 		})
 	}
 }
 
 func TestEvaluateReportsTightestRemaining(t *testing.T) {
-	// 99/100 credits used but 1/60 sessions: voice must report the credit
-	// counter as limiting (remaining 0 beats remaining 59).
+	// 95/100 credits used, a 5-credit free talk: the credit counter is the
+	// only limiter and it reports zero remaining.
 	d := accessservices.Evaluate(
 		accessservices.Principal{Plan: enums.PlanKey1M},
 		accessservices.ActionFreeTalkStart, accessservices.DefaultCharges(accessservices.ActionFreeTalkStart), premiumLimits(),
-		accessservices.UsageSnapshot{
-			enums.CounterKindAICredit:     {Used: 99, Reserved: 0},
-			enums.CounterKindVoiceSession: {Used: 1, Reserved: 0},
-		})
+		creditUsage(95))
 	require.True(t, d.Allow)
 	assert.Equal(t, enums.CounterKindAICredit, d.LimitingCounter)
 	assert.Equal(t, 0, d.Remaining)
@@ -173,9 +167,7 @@ func TestDefaultLimitsMatchSpecLaunchValues(t *testing.T) {
 	// The boot fallback snapshot when the DB is unreachable (spec §5.6).
 	got := accessservices.DefaultLimits()
 	require.Equal(t, common.DefaultFreeCredits, got[enums.PlanKeyFree][enums.CounterKindAICredit].Value)
-	require.Equal(t, common.DefaultFreeVoiceSessions, got[enums.PlanKeyFree][enums.CounterKindVoiceSession].Value)
 	for _, plan := range []enums.PlanKey{enums.PlanKey1M, enums.PlanKey3M, enums.PlanKey12M} {
 		require.Equal(t, 100, got[plan][enums.CounterKindAICredit].Value)
-		require.Equal(t, 60, got[plan][enums.CounterKindVoiceSession].Value)
 	}
 }

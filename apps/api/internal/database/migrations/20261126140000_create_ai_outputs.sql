@@ -6,7 +6,7 @@ CREATE TABLE ai_outputs (
     user_id          text        NOT NULL,
     subject_type     text        NOT NULL CHECK (subject_type IN ('exam_attempt','writing_activity','study_plan')),
     subject_id       text        NOT NULL,
-    kind             text        NOT NULL CHECK (kind IN ('exam_review','writing_review','study_plan','turn_analysis')),
+    kind             text        NOT NULL CHECK (kind IN ('exam_review','writing_review','study_plan')),
     schema_version   integer     NOT NULL DEFAULT 1,
     payload          jsonb       NOT NULL,
     credits_charged  integer     NOT NULL DEFAULT 0,
