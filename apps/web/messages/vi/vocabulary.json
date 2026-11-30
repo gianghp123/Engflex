@@ -79,11 +79,6 @@
       "description": "Lưu vào danh sách cá nhân của bạn.",
       "termLabel": "Từ hoặc cụm từ",
       "cefrLabel": "Cấp độ CEFR",
-      "cefrOptions": {
-        "b1": "B1 (Giao tiếp)",
-        "b2": "B2 (Kỹ thuật)",
-        "c1": "C1 (Kiến trúc)"
-      },
       "definitionLabel": "Định nghĩa",
       "save": "Lưu vào từ vựng",
       "required": "Từ và định nghĩa là bắt buộc.",

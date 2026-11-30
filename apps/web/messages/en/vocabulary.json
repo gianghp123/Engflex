@@ -79,11 +79,6 @@
       "description": "Saved to your personal list with a Custom source.",
       "termLabel": "Term or phrase",
       "cefrLabel": "CEFR tier",
-      "cefrOptions": {
-        "b1": "B1 (Operational)",
-        "b2": "B2 (Technical)",
-        "c1": "C1 (Architectural)"
-      },
       "definitionLabel": "Definition",
       "save": "Save to vocabulary",
       "required": "Term and definition are required.",

@@ -1,5 +1,4 @@
 import type {
-	CreateVocabularyItem,
 	SaveUserVocabulary,
 	UserVocabularyState,
 	VocabularyItem,
@@ -8,7 +7,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { savedLibraryKey } from "#/features/bookmarks/service";
 import {
 	addVocabularyWord,
-	createVocabularyItem,
 	generateWordDraft,
 	getVocabularyItem,
 	listUserVocabulary,
@@ -122,20 +120,6 @@ export function useUnsaveUserVocabulary() {
 	const invalidate = useInvalidateVocabulary();
 	return useMutation({
 		mutationFn: (itemId: string) => unsaveUserVocabulary(itemId),
-		onSuccess: invalidate,
-	});
-}
-
-/** Create a personal word, then save it so it shows up in "my vocabulary"
- *  immediately — the backend has no implicit self-save on create. */
-export function useCreateCustomWord() {
-	const invalidate = useInvalidateVocabulary();
-	return useMutation({
-		mutationFn: async (payload: CreateVocabularyItem) => {
-			const item = await createVocabularyItem(payload);
-			await saveUserVocabulary({ itemId: item.id, sourceType: "manual" });
-			return item;
-		},
 		onSuccess: invalidate,
 	});
 }

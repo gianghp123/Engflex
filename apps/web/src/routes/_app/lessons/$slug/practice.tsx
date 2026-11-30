@@ -41,6 +41,7 @@ import {
 	completePart,
 	getFirstIncompleteActivity,
 } from "#/features/lessons/store";
+import { SelectionActions } from "#/features/selection/selection-actions";
 import { useExplanationLanguage } from "#/hooks/use-explanation-language";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
@@ -194,21 +195,22 @@ function PracticeInner({
 	}
 
 	return (
-		<PartShell
-			lessonId={lessonId}
-			part={currentPart}
-			onSelect={setActivePart}
-			headerExtra={
-				<LanguagePicker
-					open={asking}
-					onOpenChange={(next) => {
-						if (next) reopen();
-						else dismiss();
-					}}
-					onConfirm={confirm}
-				/>
-			}
-		>
+		<SelectionActions source={{ type: "lesson", id: lessonId }}>
+			<PartShell
+				lessonId={lessonId}
+				part={currentPart}
+				onSelect={setActivePart}
+				headerExtra={
+					<LanguagePicker
+						open={asking}
+						onOpenChange={(next) => {
+							if (next) reopen();
+							else dismiss();
+						}}
+						onConfirm={confirm}
+					/>
+				}
+			>
 			{currentPart === "reading" && activity?.reading && attemptId !== null ? (
 				<ReadingActivity
 					key={`${activity.id}:${attemptId}`}
@@ -255,7 +257,8 @@ function PracticeInner({
 					attemptId={attemptId}
 				/>
 			) : null}
-		</PartShell>
+			</PartShell>
+		</SelectionActions>
 	);
 }
 

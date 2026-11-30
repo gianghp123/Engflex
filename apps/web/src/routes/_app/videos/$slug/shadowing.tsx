@@ -17,6 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { BookmarkButton } from "#/features/bookmarks/bookmark-button";
 import { PronunciationPanel } from "#/features/lessons/components/speaking/pronunciation-panel";
 import { useRecorder } from "#/features/lessons/hooks/use-recorder";
+import { SelectionActions } from "#/features/selection/selection-actions";
 import { PracticeToolsDialogs } from "#/features/videos/components/practice-tools-dialogs";
 import { ShadowingPanel } from "#/features/videos/components/shadowing/shadowing-panel";
 import { TranscriptPanel } from "#/features/videos/components/transcript-panel";
@@ -357,12 +358,19 @@ function ShadowingWorkspace({
 				</ToggleGroup>
 			</div>
 
-			<div
-				className={cn(
-					"grid items-start gap-3",
-					twoColumns && "xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]",
-				)}
+			<SelectionActions
+				source={{ type: "video", id: video.id }}
+				resolveStoredTranslation={(raw) =>
+					video.transcripts?.find((line) => line.content === raw)?.vietnamese ??
+					null
+				}
 			>
+				<div
+					className={cn(
+						"grid items-start gap-3",
+						twoColumns && "xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]",
+					)}
+				>
 				<ShadowingPanel
 					video={video}
 					youtubeId={youtubeId}
@@ -431,7 +439,8 @@ function ShadowingWorkspace({
 						}
 					/>
 				) : null}
-			</div>
+				</div>
+			</SelectionActions>
 			{pronounce.data && line ? (
 				<PronunciationPanel
 					result={pronounce.data}

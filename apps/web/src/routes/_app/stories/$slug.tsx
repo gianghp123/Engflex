@@ -12,6 +12,7 @@ import {
 	useStoryBookmarks,
 	useToggleStoryBookmark,
 } from "#/features/bookmarks/queries";
+import { SelectionActions } from "#/features/selection/selection-actions";
 import { StoryAudioPlayer } from "#/features/stories/components/story-audio-player";
 import { StoryReaderHeader } from "#/features/stories/components/story-reader-header";
 import {
@@ -162,9 +163,16 @@ function StoryDetailPage() {
 					</p>
 				</div>
 
-				<div
-					ref={transcriptContainerRef}
-					className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1 md:h-full md:w-7/12 md:pr-2 lg:w-1/2"
+				<SelectionActions
+					source={{ type: "story", id: story.id }}
+					resolveStoredTranslation={(raw) =>
+						sentences.find((sentence) => sentence.englishText === raw)
+							?.vietnameseText ?? null
+					}
+				>
+					<div
+						ref={transcriptContainerRef}
+						className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1 md:h-full md:w-7/12 md:pr-2 lg:w-1/2"
 					style={{
 						fontSize: settings.fontSize,
 						lineHeight: settings.lineHeight,
@@ -226,7 +234,8 @@ function StoryDetailPage() {
 							);
 						})}
 					</div>
-				</div>
+					</div>
+				</SelectionActions>
 			</main>
 
 			{mode === "listen" ? (

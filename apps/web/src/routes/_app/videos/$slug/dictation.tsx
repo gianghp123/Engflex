@@ -25,6 +25,7 @@ import {
 	EmptyTitle,
 } from "#/components/ui/empty";
 import { BookmarkButton } from "#/features/bookmarks/bookmark-button";
+import { SelectionActions } from "#/features/selection/selection-actions";
 import { DictationPanel } from "#/features/videos/components/dictation/dictation-panel";
 import {
 	DictationNotes,
@@ -403,7 +404,14 @@ function DictationWorkspace({
 				</Button>
 			</div>
 
-			<div className={cn("grid items-start gap-3", layout)}>
+			<SelectionActions
+				source={{ type: "video", id: video.id }}
+				resolveStoredTranslation={(raw) =>
+					video.transcripts?.find((line) => line.content === raw)?.vietnamese ??
+					null
+				}
+			>
+				<div className={cn("grid items-start gap-3", layout)}>
 				{showMedia ? (
 					<VideoPanel
 						video={video}
@@ -486,7 +494,8 @@ function DictationWorkspace({
 						onDetails={(index) => setDetailId(transcripts[index].id)}
 					/>
 				) : null}
-			</div>
+				</div>
+			</SelectionActions>
 
 			<Dialog
 				open={Boolean(detailLine && detailPractice?.completed)}

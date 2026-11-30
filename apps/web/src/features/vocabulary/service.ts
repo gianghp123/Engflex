@@ -1,6 +1,5 @@
 import type {
 	AddUserVocabularyWord,
-	CreateVocabularyItem,
 	GenerateWordDraft,
 	Pagination,
 	SaveUserVocabulary,
@@ -23,15 +22,6 @@ export function listVocabularyItems(
 
 export function getVocabularyItem(id: string): Promise<VocabularyItem> {
 	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.BY_ID(id));
-}
-
-export function createVocabularyItem(
-	payload: CreateVocabularyItem,
-): Promise<VocabularyItem> {
-	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.LIST, {
-		method: "POST",
-		body: JSON.stringify(payload),
-	});
 }
 
 export function listUserVocabulary(
