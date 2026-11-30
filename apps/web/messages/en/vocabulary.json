@@ -86,7 +86,30 @@
       },
       "definitionLabel": "Definition",
       "save": "Save to vocabulary",
-      "required": "Term and definition are required."
+      "required": "Term and definition are required.",
+      "cefrPlaceholder": "Select level",
+      "posLabel": "Part of speech",
+      "generate": "Generate details",
+      "generateFailed": "Couldn’t generate details. Please try again.",
+      "detailsTitle": "Word details",
+      "addToVocabulary": "Add to my words",
+      "saved": "Already in your words",
+      "limitReached": "Your word list is full ({max} words) — delete a word to save another.",
+      "failed": "Couldn’t save that word. Please try again."
+    },
+    "pos": {
+      "noun": "Noun",
+      "verb": "Verb",
+      "adjective": "Adjective",
+      "adverb": "Adverb",
+      "pronoun": "Pronoun",
+      "preposition": "Preposition",
+      "conjunction": "Conjunction",
+      "interjection": "Interjection",
+      "determiner": "Determiner",
+      "phrase": "Phrase",
+      "idiom": "Idiom",
+      "phrasalVerb": "Phrasal verb"
     }
   }
 }

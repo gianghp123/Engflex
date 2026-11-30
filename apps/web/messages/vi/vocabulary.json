@@ -86,7 +86,30 @@
       },
       "definitionLabel": "Định nghĩa",
       "save": "Lưu vào từ vựng",
-      "required": "Từ và định nghĩa là bắt buộc."
+      "required": "Từ và định nghĩa là bắt buộc.",
+      "cefrPlaceholder": "Chọn cấp độ",
+      "posLabel": "Từ loại",
+      "generate": "Tạo thông tin",
+      "generateFailed": "Không tạo được thông tin. Vui lòng thử lại.",
+      "detailsTitle": "Thông tin từ",
+      "addToVocabulary": "Thêm vào từ của tôi",
+      "saved": "Đã có trong danh sách của bạn",
+      "limitReached": "Danh sách từ của bạn đã đầy ({max} từ) — hãy xóa một từ để thêm từ mới.",
+      "failed": "Không lưu được từ này. Vui lòng thử lại."
+    },
+    "pos": {
+      "noun": "Danh từ",
+      "verb": "Động từ",
+      "adjective": "Tính từ",
+      "adverb": "Trạng từ",
+      "pronoun": "Đại từ",
+      "preposition": "Giới từ",
+      "conjunction": "Liên từ",
+      "interjection": "Thán từ",
+      "determiner": "Từ hạn định",
+      "phrase": "Cụm từ",
+      "idiom": "Thành ngữ",
+      "phrasalVerb": "Cụm động từ"
     }
   }
 }

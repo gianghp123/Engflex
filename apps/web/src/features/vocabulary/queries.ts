@@ -7,10 +7,13 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { savedLibraryKey } from "#/features/bookmarks/service";
 import {
+	addVocabularyWord,
 	createVocabularyItem,
+	generateWordDraft,
 	getVocabularyItem,
 	listUserVocabulary,
 	listVocabularyItems,
+	lookupVocabulary,
 	saveUserVocabulary,
 	unsaveUserVocabulary,
 } from "#/features/vocabulary/service";
@@ -135,4 +138,22 @@ export function useCreateCustomWord() {
 		},
 		onSuccess: invalidate,
 	});
+}
+
+export function useLookupVocabulary(term: string | null) {
+	return useQuery({
+		queryKey: ["vocabulary-lookup", term ?? ""],
+		queryFn: () => lookupVocabulary(term ?? ""),
+		enabled: !!term,
+		staleTime: 60_000,
+	});
+}
+
+export function useGenerateWordDraft() {
+	return useMutation({ mutationFn: generateWordDraft });
+}
+
+export function useAddVocabularyWord() {
+	const invalidate = useInvalidateVocabulary();
+	return useMutation({ mutationFn: addVocabularyWord, onSuccess: invalidate });
 }

@@ -20,6 +20,8 @@ export const API_ROUTES = {
 	},
 	VOCABULARY_ITEMS: {
 		LIST: "/vocabulary-items",
+		LOOKUP: "/vocabulary-items/lookup",
+		GENERATE: "/vocabulary-items/generate",
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
 	},
 	VOCABULARY_DECKS: {
@@ -36,6 +38,7 @@ export const API_ROUTES = {
 	},
 	USER_VOCABULARY: {
 		LIST: "/user-vocabulary",
+		WORDS: "/user-vocabulary/words",
 		BY_ITEM_ID: (itemId: ApiId) => `/user-vocabulary/${itemId}`,
 		NOTE: (itemId: ApiId) => `/user-vocabulary/${itemId}/note`,
 	},
@@ -173,6 +176,9 @@ export const API_ROUTES = {
 		STREAM: "/chat/stream",
 		MESSAGES: "/chat/messages",
 		SEND: "/chat/messages",
+	},
+	ASSIST: {
+		TRANSLATE: "/assist/translate",
 	},
 	EXAMS: {
 		CATEGORIES: {

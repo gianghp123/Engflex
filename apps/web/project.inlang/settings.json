@@ -32,7 +32,8 @@
       "./messages/{locale}/exams.json",
       "./messages/{locale}/notes.json",
       "./messages/{locale}/comments.json",
-      "./messages/{locale}/chat.json"
+      "./messages/{locale}/chat.json",
+      "./messages/{locale}/selection.json"
     ]
   }
 }
