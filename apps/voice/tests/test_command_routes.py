@@ -272,3 +272,27 @@ def test_dismiss_from_reviewing_records_nothing():
     _post("review")
     assert _post("dismiss").json()["state"] == "idle"
     assert h.texts() == ["i go yesterday", "so you went"]
+
+
+# --- correction cap ----------------------------------------------------------
+
+
+def test_correction_cap_refuses_after_ten():
+    _install(records=RECORDS)
+    for i in range(10):
+        assert _post("review").status_code == 200
+        resp = _post("send", text=f"corrected line {i}")
+        assert resp.status_code == 200, resp.text
+    assert _post("review").status_code == 200
+    resp = _post("send", text="one too many")
+    assert resp.status_code == 429
+    assert "correction" in resp.json()["detail"].lower()
+
+
+def test_review_and_dismiss_do_not_consume_the_correction_budget():
+    _install(records=RECORDS)
+    for _ in range(10):
+        assert _post("review").status_code == 200
+        assert _post("dismiss").status_code == 200
+    assert _post("review").status_code == 200
+    assert _post("send", text="still allowed").status_code == 200

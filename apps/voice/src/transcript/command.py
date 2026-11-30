@@ -27,6 +27,10 @@ from transcript.sessions import SessionControl, get
 # becoming a context bomb.
 MAX_CORRECTION_CHARS = 2000
 
+# One session can fix its transcript a few times; beyond this the learner is
+# editing, not correcting an ASR miss. Review/dismiss never count.
+MAX_CORRECTIONS_PER_SESSION = 10
+
 ACTIONS = ("review", "send", "dismiss")
 
 
@@ -83,6 +87,8 @@ async def _send(control: SessionControl, text: str) -> dict[str, Any]:
         # Something committed after the review. Refuse: the learner is looking
         # at one turn and we would rewrite another.
         raise HTTPException(status_code=409, detail="a newer turn was committed")
+    if control.corrections >= MAX_CORRECTIONS_PER_SESSION:
+        raise HTTPException(status_code=429, detail="correction limit reached for this session")
     return await _rewrite(control, cleaned)
 
 
@@ -105,6 +111,9 @@ async def _rewrite(control: SessionControl, cleaned: str) -> dict[str, Any]:
     await control.worker.queue_frame(
         LLMMessagesTransformFrame(transform=_correction_transform(cleaned), run_llm=True)
     )
+    # Count only a correction that actually reached the pipeline; a failed
+    # queue leaves the budget untouched.
+    control.corrections += 1
     await _repost_corrected(control, position)
     control.collector.clear_reviewed()
     logger.info(f"transcript_corrected position={position} chars={len(cleaned)}")

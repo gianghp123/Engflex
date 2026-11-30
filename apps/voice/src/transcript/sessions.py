@@ -26,6 +26,8 @@ class SessionControl:
     conversation_id: str
     worker: PipelineWorker
     collector: TurnCollector
+    # Corrections actually sent this session; review/dismiss do not count.
+    corrections: int = 0
 
 
 _SESSIONS: dict[str, SessionControl] = {}
