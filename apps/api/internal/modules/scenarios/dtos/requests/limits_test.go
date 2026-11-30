@@ -28,13 +28,13 @@ func tagMax(t *testing.T, typ reflect.Type, field, rule string) int {
 
 func TestVoiceSettingsBindingMatchesConstants(t *testing.T) {
 	typ := reflect.TypeOf(UpdateVoiceSettings{})
-	require.Equal(t, common.MaxVoiceDurationMin, tagMax(t, typ, "FreeTalkMaxDurationMin", "max"))
+	require.Equal(t, common.MaxFreeTalkDurationMin, tagMax(t, typ, "FreeTalkMaxDurationMin", "max"))
 }
 
 func TestScenarioDurationBindingMatchesConstants(t *testing.T) {
 	create := reflect.TypeOf(CreateScenario{})
-	require.Equal(t, common.MaxVoiceDurationMin, tagMax(t, create, "MaxDuration", "max"))
+	require.Equal(t, common.MaxScenarioDurationMin, tagMax(t, create, "MaxDuration", "max"))
 
 	update := reflect.TypeOf(UpdateScenario{})
-	require.Equal(t, common.MaxVoiceDurationMin, tagMax(t, update, "MaxDuration", "max"))
+	require.Equal(t, common.MaxScenarioDurationMin, tagMax(t, update, "MaxDuration", "max"))
 }

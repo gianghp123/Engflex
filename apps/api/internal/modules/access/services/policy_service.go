@@ -195,16 +195,16 @@ func (s *PolicyService) ActionCosts() []CostEntry {
 	return out
 }
 
-// PlanMonthlyLimits returns a paid plan's (ai_credit, voice_session) monthly
-// limits for the pricing table (spec §10). The plan key maps structurally
-// onto the subscription plan's wire value. Absent plans yield (0, 0, nil) —
-// the pricing row renders without entitlements rather than failing.
-func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, voice int, err error) {
+// PlanMonthlyLimits returns a paid plan's ai_credit monthly limit for the
+// pricing table (spec §10). The plan key maps structurally onto the
+// subscription plan's wire value. Absent plans yield 0 — the pricing row
+// renders without an entitlement rather than failing.
+func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, err error) {
 	limits, err := s.LimitsForPlan(ctx, enums.PlanKey(plan))
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
-	return limits[enums.CounterKindAICredit].Value, limits[enums.CounterKindVoiceSession].Value, nil
+	return limits[enums.CounterKindAICredit].Value, nil
 }
 
 // Principal resolves the caller's plan: active paid subscription -> its plan;
@@ -317,8 +317,6 @@ func AppError(d Decision) *common.AppError {
 	switch d.Code {
 	case common.CodeInsufficientCredits:
 		base = common.TooManyRequests("insufficient AI credits")
-	case common.CodeQuotaExceeded:
-		base = common.TooManyRequests("quota reached")
 	case common.CodeFeatureNotInPlan:
 		base = common.Forbidden("this feature is not in your plan")
 	}

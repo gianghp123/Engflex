@@ -49,7 +49,6 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 		out.ExpiresAt = sub.ExpiresAt
 	}
 	out.Credits = s.counterView(enums.CounterKindAICredit, limits, usage, now)
-	out.Voice = s.counterView(enums.CounterKindVoiceSession, limits, usage, now)
 	out.Costs = s.actionCosts()
 	slog.InfoContext(ctx, "entitlements resolved", "userID", userID, "plan", string(p.Plan))
 	return out, nil
@@ -118,7 +117,6 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 		Plan: p.Plan,
 		Counters: []responses.UsageCounterView{
 			s.usageCounterView(enums.CounterKindAICredit, limits, usage, now),
-			s.usageCounterView(enums.CounterKindVoiceSession, limits, usage, now),
 		},
 		Costs: s.actionCosts(),
 		History: responses.UsageHistory{

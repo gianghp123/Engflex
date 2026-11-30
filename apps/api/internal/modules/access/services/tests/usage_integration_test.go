@@ -48,8 +48,7 @@ type staticLimits struct{}
 
 func (staticLimits) LimitsForPlan(ctx context.Context, plan enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
 	return map[enums.CounterKind]accessservices.Limit{
-		enums.CounterKindAICredit:     {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
-		enums.CounterKindVoiceSession: {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
+		enums.CounterKindAICredit: {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
 	}, nil
 }
 
@@ -232,8 +231,8 @@ func TestReserveRejectsOverLimitOnFreshRow(t *testing.T) {
 
 // Same-base concurrency (spec §7.2 exactly-once): 20 goroutines racing one
 // idempotency base elect exactly one Reserved holder; every loser reports
-// in_progress (409). The ledger holds exactly 2 event rows (one per
-// counter) and each counter holds exactly 1 unit.
+// in_progress (409). The ledger holds exactly 1 event row and the
+// ai_credit counter holds exactly 1 unit.
 func TestReserveSameBaseConcurrent(t *testing.T) {
 	db := newIntegrationDB(t)
 	svc := accessservices.NewUsageService(
@@ -256,13 +255,10 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			// voiceCharges reserves ai_credit + voice_session under the
-			// shared base: a whole-group hold.
+			// A voice start reserves one ai_credit hold under the shared
+			// base; the unique key is the exactly-once guard.
 			_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
-				[]accessservices.Charge{
-					{Counter: enums.CounterKindAICredit, Amount: 1},
-					{Counter: enums.CounterKindVoiceSession, Amount: 1},
-				},
+				[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 				base, enums.UsageRefTypeConversation, "conv-same",
 				2*time.Minute, time.Now().UTC(), time.UTC)
 			mu.Lock()
@@ -288,7 +284,7 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 
 	var events int64
 	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ?", user, base+":%").Scan(&events).Error)
-	assert.Equal(t, int64(2), events, "one audit row per counter, never duplicated")
+	assert.Equal(t, int64(1), events, "one audit row per action, never duplicated")
 
 	type row struct {
 		Counter  string
@@ -297,7 +293,7 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 	}
 	var rows []row
 	require.NoError(t, db.Raw("SELECT counter_key AS counter, used, reserved FROM usage_counters WHERE user_id = ?", user).Scan(&rows).Error)
-	require.Len(t, rows, 2)
+	require.Len(t, rows, 1)
 	for _, r := range rows {
 		assert.Equal(t, 1, r.Used+r.Reserved, "counter %s holds exactly one unit", r.Counter)
 	}
@@ -317,10 +313,7 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 	user := uniqueUser(t)
 	ctx := context.Background()
 	base := fmt.Sprintf("conversation:refund-%d", time.Now().UnixNano())
-	charges := []accessservices.Charge{
-		{Counter: enums.CounterKindAICredit, Amount: 1},
-		{Counter: enums.CounterKindVoiceSession, Amount: 1},
-	}
+	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
 
 	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
 		base, enums.UsageRefTypeConversation, "conv-refund",
@@ -334,7 +327,7 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 
 	var released int64
 	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ? AND status = 'released'", user, base+":%").Scan(&released).Error)
-	assert.Equal(t, int64(2), released, "both committed rows move back to released")
+	assert.Equal(t, int64(1), released, "the committed row moves back to released")
 
 	// A fresh Reserve reuses the released rows under a new group id: a new
 	// hold, no new audit rows.
@@ -347,12 +340,12 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 
 	var events int64
 	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ?", user, base+":%").Scan(&events).Error)
-	assert.Equal(t, int64(2), events, "reuse never duplicates audit rows")
+	assert.Equal(t, int64(1), events, "reuse never duplicates audit rows")
 
 	type hold struct{ Reserved int }
 	var holds []hold
 	require.NoError(t, db.Raw("SELECT reserved FROM usage_counters WHERE user_id = ?", user).Scan(&holds).Error)
-	require.Len(t, holds, 2)
+	require.Len(t, holds, 1)
 	for _, h := range holds {
 		assert.Equal(t, 1, h.Reserved, "the fresh hold is back on the counters")
 	}
@@ -364,8 +357,7 @@ type generousLimits struct{}
 
 func (generousLimits) LimitsForPlan(ctx context.Context, plan enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
 	return map[enums.CounterKind]accessservices.Limit{
-		enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
-		enums.CounterKindVoiceSession: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
+		enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
 	}, nil
 }
 

@@ -74,8 +74,14 @@ func engineStartResponse(sessionID string) *voice.StartResponse {
 func allowVoiceDecision() accessservices.Decision {
 	return accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 		Charges: []accessservices.Charge{
-			{Counter: enums.CounterKindAICredit, Amount: 1},
-			{Counter: enums.CounterKindVoiceSession, Amount: 1},
+			{Counter: enums.CounterKindAICredit, Amount: 5},
+		}}
+}
+
+func allowScenarioDecision() accessservices.Decision {
+	return accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
+		Charges: []accessservices.Charge{
+			{Counter: enums.CounterKindAICredit, Amount: 4},
 		}}
 }
 
@@ -155,8 +161,7 @@ func TestStartChargesVoiceSession(t *testing.T) {
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{
-			{Counter: enums.CounterKindAICredit, Amount: 1},
-			{Counter: enums.CounterKindVoiceSession, Amount: 1},
+			{Counter: enums.CounterKindAICredit, Amount: 5},
 		},
 		"conversation:00000000-0000-0000-0000-000000000101", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-000000000101", common.VoiceLeaseTTL, mock.Anything, mock.Anything).
@@ -381,9 +386,9 @@ func voiceChargingTurn() *models.ConversationTurn {
 	}
 }
 
-// TestAnalyzeTurnEnforcement pins the AnalyzeTurn guard: BOTH session counters
-// committed (or a grandfathered speech session) analyzes; a half-paid or
-// unpaid conversation is 403; a store failure is 503.
+// TestAnalyzeTurnEnforcement pins the AnalyzeTurn guard: the committed
+// ai_credit event (or a grandfathered speech session) analyzes; an unpaid
+// conversation is 403; a store failure is 503.
 func TestAnalyzeTurnEnforcement(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	good := `{"corrected":"I went yesterday.","spans":[],"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`
@@ -392,17 +397,14 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 		name        string
 		speech      string // SpeechSessionID on the owned conversation
 		aiCredit    bool
-		voiceSlot   bool
 		commitErr   error
 		wantStatus  int
 		wantCode    string
 		expectUsage bool
 	}{
-		{name: "committed session analyzes", aiCredit: true, voiceSlot: true, expectUsage: true},
+		{name: "committed credit analyzes", aiCredit: true, expectUsage: true},
 		{name: "grandfathered speech session analyzes without an event", speech: "engine-1", expectUsage: true},
-		{name: "missing voice commit returns session_required", aiCredit: true, wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
-		{name: "missing credit commit returns session_required", voiceSlot: true, wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
-		{name: "missing voice session returns session_required", wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
+		{name: "missing credit commit returns session_required", wantStatus: 403, wantCode: common.CodeSessionRequired, expectUsage: true},
 		{name: "usage check failure is 503", commitErr: errors.New("boom"), wantStatus: 503, wantCode: common.CodePolicyUnavailable, expectUsage: true},
 	}
 
@@ -423,11 +425,6 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 				usageEvents.EXPECT().HasCommitted(mock.Anything, "user_1", []string{
 					"conversation:" + convID + ":ai_credit",
 				}).Return(tt.aiCredit, tt.commitErr).Once()
-				if tt.commitErr == nil {
-					usageEvents.EXPECT().HasCommitted(mock.Anything, "user_1", []string{
-						"conversation:" + convID + ":voice_session",
-					}).Return(tt.voiceSlot, nil).Once()
-				}
 			}
 
 			turns := repomocks.NewMockConversationTurnRepository(t)
@@ -768,7 +765,7 @@ func TestStartMissingVoiceSettingsUsesDefault(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 300, mock.Anything).Return(int64(1), nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 900, mock.Anything).Return(int64(1), nil).Once()
 	var got *voice.StartRequest
 	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
 	svc := services.NewConversationService(
@@ -781,7 +778,7 @@ func TestStartMissingVoiceSettingsUsesDefault(t *testing.T) {
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Equal(t, 300, got.Body.MaxDuration)
+	assert.Equal(t, 900, got.Body.MaxDuration)
 }
 
 func TestStartClampsToHardCap(t *testing.T) {
@@ -859,11 +856,10 @@ func TestStartScenarioChargesScenarioStart(t *testing.T) {
 	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
 	expectVoicePrincipal(t, policy)
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionScenarioStart).
-		Return(allowVoiceDecision(), nil).Once()
+		Return(allowScenarioDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{
-			{Counter: enums.CounterKindAICredit, Amount: 1},
-			{Counter: enums.CounterKindVoiceSession, Amount: 1},
+			{Counter: enums.CounterKindAICredit, Amount: 4},
 		},
 		"conversation:"+convID, enums.UsageRefTypeConversation, convID,
 		common.VoiceLeaseTTL, mock.Anything, mock.Anything).

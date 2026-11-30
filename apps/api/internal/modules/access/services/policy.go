@@ -31,17 +31,17 @@ type chargeTemplate struct {
 }
 
 var actionChargeStructure = map[Action][]chargeTemplate{
-	ActionFreeTalkStart: {{counter: enums.CounterKindAICredit, amount: 1}, {counter: enums.CounterKindVoiceSession, amount: 1}},
-	ActionScenarioStart: {{counter: enums.CounterKindAICredit, amount: 1}, {counter: enums.CounterKindVoiceSession, amount: 1}},
-	ActionExamReview:    {{counter: enums.CounterKindAICredit, amount: 1}},
-	ActionStudyPlan:     {{counter: enums.CounterKindAICredit, amount: 2}},
+	ActionFreeTalkStart: {{counter: enums.CounterKindAICredit}},
+	ActionScenarioStart: {{counter: enums.CounterKindAICredit}},
+	ActionExamReview:    {{counter: enums.CounterKindAICredit}},
+	ActionStudyPlan:     {{counter: enums.CounterKindAICredit}},
 	ActionWritingScore:  nil,
 	ActionPronunciation: nil,
 }
 
 var defaultCreditCosts = map[Action]int{
-	ActionFreeTalkStart: 1,
-	ActionScenarioStart: 1,
+	ActionFreeTalkStart: 5,
+	ActionScenarioStart: 4,
 	ActionExamReview:    1,
 	ActionStudyPlan:     2,
 }
@@ -145,20 +145,16 @@ type Decision struct {
 func defaultLimits() map[enums.PlanKey]map[enums.CounterKind]Limit {
 	return map[enums.PlanKey]map[enums.CounterKind]Limit{
 		enums.PlanKeyFree: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: common.DefaultFreeCredits, Period: enums.UsagePeriodMonth},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: common.DefaultFreeVoiceSessions, Period: enums.UsagePeriodMonth},
+			enums.CounterKindAICredit: {Enabled: true, Value: common.DefaultFreeCredits, Period: enums.UsagePeriodMonth},
 		},
 		enums.PlanKey1M: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: 60, Period: enums.UsagePeriodMonth},
+			enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
 		},
 		enums.PlanKey3M: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: 60, Period: enums.UsagePeriodMonth},
+			enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
 		},
 		enums.PlanKey12M: {
-			enums.CounterKindAICredit:     {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
-			enums.CounterKindVoiceSession: {Enabled: true, Value: 60, Period: enums.UsagePeriodMonth},
+			enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth},
 		},
 		enums.PlanKeyAdmin: {},
 	}
@@ -197,11 +193,7 @@ func Evaluate(p Principal, action Action, charges []Charge, limits map[enums.Cou
 		used := u.Used + u.Reserved
 		if used+ch.Amount > lim.Value {
 			d.Allow = false
-			if ch.Counter == enums.CounterKindAICredit {
-				d.Code = common.CodeInsufficientCredits
-			} else {
-				d.Code = common.CodeQuotaExceeded
-			}
+			d.Code = common.CodeInsufficientCredits
 			d.LimitingCounter = ch.Counter
 			d.Limit = lim.Value
 			d.Used = used

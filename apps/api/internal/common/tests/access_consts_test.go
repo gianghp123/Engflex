@@ -10,8 +10,10 @@ import (
 )
 
 func TestAccessLaunchConstants(t *testing.T) {
-	assert.Equal(t, 30, common.DefaultFreeCredits)
-	assert.Equal(t, 7, common.DefaultFreeVoiceSessions)
+	assert.Equal(t, 20, common.DefaultFreeCredits)
+	assert.Equal(t, 15, common.DefaultFreeTalkDurationMin)
+	assert.Equal(t, 15, common.MaxFreeTalkDurationMin)
+	assert.Equal(t, 10, common.MaxScenarioDurationMin)
 	assert.Equal(t, 2*time.Minute, common.VoiceLeaseTTL)
 	assert.Equal(t, 5*time.Minute, common.ReviewLeaseTTL)
 	assert.Equal(t, time.Minute, common.SweeperInterval)

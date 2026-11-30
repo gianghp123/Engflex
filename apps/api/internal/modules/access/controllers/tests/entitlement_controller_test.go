@@ -40,13 +40,12 @@ func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 20, Period: enums.UsagePeriodMonth},
 	}, nil).Once()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
-		{Action: enums.AccessActionScenarioStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
+		{Action: enums.AccessActionScenarioStart, Credits: 4},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
@@ -90,13 +89,12 @@ func TestGetUsagePaginationPassthrough(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
 	limits.EXPECT().ListAll(mock.Anything).Return([]*models.PlanFeatureLimit{
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 30, Period: enums.UsagePeriodMonth},
-		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 7, Period: enums.UsagePeriodMonth},
+		{PlanKey: enums.PlanKeyFree, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 20, Period: enums.UsagePeriodMonth},
 	}, nil).Once()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
-		{Action: enums.AccessActionScenarioStart, Credits: 1},
+		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
+		{Action: enums.AccessActionScenarioStart, Credits: 4},
 		{Action: enums.AccessActionExamReview, Credits: 1},
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()

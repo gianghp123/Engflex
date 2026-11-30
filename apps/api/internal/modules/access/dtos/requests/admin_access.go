@@ -7,7 +7,7 @@ import (
 
 // PlanLimitInput is one counter's limit for one plan.
 type PlanLimitInput struct {
-	CounterKey enums.CounterKind `json:"counterKey" binding:"required,oneof=ai_credit voice_session"`
+	CounterKey enums.CounterKind `json:"counterKey" binding:"required,oneof=ai_credit"`
 	IsEnabled  bool              `json:"isEnabled"`
 	LimitValue int               `json:"limitValue" binding:"min=0,max=100000"`
 	Period     enums.UsagePeriod `json:"period" binding:"required,oneof=day month total"`

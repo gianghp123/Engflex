@@ -27,8 +27,7 @@
 				"12m": "Plus · 12 tháng"
 			},
 			"entitlements": {
-				"credits": "{credits} credit AI / {period}",
-				"voice": "{sessions} buổi luyện nói / {period}"
+				"credits": "{credits} credit AI / {period}"
 			},
 			"perMonth": "{amount} / tháng"
 		},

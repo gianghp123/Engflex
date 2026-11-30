@@ -311,10 +311,7 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 // amount is returned, in one transaction. A base with nothing committed is
 // a silent no-op.
 func (s *UsageService) RefundCommitted(ctx context.Context, userID, idempotencyBase string) error {
-	keys := []string{
-		idempotencyBase + ":" + string(enums.CounterKindAICredit),
-		idempotencyBase + ":" + string(enums.CounterKindVoiceSession),
-	}
+	keys := []string{idempotencyBase + ":" + string(enums.CounterKindAICredit)}
 	var refunded []*models.UsageEvent
 	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
 		var err error
@@ -383,19 +380,9 @@ func isDuplicateKeyError(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-func limitCodeFor(counter enums.CounterKind) string {
-	if counter == enums.CounterKindAICredit {
-		return common.CodeInsufficientCredits
-	}
-	return common.CodeQuotaExceeded
-}
+func limitCodeFor(_ enums.CounterKind) string { return common.CodeInsufficientCredits }
 
-func limitMessageFor(counter enums.CounterKind) string {
-	if counter == enums.CounterKindAICredit {
-		return "insufficient AI credits"
-	}
-	return "voice session limit reached"
-}
+func limitMessageFor(_ enums.CounterKind) string { return "insufficient AI credits" }
 
 func quotaDetails(ch Charge, lim Limit, used, remaining int, resetAt *time.Time) map[string]any {
 	var resetAtValue any

@@ -14,7 +14,7 @@ import { m } from "#/paraglide/messages";
 export function VoiceSettingsPanel() {
 	const query = useAdminVoiceSettings();
 	const save = useUpdateVoiceSettings();
-	const [minutes, setMinutes] = useState("5");
+	const [minutes, setMinutes] = useState("15");
 
 	useEffect(() => {
 		if (query.data) {
@@ -51,7 +51,7 @@ export function VoiceSettingsPanel() {
 						id="voice-free-talk-duration"
 						type="number"
 						min={1}
-						max={60}
+						max={15}
 						value={minutes}
 						onChange={(event) => setMinutes(event.target.value)}
 					/>

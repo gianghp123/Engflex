@@ -136,12 +136,11 @@ export type ConversationStatus = typeof ConversationStatusPending | typeof Conve
 // source: counter_kind.go
 
 /**
- * CounterKind names a metered resource. Two exist at launch: ai_credit is
- * the single user-facing unit; voice_session is the cost sub-cap.
+ * CounterKind names a metered resource. The single-currency economy has one:
+ * ai_credit. The voice allowance is the action price plus the duration cap.
  */
-export const CounterKindAICredit = "ai_credit";
-export const CounterKindVoiceSession = "voice_session";
-export type CounterKind = typeof CounterKindAICredit | typeof CounterKindVoiceSession;
+export type CounterKind = string;
+export const CounterKindAICredit: CounterKind = "ai_credit";
 
 //////////
 // source: error_type.go

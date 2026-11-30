@@ -4,7 +4,7 @@
     "pricing": {
       "crumb": "Premium",
       "title": "Nâng cấp để có thêm AI",
-      "subtitle": "Mọi nội dung đều có sẵn trên mọi gói. Gói trả phí thêm credit AI và buổi luyện nói mỗi tháng.",
+      "subtitle": "Mọi nội dung đều có sẵn trên mọi gói. Gói trả phí thêm credit AI mỗi tháng.",
       "loading": "Đang tải các gói...",
       "error": "Không thể tải các gói. Vui lòng thử lại.",
       "plan": {
@@ -68,9 +68,9 @@
       },
       "step2": {
         "title": "Buổi luyện nói · {freeTalk} credit luyện tự do · {scenario} credit tình huống",
-        "body": "Bắt đầu %icon%; luyện tự do dùng {freeTalk} credit và một lượt luyện nói; tình huống dùng {scenario}. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
+        "body": "Bắt đầu %icon%; luyện tự do dùng {freeTalk} credit; tình huống dùng {scenario}. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
         "action": "phòng luyện nói",
-        "footer": "Mỗi lượt bắt đầu dùng một lượt luyện nói."
+        "footer": "Mỗi lượt bắt đầu chỉ bị trừ một lần."
       },
       "step3": {
         "title": "AI bài thi · chấm {review} · lộ trình {plan} credit",
@@ -89,14 +89,12 @@
       "crumb": "Mức sử dụng",
       "back": "Premium",
       "title": "Mức sử dụng",
-      "subtitle": "Credit AI, buổi luyện nói và hoạt động gần đây của bạn.",
+      "subtitle": "Credit AI và hoạt động gần đây của bạn.",
       "error": "Không thể tải dữ liệu sử dụng. Vui lòng thử lại.",
       "retry": "Thử lại",
       "balance": {
         "creditsTitle": "Credit AI",
         "creditsValue": "Còn {remaining}/{limit}",
-        "voiceTitle": "Buổi luyện nói",
-        "voiceValue": "Đã dùng {used}/{limit}",
         "resetOn": "Làm mới vào {date}",
         "noReset": "Không bao giờ đặt lại"
       },

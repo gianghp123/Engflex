@@ -1,9 +1,9 @@
 -- +goose Up
 -- Entitlement catalog: per-plan counter limits. Free is the implicit default
--- plan; the trial plan was removed in the free-only rewrite.
+-- plan. The single-currency cutover removed the voice_session sub-cap; the
+-- voice allowance is now the credit price plus the session-duration cap.
 INSERT INTO premium_features (key, label, description) VALUES
-    ('ai_credit', 'AI credits', 'One unit of metered AI usage: a voice session, an exam review, or a study plan.'),
-    ('voice_session', 'Voice sessions', 'Cost sub-cap: one started voice conversation, up to the engine duration cap.')
+    ('ai_credit', 'AI credits', 'One unit of metered AI usage: a voice session, an exam review, or a study plan.')
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE plan_feature_limits (
@@ -18,16 +18,11 @@ CREATE TABLE plan_feature_limits (
 );
 
 INSERT INTO plan_feature_limits (plan_key, counter_key, is_enabled, limit_value, period) VALUES
-    ('free',  'ai_credit',     true, 30, 'month'),
-    ('free',  'voice_session', true,  7, 'month'),
-    ('1m',    'ai_credit',     true, 100, 'month'),
-    ('1m',    'voice_session', true, 60, 'month'),
-    ('3m',    'ai_credit',     true, 100, 'month'),
-    ('3m',    'voice_session', true, 60, 'month'),
-    ('12m',   'ai_credit',     true, 100, 'month'),
-    ('12m',   'voice_session', true, 60, 'month'),
-    ('admin', 'ai_credit',     false, 0, 'total'),
-    ('admin', 'voice_session', false, 0, 'total');
+    ('free',  'ai_credit', true, 20,  'month'),
+    ('1m',    'ai_credit', true, 100, 'month'),
+    ('3m',    'ai_credit', true, 100, 'month'),
+    ('12m',   'ai_credit', true, 100, 'month'),
+    ('admin', 'ai_credit', false, 0,  'total');
 
 -- +goose Down
 DROP TABLE IF EXISTS plan_feature_limits;

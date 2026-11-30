@@ -22,7 +22,8 @@ func NewVoiceSettingsService(settings repositories.VoiceSettingRepository) *Voic
 	return &VoiceSettingsService{settings: settings}
 }
 
-// Get returns the singleton, or the 5-minute default when the row is absent.
+// Get returns the singleton, or common.DefaultFreeTalkDurationMin when the
+// row is absent.
 func (s *VoiceSettingsService) Get(ctx context.Context) (*models.VoiceSetting, error) {
 	m, err := s.settings.Get(ctx)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -41,7 +42,7 @@ func (s *VoiceSettingsService) Get(ctx context.Context) (*models.VoiceSetting, e
 
 // Update validates and upserts the singleton.
 func (s *VoiceSettingsService) Update(ctx context.Context, actor string, req requests.UpdateVoiceSettings) (*models.VoiceSetting, error) {
-	if req.FreeTalkMaxDurationMin < 1 || req.FreeTalkMaxDurationMin > common.MaxVoiceDurationMin {
+	if req.FreeTalkMaxDurationMin < 1 || req.FreeTalkMaxDurationMin > common.MaxFreeTalkDurationMin {
 		return nil, common.BadRequest("free talk duration out of range")
 	}
 	m := &models.VoiceSetting{

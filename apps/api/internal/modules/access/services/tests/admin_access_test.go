@@ -37,7 +37,6 @@ func (s *stubRefresher) SnapshotCatalog(ctx context.Context) error {
 func validLimitReq() requests.UpdatePlanLimits {
 	return requests.UpdatePlanLimits{Counters: []requests.PlanLimitInput{
 		{CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 15, Period: enums.UsagePeriodMonth},
-		{CounterKey: enums.CounterKindVoiceSession, IsEnabled: true, LimitValue: 3, Period: enums.UsagePeriodMonth},
 	}}
 }
 
@@ -90,7 +89,7 @@ func TestUpdatePlanLimitsValidation(t *testing.T) {
 			if tt.wantErr == 0 {
 				limits.EXPECT().UpsertBatch(mock.Anything, mock.Anything).RunAndReturn(
 					func(ctx context.Context, rows []*models.PlanFeatureLimit) error {
-						require.Len(t, rows, 2)
+						require.Len(t, rows, 1)
 						for _, r := range rows {
 							assert.Equal(t, tt.plan, r.PlanKey)
 							assert.True(t, r.IsEnabled, "is_enabled comes from the request")

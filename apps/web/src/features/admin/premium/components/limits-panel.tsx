@@ -31,7 +31,6 @@ import { m } from "#/paraglide/messages";
 
 const COUNTER_LABELS: Record<CounterKind, () => string> = {
 	ai_credit: () => m["admin.premium.limits.aiCredit"](),
-	voice_session: () => m["admin.premium.limits.voiceSession"](),
 };
 
 const PERIOD_LABELS: Record<UsagePeriod, () => string> = {

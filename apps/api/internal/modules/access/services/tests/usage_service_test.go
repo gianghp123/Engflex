@@ -30,10 +30,14 @@ func (f fakeLimitSource) LimitsForPlan(ctx context.Context, plan enums.PlanKey) 
 	return f.limits[plan], nil
 }
 
+// secondCounter exercises the generic multi-charge reservation path; the
+// single-currency economy has no second production counter.
+const secondCounter enums.CounterKind = "legacy_voice"
+
 func voiceCharges() []accessservices.Charge {
 	return []accessservices.Charge{
 		{Counter: enums.CounterKindAICredit, Amount: 1},
-		{Counter: enums.CounterKindVoiceSession, Amount: 1},
+		{Counter: secondCounter, Amount: 1},
 	}
 }
 
@@ -43,8 +47,8 @@ func eventRows(reservationID, userID string, status enums.UsageEventStatus) []*m
 			CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Amount: 1,
 			Status: status, IdempotencyKey: "conversation:00000000-0000-0000-0000-0000000000f1:ai_credit"},
 		{ID: "00000000-0000-0000-0000-0000000000e2", ReservationID: reservationID, UserID: userID,
-			CounterKey: enums.CounterKindVoiceSession, PeriodKey: "2026-11", Amount: 1,
-			Status: status, IdempotencyKey: "conversation:00000000-0000-0000-0000-0000000000f1:voice_session"},
+			CounterKey: secondCounter, PeriodKey: "2026-11", Amount: 1,
+			Status: status, IdempotencyKey: "conversation:00000000-0000-0000-0000-0000000000f1:legacy_voice"},
 	}
 }
 
@@ -96,8 +100,8 @@ func TestReserveReplayMatrix(t *testing.T) {
 			svc := accessservices.NewUsageService(counters, events, tx, fakeLimitSource{
 				limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
 					enums.PlanKeyFree: {
-						enums.CounterKindAICredit:     {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-						enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
+						enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+						secondCounter:             {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
 					},
 				},
 			})
@@ -115,7 +119,7 @@ func TestReserveReplayMatrix(t *testing.T) {
 					events.EXPECT().Insert(mock.Anything, mock.Anything).Return(nil).Once()
 				}
 				counters.EXPECT().Reserve(mock.Anything, user, enums.CounterKindAICredit, "2026-11", 1, 15).Return(true, nil).Once()
-				counters.EXPECT().Reserve(mock.Anything, user, enums.CounterKindVoiceSession, "2026-11", 1, 3).Return(true, nil).Once()
+				counters.EXPECT().Reserve(mock.Anything, user, secondCounter, "2026-11", 1, 3).Return(true, nil).Once()
 			}
 
 			res, err := svc.Reserve(context.Background(), user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
@@ -133,43 +137,43 @@ func TestReserveReplayMatrix(t *testing.T) {
 	}
 }
 
-func TestReserveInsufficientCreditsRollsBack(t *testing.T) {
+func TestReserveDeniesInsufficientCredits(t *testing.T) {
 	fixedNow := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
 	svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
 		limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
 			enums.PlanKeyFree: {
-				enums.CounterKindAICredit:     {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
-				enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
+				enums.CounterKindAICredit: {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
 			},
 		},
 	})
+	const base = "conversation:00000000-0000-0000-0000-0000000000f2"
 	counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
 	events.EXPECT().WithTx(mock.Anything).Return(events).Once()
 	events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).Return(nil, nil).Once()
-	events.EXPECT().Insert(mock.Anything, mock.Anything).Return(nil).Times(2)
-	// First counter fits, second is exhausted: the whole group must fail and
-	// the tx rollback discards the first hold.
-	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 1, 1).Return(true, nil).Once()
-	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindVoiceSession, "2026-11", 1, 3).Return(false, nil).Once()
-	// The denial reports the live used/remaining so the UI can explain it.
+	events.EXPECT().Insert(mock.Anything, mock.Anything).Return(nil).Once()
+	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 5, 1).Return(false, nil).Once()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
-		{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: "2026-11", Used: 3, Reserved: 0},
+		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 1, Reserved: 0},
 	}, nil).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
-		"conversation:00000000-0000-0000-0000-0000000000f2", enums.UsageRefTypeConversation,
-		"00000000-0000-0000-0000-0000000000f2", 2*time.Minute, fixedNow, time.UTC)
+	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
+		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
+		base, enums.UsageRefTypeConversation, "00000000-0000-0000-0000-0000000000f2",
+		2*time.Minute, fixedNow, time.UTC)
+
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
-	require.Equal(t, 429, appErr.Status)
-	require.Equal(t, common.CodeQuotaExceeded, appErr.Code, "the non-credit counter denies")
+	assert.Equal(t, 429, appErr.Status)
+	assert.Equal(t, common.CodeInsufficientCredits, appErr.Code)
 	details, ok := appErr.Details.(map[string]any)
 	require.True(t, ok, "denials carry a Details payload")
-	assert.Equal(t, 1, details["required"], "the limiting charge amount is reported")
-	assert.Equal(t, 0, details["remaining"], "the counter is exhausted")
-	assert.NotNil(t, details["resetAt"], "a month-limit denial names its reset instant")
+	assert.Equal(t, 5, details["required"], "the limiting charge amount is reported")
+	assert.Equal(t, 1, details["limit"])
+	assert.Equal(t, 1, details["used"])
+	assert.Equal(t, 0, details["remaining"])
+	assert.NotNil(t, details["resetAt"])
 }
 
 func TestCommitIsIdempotent(t *testing.T) {
@@ -244,8 +248,8 @@ func TestReserveReuseGuardsFailClosed(t *testing.T) {
 		return accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
 			limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
 				enums.PlanKeyFree: {
-					enums.CounterKindAICredit:     {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-					enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
+					enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+					secondCounter:             {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
 				},
 			},
 		})
@@ -319,8 +323,8 @@ func TestReserveDuplicateInsertReportsInProgress(t *testing.T) {
 	svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
 		limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
 			enums.PlanKeyFree: {
-				enums.CounterKindAICredit:     {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-				enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
+				enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+				secondCounter:             {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
 			},
 		},
 	})
@@ -437,7 +441,7 @@ func TestRefundCommitted(t *testing.T) {
 	}{
 		{
 			name:     "committed rows refund events and counters",
-			refunded: eventRows("00000000-0000-0000-0000-0000000000dd", "user_1", enums.UsageEventStatusCommitted),
+			refunded: eventRows("00000000-0000-0000-0000-0000000000dd", "user_1", enums.UsageEventStatusCommitted)[:1],
 		},
 		{name: "nothing committed is a silent no-op", refunded: nil},
 	}
@@ -450,7 +454,6 @@ func TestRefundCommitted(t *testing.T) {
 			events.EXPECT().WithTx(mock.Anything).Return(events).Once()
 			events.EXPECT().RefundCommitted(mock.Anything, "user_1", []string{
 				"conversation:00000000-0000-0000-0000-0000000000f6:ai_credit",
-				"conversation:00000000-0000-0000-0000-0000000000f6:voice_session",
 			}).Return(tt.refunded, nil).Once()
 			for _, e := range tt.refunded {
 				counters.EXPECT().Refund(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).Return(nil).Once()
@@ -469,8 +472,8 @@ func TestReserveWritesActionOnEvents(t *testing.T) {
 	svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
 		limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
 			enums.PlanKeyFree: {
-				enums.CounterKindAICredit:     {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-				enums.CounterKindVoiceSession: {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
+				enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+				secondCounter:             {Enabled: true, Value: 3, Period: enums.UsagePeriodMonth},
 			},
 		},
 	})
@@ -481,7 +484,7 @@ func TestReserveWritesActionOnEvents(t *testing.T) {
 		return e.Action == enums.AccessActionFreeTalkStart
 	})).Return(nil).Twice()
 	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 1, 15).Return(true, nil).Once()
-	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindVoiceSession, "2026-11", 1, 3).Return(true, nil).Once()
+	counters.EXPECT().Reserve(mock.Anything, "user_1", secondCounter, "2026-11", 1, 3).Return(true, nil).Once()
 
 	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,

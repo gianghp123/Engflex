@@ -9,8 +9,7 @@ const (
 	// Free is the implicit default plan. These mirror the seeded
 	// plan_feature_limits rows and are used only when the catalog cannot
 	// be loaded at boot.
-	DefaultFreeCredits       = 30
-	DefaultFreeVoiceSessions = 7
+	DefaultFreeCredits = 20
 )
 
 const (
@@ -31,9 +30,13 @@ const (
 const (
 	// DefaultFreeTalkDurationMin is the seeded free-talk limit. Scenario
 	// limits stay on scenarios.max_duration.
-	DefaultFreeTalkDurationMin = 5
-	// MaxVoiceDurationMin is the admin/UI ceiling for any voice duration.
+	DefaultFreeTalkDurationMin = 15
+	// MaxFreeTalkDurationMin is the admin/UI ceiling for free talk.
+	MaxFreeTalkDurationMin = 15
+	// MaxScenarioDurationMin is the admin/UI ceiling for a scenario.
+	MaxScenarioDurationMin = 10
+	// MaxVoiceDurationMin is the engine/admin hard ceiling.
 	MaxVoiceDurationMin = 60
-	// MaxVoiceDurationSec is the engine/API hard cap (MaxVoiceDurationMin * 60).
+	// MaxVoiceDurationSec is the engine/API hard cap.
 	MaxVoiceDurationSec = 3600
 )

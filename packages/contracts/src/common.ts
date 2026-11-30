@@ -18,11 +18,6 @@ export const CodeFeatureNotInPlan = "feature_not_in_plan";
  */
 export const CodeInsufficientCredits = "insufficient_credits";
 /**
- * CodeQuotaExceeded marks a 429: a non-credit counter (voice_session)
- * is reached.
- */
-export const CodeQuotaExceeded = "quota_exceeded";
-/**
  * CodeRateLimited marks a 429: inline-AI per-user rate limit.
  */
 export const CodeRateLimited = "rate_limited";
