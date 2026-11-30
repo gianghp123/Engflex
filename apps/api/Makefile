@@ -11,7 +11,7 @@ ifneq (,$(wildcard .env))
 	DATABASE_URL ?= $(strip $(firstword $(PARSED_DB_URL)))
 endif
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio pronounce-image pronounce-warm run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa pronounce-image pronounce-warm run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -44,6 +44,11 @@ eval:
 # regenerate swagger docs in docs/ (served at /swagger/*any)
 swagger:
 	@swag init -g cmd/server/main.go
+
+# Backfill IPA for curated vocabulary (needs migrated DB; keyless provider).
+# Usage: make seed-ipa [DRY=1] [LIMIT=5]
+seed-ipa:
+	@go run ./cmd/seed-ipa $(if $(DRY),-dry-run,) $(if $(LIMIT),-limit $(LIMIT),)
 
 # Generate + upload lesson audio (needs db migrated and minio up).
 seed-audio:
