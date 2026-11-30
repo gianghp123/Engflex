@@ -42,7 +42,7 @@ func pricingControllerSvc(t *testing.T) *accessservices.PricingService {
 	}, nil).Maybe()
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	return accessservices.NewPricingService(plans, policy)
 }
 

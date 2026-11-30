@@ -49,7 +49,7 @@ func newUsageSvc(t *testing.T, subs accessservices.SubscriptionPlanSource, count
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
 	return accessservices.NewEntitlementsService(
-		accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"}),
+		accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"}),
 		events)
 }
 
@@ -129,7 +129,7 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 			repomocks.NewMockUsageCounterRepository(t),
 			repomocks.NewMockPlanFeatureLimitRepository(t),
 			repomocks.NewMockActionCreditCostRepository(t),
-			config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 		monthKey := policy.PeriodKey(enums.UsagePeriodMonth, time.Now().UTC())
 
 		counters := repomocks.NewMockUsageCounterRepository(t)
@@ -175,7 +175,7 @@ func TestMyUsageAdminMirrorsMe(t *testing.T) {
 	svc := accessservices.NewEntitlementsService(
 		accessservices.NewPolicyService(fakeSubscriptions{},
 			repomocks.NewMockUsageCounterRepository(t), limits, costs,
-			config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"}),
+			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"}),
 		events)
 	got, err := svc.MyUsage(context.Background(), "user_1", true, 1, 20)
 	require.NoError(t, err)
@@ -257,7 +257,7 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Maybe()
 
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	svc := accessservices.NewEntitlementsService(policy, events)
 
 	got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)

@@ -9,6 +9,7 @@ import {
 } from "#/features/exams/queries";
 import { generateAiReview, generateStudyPlan } from "#/features/exams/service";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
+import { invalidateEntitlements } from "#/features/payments/entitlements";
 import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 

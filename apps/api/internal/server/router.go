@@ -205,11 +205,10 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	accessSvc := access.NewServices(db, cfg)
 	access.RegisterRoutes(v1, accessSvc)
 	conversations.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, sessionLimiter, &conversationservices.AccessDependencies{
-		Policy:  accessSvc.Policy,
-		Usage:   accessSvc.Usage,
-		Enforce: cfg.Access.Enforce,
-		Loc:     cfg.Access.Location(),
-		Tx:      repositories.NewTransactionManager(db),
+		Policy: accessSvc.Policy,
+		Usage:  accessSvc.Usage,
+		Loc:    cfg.Access.Location(),
+		Tx:     repositories.NewTransactionManager(db),
 	}, appMetrics)
 	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)

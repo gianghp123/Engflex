@@ -21,10 +21,10 @@ import (
 // AIReviewService orchestrates paid exam AI (spec §8.3): cache read free;
 // generate = decide → reserve → LLM → store output + commit. The output row
 // and the charge commit together in ONE transaction: no output without a
-// charge, no charge without an output. An admin bypasses metering entirely:
-// after Principal, Decide denials are ignored and no hold is ever reserved
-// or committed. Shadow mode evaluates Decide for logging only and never
-// fails on a store error.
+// charge, no charge without an output. Metering is always enforced (no
+// shadow mode): a policy store failure or a denial fails the generate
+// closed. An admin bypasses metering entirely: after Principal, Decide
+// denials are ignored and no hold is ever reserved or committed.
 type AIReviewService struct {
 	attempts repositories.AttemptRepository
 	tests    repositories.ExamTestRepository
@@ -32,15 +32,14 @@ type AIReviewService struct {
 	llm      llm.LLMClient
 	policy   PolicyDecider
 	usage    UsageMeter
-	enforce  bool
 	tx       repositories.TransactionManager
 }
 
 // NewAIReviewService builds the paid-AI orchestrator. tx coordinates the
-// output insert with its settlement; it must be non-nil whenever generate
-// can meter (enforce mode), like every other constructor dependency.
-func NewAIReviewService(attempts repositories.AttemptRepository, tests repositories.ExamTestRepository, outputs repositories.AIOutputRepository, llm llm.LLMClient, policy PolicyDecider, usage UsageMeter, enforce bool, tx repositories.TransactionManager) *AIReviewService {
-	return &AIReviewService{attempts: attempts, tests: tests, outputs: outputs, llm: llm, policy: policy, usage: usage, enforce: enforce, tx: tx}
+// output insert with its settlement; it must be non-nil, like every other
+// constructor dependency.
+func NewAIReviewService(attempts repositories.AttemptRepository, tests repositories.ExamTestRepository, outputs repositories.AIOutputRepository, llm llm.LLMClient, policy PolicyDecider, usage UsageMeter, tx repositories.TransactionManager) *AIReviewService {
+	return &AIReviewService{attempts: attempts, tests: tests, outputs: outputs, llm: llm, policy: policy, usage: usage, tx: tx}
 }
 
 // GetExamReview is the free cached read (owner-only; 404 when absent).
@@ -111,34 +110,32 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 		return nil, err
 	}
 
+	if s.policy == nil || s.usage == nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "ai review miswired: access dependencies missing", appErr, "attemptID", attemptID)
+		return nil, appErr
+	}
+
 	p, err := s.policy.Principal(ctx, userID, isAdmin)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.policy.Decide(ctx, userID, isAdmin, action)
+	if err != nil {
+		return nil, err
+	}
 	var reservation *Reservation
 	// credits stamps the reserved amount, so it must equal the hold: derive
 	// it from the decided charges, not from a second policy read an admin
-	// refresh could have moved in between. The CreditCost fallback runs only
-	// when there is no successful decision (shadow-mode store failures) —
-	// that path never reserves, so there is nothing to mismatch.
-	credits := 0
-	if err != nil {
-		if s.enforce {
-			return nil, err
-		}
-		logger.Report(ctx, "ai review principal failed, proceeding unmetered", err, "attemptID", attemptID)
-		credits = s.policy.CreditCost(action)
-	} else if dd, derr := s.policy.Decide(ctx, userID, isAdmin, action); derr != nil {
-		if s.enforce {
-			return nil, derr
-		}
-		logger.Report(ctx, "ai review decide failed, proceeding unmetered", derr, "attemptID", attemptID, "kind", string(kind))
-		credits = s.policy.CreditCost(action)
+	// refresh could have moved in between.
+	credits := aiCreditTotal(d.Charges)
+	if p.IsAdmin {
+		slog.InfoContext(ctx, "ai review admin bypass", "attemptID", attemptID, "userID", userID, "kind", string(kind))
 	} else {
-		d := dd
-		credits = aiCreditTotal(d.Charges)
-		if p.IsAdmin {
-			slog.InfoContext(ctx, "ai review admin bypass", "attemptID", attemptID, "userID", userID, "kind", string(kind))
-		} else if !d.Allow && s.enforce {
+		if !d.Allow {
 			return nil, AppError(d)
-		} else if s.enforce && len(d.Charges) > 0 {
+		}
+		if len(d.Charges) > 0 {
 			reservation, err = s.usage.Reserve(ctx, userID, p.Plan, action, d.Charges, idempotencyBase,
 				refType, attemptID, common.ReviewLeaseTTL, time.Now().UTC(), s.policy.Location())
 			if err != nil {
@@ -229,8 +226,8 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 			return nil, appErr
 		}
 	} else if err := s.outputs.Create(ctx, out); err != nil {
-		// Unmetered (shadow/admin) generations still persist: the output is
-		// the billable artifact, and there is no hold to reconcile.
+		// Admin (unmetered) generations still persist: the output is the
+		// billable artifact, and there is no hold to reconcile.
 		appErr := common.FromDBError(err, "ai output")
 		logger.Report(ctx, "ai output store failed", appErr, "attemptID", attemptID, "kind", string(kind))
 		return nil, appErr

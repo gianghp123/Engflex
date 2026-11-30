@@ -142,10 +142,10 @@ var errStartRaceLost = errors.New("start race lost")
 // Metering (spec §8.1): a cached start replays free and never charges; a
 // fresh start reserves both counters before the engine call, releases the
 // hold when the engine fails, and settles the cache write together with the
-// charge in ONE transaction (spec §7.1). An admin bypasses metering
-// entirely: after Principal, Decide denials are ignored and no hold is ever
-// reserved or committed. Shadow mode (Enforce=false) evaluates Decide for
-// logging only, never touches the meter, and never fails on a store error.
+// charge in ONE transaction (spec §7.1). Metering is always enforced (no
+// shadow mode): a policy store failure or a denial fails the start closed.
+// An admin bypasses metering entirely: after Principal, Decide denials are
+// ignored and no hold is ever reserved or committed.
 func (s *ConversationService) Start(ctx context.Context, userID, id string, isAdmin bool) (*models.Conversation, *responses.IceConfig, error) {
 	conv, err := s.getOwned(ctx, userID, id)
 	if err != nil {
@@ -163,56 +163,41 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 	}
 
 	var reservation *accessservices.Reservation
-	if s.access == nil {
+	if s.access == nil || s.access.Policy == nil || s.access.Usage == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "voice start miswired: access dependencies missing", appErr, "conversationID", conv.ID)
 		return nil, nil, appErr
 	}
-	if s.access.Enforce && (s.access.Policy == nil || s.access.Usage == nil) {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "voice start miswired: policy or usage missing", appErr, "conversationID", conv.ID)
-		return nil, nil, appErr
+	p, perr := s.access.Policy.Principal(ctx, userID, isAdmin)
+	if perr != nil {
+		logger.Report(ctx, "voice start principal failed", perr, "conversationID", conv.ID, "userID", userID)
+		return nil, nil, perr
 	}
-	if s.access.Policy != nil {
-		p, perr := s.access.Policy.Principal(ctx, userID, isAdmin)
-		if perr != nil {
-			if s.access.Enforce {
-				logger.Report(ctx, "voice start principal failed", perr, "conversationID", conv.ID, "userID", userID)
-				return nil, nil, perr
-			}
-			logger.Report(ctx, "voice start principal failed, proceeding unmetered", perr, "conversationID", conv.ID, "userID", userID)
-		} else {
-			action := accessservices.ActionFreeTalkStart
-			if conv.ScenarioID != nil && *conv.ScenarioID != "" {
-				action = accessservices.ActionScenarioStart
-			}
-			d, derr := s.access.Policy.Decide(ctx, userID, isAdmin, action)
-			if derr != nil {
-				if s.access.Enforce {
-					logger.Report(ctx, "voice start decide failed", derr, "conversationID", conv.ID, "userID", userID)
-					return nil, nil, derr
-				}
-				logger.Report(ctx, "voice start decide failed, proceeding unmetered", derr, "conversationID", conv.ID, "userID", userID)
-			} else if p.IsAdmin {
-				slog.InfoContext(ctx, "voice start admin bypass", "conversationID", conv.ID, "userID", userID)
-			} else if !d.Allow {
-				// Shadow mode still evaluates; the denial is logged by Decide.
-				if s.access.Enforce {
-					return nil, nil, accessservices.AppError(d)
-				}
-			} else if s.access.Enforce {
-				reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, action, d.Charges)
-				if err != nil {
-					logger.Report(ctx, "voice start reserve failed", err, "conversationID", conv.ID, "userID", userID)
-					return nil, nil, err
-				}
-				if reservation == nil {
-					// A committed replay: another request already settled this
-					// conversation's hold — re-read and replay the cached ICE
-					// without calling the engine.
-					return s.replayRaceWinner(ctx, conv)
-				}
-			}
+	action := accessservices.ActionFreeTalkStart
+	if conv.ScenarioID != nil && *conv.ScenarioID != "" {
+		action = accessservices.ActionScenarioStart
+	}
+	d, derr := s.access.Policy.Decide(ctx, userID, isAdmin, action)
+	if derr != nil {
+		logger.Report(ctx, "voice start decide failed", derr, "conversationID", conv.ID, "userID", userID)
+		return nil, nil, derr
+	}
+	if p.IsAdmin {
+		slog.InfoContext(ctx, "voice start admin bypass", "conversationID", conv.ID, "userID", userID)
+	} else {
+		if !d.Allow {
+			return nil, nil, accessservices.AppError(d)
+		}
+		reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, action, d.Charges)
+		if err != nil {
+			logger.Report(ctx, "voice start reserve failed", err, "conversationID", conv.ID, "userID", userID)
+			return nil, nil, err
+		}
+		if reservation == nil {
+			// A committed replay: another request already settled this
+			// conversation's hold — re-read and replay the cached ICE
+			// without calling the engine.
+			return s.replayRaceWinner(ctx, conv)
 		}
 	}
 

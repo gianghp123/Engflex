@@ -38,7 +38,7 @@ func newSummaryService(t *testing.T) (*services.ConversationService, *repomocks.
 		repomocks.NewMockUserProfileRepository(t),
 		repomocks.NewMockVoiceSettingRepository(t),
 		repomocks.NewMockUsageEventRepository(t),
-		shadowAccessBundle(t),
+		meteredAccessBundle(t),
 	)
 	return svc, repo, turns, llm
 }

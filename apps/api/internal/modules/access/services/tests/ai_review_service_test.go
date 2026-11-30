@@ -1,7 +1,7 @@
 // Paid exam AI contract (spec §8.3): cache read free, first call charges
 // exactly once, LLM failure releases and allows retry, output and charge
-// commit together, non-completed attempts are 422s, and shadow mode
-// generates without metering.
+// commit together, non-completed attempts are 422s, and every non-admin
+// generate is metered (denials and store failures fail closed).
 package tests
 
 import (
@@ -62,19 +62,19 @@ func completedAttempt() *models.Attempt {
 	}
 }
 
-func newAIR(t *testing.T, outputs *fakeOutputs, enforce bool) (*accessmocks.MockPolicyDecider, *accessmocks.MockUsageMeter, *accessservices.AIReviewService) {
+func newAIR(t *testing.T, outputs *fakeOutputs) (*accessmocks.MockPolicyDecider, *accessmocks.MockUsageMeter, *accessservices.AIReviewService) {
 	t.Helper()
 	policy := accessmocks.NewMockPolicyDecider(t)
 	usage := accessmocks.NewMockUsageMeter(t)
 	attempts := repomocks.NewMockAttemptRepository(t)
 	tests := repomocks.NewMockExamTestRepository(t)
-	svc := accessservices.NewAIReviewService(attempts, tests, outputs, llmmocks.NewMockLLMClient(t), policy, usage, enforce, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, tests, outputs, llmmocks.NewMockLLMClient(t), policy, usage, fakeTxManager{})
 	return policy, usage, svc
 }
 
 func TestGetExamReviewCachedReadIsFree(t *testing.T) {
 	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{"summary":"ok"}`))}
-	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached}, true)
+	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached})
 
 	got, err := svc.GetExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201")
 	require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestGetExamReviewCachedReadIsFree(t *testing.T) {
 
 func TestGetStudyPlanCachedReadIsFree(t *testing.T) {
 	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindStudyPlan, Payload: datatypes.JSON([]byte(`{"summary":"plan"}`))}
-	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached}, true)
+	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached})
 
 	got, err := svc.GetStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201")
 	require.NoError(t, err)
@@ -120,7 +120,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-r1").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -154,7 +154,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-p1").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -187,7 +187,7 @@ func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
 		Return(gorm.ErrInvalidDB).Once()
 	usage.EXPECT().Release(mock.Anything, "res-r2").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -219,7 +219,7 @@ func TestGenerateRequiresCompletedAttempt(t *testing.T) {
 			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(inProgress, nil).Once()
 			policy := accessmocks.NewMockPolicyDecider(t)
 			usage := accessmocks.NewMockUsageMeter(t)
-			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), &fakeOutputs{}, llmmocks.NewMockLLMClient(t), policy, usage, true, fakeTxManager{})
+			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), &fakeOutputs{}, llmmocks.NewMockLLMClient(t), policy, usage, fakeTxManager{})
 
 			err := tt.action(svc)
 			appErr := &common.AppError{}
@@ -239,7 +239,7 @@ func TestGenerateExamReviewReturnsExistingCacheWithoutMetering(t *testing.T) {
 
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
 	got, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	assert.Equal(t, cached, got, "re-POST on a generated review replays free without metering or a second LLM call")
@@ -270,7 +270,7 @@ func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, common.Conflict("already committed").WithCode("in_progress"))
 
-	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	assert.Equal(t, cached, out, "a committed reservation replays the cache without a second charge or LLM call")
@@ -278,50 +278,7 @@ func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
 }
 
-func TestGenerateShadowModeSkipsMetering(t *testing.T) {
-	tests := []struct {
-		name     string
-		action   func(svc *accessservices.AIReviewService) (*models.AIOutput, error)
-		decision accessservices.Action
-	}{
-		{"review", func(svc *accessservices.AIReviewService) (*models.AIOutput, error) {
-			return svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
-		}, accessservices.ActionExamReview},
-		{"study plan", func(svc *accessservices.AIReviewService) (*models.AIOutput, error) {
-			return svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
-		}, accessservices.ActionStudyPlan},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			outputs := &fakeOutputs{}
-			llm := llmmocks.NewMockLLMClient(t)
-			attempts := repomocks.NewMockAttemptRepository(t)
-			testsRepo := repomocks.NewMockExamTestRepository(t)
-			policy := accessmocks.NewMockPolicyDecider(t)
-			usage := accessmocks.NewMockUsageMeter(t)
-
-			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
-			policy.EXPECT().Principal(mock.Anything, "user_1", false).
-				Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
-			policy.EXPECT().Decide(mock.Anything, "user_1", false, tt.decision).
-				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
-			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
-			llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
-
-			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, false, fakeTxManager{})
-			out, err := tt.action(svc)
-			require.NoError(t, err, "shadow mode generates despite the denial")
-			require.NotNil(t, out)
-			require.Len(t, outputs.created, 1)
-			assert.Equal(t, 0, outputs.created[0].CreditsCharged, "a denial carries no charges, so the stamp is zero")
-			policy.AssertNotCalled(t, "CreditCost", mock.Anything)
-			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-			usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
-		})
-	}
-}
-
-func TestGenerateDeniedWhenEnforced(t *testing.T) {
+func TestGenerateDenied(t *testing.T) {
 	tests := []struct {
 		name     string
 		action   func(svc *accessservices.AIReviewService) error
@@ -347,7 +304,7 @@ func TestGenerateDeniedWhenEnforced(t *testing.T) {
 			policy.EXPECT().Decide(mock.Anything, "user_1", false, tt.decision).
 				Return(accessservices.Decision{Allow: false, Code: common.CodeInsufficientCredits, Plan: enums.PlanKeyFree}, nil).Once()
 
-			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), &fakeOutputs{}, llmmocks.NewMockLLMClient(t), policy, usage, true, fakeTxManager{})
+			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), &fakeOutputs{}, llmmocks.NewMockLLMClient(t), policy, usage, fakeTxManager{})
 			err := tt.action(svc)
 			appErr := &common.AppError{}
 			require.ErrorAs(t, err, &appErr)
@@ -424,7 +381,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 			}
 
-			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 			out, err := tt.action(svc)
 			if tt.wantStatus != 0 {
 				appErr := &common.AppError{}
@@ -444,27 +401,29 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 	}
 }
 
-// Shadow mode never blocks: a Principal or Decide store error is logged and
-// the review generates unmetered instead of 503ing.
-func TestGenerateShadowModeToleratesStoreErrors(t *testing.T) {
+// Enforcement never falls back to unmetered: a Principal or Decide store
+// error fails the generate closed (503) instead of producing an unmetered
+// output.
+func TestGenerateFailsClosedOnStoreErrors(t *testing.T) {
+	unavailable := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 	tests := []struct {
 		name  string
 		setup func(*accessmocks.MockPolicyDecider)
 	}{
 		{
-			name: "principal store error proceeds unmetered",
+			name: "principal store error fails closed",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
-					Return(accessservices.Principal{}, errors.New("billing down")).Once()
+					Return(accessservices.Principal{}, unavailable).Once()
 			},
 		},
 		{
-			name: "decide store error proceeds unmetered",
+			name: "decide store error fails closed",
 			setup: func(policy *accessmocks.MockPolicyDecider) {
 				policy.EXPECT().Principal(mock.Anything, "user_1", false).
 					Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 				policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
-					Return(accessservices.Decision{}, errors.New("usage store down")).Once()
+					Return(accessservices.Decision{}, unavailable).Once()
 			},
 		},
 	}
@@ -473,20 +432,21 @@ func TestGenerateShadowModeToleratesStoreErrors(t *testing.T) {
 			outputs := &fakeOutputs{}
 			llm := llmmocks.NewMockLLMClient(t)
 			attempts := repomocks.NewMockAttemptRepository(t)
-			testsRepo := repomocks.NewMockExamTestRepository(t)
 			policy := accessmocks.NewMockPolicyDecider(t)
 			usage := accessmocks.NewMockUsageMeter(t)
 
 			attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 			tt.setup(policy)
-			policy.EXPECT().CreditCost(accessservices.ActionExamReview).Return(1).Once()
-			testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
-			llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
-			svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, false, fakeTxManager{})
+			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
 			out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
-			require.NoError(t, err, "shadow mode never fails on a store error")
-			require.NotNil(t, out)
+			appErr := &common.AppError{}
+			require.ErrorAs(t, err, &appErr)
+			require.Equal(t, 503, appErr.Status)
+			require.Equal(t, common.CodePolicyUnavailable, appErr.Code)
+			require.Nil(t, out)
+			assert.Empty(t, outputs.created)
+			llm.AssertNotCalled(t, "CompleteStructured", mock.Anything)
 			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
@@ -518,7 +478,7 @@ func TestGenerateSettleFailureRollsBackAndReleases(t *testing.T) {
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-fail").Return(errors.New("settle down")).Once()
 	usage.EXPECT().Release(mock.Anything, "res-fail").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -553,7 +513,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-cost").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -591,7 +551,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-mismatch").Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -619,7 +579,7 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
-	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, true, fakeTxManager{})
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
 	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)

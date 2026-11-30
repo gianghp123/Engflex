@@ -79,5 +79,5 @@ func newPolicyFor(t *testing.T, subs accessservices.SubscriptionPlanSource, coun
 	t.Helper()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
-	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 }

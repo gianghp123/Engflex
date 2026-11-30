@@ -60,7 +60,7 @@ func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {
 	}, nil).Once()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(1), nil).Once()
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	return accessservices.NewEntitlementsService(policy, events)
 }
 
@@ -105,7 +105,7 @@ func TestGetUsagePaginationPassthrough(t *testing.T) {
 		Return([]*models.UsageEvent{}, nil).Once()
 	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	ctl := controllers.NewEntitlementController(accessservices.NewEntitlementsService(policy, events))
 
 	w := httptest.NewRecorder()
@@ -125,7 +125,7 @@ func TestGetUsageRequiresAuth(t *testing.T) {
 	policy := accessservices.NewPolicyService(fakeSubs{},
 		repomocks.NewMockUsageCounterRepository(t), repomocks.NewMockPlanFeatureLimitRepository(t),
 		repomocks.NewMockActionCreditCostRepository(t),
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	ctl := controllers.NewEntitlementController(accessservices.NewEntitlementsService(policy,
 		repomocks.NewMockUsageEventRepository(t)))
 	r := gin.New()

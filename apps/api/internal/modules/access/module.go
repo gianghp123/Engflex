@@ -23,9 +23,6 @@ type Services struct {
 	Entitlements *accessservices.EntitlementsService
 	Admin        *accessservices.AdminAccessService
 	Pricing      *accessservices.PricingService
-	// Enforce mirrors cfg.Access.Enforce so consuming modules (exam AI)
-	// never re-read config: one flag, one source.
-	Enforce bool
 }
 
 // NewServices builds the access singletons: one policy snapshot cache and
@@ -50,7 +47,6 @@ func NewServices(db *gorm.DB, cfg config.Config) *Services {
 		Entitlements: accessservices.NewEntitlementsService(policy, events),
 		Admin:        accessservices.NewAdminAccessService(limits, counters, events, creditCosts, txManager, policy),
 		Pricing:      accessservices.NewPricingService(repositories.NewPlanRepository(db), policy),
-		Enforce:      cfg.Access.Enforce,
 	}
 }
 

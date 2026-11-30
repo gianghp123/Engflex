@@ -37,7 +37,11 @@ func newAnalysisService(t *testing.T) (*services.ConversationService, *repomocks
 	feedback := repomocks.NewMockFeedbackRepository(t)
 	engine := voicemocks.NewMockVoiceClient(t)
 	pronounce := voicemocks.NewMockPronounceEngine(t)
-	return services.NewConversationService(repo, turnsRepo, engine, pronounce, llmmocks.NewMockLLMClient(t), 300, feedback, repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t), repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t), repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turnsRepo, engine, feedback
+	// AnalyzeTurn always requires a charged (or grandfathered) session; these
+	// tests focus on the analysis payload, so the meter reports committed.
+	usageEvents := repomocks.NewMockUsageEventRepository(t)
+	usageEvents.EXPECT().HasCommitted(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+	return services.NewConversationService(repo, turnsRepo, engine, pronounce, llmmocks.NewMockLLMClient(t), 300, feedback, repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t), repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t), usageEvents, meteredAccessBundle(t)), repo, turnsRepo, engine, feedback
 }
 
 const goodFeedback = `{"corrected":"I went yesterday.","spans":[],"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`

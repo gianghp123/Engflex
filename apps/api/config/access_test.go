@@ -8,20 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLoadAccessConfigDefaultsAndOverrides(t *testing.T) {
-	t.Setenv("ACCESS_ENFORCE", "")
+func TestLoadAccessConfigTimezone(t *testing.T) {
 	t.Setenv("APP_TIMEZONE", "")
-	assert.False(t, LoadAccessConfig().Enforce, "enforcement must ship off (shadow mode)")
 	assert.Equal(t, "Asia/Ho_Chi_Minh", LoadAccessConfig().Timezone)
 
-	t.Setenv("ACCESS_ENFORCE", "true")
 	t.Setenv("APP_TIMEZONE", "Asia/Bangkok")
-	cfg := LoadAccessConfig()
-	assert.True(t, cfg.Enforce)
-	assert.Equal(t, "Asia/Bangkok", cfg.Timezone)
-
-	t.Setenv("ACCESS_ENFORCE", "garbage")
-	assert.False(t, LoadAccessConfig().Enforce, "unparseable falls back, never fails boot")
+	assert.Equal(t, "Asia/Bangkok", LoadAccessConfig().Timezone)
 }
 
 func TestAccessConfigLocationFallsBackToUTC(t *testing.T) {

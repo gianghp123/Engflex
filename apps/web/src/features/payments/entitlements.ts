@@ -1,13 +1,24 @@
 import type { MyEntitlements, MyUsage } from "@engflex/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { API_ROUTES } from "#/app/api-routes";
 import { ApiError, api } from "#/lib/api";
 
 export const entitlementKeys = {
+	/** Root for every entitlement view: the pill, sidebar gate, voice panel,
+	 *  and paginated usage page all hang off this prefix. */
+	all: ["access"] as const,
 	me: ["access", "me"] as const,
 	usage: (page: number, pageSize: number) =>
 		["access", "usage", page, pageSize] as const,
 };
+
+/** Marks every entitlement view stale and refetches the mounted ones. Call
+ *  after anything that moves a counter or the plan: a paid AI generation, a
+ *  voice start (charged server-side in the /start proxy), or a completed
+ *  checkout. Without it the header pill keeps the page-load balance. */
+export function invalidateEntitlements(queryClient: QueryClient): Promise<void> {
+	return queryClient.invalidateQueries({ queryKey: entitlementKeys.all });
+}
 
 export function getEntitlements(): Promise<MyEntitlements> {
 	return api<MyEntitlements>(API_ROUTES.PAYMENTS.ME);

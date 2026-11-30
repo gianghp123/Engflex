@@ -38,6 +38,9 @@ func requireAppError(t *testing.T, err error, status int) {
 func newService(t *testing.T) (*services.ConversationService, *repomocks.MockConversationRepository, *repomocks.MockConversationTurnRepository, *voicemocks.MockVoiceClient, *repomocks.MockScenarioRepository) {
 	t.Helper()
 	repo := repomocks.NewMockConversationRepository(t)
+	// Metered starts settle SetSpeechStart and the charge in one transaction;
+	// tests that never start a session skip this stub (Maybe).
+	repo.On("WithTx", mock.Anything).Return(repo).Maybe()
 	turns := repomocks.NewMockConversationTurnRepository(t)
 	engine := voicemocks.NewMockVoiceClient(t)
 	pronounce := voicemocks.NewMockPronounceEngine(t)
@@ -48,7 +51,7 @@ func newService(t *testing.T) (*services.ConversationService, *repomocks.MockCon
 	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
 	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
-		profiles, settings, repomocks.NewMockUsageEventRepository(t), shadowAccessBundle(t)), repo, turns, engine, scenarios
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), meteredAccessBundle(t)), repo, turns, engine, scenarios
 }
 
 func pendingConv() *models.Conversation {

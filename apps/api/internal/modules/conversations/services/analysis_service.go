@@ -104,39 +104,38 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 		return nil, err
 	}
 	// Per-turn analysis is included in the charged session (spec §8.1): it
-	// requires BOTH committed session counters (ai_credit AND voice_session)
-	// when enforcement is on. A conversation with a speech session but no
-	// event is pre-launch (grandfathered) and still analyzes.
+	// requires BOTH committed session counters (ai_credit AND voice_session).
+	// A conversation with a speech session but no event is pre-launch
+	// (grandfathered) and still analyzes. Enforcement is unconditional, so a
+	// missing meter fails closed rather than skipping the check.
 	if s.access == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "analyze turn miswired: access dependencies missing", appErr, "conversationID", conversationID)
 		return nil, appErr
 	}
-	if s.access.Enforce {
-		if s.usageEvents == nil {
-			appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-			logger.Report(ctx, "analyze turn miswired: usage events missing", appErr, "conversationID", conversationID)
-			return nil, appErr
-		}
-		aiCommitted, err := s.usageEvents.HasCommitted(ctx, userID, []string{
-			"conversation:" + conversationID + ":" + string(enums.CounterKindAICredit),
-		})
-		if err != nil {
-			appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-			logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
-			return nil, appErr
-		}
-		voiceCommitted, err := s.usageEvents.HasCommitted(ctx, userID, []string{
-			"conversation:" + conversationID + ":" + string(enums.CounterKindVoiceSession),
-		})
-		if err != nil {
-			appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-			logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
-			return nil, appErr
-		}
-		if !(aiCommitted && voiceCommitted) && conv.SpeechSessionID == "" {
-			return nil, common.Forbidden("this conversation has no active session").WithCode(common.CodeSessionRequired)
-		}
+	if s.usageEvents == nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "analyze turn miswired: usage events missing", appErr, "conversationID", conversationID)
+		return nil, appErr
+	}
+	aiCommitted, err := s.usageEvents.HasCommitted(ctx, userID, []string{
+		"conversation:" + conversationID + ":" + string(enums.CounterKindAICredit),
+	})
+	if err != nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
+		return nil, appErr
+	}
+	voiceCommitted, err := s.usageEvents.HasCommitted(ctx, userID, []string{
+		"conversation:" + conversationID + ":" + string(enums.CounterKindVoiceSession),
+	})
+	if err != nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "analyze turn usage check failed", appErr, "conversationID", conversationID)
+		return nil, appErr
+	}
+	if !(aiCommitted && voiceCommitted) && conv.SpeechSessionID == "" {
+		return nil, common.Forbidden("this conversation has no active session").WithCode(common.CodeSessionRequired)
 	}
 	languageName, ok := llm.ExplanationLanguage(language)
 	if !ok {

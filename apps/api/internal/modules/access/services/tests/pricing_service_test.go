@@ -41,7 +41,7 @@ func TestPricingCatalogComposition(t *testing.T) {
 	}, nil).Once()
 
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, policy.SnapshotCatalog(ctx))
 	svc := accessservices.NewPricingService(plans, policy)
 	out, err := svc.Get(ctx)
@@ -64,7 +64,7 @@ func TestPricingCatalogPlanReadFailureIs503(t *testing.T) {
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	svc := accessservices.NewPricingService(plans, policy)
 	out, err := svc.Get(context.Background())
 	require.Error(t, err)

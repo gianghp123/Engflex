@@ -52,9 +52,7 @@ func newPolicy(t *testing.T, subs accessservices.SubscriptionPlanSource, counter
 	t.Helper()
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
-	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{
-		Enforce: true, Timezone: "Asia/Ho_Chi_Minh",
-	})
+	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 }
 
 func TestPrincipalResolutionPlanOrder(t *testing.T) {
@@ -136,7 +134,7 @@ func TestCatalogSnapshotDrivesCharges(t *testing.T) {
 	}, nil).Once()
 
 	svc := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, svc.SnapshotCatalog(ctx))
 
 	assert.Equal(t, []accessservices.Charge{
@@ -173,7 +171,7 @@ func TestDecideZeroCostSkipsUsageReads(t *testing.T) {
 	}, nil).Once()
 
 	svc := accessservices.NewPolicyService(subs, counters, limits, costs,
-		config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, svc.SnapshotCatalog(ctx))
 	d, err := svc.Decide(ctx, "user_1", false, accessservices.ActionExamReview)
 	require.NoError(t, err)
@@ -245,7 +243,7 @@ func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 			svc := accessservices.NewPolicyService(fakeSubscriptions{},
 				repomocks.NewMockUsageCounterRepository(t),
 				limits, costs,
-				config.AccessConfig{Enforce: true, Timezone: "Asia/Ho_Chi_Minh"})
+				config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 			require.NoError(t, svc.SnapshotCatalog(ctx), "a missing row must never fail the snapshot")
 
 			out := buf.String()

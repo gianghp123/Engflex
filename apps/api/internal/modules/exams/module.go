@@ -33,7 +33,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 
 	aiReviews := accessservices.NewAIReviewService(
 		attempts, tests, repositories.NewAIOutputRepository(db),
-		llm.NewHTTPLLMClient(llmCfg), accessPolicy(accessSvc), accessUsage(accessSvc), accessEnforce(accessSvc),
+		llm.NewHTTPLLMClient(llmCfg), accessPolicy(accessSvc), accessUsage(accessSvc),
 		repositories.NewTransactionManager(db),
 	)
 	aiCtl := controllers.NewAIReviewController(aiReviews)
@@ -67,12 +67,4 @@ func accessUsage(accessSvc *access.Services) accessservices.UsageMeter {
 		return nil
 	}
 	return accessSvc.Usage
-}
-
-// accessEnforce returns the enforce flag, defaulting to shadow mode on nil.
-func accessEnforce(accessSvc *access.Services) bool {
-	if accessSvc == nil {
-		return false
-	}
-	return accessSvc.Enforce
 }
