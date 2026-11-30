@@ -6,7 +6,6 @@ package mocks
 
 import (
 	"context"
-	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 
@@ -50,76 +49,70 @@ func (_m *MockFeedbackRepository) EXPECT() *MockFeedbackRepository_Expecter {
 	return &MockFeedbackRepository_Expecter{mock: &_m.Mock}
 }
 
-// GetBySubject provides a mock function for the type MockFeedbackRepository
-func (_mock *MockFeedbackRepository) GetBySubject(ctx context.Context, subjectType enums.FeedbackSubjectType, subjectID string) (*models.Feedback, error) {
-	ret := _mock.Called(ctx, subjectType, subjectID)
+// GetByTurnID provides a mock function for the type MockFeedbackRepository
+func (_mock *MockFeedbackRepository) GetByTurnID(ctx context.Context, turnID string) (*models.Feedback, error) {
+	ret := _mock.Called(ctx, turnID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetBySubject")
+		panic("no return value specified for GetByTurnID")
 	}
 
 	var r0 *models.Feedback
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.FeedbackSubjectType, string) (*models.Feedback, error)); ok {
-		return returnFunc(ctx, subjectType, subjectID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*models.Feedback, error)); ok {
+		return returnFunc(ctx, turnID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.FeedbackSubjectType, string) *models.Feedback); ok {
-		r0 = returnFunc(ctx, subjectType, subjectID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *models.Feedback); ok {
+		r0 = returnFunc(ctx, turnID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.Feedback)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.FeedbackSubjectType, string) error); ok {
-		r1 = returnFunc(ctx, subjectType, subjectID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, turnID)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockFeedbackRepository_GetBySubject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetBySubject'
-type MockFeedbackRepository_GetBySubject_Call struct {
+// MockFeedbackRepository_GetByTurnID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByTurnID'
+type MockFeedbackRepository_GetByTurnID_Call struct {
 	*mock.Call
 }
 
-// GetBySubject is a helper method to define mock.On call
+// GetByTurnID is a helper method to define mock.On call
 //   - ctx context.Context
-//   - subjectType enums.FeedbackSubjectType
-//   - subjectID string
-func (_e *MockFeedbackRepository_Expecter) GetBySubject(ctx any, subjectType any, subjectID any) *MockFeedbackRepository_GetBySubject_Call {
-	return &MockFeedbackRepository_GetBySubject_Call{Call: _e.mock.On("GetBySubject", ctx, subjectType, subjectID)}
+//   - turnID string
+func (_e *MockFeedbackRepository_Expecter) GetByTurnID(ctx any, turnID any) *MockFeedbackRepository_GetByTurnID_Call {
+	return &MockFeedbackRepository_GetByTurnID_Call{Call: _e.mock.On("GetByTurnID", ctx, turnID)}
 }
 
-func (_c *MockFeedbackRepository_GetBySubject_Call) Run(run func(ctx context.Context, subjectType enums.FeedbackSubjectType, subjectID string)) *MockFeedbackRepository_GetBySubject_Call {
+func (_c *MockFeedbackRepository_GetByTurnID_Call) Run(run func(ctx context.Context, turnID string)) *MockFeedbackRepository_GetByTurnID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 enums.FeedbackSubjectType
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(enums.FeedbackSubjectType)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg1 = args[1].(string)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *MockFeedbackRepository_GetBySubject_Call) Return(feedback *models.Feedback, err error) *MockFeedbackRepository_GetBySubject_Call {
+func (_c *MockFeedbackRepository_GetByTurnID_Call) Return(feedback *models.Feedback, err error) *MockFeedbackRepository_GetByTurnID_Call {
 	_c.Call.Return(feedback, err)
 	return _c
 }
 
-func (_c *MockFeedbackRepository_GetBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectType enums.FeedbackSubjectType, subjectID string) (*models.Feedback, error)) *MockFeedbackRepository_GetBySubject_Call {
+func (_c *MockFeedbackRepository_GetByTurnID_Call) RunAndReturn(run func(ctx context.Context, turnID string) (*models.Feedback, error)) *MockFeedbackRepository_GetByTurnID_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -67,13 +67,12 @@ func TestAnalyzeTurn(t *testing.T) {
 					func(req voice.AnalyzeTurnRequest) bool {
 						return req.Text == "I go yesterday." && req.TurnID == turnID
 					})).Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil)
-				fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+				fb.On("GetByTurnID", mock.Anything, turnID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				fb.On("Upsert", mock.Anything, mock.Anything).Return(nil)
 			},
 			check: func(t *testing.T, f *models.Feedback) {
-				assert.Equal(t, enums.FeedbackSubjectConversationTurn, f.SubjectType)
-				assert.Equal(t, turnID, f.SubjectID)
+				assert.Equal(t, turnID, f.TurnID)
 				assert.Equal(t, userID, f.UserID)
 				raw, err := json.Marshal(f.Payload)
 				require.NoError(t, err)
@@ -108,7 +107,7 @@ func TestAnalyzeTurn(t *testing.T) {
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
-				fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+				fb.On("GetByTurnID", mock.Anything, turnID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(nil, errors.New("engine 500"))
@@ -122,7 +121,7 @@ func TestAnalyzeTurn(t *testing.T) {
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
-				fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+				fb.On("GetByTurnID", mock.Anything, turnID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage("")}, nil)
@@ -136,7 +135,7 @@ func TestAnalyzeTurn(t *testing.T) {
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
-				fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+				fb.On("GetByTurnID", mock.Anything, turnID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("AnalyzeTurn", mock.Anything, mock.Anything).
 					Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(`[1,2,3]`)}, nil)
@@ -150,7 +149,7 @@ func TestAnalyzeTurn(t *testing.T) {
 					Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
 				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
-				fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+				fb.On("GetByTurnID", mock.Anything, turnID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				// The engine's pydantic validation should have caught this, but
 				// Go is the last gate before the database.
@@ -210,7 +209,7 @@ func TestAnalyze_SendsUpToFiveContextTurns(t *testing.T) {
 	engine.On("AnalyzeTurn", mock.Anything, mock.MatchedBy(
 		func(req voice.AnalyzeTurnRequest) bool { return len(req.Context) == 5 },
 	)).Return(&voice.AnalyzeTurnResponse{Feedback: json.RawMessage(goodFeedback)}, nil)
-	fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+	fb.On("GetByTurnID", mock.Anything, turnID).
 		Return(nil, gorm.ErrRecordNotFound).Once()
 	fb.On("Upsert", mock.Anything, mock.Anything).Return(nil)
 
@@ -261,8 +260,8 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 				{
 					ID: turnID, ConversationID: convID, Position: 1,
 					Feedback: &models.Feedback{
-						SubjectID: turnID,
-						Payload:   models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+						TurnID:  turnID,
+						Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 					},
 				},
 				{ID: "44444444-4444-4444-4444-444444444444", ConversationID: convID, Position: 2, Role: enums.TurnRoleAI},
@@ -275,7 +274,7 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 			turns: []*models.ConversationTurn{
 				{
 					ID: turnID, ConversationID: convID, Position: 1,
-					Feedback: &models.Feedback{SubjectID: turnID},
+					Feedback: &models.Feedback{TurnID: turnID},
 				},
 			},
 		},
@@ -317,7 +316,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		{
 			name: "same locale returns the stored analysis without an engine call",
 			stored: &models.Feedback{
-				UserID: userID, SubjectType: enums.FeedbackSubjectConversationTurn, SubjectID: turnID,
+				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 				Language: "English", AnalysisCount: 1, TextHash: textHash,
 			},
@@ -328,7 +327,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		{
 			name: "same locale at the cap is still served from cache",
 			stored: &models.Feedback{
-				UserID: userID, SubjectType: enums.FeedbackSubjectConversationTurn, SubjectID: turnID,
+				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 				Language: "English", AnalysisCount: 5, TextHash: textHash,
 			},
@@ -339,7 +338,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		{
 			name: "changed locale regenerates and increments the count",
 			stored: &models.Feedback{
-				UserID: userID, SubjectType: enums.FeedbackSubjectConversationTurn, SubjectID: turnID,
+				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 				Language: "English", AnalysisCount: 1, TextHash: textHash,
 			},
@@ -352,7 +351,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		{
 			name: "changed text invalidates the cache",
 			stored: &models.Feedback{
-				UserID: userID, SubjectType: enums.FeedbackSubjectConversationTurn, SubjectID: turnID,
+				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 				Language: "English", AnalysisCount: 1, TextHash: "stale-text-hash",
 			},
@@ -365,7 +364,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		{
 			name: "sixth generation is denied",
 			stored: &models.Feedback{
-				UserID: userID, SubjectType: enums.FeedbackSubjectConversationTurn, SubjectID: turnID,
+				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
 				Language: "English", AnalysisCount: 5, TextHash: textHash,
 			},
@@ -381,7 +380,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 			repo.On("GetByID", mock.Anything, convID).
 				Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 			turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
-			fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+			fb.On("GetByTurnID", mock.Anything, turnID).
 				Return(tt.stored, nil)
 
 			if tt.wantCalls == 1 {
@@ -427,7 +426,7 @@ func TestAnalyzeTurnDoubleClickDedupes(t *testing.T) {
 		Return(&models.Conversation{ID: convID, UserID: userID}, nil)
 	turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil).Maybe()
 	turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil).Once()
-	fb.On("GetBySubject", mock.Anything, enums.FeedbackSubjectConversationTurn, turnID).
+	fb.On("GetByTurnID", mock.Anything, turnID).
 		Return(nil, gorm.ErrRecordNotFound).Once()
 
 	started := make(chan struct{})

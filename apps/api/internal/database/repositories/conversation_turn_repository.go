@@ -6,7 +6,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 )
 
@@ -75,7 +74,6 @@ func (r *conversationTurnRepository) ListTurnsWithFeedback(ctx context.Context, 
 	if err := r.db.WithContext(ctx).
 		Joins("Feedback").
 		Where("conversation_turns.conversation_id = ?", conversationID).
-		Where(`"Feedback".subject_type IS NULL OR "Feedback".subject_type = ?`, enums.FeedbackSubjectConversationTurn).
 		Order("conversation_turns.position ASC").
 		Find(&turns).Error; err != nil {
 		return nil, err

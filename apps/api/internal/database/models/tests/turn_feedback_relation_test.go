@@ -60,12 +60,12 @@ func TestTurnFeedbackRelationIsReadOnly(t *testing.T) {
 		rel, ok := s.Relationships.Relations["Feedback"]
 		require.True(t, ok,
 			"Joins(\"Feedback\") resolves through Relationships.Relations; without it the join silently degrades")
-		// The polymorphic pair resolves to conversation_turns.id =
-		// feedbacks.subject_id, which is the ON clause ListTurnsWithFeedback
+		// The relation resolves to conversation_turns.id =
+		// feedbacks.turn_id, which is the ON clause ListTurnsWithFeedback
 		// needs. OwnPrimaryKey puts the parent column on the left.
 		require.Len(t, rel.References, 1)
 		assert.True(t, rel.References[0].OwnPrimaryKey)
 		assert.Equal(t, "id", rel.References[0].PrimaryKey.DBName)
-		assert.Equal(t, "subject_id", rel.References[0].ForeignKey.DBName)
+		assert.Equal(t, "turn_id", rel.References[0].ForeignKey.DBName)
 	})
 }

@@ -186,7 +186,7 @@ func (s *ConversationService) AnalyzeTurn(ctx context.Context, userID, conversat
 // user+turn, so the generation count cannot race.
 func (s *ConversationService) analyzeGenerated(ctx context.Context, userID, conversationID string, position int, turn *models.ConversationTurn, languageName, languageKey, textHash string) (*models.Feedback, error) {
 	var generations int
-	stored, err := s.feedbacks.GetBySubject(ctx, enums.FeedbackSubjectConversationTurn, turn.ID)
+	stored, err := s.feedbacks.GetByTurnID(ctx, turn.ID)
 	switch {
 	case err == nil && stored.Language == languageKey && stored.TextHash == textHash:
 		slog.InfoContext(ctx, "turn analysis cache hit", "conversationID", conversationID, "position", position, "language", languageKey)
@@ -232,8 +232,7 @@ func (s *ConversationService) analyzeGenerated(ctx context.Context, userID, conv
 
 	feedback := &models.Feedback{
 		UserID:        userID,
-		SubjectType:   enums.FeedbackSubjectConversationTurn,
-		SubjectID:     turn.ID,
+		TurnID:        turn.ID,
 		Payload:       payload,
 		Language:      languageKey,
 		AnalysisCount: generations + 1,
