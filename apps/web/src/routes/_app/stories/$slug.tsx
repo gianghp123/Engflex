@@ -173,67 +173,67 @@ function StoryDetailPage() {
 					<div
 						ref={transcriptContainerRef}
 						className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1 md:h-full md:w-7/12 md:pr-2 lg:w-1/2"
-					style={{
-						fontSize: settings.fontSize,
-						lineHeight: settings.lineHeight,
-						fontFamily:
-							settings.fontFamily === "serif"
-								? "ui-serif, Georgia, serif"
-								: "var(--font-sans), sans-serif",
-					}}
-				>
-					<div className="flex flex-col gap-5 py-1">
-						{sentences.map((sent) => {
-							const isActive =
-								mode === "listen"
-									? currentTime >= sent.startTimestamp &&
-										currentTime < sent.endTimestamp
-									: activeSentence?.id === sent.id;
+						style={{
+							fontSize: settings.fontSize,
+							lineHeight: settings.lineHeight,
+							fontFamily:
+								settings.fontFamily === "serif"
+									? "ui-serif, Georgia, serif"
+									: "var(--font-sans), sans-serif",
+						}}
+					>
+						<div className="flex flex-col gap-5 py-1">
+							{sentences.map((sent) => {
+								const isActive =
+									mode === "listen"
+										? currentTime >= sent.startTimestamp &&
+											currentTime < sent.endTimestamp
+										: activeSentence?.id === sent.id;
 
-							return (
-								<button
-									type="button"
-									key={sent.id}
-									data-sentence-id={sent.id}
-									onClick={() => handleSentenceClick(sent.startTimestamp)}
-									className={cn(
-										"group relative w-full cursor-pointer rounded-xl p-3 text-left transition-colors",
-										isActive
-											? "border-l-4 border-primary bg-primary/10 shadow-xs"
-											: "hover:bg-muted/50",
-									)}
-								>
-									<div className="flex items-start justify-between gap-3">
-										<p
-											className={cn(
-												"font-medium transition-colors",
-												isActive
-													? "font-semibold text-foreground"
-													: "text-foreground/90",
-											)}
-										>
-											{sent.englishText}
-										</p>
-										<span
-											className="mt-1 flex shrink-0 items-center justify-center rounded-full p-1 text-muted-foreground/60 transition-colors group-hover:text-primary"
-											aria-hidden="true"
-										>
-											<Volume2 className="size-4" />
-										</span>
-									</div>
+								return (
+									<button
+										type="button"
+										key={sent.id}
+										data-sentence-id={sent.id}
+										onClick={() => handleSentenceClick(sent.startTimestamp)}
+										className={cn(
+											"group relative w-full cursor-pointer rounded-xl p-3 text-left transition-colors",
+											isActive
+												? "border-l-4 border-primary bg-primary/10 shadow-xs"
+												: "hover:bg-muted/50",
+										)}
+									>
+										<div className="flex items-start justify-between gap-3">
+											<p
+												className={cn(
+													"font-medium transition-colors",
+													isActive
+														? "font-semibold text-foreground"
+														: "text-foreground/90",
+												)}
+											>
+												{sent.englishText}
+											</p>
+											<span
+												className="mt-1 flex shrink-0 items-center justify-center rounded-full p-1 text-muted-foreground/60 transition-colors group-hover:text-primary"
+												aria-hidden="true"
+											>
+												<Volume2 className="size-4" />
+											</span>
+										</div>
 
-									{showTranslation && sent.vietnameseText ? (
-										<p
-											className="mt-1.5 text-muted-foreground italic"
-											style={{ fontSize: settings.fontSize - 2 }}
-										>
-											{sent.vietnameseText}
-										</p>
-									) : null}
-								</button>
-							);
-						})}
-					</div>
+										{showTranslation && sent.vietnameseText ? (
+											<p
+												className="mt-1.5 text-muted-foreground italic"
+												style={{ fontSize: settings.fontSize - 2 }}
+											>
+												{sent.vietnameseText}
+											</p>
+										) : null}
+									</button>
+								);
+							})}
+						</div>
 					</div>
 				</SelectionActions>
 			</main>

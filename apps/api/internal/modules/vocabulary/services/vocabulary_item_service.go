@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -219,6 +220,17 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 		return nil, common.BadRequest("term is required")
 	}
 	key := utils.TermKey(term)
+	if key == "" {
+		return nil, common.BadRequest("term is required")
+	}
+	// TermKey only case-folds, so a punctuation-only term ("!!!") still
+	// yields a non-empty key with no dictionary identity. Reject it here,
+	// before any DB call, like a blank term.
+	if !strings.ContainsFunc(key, func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsNumber(r)
+	}) {
+		return nil, common.BadRequest("term is required")
+	}
 
 	item, err := s.repo.GetVisibleByTermKey(ctx, userID, key)
 	switch {

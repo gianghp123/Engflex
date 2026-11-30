@@ -412,88 +412,89 @@ function DictationWorkspace({
 				}
 			>
 				<div className={cn("grid items-start gap-3", layout)}>
-				{showMedia ? (
-					<VideoPanel
-						video={video}
-						youtubeId={youtubeId}
-						playerRef={playerRef}
-						activeSegment={
-							currentLine
-								? {
-										start: currentLine.startTimestamp,
-										end: currentLine.endTimestamp,
-									}
-								: null
-						}
-						onPlayerReady={handlePlayerReady}
-						onStart={handlePlaySentence}
-						onReplay={handleReplaySentence}
-						onPlayingChange={setPlaying}
-						onRateChange={(rate) => {
-							if (DICTATION_SPEEDS.includes(rate)) setSettings({ speed: rate });
-						}}
-						isPlaying={isPlaying}
-					/>
-				) : null}
-
-				<DictationPanel
-					key={`${currentLine.id}:${level}`}
-					slots={currentCheck.slots}
-					{...currentPractice}
-					level={level}
-					levelLocked={levelLocked}
-					onLevel={setLevel}
-					showCorrect={settings.showCorrect}
-					isPlaying={isPlaying}
-					onDraftChange={(draft) => updateAnswer({ draft })}
-					onAnswers={(answers) => updateAnswer({ draft: "", answers })}
-					onRevealAll={revealAll}
-					onReveal={(positions) =>
-						updatePractice({
-							...currentPractice,
-							revealed: [
-								...new Set([...currentPractice.revealed, ...positions]),
-							],
-						})
-					}
-					speed={effectiveSpeed}
-					rates={rates}
-					onPrev={activeIndex > 0 ? handlePrevSentence : undefined}
-					onNextSentence={
-						activeIndex < transcripts.length - 1
-							? handleNextSentence
-							: undefined
-					}
-					onPlaySentence={handlePlaySentence}
-					onReplaySentence={handleReplaySentence}
-					onSpeed={(rate) => setSettings({ speed: rate })}
-					onSettings={() => setToolsOpen("settings")}
-					onShortcuts={() => setToolsOpen("shortcuts")}
-				>
-					{currentPractice.completed ? (
-						<DictationNotes
-							line={currentLine}
-							translation={settings.showTranslation}
-							phonetic={settings.showPhonetic}
+					{showMedia ? (
+						<VideoPanel
+							video={video}
+							youtubeId={youtubeId}
+							playerRef={playerRef}
+							activeSegment={
+								currentLine
+									? {
+											start: currentLine.startTimestamp,
+											end: currentLine.endTimestamp,
+										}
+									: null
+							}
+							onPlayerReady={handlePlayerReady}
+							onStart={handlePlaySentence}
+							onReplay={handleReplaySentence}
+							onPlayingChange={setPlaying}
+							onRateChange={(rate) => {
+								if (DICTATION_SPEEDS.includes(rate))
+									setSettings({ speed: rate });
+							}}
+							isPlaying={isPlaying}
 						/>
 					) : null}
-				</DictationPanel>
 
-				{showTranscript ? (
-					<TranscriptPanel
-						transcripts={transcripts}
-						activeIndex={activeIndex}
-						progress={progress}
-						onSelect={selectLine}
-						dictationStatus={(id) => ({
-							submitted: practice[id]?.completed ?? false,
-							hinted: Boolean(practice[id]?.revealed.length),
-							earned: practice[id]?.earned,
-							total: practice[id]?.total,
-						})}
-						onDetails={(index) => setDetailId(transcripts[index].id)}
-					/>
-				) : null}
+					<DictationPanel
+						key={`${currentLine.id}:${level}`}
+						slots={currentCheck.slots}
+						{...currentPractice}
+						level={level}
+						levelLocked={levelLocked}
+						onLevel={setLevel}
+						showCorrect={settings.showCorrect}
+						isPlaying={isPlaying}
+						onDraftChange={(draft) => updateAnswer({ draft })}
+						onAnswers={(answers) => updateAnswer({ draft: "", answers })}
+						onRevealAll={revealAll}
+						onReveal={(positions) =>
+							updatePractice({
+								...currentPractice,
+								revealed: [
+									...new Set([...currentPractice.revealed, ...positions]),
+								],
+							})
+						}
+						speed={effectiveSpeed}
+						rates={rates}
+						onPrev={activeIndex > 0 ? handlePrevSentence : undefined}
+						onNextSentence={
+							activeIndex < transcripts.length - 1
+								? handleNextSentence
+								: undefined
+						}
+						onPlaySentence={handlePlaySentence}
+						onReplaySentence={handleReplaySentence}
+						onSpeed={(rate) => setSettings({ speed: rate })}
+						onSettings={() => setToolsOpen("settings")}
+						onShortcuts={() => setToolsOpen("shortcuts")}
+					>
+						{currentPractice.completed ? (
+							<DictationNotes
+								line={currentLine}
+								translation={settings.showTranslation}
+								phonetic={settings.showPhonetic}
+							/>
+						) : null}
+					</DictationPanel>
+
+					{showTranscript ? (
+						<TranscriptPanel
+							transcripts={transcripts}
+							activeIndex={activeIndex}
+							progress={progress}
+							onSelect={selectLine}
+							dictationStatus={(id) => ({
+								submitted: practice[id]?.completed ?? false,
+								hinted: Boolean(practice[id]?.revealed.length),
+								earned: practice[id]?.earned,
+								total: practice[id]?.total,
+							})}
+							onDetails={(index) => setDetailId(transcripts[index].id)}
+						/>
+					) : null}
 				</div>
 			</SelectionActions>
 

@@ -129,6 +129,11 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
+			name:       "punctuation-only term is a 400",
+			req:        requests.AddUserVocabularyWord{Term: "!!!", CEFR: "B1"},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "new enrolment over the cap is a 422",
 			req:        requests.AddUserVocabularyWord{Term: "serendipity", CEFR: "C1"},
 			itemErr:    gorm.ErrRecordNotFound,

@@ -252,6 +252,9 @@ export function AddWordDialog({
 									? m["selection.yourWord"]()
 									: m["selection.inDictionary"]()}
 							</p>
+							{hit?.definition ? (
+								<p className="text-sm">{hit.definition}</p>
+							) : null}
 							{hit?.details ? <DetailsPreview details={hit.details} /> : null}
 							{error ? <FieldError>{error}</FieldError> : null}
 							<DialogFooter>

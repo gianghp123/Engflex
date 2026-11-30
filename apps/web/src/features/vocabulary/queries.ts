@@ -105,6 +105,7 @@ function useInvalidateVocabulary() {
 		void queryClient.invalidateQueries({
 			queryKey: vocabularyKeys.userVocabulary,
 		});
+		void queryClient.invalidateQueries({ queryKey: ["vocabulary-lookup"] });
 	};
 }
 

@@ -371,74 +371,74 @@ function ShadowingWorkspace({
 						twoColumns && "xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]",
 					)}
 				>
-				<ShadowingPanel
-					video={video}
-					youtubeId={youtubeId}
-					playerRef={playerRef}
-					activeSegment={
-						line
-							? {
-									start: line.startTimestamp,
-									end: line.endTimestamp,
-								}
-							: null
-					}
-					onPlayerReady={handlePlayerReady}
-					onTimeUpdate={handleTimeUpdate}
-					onPlayPastEnd={handleNextSentence}
-					practice={view === "practice"}
-					words={words}
-					autoPause={autoPause}
-					onAutoPauseChange={setAutoPause}
-					largeVideo={largeVideo}
-					onLargeVideoChange={setLargeVideo}
-					speed={speed}
-					onSpeed={handleSpeedCycle}
-					onSettings={() => setToolsOpen("settings")}
-					onShortcuts={() => setToolsOpen("shortcuts")}
-					onStart={handlePlaySentence}
-					recording={recording}
-					hasRecording={hasRecording}
-					onRecord={handleRecord}
-					onPlayRecording={handlePlayRecording}
-				/>
-				{showTranscript ? (
-					<TranscriptPanel
-						transcripts={transcripts}
-						activeIndex={activeIndex}
-						progress={
-							transcripts.length
-								? (completedCount / transcripts.length) * 100
-								: 0
+					<ShadowingPanel
+						video={video}
+						youtubeId={youtubeId}
+						playerRef={playerRef}
+						activeSegment={
+							line
+								? {
+										start: line.startTimestamp,
+										end: line.endTimestamp,
+									}
+								: null
 						}
-						masked={false}
-						showPhonetic={showPhonetic}
-						showTranslation={showTranslation}
-						onSelect={selectLine}
-						actions={
-							<>
-								<Toggle
-									size="sm"
-									pressed={showPhonetic}
-									onPressedChange={setShowPhonetic}
-									className={LINE_TOGGLE}
-								>
-									{showPhonetic ? <Eye /> : <EyeOff />}
-									{m["videos.shadowing.transcript.phonetic"]()}
-								</Toggle>
-								<Toggle
-									size="sm"
-									pressed={showTranslation}
-									onPressedChange={setShowTranslation}
-									className={LINE_TOGGLE}
-								>
-									{showTranslation ? <Eye /> : <EyeOff />}
-									{m["videos.shadowing.transcript.translation"]()}
-								</Toggle>
-							</>
-						}
+						onPlayerReady={handlePlayerReady}
+						onTimeUpdate={handleTimeUpdate}
+						onPlayPastEnd={handleNextSentence}
+						practice={view === "practice"}
+						words={words}
+						autoPause={autoPause}
+						onAutoPauseChange={setAutoPause}
+						largeVideo={largeVideo}
+						onLargeVideoChange={setLargeVideo}
+						speed={speed}
+						onSpeed={handleSpeedCycle}
+						onSettings={() => setToolsOpen("settings")}
+						onShortcuts={() => setToolsOpen("shortcuts")}
+						onStart={handlePlaySentence}
+						recording={recording}
+						hasRecording={hasRecording}
+						onRecord={handleRecord}
+						onPlayRecording={handlePlayRecording}
 					/>
-				) : null}
+					{showTranscript ? (
+						<TranscriptPanel
+							transcripts={transcripts}
+							activeIndex={activeIndex}
+							progress={
+								transcripts.length
+									? (completedCount / transcripts.length) * 100
+									: 0
+							}
+							masked={false}
+							showPhonetic={showPhonetic}
+							showTranslation={showTranslation}
+							onSelect={selectLine}
+							actions={
+								<>
+									<Toggle
+										size="sm"
+										pressed={showPhonetic}
+										onPressedChange={setShowPhonetic}
+										className={LINE_TOGGLE}
+									>
+										{showPhonetic ? <Eye /> : <EyeOff />}
+										{m["videos.shadowing.transcript.phonetic"]()}
+									</Toggle>
+									<Toggle
+										size="sm"
+										pressed={showTranslation}
+										onPressedChange={setShowTranslation}
+										className={LINE_TOGGLE}
+									>
+										{showTranslation ? <Eye /> : <EyeOff />}
+										{m["videos.shadowing.transcript.translation"]()}
+									</Toggle>
+								</>
+							}
+						/>
+					) : null}
 				</div>
 			</SelectionActions>
 			{pronounce.data && line ? (

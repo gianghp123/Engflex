@@ -211,52 +211,54 @@ function PracticeInner({
 					/>
 				}
 			>
-			{currentPart === "reading" && activity?.reading && attemptId !== null ? (
-				<ReadingActivity
-					key={`${activity.id}:${attemptId}`}
-					lessonId={lessonId}
-					slug={slug}
-					activity={activity}
-					activities={detail.activities}
-					onAdvance={setActivePart}
-					attemptId={attemptId}
-					seed={seeds[activity.id] ?? { answers: {}, results: {} }}
-				/>
-			) : null}
-			{currentPart === "listening" &&
-			activity?.listening &&
-			attemptId !== null ? (
-				<ListeningActivity
-					key={`${activity.id}:${attemptId}`}
-					lessonId={lessonId}
-					slug={slug}
-					activity={activity}
-					activities={detail.activities}
-					onAdvance={setActivePart}
-					attemptId={attemptId}
-					seed={seeds[activity.id] ?? { answers: {}, results: {} }}
-				/>
-			) : null}
-			{currentPart === "writing" && activity?.writing ? (
-				<WritingActivity
-					lessonId={lessonId}
-					slug={slug}
-					activity={activity}
-					activities={detail.activities}
-					onAdvance={setActivePart}
-					attemptId={attemptId}
-				/>
-			) : null}
-			{currentPart === "speaking" && activity?.speaking ? (
-				<SpeakingBranch
-					lessonId={lessonId}
-					slug={slug}
-					activity={activity}
-					activities={detail.activities}
-					onAdvance={setActivePart}
-					attemptId={attemptId}
-				/>
-			) : null}
+				{currentPart === "reading" &&
+				activity?.reading &&
+				attemptId !== null ? (
+					<ReadingActivity
+						key={`${activity.id}:${attemptId}`}
+						lessonId={lessonId}
+						slug={slug}
+						activity={activity}
+						activities={detail.activities}
+						onAdvance={setActivePart}
+						attemptId={attemptId}
+						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
+					/>
+				) : null}
+				{currentPart === "listening" &&
+				activity?.listening &&
+				attemptId !== null ? (
+					<ListeningActivity
+						key={`${activity.id}:${attemptId}`}
+						lessonId={lessonId}
+						slug={slug}
+						activity={activity}
+						activities={detail.activities}
+						onAdvance={setActivePart}
+						attemptId={attemptId}
+						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
+					/>
+				) : null}
+				{currentPart === "writing" && activity?.writing ? (
+					<WritingActivity
+						lessonId={lessonId}
+						slug={slug}
+						activity={activity}
+						activities={detail.activities}
+						onAdvance={setActivePart}
+						attemptId={attemptId}
+					/>
+				) : null}
+				{currentPart === "speaking" && activity?.speaking ? (
+					<SpeakingBranch
+						lessonId={lessonId}
+						slug={slug}
+						activity={activity}
+						activities={detail.activities}
+						onAdvance={setActivePart}
+						attemptId={attemptId}
+					/>
+				) : null}
 			</PartShell>
 		</SelectionActions>
 	);

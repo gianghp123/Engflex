@@ -39,4 +39,10 @@ func TestVocabularySourceBindingCoversEveryMember(t *testing.T) {
 	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
 		require.Contains(t, tag, member, "SaveUserVocabulary.SourceType must accept %s", member)
 	}
+	addSf, ok := reflect.TypeOf(AddUserVocabularyWord{}).FieldByName("SourceType")
+	require.True(t, ok)
+	addTag := addSf.Tag.Get("binding")
+	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
+		require.Contains(t, addTag, member, "AddUserVocabularyWord.SourceType must accept %s", member)
+	}
 }

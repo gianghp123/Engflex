@@ -120,7 +120,7 @@ export function SelectionActions({
 		setTranslationOpen(true);
 		if (stored) return;
 		translate.mutate({
-			text: captured.raw.slice(0, 280),
+			text: Array.from(captured.raw).slice(0, 280).join(""),
 			language: target,
 		});
 	}
