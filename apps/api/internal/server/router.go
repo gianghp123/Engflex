@@ -19,6 +19,7 @@ import (
 	_ "engflex-api/docs"
 	chatbroker "engflex-api/internal/chat"
 	"engflex-api/internal/database/repositories"
+	"engflex-api/internal/dictionary"
 	"engflex-api/internal/directory"
 	"engflex-api/internal/metrics"
 	"engflex-api/internal/modules/access"
@@ -205,6 +206,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	chatLimiter := buildLimiter("chat", cfg.RateLimit.ChatRate, "chat", middleware.UserRateLimitKey)
 	translateLimiter := buildLimiter("translate", cfg.RateLimit.TranslateRate, "translate", middleware.UserRateLimitKey)
 	generateLimiter := buildLimiter("generate", cfg.RateLimit.GenerateRate, "generate", middleware.UserRateLimitKey)
+	ipaLimiter := buildLimiter("ipa", cfg.RateLimit.IPARate, "ipa", middleware.UserRateLimitKey)
 	accessSvc := access.NewServices(db, cfg)
 	access.RegisterRoutes(v1, accessSvc)
 	assist.RegisterRoutes(v1, cfg.LLM, translateLimiter)
@@ -219,7 +221,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
 	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)
 	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
-	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter)
+	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter, dictionary.NewFreeClient(cfg.Dictionary), ipaLimiter)
 	users.RegisterRoutes(v1, db)
 	payments.RegisterRoutes(v1, db, cfg.Payment, accessSvc.Policy, cfg.Sepay)
 	profiles.RegisterRoutes(v1, db)

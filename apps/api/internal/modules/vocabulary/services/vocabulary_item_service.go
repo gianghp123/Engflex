@@ -89,6 +89,7 @@ func (s *vocabularyItemService) Create(ctx context.Context, userID string, req r
 		return nil, common.Internal()
 	}
 	i.CEFR = enums.CEFR(req.CEFR)
+	i.Details.IPA = strings.TrimSpace(req.IPA)
 	if userID != "" {
 		uid := userID
 		i.CreatedByUserID = &uid
@@ -112,6 +113,7 @@ func (s *vocabularyItemService) CreateSystemEntry(ctx context.Context, req reque
 		return nil, common.Internal()
 	}
 	i.CEFR = enums.CEFR(req.CEFR)
+	i.Details.IPA = strings.TrimSpace(req.IPA)
 	i.Status = enums.PublishStatusDraft
 	if err := s.repo.Create(ctx, i); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
@@ -150,6 +152,9 @@ func (s *vocabularyItemService) Update(ctx context.Context, id string, req reque
 	}
 	if req.Status != nil {
 		i.Status = *req.Status
+	}
+	if req.IPA != nil {
+		i.Details.IPA = strings.TrimSpace(*req.IPA)
 	}
 	if err := s.repo.Update(ctx, i); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
@@ -302,6 +307,7 @@ func sanitizeDetails(d models.VocabularyDetails) models.VocabularyDetails {
 		}
 		return s
 	}
+	d.IPA = capText(d.IPA)
 	d.AudioUS = capText(d.AudioUS)
 	d.AudioUK = capText(d.AudioUK)
 	d.Syllables = capText(d.Syllables)

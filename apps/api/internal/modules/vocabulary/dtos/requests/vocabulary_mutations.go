@@ -51,6 +51,7 @@ type CreateVocabularyItem struct {
 	Definition   string                        `json:"definition"`
 	CEFR         string                        `json:"cefr" binding:"required,oneof=A1 A2 B1 B2 C1 C2"`
 	PartOfSpeech *enums.VocabularyPartOfSpeech `json:"partOfSpeech" binding:"omitempty,oneof=noun verb adjective adverb pronoun preposition conjunction interjection determiner phrase idiom phrasal_verb"`
+	IPA          string                        `json:"ipa" binding:"max=400"`
 }
 
 // UpdateVocabularyItem edits a shared dictionary entry (admin-only, and
@@ -62,6 +63,7 @@ type UpdateVocabularyItem struct {
 	CEFR         *string                       `json:"cefr" binding:"omitempty,oneof=A1 A2 B1 B2 C1 C2"`
 	PartOfSpeech *enums.VocabularyPartOfSpeech `json:"partOfSpeech" binding:"omitempty,oneof=noun verb adjective adverb pronoun preposition conjunction interjection determiner phrase idiom phrasal_verb"`
 	Status       *enums.PublishStatus          `json:"status" binding:"omitempty,oneof=draft published"`
+	IPA          *string                       `json:"ipa" binding:"omitempty,max=400"`
 }
 
 // SaveUserVocabulary saves per-user state over a shared item (idempotent).
@@ -93,6 +95,7 @@ type AddUserVocabularyWord struct {
 // The barrel resolves the duplicate TS name in favour of the response copy;
 // structural typing keeps them assignable.
 type VocabularyDetails struct {
+	IPA            string              `json:"ipa"`
 	AudioUS        string              `json:"audioUs"`
 	AudioUK        string              `json:"audioUk"`
 	Syllables      string              `json:"syllables"`

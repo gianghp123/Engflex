@@ -29,3 +29,10 @@ packages:
       filename: "mock_{{.InterfaceName}}.go"
       pkgname: "mocks"
       template: testify
+  engflex-api/internal/dictionary:
+    config:
+      all: true
+      dir: "internal/dictionary/mocks"
+      filename: "mock_{{.InterfaceName}}.go"
+      pkgname: "mocks"
+      template: testify

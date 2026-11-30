@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -91,6 +92,8 @@ func TestBuildWordDraftPrompt(t *testing.T) {
 			// The few-shot block is part of the tested artifact — pin it.
 			require.Contains(t, got, "Examples:")
 			require.Contains(t, got, "reliable")
+			// IPA is resolved by the dictionary endpoint, not the LLM.
+			require.NotContains(t, strings.ToLower(got), "ipa")
 		})
 	}
 }

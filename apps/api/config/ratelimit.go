@@ -21,6 +21,7 @@ type RateLimitConfig struct {
 	ChatRate       string
 	TranslateRate  string
 	GenerateRate   string
+	IPARate        string
 	TrustedProxies string
 }
 
@@ -33,6 +34,7 @@ func LoadRateLimitConfig() RateLimitConfig {
 		ChatRate:       utils.GetEnv("RATE_LIMIT_CHAT", ""),
 		TranslateRate:  utils.GetEnv("RATE_LIMIT_TRANSLATE", ""),
 		GenerateRate:   utils.GetEnv("RATE_LIMIT_GENERATE", ""),
+		IPARate:        utils.GetEnv("RATE_LIMIT_IPA", ""),
 		TrustedProxies: utils.GetEnv("RATE_LIMIT_TRUSTED_PROXIES", ""),
 	}
 }

@@ -37,9 +37,9 @@ type WordDraftWordForm struct {
 }
 
 // WordDraftDetails mirrors the rich details the word-detail screen renders,
-// minus the audio fields — an LLM cannot produce audio (they stay empty).
+// minus the audio fields (an LLM cannot produce audio) and IPA (the
+// dictionary provider owns the transcription) — both stay empty.
 type WordDraftDetails struct {
-	IPA            string                 `json:"ipa" jsonschema_description:"IPA transcription without slashes, e.g. ˈpʌŋk.tʃu.əl"`
 	Syllables      string                 `json:"syllables" jsonschema_description:"Syllables separated by dots, e.g. punc.tu.al"`
 	StressTip      string                 `json:"stressTip" jsonschema_description:"One-line stress tip for a Vietnamese learner"`
 	CommonSlip     string                 `json:"commonSlip" jsonschema_description:"The mistake learners commonly make with this word"`
@@ -102,7 +102,6 @@ func validPartOfSpeech(pos string) bool {
 }
 
 func normalizeDetails(d WordDraftDetails) WordDraftDetails {
-	d.IPA = capText(d.IPA)
 	d.Syllables = capText(d.Syllables)
 	d.StressTip = capText(d.StressTip)
 	d.CommonSlip = capText(d.CommonSlip)

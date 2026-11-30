@@ -1,12 +1,19 @@
 package tests
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"engflex-api/internal/modules/vocabulary/schemas"
 )
+
+func TestWordDraftSchemaHasNoIPA(t *testing.T) {
+	raw, err := json.Marshal(schemas.WordDraftSchema)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"ipa"`, "IPA is resolved by the dictionary endpoint, not the LLM")
+}
 
 func TestNormalizeWordDraft(t *testing.T) {
 	valid := func() schemas.WordDraft {
@@ -15,7 +22,6 @@ func TestNormalizeWordDraft(t *testing.T) {
 			CEFR:         "B2",
 			PartOfSpeech: "adjective",
 			Details: schemas.WordDraftDetails{
-				IPA: "ˈpʌŋk.tʃu.əl",
 				Contexts: []schemas.WordDraftContext{
 					{Label: "At work", Quote: "She is always punctual."},
 					{Label: "", Quote: "   "},

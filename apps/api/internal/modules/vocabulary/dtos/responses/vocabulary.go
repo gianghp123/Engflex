@@ -28,6 +28,7 @@ type WordForm struct {
 // VocabularyDetails mirrors vocabulary_items.details (jsonb): everything the
 // word-detail screen renders beyond the core columns.
 type VocabularyDetails struct {
+	IPA            string              `json:"ipa"`
 	AudioUS        string              `json:"audioUs"`
 	AudioUK        string              `json:"audioUk"`
 	Syllables      string              `json:"syllables"`
@@ -56,7 +57,6 @@ type UserVocabularyState struct {
 type VocabularyItem struct {
 	ID           string                        `json:"id"`
 	Term         string                        `json:"term"`
-	IPA          string                        `json:"ipa"`
 	PartOfSpeech *enums.VocabularyPartOfSpeech `json:"partOfSpeech"`
 	CEFR         enums.CEFR                    `json:"cefr"`
 	Definition   string                        `json:"definition"`
@@ -71,6 +71,12 @@ type VocabularyLookup struct {
 	Item     *VocabularyItem `json:"item,omitempty"`
 	Personal bool            `json:"personal"`
 	Saved    bool            `json:"saved"`
+}
+
+// VocabularyIPA is the dictionary provider's answer for a term. An empty IPA
+// is a normal answer (a phrase or a sparse entry), not an error.
+type VocabularyIPA struct {
+	IPA string `json:"ipa"`
 }
 
 // VocabularyStats aggregates the hub's four stat cards (computed by

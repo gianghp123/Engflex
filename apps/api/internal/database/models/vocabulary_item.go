@@ -49,6 +49,7 @@ type WordForm struct {
 // everything the word-detail screen renders beyond the core columns. It
 // mirrors responses.VocabularyDetails field for field.
 type VocabularyDetails struct {
+	IPA            string              `json:"ipa"`
 	AudioUS        string              `json:"audioUs"`
 	AudioUK        string              `json:"audioUk"`
 	Syllables      string              `json:"syllables"`

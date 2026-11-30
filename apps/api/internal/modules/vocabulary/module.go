@@ -10,6 +10,7 @@ import (
 
 	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
+	"engflex-api/internal/dictionary"
 	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/vocabulary/controllers"
 	"engflex-api/internal/modules/vocabulary/services"
@@ -17,7 +18,7 @@ import (
 )
 
 // RegisterRoutes mounts the vocabulary endpoints under /api/v1.
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, generateLimiter gin.HandlerFunc) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, generateLimiter gin.HandlerFunc, dictClient dictionary.Client, ipaLimiter gin.HandlerFunc) {
 	categorySvc := services.NewVocabularyCategoryService(repositories.NewVocabularyCategoryRepository(db))
 	categoryCtl := controllers.NewVocabularyCategoryController(categorySvc)
 
@@ -31,6 +32,9 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, g
 	userRepo := repositories.NewUserVocabularyRepository(db)
 	dictSvc := services.NewVocabularyItemService(itemRepo, userRepo)
 	dictCtl := controllers.NewVocabularyItemController(dictSvc)
+
+	ipaSvc := services.NewVocabularyIPAService(itemRepo, dictClient)
+	ipaCtl := controllers.NewVocabularyIPAController(ipaSvc)
 
 	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg))
 	draftCtl := controllers.NewVocabularyWordDraftController(draftSvc)
@@ -66,6 +70,12 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, g
 	v := rg.Group("/vocabulary-items")
 	v.GET("", middleware.RequireAuth(), dictCtl.List)
 	v.GET("/lookup", middleware.RequireAuth(), dictCtl.Lookup)
+	ipaHandlers := []gin.HandlerFunc{middleware.RequireAuth()}
+	if ipaLimiter != nil {
+		ipaHandlers = append(ipaHandlers, ipaLimiter)
+	}
+	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
+	v.GET("/ipa", ipaHandlers...)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)
 	v.POST("", middleware.RequireAuth(), dictCtl.Create)
 	generate := []gin.HandlerFunc{middleware.RequireAuth()}

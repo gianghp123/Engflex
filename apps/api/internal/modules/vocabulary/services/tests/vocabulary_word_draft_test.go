@@ -27,7 +27,6 @@ func TestGenerateWordDraft(t *testing.T) {
 		CEFR:         "B2",
 		PartOfSpeech: "adjective",
 		Details: schemas.WordDraftDetails{
-			IPA:       "ˈpʌŋk.tʃu.əl",
 			Syllables: "punc.tu.al",
 			Contexts: []schemas.WordDraftContext{
 				{Label: "At work", Quote: "She is always punctual."},
@@ -67,8 +66,8 @@ func TestGenerateWordDraft(t *testing.T) {
 				require.Equal(t, "adjective", d.PartOfSpeech)
 				// The nested slices cross package boundaries (schemas →
 				// responses); the conversion must survive non-empty rows.
-				// (IPA no longer crosses the wire: it left the details
-				// shape after 0d3e091, so the scalar pin uses Syllables.)
+				// IPA is resolved by the dictionary endpoint, not the draft.
+				require.Empty(t, d.Details.IPA)
 				require.Equal(t, "punc.tu.al", d.Details.Syllables)
 				require.Len(t, d.Details.Contexts, 1)
 				require.Equal(t, "At work", d.Details.Contexts[0].Label)

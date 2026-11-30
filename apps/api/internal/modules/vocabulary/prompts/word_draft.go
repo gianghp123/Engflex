@@ -12,9 +12,9 @@ import "strings"
 // `language` is the English name of the language the explanation fields
 // (definition, longDefinition, stressTip, commonSlip, etymology) are written
 // in; "" and "English" both mean the default English brief, byte-identical to
-// the original. Whatever the language, the term itself, ipa, syllables,
-// contexts, collocations and wordForms stay English — they are the learning
-// material, not the explanation.
+// the original. Whatever the language, the term itself, syllables, contexts,
+// collocations and wordForms stay English — they are the learning material,
+// not the explanation.
 //
 // Static few-shot examples are tested live (writing-score pattern); template
 // variables stay strictly for dynamic parts.
@@ -33,7 +33,7 @@ func BuildWordDraftPrompt(term, context, language string) string {
 	if localized {
 		intro = "You are a dictionary assistant for Vietnamese learners of English. Produce ONE dictionary entry " +
 			"for the term below. Write the explanations in " + language + " — definition, longDefinition, stressTip, " +
-			"commonSlip and etymology. Keep the rest English: the term itself, ipa, syllables, contexts, " +
+			"commonSlip and etymology. Keep the rest English: the term itself, syllables, contexts, " +
 			"collocations and wordForms.\n\n"
 	}
 	// Vietnamese gets its own calibrated example; any other language keeps the
@@ -53,7 +53,7 @@ func BuildWordDraftPrompt(term, context, language string) string {
 		"1. definition is one learner-friendly " + language + " sentence; never a synonym list.\n" +
 		"2. cefr is your best estimate of the term's level: exactly one of A1, A2, B1, B2, C1, C2.\n" +
 		"3. partOfSpeech is the main part of speech of THIS sense; multi-word terms use phrase, idiom, or phrasal_verb.\n" +
-		"4. ipa is the IPA transcription WITHOUT slashes; syllables counts every syllable, dot-separated " +
+		"4. syllables counts every syllable, dot-separated " +
 		"(the word punctual is punc.tu.al); stressTip tells the learner where the stress falls in one line.\n" +
 		"5. commonSlip is the mistake Vietnamese learners commonly make with this word.\n" +
 		"6. longDefinition is 2-3 sentences; contrast with near-synonyms when helpful.\n" +
@@ -77,7 +77,7 @@ Term: reliable
 The learner met it in this sentence: She is the most reliable teammate I have ever worked with.
 
 Output:
-{"definition":"Able to be trusted to do what is expected, again and again.","cefr":"B1","partOfSpeech":"adjective","details":{"ipa":"rɪˈlaɪ.ə.bəl","syllables":"re.li.a.ble","stressTip":"Stress the second syllable: re-LI-a-ble.","commonSlip":"Learners stress the first syllable (RE-liable) or misspell it as 'relieable'.","longDefinition":"Reliable describes people or things you can depend on: they do what they promise, and they do not break down. It is stronger than 'good' — it is about trust over time. A reliable bus comes every morning; a reliable friend keeps their word.","etymology":"From 'rely' — to depend on someone.","contexts":[{"label":"At work","quote":"The whole team was impressed by how reliable she is under pressure."},{"label":"Everyday","quote":"My old bike is slow, but it is completely reliable."}],"collocations":[{"phrase":"a reliable source","pattern":"adj + noun","example":"According to a reliable source, the shop opens on Sunday."},{"phrase":"completely reliable","pattern":"adv + adj","example":"The wifi here is completely reliable."}],"wordForms":[{"formType":"noun","forms":["reliability"]},{"formType":"adverb","forms":["reliably"]},{"formType":"antonym","forms":["unreliable"]}]}}
+{"definition":"Able to be trusted to do what is expected, again and again.","cefr":"B1","partOfSpeech":"adjective","details":{"syllables":"re.li.a.ble","stressTip":"Stress the second syllable: re-LI-a-ble.","commonSlip":"Learners stress the first syllable (RE-liable) or misspell it as 'relieable'.","longDefinition":"Reliable describes people or things you can depend on: they do what they promise, and they do not break down. It is stronger than 'good' — it is about trust over time. A reliable bus comes every morning; a reliable friend keeps their word.","etymology":"From 'rely' — to depend on someone.","contexts":[{"label":"At work","quote":"The whole team was impressed by how reliable she is under pressure."},{"label":"Everyday","quote":"My old bike is slow, but it is completely reliable."}],"collocations":[{"phrase":"a reliable source","pattern":"adj + noun","example":"According to a reliable source, the shop opens on Sunday."},{"phrase":"completely reliable","pattern":"adv + adj","example":"The wifi here is completely reliable."}],"wordForms":[{"formType":"noun","forms":["reliability"]},{"formType":"adverb","forms":["reliably"]},{"formType":"antonym","forms":["unreliable"]}]}}
 
 ---
 
@@ -98,14 +98,14 @@ Term: reliable
 The learner met it in this sentence: She is the most reliable teammate I have ever worked with.
 
 Output:
-{"definition":"Đáng tin cậy, có thể trông cậy được vì luôn làm đúng điều đã hứa.","cefr":"B1","partOfSpeech":"adjective","details":{"ipa":"rɪˈlaɪ.ə.bəl","syllables":"re.li.a.ble","stressTip":"Nhấn trọng âm ở âm tiết thứ hai: re-LI-a-ble.","commonSlip":"Người học Việt Nam hay nhấn sai âm tiết đầu (RE-liable) hoặc viết nhầm thành 'relieable'.","longDefinition":"Reliable miêu tả người hay vật mà bạn có thể trông cậy: họ làm đúng điều đã hứa và không bỏ dở việc. Từ này mạnh hơn 'good' — nó nói về sự tin cậy lâu dài. Một chuyến xe buýt reliable đến đều mỗi sáng; một người bạn reliable luôn giữ đúng lời.","etymology":"Xuất phát từ 'rely' — nghĩa là dựa vào, trông cậy vào ai đó.","contexts":[{"label":"At work","quote":"The whole team was impressed by how reliable she is under pressure."},{"label":"Everyday","quote":"My old bike is slow, but it is completely reliable."}],"collocations":[{"phrase":"a reliable source","pattern":"adj + noun","example":"According to a reliable source, the shop opens on Sunday."},{"phrase":"completely reliable","pattern":"adv + adj","example":"The wifi here is completely reliable."}],"wordForms":[{"formType":"noun","forms":["reliability"]},{"formType":"adverb","forms":["reliably"]},{"formType":"antonym","forms":["unreliable"]}]}}
+{"definition":"Đáng tin cậy, có thể trông cậy được vì luôn làm đúng điều đã hứa.","cefr":"B1","partOfSpeech":"adjective","details":{"syllables":"re.li.a.ble","stressTip":"Nhấn trọng âm ở âm tiết thứ hai: re-LI-a-ble.","commonSlip":"Người học Việt Nam hay nhấn sai âm tiết đầu (RE-liable) hoặc viết nhầm thành 'relieable'.","longDefinition":"Reliable miêu tả người hay vật mà bạn có thể trông cậy: họ làm đúng điều đã hứa và không bỏ dở việc. Từ này mạnh hơn 'good' — nó nói về sự tin cậy lâu dài. Một chuyến xe buýt reliable đến đều mỗi sáng; một người bạn reliable luôn giữ đúng lời.","etymology":"Xuất phát từ 'rely' — nghĩa là dựa vào, trông cậy vào ai đó.","contexts":[{"label":"At work","quote":"The whole team was impressed by how reliable she is under pressure."},{"label":"Everyday","quote":"My old bike is slow, but it is completely reliable."}],"collocations":[{"phrase":"a reliable source","pattern":"adj + noun","example":"According to a reliable source, the shop opens on Sunday."},{"phrase":"completely reliable","pattern":"adv + adj","example":"The wifi here is completely reliable."}],"wordForms":[{"formType":"noun","forms":["reliability"]},{"formType":"adverb","forms":["reliably"]},{"formType":"antonym","forms":["unreliable"]}]}}
 
 ---
 
 NOT (these are the failure modes to avoid):
 - Never answer the definition with a synonym list ("trustworthy, dependable") — always a full sentence in Vietnamese.
 - Never invent an etymology — empty string when unsure.
-- Explanation fields (definition, longDefinition, stressTip, commonSlip, etymology) are Vietnamese; the term, ipa, syllables, contexts, collocations and wordForms stay English.
+- Explanation fields (definition, longDefinition, stressTip, commonSlip, etymology) are Vietnamese; the term, syllables, contexts, collocations and wordForms stay English.
 - Every context and collocation example must be a complete English sentence.
 - contexts/collocations/wordForms are arrays — [] is correct, never a missing key.
 `
