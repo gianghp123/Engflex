@@ -5,6 +5,7 @@ package tests
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -18,6 +19,17 @@ import (
 	accessservices "engflex-api/internal/modules/access/services"
 )
 
+// currentMonthKey matches the service's live period key in the app timezone.
+// The fixtures used to hardcode "2026-11", which fails on the first of the
+// next month because the service filters counters by the live key.
+func currentMonthKey() string {
+	loc, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		loc = time.UTC
+	}
+	return time.Now().In(loc).Format("2006-01")
+}
+
 func TestMyEntitlementsShape(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -30,8 +42,8 @@ func TestMyEntitlementsShape(t *testing.T) {
 			name: "paid user with usage",
 			sub:  paidSub(enums.SubscriptionPlanOneMonth),
 			counters: []*models.UsageCounter{
-				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 12},
-				{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: "2026-11", Used: 3},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: currentMonthKey(), Used: 12},
+				{UserID: "user_1", CounterKey: enums.CounterKindVoiceSession, PeriodKey: currentMonthKey(), Used: 3},
 			},
 			wantPlan:    enums.PlanKey1M,
 			wantCredits: responses.CounterView{Limit: 100, Used: 12, Reserved: 0, Remaining: 88},

@@ -74,6 +74,22 @@ func writingOpenAttempt() *models.Attempt {
 	}
 }
 
+func writingScoredAttempt() *models.Attempt {
+	m := writingOpenAttempt()
+	parts := map[string]services.PartEntry{
+		writingActID: {
+			Type: enums.AttemptTypeWriting, Status: services.PartStatusScored, Score: 75,
+			Detail: services.WritingPartDetail{
+				Feedback: writingCanned(), RawHash: services.WritingHashForTest(writingText),
+				WordCount: 12, RawText: writingText, Language: "English",
+			},
+		},
+	}
+	raw, _ := json.Marshal(parts)
+	m.Result = raw
+	return m
+}
+
 func expectLLMCanned(llm *llmmocks.MockLLMClient, canned schemas.WritingFeedback) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Run(func(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) {
@@ -356,6 +372,63 @@ func TestScoreWriting(t *testing.T) {
 				requireAppError(t, err, http.StatusNotFound)
 				assert.Nil(t, got)
 				llm.AssertNotCalled(t, "CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			},
+		},
+		{
+			name: "same text and language reuses the stored score without an llm call",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t) // no CompleteStructured expectation
+				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				assert.Equal(t, 75.0, got.Summary.Score)
+				assert.Equal(t, "Remember the be verb: I am, not I is.", got.Tip)
+				llm.AssertNotCalled(t, "CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			},
+		},
+		{
+			name: "changed text calls the llm again",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t)
+				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
+				expectLLMCanned(llm, writingCanned())
+				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText+" extra", "")
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+			},
+		},
+		{
+			name: "changed language calls the llm again",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t)
+				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
+				expectLLMCanned(llm, writingCanned())
+				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "vi")
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
 			},
 		},
 	}

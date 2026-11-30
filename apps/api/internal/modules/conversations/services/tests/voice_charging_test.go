@@ -437,6 +437,8 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 				turns.EXPECT().GetTurnByPosition(mock.Anything, convID, 1).Return(voiceChargingTurn(), nil).Once()
 				turns.EXPECT().ListTurns(mock.Anything, convID).Return([]*models.ConversationTurn{voiceChargingTurn()}, nil).Once()
 				engine = fakeVoice{analyze: &voice.AnalyzeTurnResponse{Feedback: json.RawMessage(good)}}
+				feedbacks.EXPECT().GetBySubject(mock.Anything, enums.FeedbackSubjectConversationTurn, voiceChargingTurn().ID).
+					Return(nil, gorm.ErrRecordNotFound).Once()
 				feedbacks.EXPECT().Upsert(mock.Anything, mock.Anything).Return(nil).Once()
 			}
 

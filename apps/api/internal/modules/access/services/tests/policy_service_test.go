@@ -389,7 +389,7 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 				{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 1, Period: enums.UsagePeriodMonth},
 			},
 			counters: []*models.UsageCounter{
-				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 1},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: currentMonthKey(), Used: 1},
 			},
 			wantReset: true,
 		},

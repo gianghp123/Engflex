@@ -19,8 +19,14 @@ type Feedback struct {
 	SubjectType enums.FeedbackSubjectType `gorm:"not null" json:"subjectType"`
 	SubjectID   string                    `gorm:"not null" json:"subjectId"`
 	Payload     TurnFeedback              `gorm:"type:jsonb;not null" json:"payload"`
-	CreatedAt   time.Time                 `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt   time.Time                 `gorm:"autoUpdateTime" json:"updatedAt"`
+	// Language is the resolved English name of the locale the prose was
+	// generated in ("" = the default English brief). AnalysisCount counts
+	// actual LLM generations for this subject; cache hits never increment it.
+	Language      string    `gorm:"column:language;not null;default:''" json:"language"`
+	AnalysisCount int       `gorm:"column:analysis_count;not null;default:0" json:"analysisCount"`
+	TextHash      string    `gorm:"column:text_hash;not null;default:''" json:"textHash"`
+	CreatedAt     time.Time `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt     time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (Feedback) TableName() string { return "feedbacks" }

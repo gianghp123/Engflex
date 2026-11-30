@@ -16,6 +16,15 @@ CREATE TABLE feedbacks (
     subject_type text NOT NULL,
     subject_id   uuid NOT NULL,
     payload      jsonb NOT NULL,
+    -- Language is the resolved English name of the locale the prose was
+    -- generated in ('' = the default English brief). analysis_count counts
+    -- actual LLM generations for this subject; cache hits never increment it.
+    -- text_hash is the source text the coaching was generated from: a
+    -- corrected transcript keeps the same turn id but changes the text, so
+    -- the hash invalidates the cache.
+    language       text    NOT NULL DEFAULT '',
+    analysis_count integer NOT NULL DEFAULT 0 CHECK (analysis_count >= 0),
+    text_hash      text    NOT NULL DEFAULT '',
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_feedbacks_subject UNIQUE (subject_type, subject_id)
