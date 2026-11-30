@@ -121,6 +121,12 @@ packages:
   - path: "engflex-api/internal/modules/vocabulary/dtos/responses"
     output_path: "../../packages/contracts/src/vocabulary-responses.ts"
     fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/assist/dtos/requests"
+    output_path: "../../packages/contracts/src/assist-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/assist/dtos/responses"
+    output_path: "../../packages/contracts/src/assist-responses.ts"
+    fallback_type: "unknown"
 
   - path: "engflex-api/internal/modules/users/dtos/requests"
     output_path: "../../packages/contracts/src/users-requests.ts"

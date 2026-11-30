@@ -65,6 +65,14 @@ type VocabularyItem struct {
 	UserState    *UserVocabularyState          `json:"userState"`
 }
 
+// VocabularyLookup is the dock's dictionary answer. Item is omitted when the
+// term is not in the dictionary; Personal labels the caller's own entry.
+type VocabularyLookup struct {
+	Item     *VocabularyItem `json:"item,omitempty"`
+	Personal bool            `json:"personal"`
+	Saved    bool            `json:"saved"`
+}
+
 // VocabularyStats aggregates the hub's four stat cards (computed by
 // services from user_vocabulary).
 type VocabularyStats struct {

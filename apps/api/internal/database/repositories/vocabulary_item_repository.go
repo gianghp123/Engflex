@@ -22,6 +22,7 @@ type VocabularyItemRepository interface {
 	List(ctx context.Context, limit, offset int, onlyPublished bool) ([]*models.VocabularyItem, error)
 	Count(ctx context.Context, onlyPublished bool) (int64, error)
 	GetByID(ctx context.Context, id string) (*models.VocabularyItem, error)
+	GetVisibleByTermKey(ctx context.Context, userID, termKey string) (*models.VocabularyItem, error)
 	Create(ctx context.Context, i *models.VocabularyItem) error
 	Update(ctx context.Context, i *models.VocabularyItem) error
 	Delete(ctx context.Context, id string) error
@@ -76,6 +77,25 @@ func (r *vocabularyItemRepository) GetByID(ctx context.Context, id string) (*mod
 	}
 	var m models.VocabularyItem
 	if err := r.db.WithContext(ctx).First(&m, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// GetVisibleByTermKey finds one dictionary entry by its normalized key: the
+// caller's own entry wins, else the published curated one. A draft curated
+// entry is invisible. One query; the two partial unique indexes cover both
+// branches. The caller normalizes with utils.TermKey — the repository does
+// not own that rule.
+func (r *vocabularyItemRepository) GetVisibleByTermKey(ctx context.Context, userID, termKey string) (*models.VocabularyItem, error) {
+	var m models.VocabularyItem
+	if err := r.db.WithContext(ctx).
+		Where("term_key = ?", termKey).
+		Where("(created_by_user_id = ? OR (created_by_user_id IS NULL AND status = ?))",
+			userID, enums.PublishStatusPublished).
+		Order("(created_by_user_id IS NOT NULL) DESC").
+		Limit(1).
+		Take(&m).Error; err != nil {
 		return nil, err
 	}
 	return &m, nil

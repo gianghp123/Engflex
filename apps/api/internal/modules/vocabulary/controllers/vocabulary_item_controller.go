@@ -110,6 +110,35 @@ func (h *VocabularyItemController) CreateSystemEntry(c *gin.Context) {
 	common.Created(c, "vocabulary item created", dto)
 }
 
+// Lookup godoc
+// @Summary      Look up one term in the dictionary
+// @Description  Exact normalized match: the caller's own entry first, else the published curated one. A miss returns 200 with no item.
+// @Tags         vocabulary-items
+// @Security     BearerAuth
+// @Produce      json
+// @Param        term query string true "term to look up"
+// @Success      200 {object} common.ApiResponse{data=responses.VocabularyLookup}
+// @Router       /vocabulary-items/lookup [get]
+func (h *VocabularyItemController) Lookup(c *gin.Context) {
+	item, saved, err := h.items.Lookup(c.Request.Context(), middleware.UserID(c), c.Query("term"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	dto := responses.VocabularyLookup{
+		Personal: item != nil && item.CreatedByUserID != nil,
+		Saved:    saved,
+	}
+	if item != nil {
+		dto.Item = &responses.VocabularyItem{}
+		if mErr := utils.Map(dto.Item, item); mErr != nil {
+			common.Fail(c, common.Internal())
+			return
+		}
+	}
+	common.OK(c, "vocabulary lookup", dto)
+}
+
 // Update godoc
 // @Summary      Update a shared dictionary entry (admin)
 // @Tags         vocabulary-items

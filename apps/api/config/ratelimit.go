@@ -19,6 +19,8 @@ type RateLimitConfig struct {
 	// keyed per user rather than per IP, because a shared NAT would
 	// otherwise give a whole classroom one message budget.
 	ChatRate       string
+	TranslateRate  string
+	GenerateRate   string
 	TrustedProxies string
 }
 
@@ -29,6 +31,8 @@ func LoadRateLimitConfig() RateLimitConfig {
 		GlobalRate:     utils.GetEnv("RATE_LIMIT_GLOBAL", ""),
 		SessionRate:    utils.GetEnv("RATE_LIMIT_SESSION", ""),
 		ChatRate:       utils.GetEnv("RATE_LIMIT_CHAT", ""),
+		TranslateRate:  utils.GetEnv("RATE_LIMIT_TRANSLATE", ""),
+		GenerateRate:   utils.GetEnv("RATE_LIMIT_GENERATE", ""),
 		TrustedProxies: utils.GetEnv("RATE_LIMIT_TRUSTED_PROXIES", ""),
 	}
 }

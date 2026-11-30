@@ -1,6 +1,9 @@
 package requests
 
-import "engflex-api/internal/common/enums"
+import (
+	"engflex-api/internal/common/enums"
+	"engflex-api/internal/llm"
+)
 
 // CreateVocabularyDeck creates a flashcard deck (personal via
 // /vocabulary-decks, or system-curated via the admin endpoint — the service
@@ -64,8 +67,65 @@ type UpdateVocabularyItem struct {
 // SaveUserVocabulary saves per-user state over a shared item (idempotent).
 type SaveUserVocabulary struct {
 	ItemID     string  `json:"itemId" binding:"required,uuid"`
-	SourceType string  `json:"sourceType" binding:"required,oneof=lesson conversation manual"`
+	SourceType string  `json:"sourceType" binding:"required,oneof=lesson conversation video manual story"`
 	SourceID   *string `json:"sourceId" binding:"omitempty,uuid"`
 	Note       *string `json:"note"`
 	Mastered   *bool   `json:"mastered"`
+}
+
+// AddUserVocabularyWord adds a word by content: find-or-create the visible
+// entry (the caller's own first, then the published curated one), then enrol
+// it. Idempotent — re-adding a saved word never rewrites note, source,
+// mastery, or the SRS schedule.
+type AddUserVocabularyWord struct {
+	Term         string             `json:"term" binding:"required,max=255"`
+	Definition   string             `json:"definition" binding:"max=1000"`
+	CEFR         string             `json:"cefr" binding:"required,oneof=A1 A2 B1 B2 C1 C2"`
+	PartOfSpeech *string            `json:"partOfSpeech" binding:"omitempty,oneof=noun verb adjective adverb pronoun preposition conjunction interjection determiner phrase idiom phrasal_verb"`
+	Context      string             `json:"context" binding:"max=280"`
+	Details      *VocabularyDetails `json:"details"`
+	SourceType   string             `json:"sourceType" binding:"omitempty,oneof=lesson conversation video manual story"`
+	SourceID     *string            `json:"sourceId" binding:"omitempty,uuid"`
+}
+
+// VocabularyDetails is the request-side wire copy of the response shape — tygo
+// cannot resolve cross-package types, so the fields are repeated verbatim.
+// The barrel resolves the duplicate TS name in favour of the response copy;
+// structural typing keeps them assignable.
+type VocabularyDetails struct {
+	AudioUS        string              `json:"audioUs"`
+	AudioUK        string              `json:"audioUk"`
+	Syllables      string              `json:"syllables"`
+	StressTip      string              `json:"stressTip"`
+	CommonSlip     string              `json:"commonSlip"`
+	LongDefinition string              `json:"longDefinition"`
+	Etymology      string              `json:"etymology"`
+	Contexts       []VocabularyContext `json:"contexts"`
+	Collocations   []Collocation       `json:"collocations"`
+	WordForms      []WordForm          `json:"wordForms"`
+}
+
+type VocabularyContext struct {
+	Label string `json:"label"`
+	Quote string `json:"quote"`
+}
+
+type Collocation struct {
+	Phrase  string `json:"phrase"`
+	Pattern string `json:"pattern"`
+	Example string `json:"example"`
+}
+
+type WordForm struct {
+	FormType string   `json:"formType"`
+	Forms    []string `json:"forms"`
+}
+
+// GenerateWordDraft asks for an LLM-authored word draft for the add-word
+// dialog. Read-only: nothing is stored; the reviewed result rides
+// POST /user-vocabulary/words.
+type GenerateWordDraft struct {
+	llm.LanguageParam `tstype:",extends"`
+	Term              string `json:"term" binding:"required,max=255"`
+	Context           string `json:"context" binding:"max=400"`
 }

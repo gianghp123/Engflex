@@ -297,6 +297,80 @@ func (_c *MockVocabularyItemRepository_GetByID_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// GetVisibleByTermKey provides a mock function for the type MockVocabularyItemRepository
+func (_mock *MockVocabularyItemRepository) GetVisibleByTermKey(ctx context.Context, userID string, termKey string) (*models.VocabularyItem, error) {
+	ret := _mock.Called(ctx, userID, termKey)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVisibleByTermKey")
+	}
+
+	var r0 *models.VocabularyItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*models.VocabularyItem, error)); ok {
+		return returnFunc(ctx, userID, termKey)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *models.VocabularyItem); ok {
+		r0 = returnFunc(ctx, userID, termKey)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.VocabularyItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, userID, termKey)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockVocabularyItemRepository_GetVisibleByTermKey_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVisibleByTermKey'
+type MockVocabularyItemRepository_GetVisibleByTermKey_Call struct {
+	*mock.Call
+}
+
+// GetVisibleByTermKey is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - termKey string
+func (_e *MockVocabularyItemRepository_Expecter) GetVisibleByTermKey(ctx any, userID any, termKey any) *MockVocabularyItemRepository_GetVisibleByTermKey_Call {
+	return &MockVocabularyItemRepository_GetVisibleByTermKey_Call{Call: _e.mock.On("GetVisibleByTermKey", ctx, userID, termKey)}
+}
+
+func (_c *MockVocabularyItemRepository_GetVisibleByTermKey_Call) Run(run func(ctx context.Context, userID string, termKey string)) *MockVocabularyItemRepository_GetVisibleByTermKey_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_GetVisibleByTermKey_Call) Return(vocabularyItem *models.VocabularyItem, err error) *MockVocabularyItemRepository_GetVisibleByTermKey_Call {
+	_c.Call.Return(vocabularyItem, err)
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_GetVisibleByTermKey_Call) RunAndReturn(run func(ctx context.Context, userID string, termKey string) (*models.VocabularyItem, error)) *MockVocabularyItemRepository_GetVisibleByTermKey_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockVocabularyItemRepository
 func (_mock *MockVocabularyItemRepository) List(ctx context.Context, limit int, offset int, onlyPublished bool) ([]*models.VocabularyItem, error) {
 	ret := _mock.Called(ctx, limit, offset, onlyPublished)

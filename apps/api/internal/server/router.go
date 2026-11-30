@@ -22,6 +22,7 @@ import (
 	"engflex-api/internal/directory"
 	"engflex-api/internal/metrics"
 	"engflex-api/internal/modules/access"
+	"engflex-api/internal/modules/assist"
 	"engflex-api/internal/modules/attempts"
 	"engflex-api/internal/modules/bookmarks"
 	"engflex-api/internal/modules/chat"
@@ -202,8 +203,11 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	}
 	sessionLimiter := buildLimiter("session", cfg.RateLimit.SessionRate, "session")
 	chatLimiter := buildLimiter("chat", cfg.RateLimit.ChatRate, "chat", middleware.UserRateLimitKey)
+	translateLimiter := buildLimiter("translate", cfg.RateLimit.TranslateRate, "translate", middleware.UserRateLimitKey)
+	generateLimiter := buildLimiter("generate", cfg.RateLimit.GenerateRate, "generate", middleware.UserRateLimitKey)
 	accessSvc := access.NewServices(db, cfg)
 	access.RegisterRoutes(v1, accessSvc)
+	assist.RegisterRoutes(v1, cfg.LLM, translateLimiter)
 	conversations.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, sessionLimiter, &conversationservices.AccessDependencies{
 		Policy: accessSvc.Policy,
 		Usage:  accessSvc.Usage,
@@ -215,7 +219,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
 	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)
 	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
-	vocabulary.RegisterRoutes(v1, db)
+	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter)
 	users.RegisterRoutes(v1, db)
 	payments.RegisterRoutes(v1, db, cfg.Payment, accessSvc.Policy, cfg.Sepay)
 	profiles.RegisterRoutes(v1, db)

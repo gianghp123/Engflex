@@ -69,6 +69,15 @@ export interface VocabularyItem {
   userState?: UserVocabularyState;
 }
 /**
+ * VocabularyLookup is the dock's dictionary answer. Item is omitted when the
+ * term is not in the dictionary; Personal labels the caller's own entry.
+ */
+export interface VocabularyLookup {
+  item?: VocabularyItem;
+  personal: boolean;
+  saved: boolean;
+}
+/**
  * VocabularyStats aggregates the hub's four stat cards (computed by
  * services from user_vocabulary).
  */
@@ -125,4 +134,19 @@ export interface VocabularyDeckItemResponse {
   meaning: string;
   exampleSentence: string;
   note: string;
+}
+
+//////////
+// source: vocabulary_word_draft.go
+
+/**
+ * WordDraft is the generated draft the add-word dialog fills itself with.
+ * Details is the same wire shape as a saved item's details, minus audio — an
+ * LLM cannot produce audio, so those fields stay empty.
+ */
+export interface WordDraft {
+  definition: string;
+  cefr: string;
+  partOfSpeech: string;
+  details: VocabularyDetails;
 }

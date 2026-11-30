@@ -21,8 +21,10 @@ const itemID = "33333333-3333-3333-3333-333333333333"
 func setupItem(t *testing.T) (services.VocabularyItemService, *mocks.MockVocabularyItemRepository) {
 	t.Helper()
 	mockRepo := mocks.NewMockVocabularyItemRepository(t)
-	svc := services.NewVocabularyItemService(mockRepo)
-	return svc, mockRepo
+	// The legacy tests never touch per-user state; the mock satisfies the
+	// constructor and fails loudly if a path unexpectedly reads it.
+	userRepo := mocks.NewMockUserVocabularyRepository(t)
+	return services.NewVocabularyItemService(mockRepo, userRepo), mockRepo
 }
 
 func TestVocabularyItemService_List_FiltersDraftForNonAdmin(t *testing.T) {

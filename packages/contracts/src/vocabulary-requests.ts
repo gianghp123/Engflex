@@ -105,3 +105,59 @@ export interface SaveUserVocabulary {
   note?: string;
   mastered?: boolean;
 }
+/**
+ * AddUserVocabularyWord adds a word by content: find-or-create the visible
+ * entry (the caller's own first, then the published curated one), then enrol
+ * it. Idempotent — re-adding a saved word never rewrites note, source,
+ * mastery, or the SRS schedule.
+ */
+export interface AddUserVocabularyWord {
+  term: string;
+  definition: string;
+  cefr: string;
+  partOfSpeech?: string;
+  context: string;
+  details?: VocabularyDetails;
+  sourceType: string;
+  sourceId?: string;
+}
+/**
+ * VocabularyDetails is the request-side wire copy of the response shape — tygo
+ * cannot resolve cross-package types, so the fields are repeated verbatim.
+ * The barrel resolves the duplicate TS name in favour of the response copy;
+ * structural typing keeps them assignable.
+ */
+export interface VocabularyDetails {
+  audioUs: string;
+  audioUk: string;
+  syllables: string;
+  stressTip: string;
+  commonSlip: string;
+  longDefinition: string;
+  etymology: string;
+  contexts: VocabularyContext[];
+  collocations: Collocation[];
+  wordForms: WordForm[];
+}
+export interface VocabularyContext {
+  label: string;
+  quote: string;
+}
+export interface Collocation {
+  phrase: string;
+  pattern: string;
+  example: string;
+}
+export interface WordForm {
+  formType: string;
+  forms: string[];
+}
+/**
+ * GenerateWordDraft asks for an LLM-authored word draft for the add-word
+ * dialog. Read-only: nothing is stored; the reviewed result rides
+ * POST /user-vocabulary/words.
+ */
+export interface GenerateWordDraft extends LanguageParam {
+  term: string;
+  context: string;
+}

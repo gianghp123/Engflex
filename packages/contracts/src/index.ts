@@ -68,6 +68,8 @@ export * from './conversations-requests.ts';
 export * from './conversations-responses.ts';
 export * from './vocabulary-requests.ts';
 export * from './vocabulary-responses.ts';
+export * from './assist-requests.ts';
+export * from './assist-responses.ts';
 export type {
   CreateCategory as CreateExamCategory,
   PatchAttempt as PatchExamAttempt,
