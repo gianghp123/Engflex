@@ -32,25 +32,10 @@ ALTER TABLE attempts ADD CONSTRAINT chk_attempts_selected_parts
     );
 
 -- +goose Down
--- Revert attempts.selected_parts constraint back to strict TOEIC-only cardinality
-ALTER TABLE attempts DROP CONSTRAINT IF EXISTS chk_attempts_selected_parts;
-ALTER TABLE attempts ADD CONSTRAINT chk_attempts_selected_parts
-    CHECK (
-        selected_parts IS NULL OR (
-            array_ndims(selected_parts) = 1
-            AND array_lower(selected_parts, 1) = 1
-            AND cardinality(selected_parts) BETWEEN 1 AND 7
-            AND array_position(selected_parts, NULL) IS NULL
-            AND selected_parts <@ ARRAY[1,2,3,4,5,6,7]::smallint[]
-            AND (
-                mode <> 'exam' OR (
-                    cardinality(selected_parts) = 7
-                    AND selected_parts @> ARRAY[1,2,3,4,5,6,7]::smallint[]
-                )
-            )
-        )
-    );
-
+-- Keep the relaxed selected_parts constraint. Re-adding the strict TOEIC-only
+-- check makes a populated pre-deploy reset fail on legitimate IELTS rows; the
+-- base create_attempts migration now owns the structural check, while the
+-- service owns per-exam part counts.
 DROP INDEX IF EXISTS idx_exam_tests_skill_sub_type;
 ALTER TABLE exam_tests DROP COLUMN IF EXISTS sub_type;
 ALTER TABLE exam_tests DROP COLUMN IF EXISTS skill;

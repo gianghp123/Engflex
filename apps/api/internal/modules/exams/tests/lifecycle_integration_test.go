@@ -36,7 +36,7 @@ func TestExamLifecyclePostgres(t *testing.T) {
 	require.NoError(t, err)
 	category := &models.ExamCategory{Slug: uuid.NewString(), Title: "Synthetic", Type: enums.ExamTypeTOEIC}
 	require.NoError(t, db.Create(category).Error)
-	exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Content: datatypes.JSON(raw)}
+	exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
 	require.NoError(t, db.Create(exam).Error)
 	defer func() {
 		require.NoError(t, db.Where("exam_test_id = ?", exam.ID).Delete(&models.Attempt{}).Error)

@@ -47,9 +47,9 @@ func TestExamPhase2HTTP(t *testing.T) {
 	require.NoError(t, err)
 	category := &models.ExamCategory{Slug: uuid.NewString(), Title: "Synthetic", Type: enums.ExamTypeTOEIC}
 	require.NoError(t, tx.Create(category).Error)
-	test := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Content: datatypes.JSON(raw)}
+	test := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
 	require.NoError(t, tx.Create(test).Error)
-	lesson := &models.Attempt{UserID: "user-a", Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusInProgress, Result: datatypes.JSON(`{}`)}
+	lesson := &models.Attempt{UserID: "user-a", Type: enums.AttemptTypeReading, Status: enums.AttemptStatusInProgress, Result: datatypes.JSON(`{}`)}
 	require.NoError(t, tx.Create(lesson).Error)
 
 	categories := repositories.NewExamCategoryRepository(tx)
@@ -134,7 +134,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 			require.NotContains(t, body, "PRIVATE")
 		}},
 		{"other owner history", "GET", "/exam-attempts", "", "user-b", http.StatusOK, func(t *testing.T, v map[string]any, body string) { require.Empty(t, v["data"]) }},
-		{"lesson attempt is hidden", "GET", "/exam-attempts/" + lesson.ID, "", "user-a", http.StatusNotFound, nil},
+		{"non-exam attempt is hidden", "GET", "/exam-attempts/" + lesson.ID, "", "user-a", http.StatusNotFound, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -275,7 +275,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 		require.NoError(t, tx.Create(category).Error)
 		exam := &models.ExamTest{
 			CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Reading fixture",
-			Skill: &skill, SubType: &subType,
+			Status: enums.PublishStatusPublished, Skill: &skill, SubType: &subType,
 			Content: datatypes.JSON(`{"schemaVersion":"1","testId":"fixture","title":"Reading fixture","skill":"reading","subType":"academic","sections":[
 				{"sectionNumber":1,"questionGroups":[{"id":"g1","type":"choice","questions":[{"id":"q1","questionNumber":1,"options":[{"key":"YES","text":"Yes"}],"correctKey":"YES"}]}]},
 				{"sectionNumber":2},{"sectionNumber":3}]}`),

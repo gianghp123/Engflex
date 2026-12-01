@@ -78,8 +78,8 @@ func TestExamCatalogStatisticsPostgres(t *testing.T) {
 			emptyCategory := &models.ExamCategory{Slug: uuid.NewString(), Title: "Empty fixture", Type: enums.ExamTypeTOEIC}
 			require.NoError(t, tx.Create(category).Error)
 			require.NoError(t, tx.Create(emptyCategory).Error)
-			exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "A", Content: datatypes.JSON(raw)}
-			emptyTest := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "B", Content: datatypes.JSON(raw)}
+			exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "A", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
+			emptyTest := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "B", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
 			require.NoError(t, tx.Create(exam).Error)
 			require.NoError(t, tx.Create(emptyTest).Error)
 			now := time.Now().UTC().Add(-time.Hour)

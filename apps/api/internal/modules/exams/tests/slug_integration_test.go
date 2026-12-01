@@ -44,6 +44,7 @@ func TestExamTestBySlugPostgres(t *testing.T) {
 		SourceKey:  uuid.NewString(),
 		Slug:       slug,
 		Title:      "Synthetic",
+		Status:     enums.PublishStatusPublished,
 		Content:    datatypes.JSON(raw),
 	}
 	require.NoError(t, tx.Create(test).Error)
