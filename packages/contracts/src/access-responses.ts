@@ -49,8 +49,7 @@ Package responses holds the access module's wire DTOs (tygo inputs).
  */
 export interface AIReviewOutput {
   id: string;
-  subjectType: UsageRefType;
-  subjectId: string;
+  attemptId: string;
   kind: AIOutputKind;
   schemaVersion: number /* int */;
   payload: unknown /* datatypes.JSON */;

@@ -74,6 +74,12 @@ func TestCreate(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
+			name:       "free talk with scenario",
+			req:        requests.StartConversation{Mode: enums.ConversationModeFreeTalk, ScenarioID: &scenarioID},
+			setup:      func(*repomocks.MockConversationRepository, *repomocks.MockScenarioRepository) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name: "free talk atomically closes active rows and creates",
 			req:  requests.StartConversation{Mode: enums.ConversationModeFreeTalk},
 			setup: func(repo *repomocks.MockConversationRepository, _ *repomocks.MockScenarioRepository) {
@@ -186,7 +192,7 @@ func TestStart(t *testing.T) {
 			setup: func(repo *repomocks.MockConversationRepository, engine *voicemocks.MockVoiceClient, scenarios *repomocks.MockScenarioRepository) {
 				scenarioID := "22222222-2222-2222-2222-222222222222"
 				repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{
-					ID: convID, UserID: userID, Status: enums.ConversationStatusPending,
+					ID: convID, UserID: userID, Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending,
 					ScenarioID: &scenarioID,
 				}, nil).Once()
 				scenarios.On("GetByID", mock.Anything, scenarioID).Return(nil, gorm.ErrRecordNotFound).Once()

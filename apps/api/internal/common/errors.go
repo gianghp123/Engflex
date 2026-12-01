@@ -155,6 +155,17 @@ func FromDBError(err error, resource string) *AppError {
 	return Internal().withCause(err)
 }
 
+func FromDeleteDBError(err error, resource string) *AppError {
+	if err == nil {
+		return nil
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return Conflict(resource + " is in use; unpublish it instead")
+	}
+	return FromDBError(err, resource)
+}
+
 // ServiceUnavailable creates a 503 error.
 func ServiceUnavailable(msg ...string) *AppError {
 	return New(http.StatusServiceUnavailable, msg...)

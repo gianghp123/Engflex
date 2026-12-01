@@ -194,7 +194,7 @@ func (s *AuthoringService) Delete(ctx context.Context, testID string) error {
 		return err
 	}
 	if err := s.tests.Delete(ctx, testID); err != nil {
-		appErr := common.FromDBError(err, "exam test")
+		appErr := common.FromDeleteDBError(err, "exam test")
 		logger.Report(ctx, "delete exam test failed", appErr, "testID", testID)
 		return appErr
 	}

@@ -188,7 +188,7 @@ func (s *lessonService) Update(ctx context.Context, id string, req requests.Upda
 
 func (s *lessonService) Delete(ctx context.Context, id string) error {
 	if err := s.lessons.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "lesson")
+		appErr := common.FromDeleteDBError(err, "lesson")
 		logger.Report(ctx, "delete lesson failed", appErr, "id", id)
 		return appErr
 	}

@@ -56,6 +56,7 @@ func pendingConversation() *models.Conversation {
 	return &models.Conversation{
 		ID:     "00000000-0000-0000-0000-000000000101",
 		UserID: "user_1",
+		Mode:   enums.ConversationModeFreeTalk,
 		Status: enums.ConversationStatusPending,
 	}
 }
@@ -464,7 +465,7 @@ func TestStartScenarioPromptPayload(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	const personaID = "00000000-0000-0000-0000-000000000202"
 	const scenarioID = "00000000-0000-0000-0000-000000000303"
-	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
 	scenario := &models.Scenario{
 		ID: scenarioID, PersonaID: ptr(personaID), Title: "Coffee", Objective: "Order a drink.",
 		CEFRLevel: enums.ScenarioDifficultyB2, MaxDuration: 8,
@@ -784,7 +785,7 @@ func TestStartMissingVoiceSettingsUsesDefault(t *testing.T) {
 func TestStartClampsToHardCap(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	const scenarioID = "00000000-0000-0000-0000-000000000303"
-	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
 	scenarios := repomocks.NewMockScenarioRepository(t)
 	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(&models.Scenario{
 		ID: scenarioID, Title: "Long", MaxDuration: 90,
@@ -820,7 +821,7 @@ func TestStartClampsToAbsoluteCapWhenMisconfigured(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	const scenarioID = "00000000-0000-0000-0000-000000000303"
 	const personaID = "00000000-0000-0000-0000-000000000202"
-	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
 	scenarios := repomocks.NewMockScenarioRepository(t)
 	scenarios.EXPECT().GetByID(mock.Anything, scenarioID).Return(&models.Scenario{
 		ID: scenarioID, PersonaID: ptr(personaID), Title: "Long", MaxDuration: 90,
@@ -853,7 +854,7 @@ func TestStartScenarioChargesScenarioStart(t *testing.T) {
 	const personaID = "00000000-0000-0000-0000-000000000202"
 	const scenarioID = "00000000-0000-0000-0000-000000000303"
 	policy, usage, deps := newAccessMocks(t)
-	conv := &models.Conversation{ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
+	conv := &models.Conversation{ID: convID, UserID: "user_1", Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending, ScenarioID: ptr(scenarioID)}
 	expectVoicePrincipal(t, policy)
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionScenarioStart).
 		Return(allowScenarioDecision(), nil).Once()

@@ -4,7 +4,7 @@ CREATE TABLE conversations (
     user_id               text NOT NULL,
     mode                  text NOT NULL CONSTRAINT chk_conversations_mode
         CHECK (mode IN ('free_talk', 'roleplay')),
-    scenario_id           uuid REFERENCES scenarios (id) ON DELETE SET NULL,
+    scenario_id           uuid REFERENCES scenarios (id) ON DELETE RESTRICT,
     status                text NOT NULL CONSTRAINT chk_conversations_status
         CHECK (status IN ('pending', 'live', 'ended', 'failed')),
     speech_session_id     text,
@@ -15,7 +15,12 @@ CREATE TABLE conversations (
     started_at            timestamptz NOT NULL DEFAULT now(),
     ended_at              timestamptz,
     created_at            timestamptz NOT NULL DEFAULT now(),
-    updated_at            timestamptz NOT NULL DEFAULT now()
+    updated_at            timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_conversations_scenario
+        CHECK (
+            (mode = 'free_talk' AND scenario_id IS NULL)
+            OR (mode = 'roleplay' AND scenario_id IS NOT NULL)
+        )
 );
 CREATE INDEX idx_conversations_user_started ON conversations (user_id, started_at DESC);
 CREATE INDEX idx_conversations_scenario_id ON conversations (scenario_id);

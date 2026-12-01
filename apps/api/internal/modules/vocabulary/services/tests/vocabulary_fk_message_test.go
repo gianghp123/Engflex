@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
@@ -30,4 +31,25 @@ func TestVocabularyDeckItemService_Create_UnknownDeckNamesDeck(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, res)
 	assert.Contains(t, err.Error(), "referenced vocabulary deck not found")
+}
+
+func TestVocabularyDeckItemService_CreateRejectsBothSources(t *testing.T) {
+	owner := "user_1"
+	exerciseID := "22222222-2222-2222-2222-222222222222"
+	transcriptID := "33333333-3333-3333-3333-333333333333"
+	itemRepo := mocks.NewMockVocabularyDeckItemRepository(t)
+	deckRepo := mocks.NewMockVocabularyDeckRepository(t)
+	svc := services.NewVocabularyDeckItemService(itemRepo, deckRepo)
+
+	res, err := svc.Create(context.Background(), owner, false, requests.CreateVocabularyDeckItem{
+		DeckID: deckID, Phrase: "hi", Meaning: "chao",
+		VideoExerciseID: &exerciseID, VideoTranscriptID: &transcriptID,
+	})
+
+	require.Error(t, err)
+	assert.Nil(t, res)
+	var appErr *common.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, 400, appErr.Status)
+	itemRepo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
 }

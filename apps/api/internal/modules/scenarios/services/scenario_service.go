@@ -217,7 +217,7 @@ func (s *ScenarioService) Update(ctx context.Context, id string, req requests.Up
 
 func (s *ScenarioService) Delete(ctx context.Context, id string) error {
 	if err := s.scenarios.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "scenario")
+		appErr := common.FromDeleteDBError(err, "scenario")
 		logger.Report(ctx, "delete scenario failed", appErr, "id", id)
 		return appErr
 	}

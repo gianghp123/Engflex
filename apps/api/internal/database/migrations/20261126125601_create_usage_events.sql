@@ -16,7 +16,7 @@ CREATE TABLE usage_events (
     amount           integer     NOT NULL CHECK (amount > 0),
     status           text        NOT NULL CHECK (status IN ('reserved','committed','released','expired')),
     idempotency_key  text        NOT NULL,
-    ref_type         text        NOT NULL CHECK (ref_type IN ('conversation','exam_attempt','writing_activity','study_plan')),
+    ref_type         text        NOT NULL CHECK (ref_type IN ('conversation','exam_attempt','writing_activity')),
     ref_id           text        NOT NULL DEFAULT '',
     expires_at       timestamptz,
     created_at       timestamptz NOT NULL DEFAULT now(),

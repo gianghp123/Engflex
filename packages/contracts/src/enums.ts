@@ -445,8 +445,7 @@ export type UsagePeriod = typeof UsagePeriodDay | typeof UsagePeriodMonth | type
 export const UsageRefTypeConversation = "conversation";
 export const UsageRefTypeExamAttempt = "exam_attempt";
 export const UsageRefTypeWritingActivity = "writing_activity";
-export const UsageRefTypeStudyPlan = "study_plan";
-export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeExamAttempt | typeof UsageRefTypeWritingActivity | typeof UsageRefTypeStudyPlan;
+export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeExamAttempt | typeof UsageRefTypeWritingActivity;
 
 //////////
 // source: vocabulary_part_of_speech.go

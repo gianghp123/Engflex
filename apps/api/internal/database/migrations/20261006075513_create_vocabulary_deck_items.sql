@@ -10,7 +10,9 @@ CREATE TABLE vocabulary_deck_items (
     example_sentence    text,
     note                text,
     created_at          timestamptz NOT NULL DEFAULT now(),
-    updated_at          timestamptz NOT NULL DEFAULT now()
+    updated_at          timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_vocabulary_deck_items_source
+        CHECK (num_nonnulls(video_exercise_id, video_transcript_id) <= 1)
 );
 CREATE INDEX idx_vocabulary_deck_items_deck_id ON vocabulary_deck_items (deck_id);
 CREATE INDEX idx_vocabulary_deck_items_video_exercise_id ON vocabulary_deck_items (video_exercise_id);

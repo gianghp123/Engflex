@@ -10,10 +10,10 @@ import (
 )
 
 // AIOutputRepository reads and stores cached paid AI outputs. The unique
-// (subject_type, subject_id, kind) makes Create-on-existing a 409 the
-// service maps to the free cached read.
+// (attempt_id, kind) makes Create-on-existing a 409 the service maps to
+// the free cached read.
 type AIOutputRepository interface {
-	GetBySubject(ctx context.Context, subjectType enums.UsageRefType, subjectID string, kind enums.AIOutputKind) (*models.AIOutput, error)
+	GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error)
 	Create(ctx context.Context, m *models.AIOutput) error
 	WithTx(tx *gorm.DB) AIOutputRepository
 }
@@ -28,10 +28,10 @@ func (r *aiOutputRepository) WithTx(tx *gorm.DB) AIOutputRepository {
 	return &aiOutputRepository{db: tx}
 }
 
-func (r *aiOutputRepository) GetBySubject(ctx context.Context, subjectType enums.UsageRefType, subjectID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
+func (r *aiOutputRepository) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
 	var m models.AIOutput
 	if err := r.db.WithContext(ctx).
-		Where("subject_type = ? AND subject_id = ? AND kind = ?", subjectType, subjectID, kind).
+		Where("attempt_id = ? AND kind = ?", attemptID, kind).
 		First(&m).Error; err != nil {
 		return nil, err
 	}

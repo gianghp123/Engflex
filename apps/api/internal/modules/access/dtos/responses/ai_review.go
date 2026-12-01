@@ -15,8 +15,7 @@ import (
 // the payload crosses as the stored JSON document.
 type AIReviewOutput struct {
 	ID             string             `json:"id"`
-	SubjectType    enums.UsageRefType `json:"subjectType"`
-	SubjectID      string             `json:"subjectId"`
+	AttemptID      string             `json:"attemptId"`
 	Kind           enums.AIOutputKind `json:"kind"`
 	SchemaVersion  int                `json:"schemaVersion"`
 	Payload        datatypes.JSON     `json:"payload" swaggertype:"object"`

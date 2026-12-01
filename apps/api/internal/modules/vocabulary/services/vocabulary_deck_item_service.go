@@ -102,6 +102,9 @@ func (s *vocabularyDeckItemService) GetByID(ctx context.Context, userID, id stri
 }
 
 func (s *vocabularyDeckItemService) Create(ctx context.Context, userID string, isAdmin bool, req requests.CreateVocabularyDeckItem) (*models.VocabularyDeckItem, error) {
+	if req.VideoExerciseID != nil && req.VideoTranscriptID != nil {
+		return nil, common.BadRequest("choose either videoExerciseId or videoTranscriptId, not both")
+	}
 	if err := s.requireManage(ctx, userID, req.DeckID, isAdmin); err != nil {
 		return nil, err
 	}

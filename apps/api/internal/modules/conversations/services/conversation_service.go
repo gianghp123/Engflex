@@ -74,6 +74,9 @@ func (s *ConversationService) Create(ctx context.Context, userID string, req req
 	if req.Mode == enums.ConversationModeRoleplay && (req.ScenarioID == nil || *req.ScenarioID == "") {
 		return nil, common.BadRequest("scenarioId is required for roleplay")
 	}
+	if req.Mode == enums.ConversationModeFreeTalk && req.ScenarioID != nil && *req.ScenarioID != "" {
+		return nil, common.BadRequest("scenarioId is not allowed for free talk")
+	}
 
 	m := &models.Conversation{}
 	if err := utils.Map(m, req); err != nil {
@@ -174,7 +177,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		return nil, nil, perr
 	}
 	action := accessservices.ActionFreeTalkStart
-	if conv.ScenarioID != nil && *conv.ScenarioID != "" {
+	if conv.Mode == enums.ConversationModeRoleplay {
 		action = accessservices.ActionScenarioStart
 	}
 	d, derr := s.access.Policy.Decide(ctx, userID, isAdmin, action)

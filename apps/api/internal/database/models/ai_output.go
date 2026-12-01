@@ -9,13 +9,12 @@ import (
 )
 
 // AIOutput is one cached paid AI result (spec §6.4). The
-// (subject_type, subject_id, kind) triple is unique: re-opening a
-// generated review or plan is free — the charge happened once.
+// (attempt_id, kind) pair is unique: re-opening a generated review or plan
+// is free — the charge happened once.
 type AIOutput struct {
 	ID             string             `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	UserID         string             `gorm:"not null" json:"userId"`
-	SubjectType    enums.UsageRefType `gorm:"not null" json:"subjectType"`
-	SubjectID      string             `gorm:"not null" json:"subjectId"`
+	AttemptID      string             `gorm:"type:uuid;not null" json:"attemptId"`
 	Kind           enums.AIOutputKind `gorm:"not null" json:"kind"`
 	SchemaVersion  int                `gorm:"not null;default:1" json:"schemaVersion"`
 	Payload        datatypes.JSON     `gorm:"type:jsonb;not null" json:"payload"`

@@ -155,7 +155,7 @@ func (s *videoExerciseService) Update(ctx context.Context, id string, req reques
 
 func (s *videoExerciseService) Delete(ctx context.Context, id string) error {
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "video exercise")
+		appErr := common.FromDeleteDBError(err, "video exercise")
 		logger.Report(ctx, "failed to delete video exercise", appErr, "id", id)
 		return appErr
 	}

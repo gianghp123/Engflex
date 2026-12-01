@@ -53,7 +53,7 @@ func (s *AIReviewService) GetStudyPlan(ctx context.Context, userID, attemptID st
 }
 
 func (s *AIReviewService) getCached(ctx context.Context, userID, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
-	out, err := s.outputs.GetBySubject(ctx, enums.UsageRefTypeExamAttempt, attemptID, kind)
+	out, err := s.outputs.GetByAttempt(ctx, attemptID, kind)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, common.NotFound("review not generated")
@@ -81,7 +81,7 @@ func (s *AIReviewService) GenerateExamReview(ctx context.Context, userID, attemp
 // lessons/videos.
 func (s *AIReviewService) GenerateStudyPlan(ctx context.Context, userID, attemptID string, isAdmin bool) (*models.AIOutput, error) {
 	return s.generate(ctx, userID, attemptID, ActionStudyPlan,
-		enums.AIOutputKindStudyPlan, "study_plan:"+attemptID, enums.UsageRefTypeStudyPlan, isAdmin, buildPlanPrompt)
+		enums.AIOutputKindStudyPlan, "study_plan:"+attemptID, enums.UsageRefTypeExamAttempt, isAdmin, buildPlanPrompt)
 }
 
 type promptBuilder func(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt) (string, any, string, map[string]any, error)
@@ -189,8 +189,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 	}
 	out := &models.AIOutput{
 		UserID:         userID,
-		SubjectType:    enums.UsageRefTypeExamAttempt,
-		SubjectID:      attemptID,
+		AttemptID:      attemptID,
 		Kind:           kind,
 		SchemaVersion:  1,
 		Payload:        raw,

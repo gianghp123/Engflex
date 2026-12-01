@@ -35,7 +35,7 @@ type fakeOutputs struct {
 	getCalls  int
 }
 
-func (f *fakeOutputs) GetBySubject(ctx context.Context, subjectType enums.UsageRefType, subjectID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
+func (f *fakeOutputs) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
 	f.getCalls++
 	if f.missFirst && f.getCalls == 1 {
 		return nil, gorm.ErrRecordNotFound
@@ -127,6 +127,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 	require.Len(t, outputs.created, 1)
 	assert.Equal(t, 1, outputs.created[0].CreditsCharged)
 	assert.Equal(t, enums.AIOutputKindExamReview, outputs.created[0].Kind)
+	assert.Equal(t, "00000000-0000-0000-0000-000000000201", outputs.created[0].AttemptID)
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
 }
 
@@ -147,7 +148,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionStudyPlan,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
-		"study_plan:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeStudyPlan,
+		"study_plan:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-p1", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
@@ -161,6 +162,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	require.Len(t, outputs.created, 1)
 	assert.Equal(t, 2, outputs.created[0].CreditsCharged, "study plan charges exactly 2 credits")
 	assert.Equal(t, enums.AIOutputKindStudyPlan, outputs.created[0].Kind)
+	assert.Equal(t, "00000000-0000-0000-0000-000000000201", outputs.created[0].AttemptID)
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
 }
 

@@ -8,5 +8,4 @@ const (
 	UsageRefTypeConversation    UsageRefType = "conversation"
 	UsageRefTypeExamAttempt     UsageRefType = "exam_attempt"
 	UsageRefTypeWritingActivity UsageRefType = "writing_activity"
-	UsageRefTypeStudyPlan       UsageRefType = "study_plan"
 )
