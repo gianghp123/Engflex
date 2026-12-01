@@ -300,8 +300,8 @@ func (_c *MockCommentRepository_ListReplies_Call) RunAndReturn(run func(ctx cont
 }
 
 // ListRoots provides a mock function for the type MockCommentRepository
-func (_mock *MockCommentRepository) ListRoots(ctx context.Context, contentType string, contentID string, limit int, offset int) ([]*models.Comment, int64, error) {
-	ret := _mock.Called(ctx, contentType, contentID, limit, offset)
+func (_mock *MockCommentRepository) ListRoots(ctx context.Context, target repositories.CommentTarget, limit int, offset int) ([]*models.Comment, int64, error) {
+	ret := _mock.Called(ctx, target, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListRoots")
@@ -310,23 +310,23 @@ func (_mock *MockCommentRepository) ListRoots(ctx context.Context, contentType s
 	var r0 []*models.Comment
 	var r1 int64
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) ([]*models.Comment, int64, error)); ok {
-		return returnFunc(ctx, contentType, contentID, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.CommentTarget, int, int) ([]*models.Comment, int64, error)); ok {
+		return returnFunc(ctx, target, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) []*models.Comment); ok {
-		r0 = returnFunc(ctx, contentType, contentID, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.CommentTarget, int, int) []*models.Comment); ok {
+		r0 = returnFunc(ctx, target, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Comment)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int, int) int64); ok {
-		r1 = returnFunc(ctx, contentType, contentID, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.CommentTarget, int, int) int64); ok {
+		r1 = returnFunc(ctx, target, limit, offset)
 	} else {
 		r1 = ret.Get(1).(int64)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, string, int, int) error); ok {
-		r2 = returnFunc(ctx, contentType, contentID, limit, offset)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, repositories.CommentTarget, int, int) error); ok {
+		r2 = returnFunc(ctx, target, limit, offset)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -340,42 +340,36 @@ type MockCommentRepository_ListRoots_Call struct {
 
 // ListRoots is a helper method to define mock.On call
 //   - ctx context.Context
-//   - contentType string
-//   - contentID string
+//   - target repositories.CommentTarget
 //   - limit int
 //   - offset int
-func (_e *MockCommentRepository_Expecter) ListRoots(ctx any, contentType any, contentID any, limit any, offset any) *MockCommentRepository_ListRoots_Call {
-	return &MockCommentRepository_ListRoots_Call{Call: _e.mock.On("ListRoots", ctx, contentType, contentID, limit, offset)}
+func (_e *MockCommentRepository_Expecter) ListRoots(ctx any, target any, limit any, offset any) *MockCommentRepository_ListRoots_Call {
+	return &MockCommentRepository_ListRoots_Call{Call: _e.mock.On("ListRoots", ctx, target, limit, offset)}
 }
 
-func (_c *MockCommentRepository_ListRoots_Call) Run(run func(ctx context.Context, contentType string, contentID string, limit int, offset int)) *MockCommentRepository_ListRoots_Call {
+func (_c *MockCommentRepository_ListRoots_Call) Run(run func(ctx context.Context, target repositories.CommentTarget, limit int, offset int)) *MockCommentRepository_ListRoots_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 repositories.CommentTarget
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(repositories.CommentTarget)
 		}
-		var arg2 string
+		var arg2 int
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(int)
 		}
 		var arg3 int
 		if args[3] != nil {
 			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -386,7 +380,7 @@ func (_c *MockCommentRepository_ListRoots_Call) Return(comments []*models.Commen
 	return _c
 }
 
-func (_c *MockCommentRepository_ListRoots_Call) RunAndReturn(run func(ctx context.Context, contentType string, contentID string, limit int, offset int) ([]*models.Comment, int64, error)) *MockCommentRepository_ListRoots_Call {
+func (_c *MockCommentRepository_ListRoots_Call) RunAndReturn(run func(ctx context.Context, target repositories.CommentTarget, limit int, offset int) ([]*models.Comment, int64, error)) *MockCommentRepository_ListRoots_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -4,12 +4,16 @@
 // source: comment.go
 
 export interface ListComments {
-  ContentType: ContentType;
-  ContentID: string;
+  LessonID?: string;
+  VideoExerciseID?: string;
+  StoryID?: string;
+  ExamTestID?: string;
 }
 export interface CreateComment {
-  contentType: ContentType;
-  contentId: string;
+  lessonId?: string;
+  videoExerciseId?: string;
+  storyId?: string;
+  examTestId?: string;
   /**
    * ParentID makes this a reply. It must name a root comment; replying to
    * a reply is rejected by the service, which is where the one-level rule

@@ -236,7 +236,7 @@ function TestConfiguration({ test }: { test: ExamTestDetail }) {
 					)}
 				</div>
 			</div>
-			<CommentSection contentType="exam" contentId={test.id} />
+			<CommentSection target={{ examTestId: test.id }} />
 		</PageLayout>
 	);
 }

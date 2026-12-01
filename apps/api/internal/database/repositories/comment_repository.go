@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/database/models"
 
 	"gorm.io/gorm"
@@ -13,7 +14,7 @@ type CommentRepository interface {
 	// count for the thread. Replies are not included — fetch them for the
 	// returned ids with ListReplies, which keeps the query count at two
 	// regardless of page size.
-	ListRoots(ctx context.Context, contentType, contentID string, limit, offset int) ([]*models.Comment, int64, error)
+	ListRoots(ctx context.Context, target CommentTarget, limit, offset int) ([]*models.Comment, int64, error)
 	ListReplies(ctx context.Context, parentIDs []string) ([]*models.Comment, error)
 	GetByID(ctx context.Context, id string) (*models.Comment, error)
 	Create(ctx context.Context, m *models.Comment) error
@@ -34,12 +35,19 @@ func (r *commentRepository) WithTx(tx *gorm.DB) CommentRepository {
 	return &commentRepository{db: tx}
 }
 
-func (r *commentRepository) ListRoots(ctx context.Context, contentType, contentID string, limit, offset int) ([]*models.Comment, int64, error) {
-	if _, err := parseID(contentID, "contentId"); err != nil {
+func (r *commentRepository) ListRoots(ctx context.Context, target CommentTarget, limit, offset int) ([]*models.Comment, int64, error) {
+	if err := target.Validate(); err != nil {
+		return nil, 0, err
+	}
+	col, id := target.Column()
+	if col == "" {
+		return nil, 0, &common.InvalidIDError{Name: "comment target"}
+	}
+	if _, err := parseID(id, commentTargetParam(col)); err != nil {
 		return nil, 0, err
 	}
 	base := r.db.WithContext(ctx).Model(&models.Comment{}).
-		Where("content_type = ? AND content_id = ? AND parent_id IS NULL", contentType, contentID)
+		Where(col+" = ? AND parent_id IS NULL", id)
 
 	var total int64
 	if err := base.Count(&total).Error; err != nil {
@@ -79,7 +87,15 @@ func (r *commentRepository) GetByID(ctx context.Context, id string) (*models.Com
 }
 
 func (r *commentRepository) Create(ctx context.Context, m *models.Comment) error {
-	if _, err := parseID(m.ContentID, "contentId"); err != nil {
+	target := CommentTarget{
+		LessonID: m.LessonID, VideoExerciseID: m.VideoExerciseID,
+		StoryID: m.StoryID, ExamTestID: m.ExamTestID,
+	}
+	if err := target.Validate(); err != nil {
+		return err
+	}
+	col, id := target.Column()
+	if _, err := parseID(id, commentTargetParam(col)); err != nil {
 		return err
 	}
 	if m.ParentID != nil {
@@ -123,4 +139,21 @@ func (r *commentRepository) Delete(ctx context.Context, id string) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+// commentTargetParam maps a comments target column to the request field name
+// used in malformed-ID errors, so the 400 names the field the client sent.
+func commentTargetParam(column string) string {
+	switch column {
+	case "lesson_id":
+		return "lessonId"
+	case "video_exercise_id":
+		return "videoExerciseId"
+	case "story_id":
+		return "storyId"
+	case "exam_test_id":
+		return "examTestId"
+	default:
+		return "comment target"
+	}
 }

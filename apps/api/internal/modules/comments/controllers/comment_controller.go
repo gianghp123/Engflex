@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/directory"
 	"engflex-api/internal/modules/comments/dtos/requests"
 	"engflex-api/internal/modules/comments/dtos/responses"
@@ -53,12 +54,21 @@ func (h *CommentController) attachAuthors(ctx context.Context, items []responses
 	}
 }
 
+func commentTargetFrom(req requests.ListComments) repositories.CommentTarget {
+	return repositories.CommentTarget{
+		LessonID: req.LessonID, VideoExerciseID: req.VideoExerciseID,
+		StoryID: req.StoryID, ExamTestID: req.ExamTestID,
+	}
+}
+
 // List godoc
 // @Summary      List a content item's comment thread
 // @Tags         comments
 // @Produce      json
-// @Param        contentType query string true "content type (lesson, video, story, exam)"
-// @Param        contentId query string true "content id"
+// @Param        lessonId query string false "lesson id (exactly one target required)"
+// @Param        videoExerciseId query string false "video exercise id (exactly one target required)"
+// @Param        storyId query string false "story id (exactly one target required)"
+// @Param        examTestId query string false "exam test id (exactly one target required)"
 // @Param        page query int false "page number"
 // @Param        pageSize query int false "page size"
 // @Success      200 {object} common.ApiResponse{data=[]responses.Comment}
@@ -69,8 +79,13 @@ func (h *CommentController) List(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
+	target := commentTargetFrom(req)
+	if err := target.Validate(); err != nil {
+		common.Fail(c, common.BadRequest("exactly one comment target is required"))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.comments.List(c.Request.Context(), req.ContentType, req.ContentID, pageSize, utils.Offset(page, pageSize))
+	items, total, err := h.comments.List(c.Request.Context(), target, pageSize, utils.Offset(page, pageSize))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -96,7 +111,16 @@ func (h *CommentController) Create(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	m, err := h.comments.Create(c.Request.Context(), middleware.UserID(c), req.ContentType, req.ContentID, req.ParentID, req.Body)
+	var target repositories.CommentTarget
+	if err := utils.Map(&target, req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	if err := target.Validate(); err != nil {
+		common.Fail(c, common.BadRequest("exactly one comment target is required"))
+		return
+	}
+	m, err := h.comments.Create(c.Request.Context(), middleware.UserID(c), target, req.ParentID, req.Body)
 	if err != nil {
 		common.Fail(c, err)
 		return

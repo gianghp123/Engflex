@@ -4,13 +4,12 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-
-	"engflex-api/internal/common/enums"
 )
 
-// Comment is one message in a content item's discussion thread. Polymorphic
-// over ContentType like Bookmark, so lessons, videos, stories and exams all
-// share this table.
+// Comment is one message in a content item's discussion thread. The target is
+// an exclusive arc: exactly one of LessonID, VideoExerciseID, StoryID or
+// ExamTestID is set, enforced by chk_comments_one_target, and each points at
+// a real row with ON DELETE CASCADE.
 //
 // Threading is exactly one level deep: a root has ParentID nil, a reply
 // points at a root. Nothing stops the column from pointing at another reply,
@@ -22,15 +21,17 @@ import (
 // gorm.DeletedAt filters every read automatically and turns Delete() into
 // the soft variant.
 type Comment struct {
-	ID          string            `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	ContentType enums.ContentType `gorm:"type:text;not null" json:"contentType"`
-	ContentID   string            `gorm:"type:uuid;not null" json:"contentId"`
-	UserID      string            `gorm:"type:text;not null" json:"userId"`
-	ParentID    *string           `gorm:"type:uuid" json:"parentId,omitempty"`
-	Body        string            `gorm:"type:text;not null" json:"body"`
-	CreatedAt   time.Time         `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt   time.Time         `gorm:"autoUpdateTime" json:"updatedAt"`
-	DeletedAt   gorm.DeletedAt    `json:"-"`
+	ID              string         `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	LessonID        *string        `gorm:"type:uuid" json:"-"`
+	VideoExerciseID *string        `gorm:"type:uuid" json:"-"`
+	StoryID         *string        `gorm:"type:uuid" json:"-"`
+	ExamTestID      *string        `gorm:"type:uuid" json:"-"`
+	UserID          string         `gorm:"type:text;not null" json:"userId"`
+	ParentID        *string        `gorm:"type:uuid" json:"parentId,omitempty"`
+	Body            string         `gorm:"type:text;not null" json:"body"`
+	CreatedAt       time.Time      `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt       time.Time      `gorm:"autoUpdateTime" json:"updatedAt"`
+	DeletedAt       gorm.DeletedAt `json:"-"`
 
 	// Replies is populated by the service for root comments only; it is not
 	// a GORM association because the depth cap makes a single keyed query

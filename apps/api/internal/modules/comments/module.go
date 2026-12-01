@@ -1,6 +1,6 @@
 // Package comments wires the discussion thread that hangs off any
 // commentable item — exam tests today, lessons/videos/stories by passing a
-// different contentType.
+// different explicit target.
 package comments
 
 import (

@@ -1,5 +1,4 @@
 import { useAuth } from "@clerk/tanstack-react-start";
-import type { ContentType } from "@engflex/contracts";
 import { Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -11,22 +10,17 @@ import {
 	useDeleteComment,
 	useUpdateComment,
 } from "#/features/comments/queries";
+import type { CommentTarget } from "#/features/comments/service";
 import { m } from "#/paraglide/messages";
 import { CommentForm } from "./comment-form";
 import { CommentItem } from "./comment-item";
 
 /**
- * A content item's discussion thread. Content-type agnostic on purpose:
- * exam pages mount it today, and lessons/videos/stories can mount the same
- * component with a different contentType and no other change.
+ * A content item's discussion thread. Targeted on purpose: the caller names
+ * the single item (lesson, video exercise, story, or exam test) the thread
+ * hangs off, and exam pages mount it with `{ examTestId: test.id }`.
  */
-export function CommentSection({
-	contentType,
-	contentId,
-}: {
-	contentType: ContentType;
-	contentId: string;
-}) {
+export function CommentSection({ target }: { target: CommentTarget }) {
 	const { isSignedIn, userId } = useAuth();
 	const {
 		data,
@@ -35,11 +29,11 @@ export function CommentSection({
 		hasNextPage,
 		isFetchingNextPage,
 		fetchNextPage,
-	} = useComments(contentType, contentId);
+	} = useComments(target);
 
-	const create = useCreateComment(contentType, contentId);
-	const update = useUpdateComment(contentType, contentId);
-	const remove = useDeleteComment(contentType, contentId);
+	const create = useCreateComment(target);
+	const update = useUpdateComment(target);
+	const remove = useDeleteComment(target);
 	const isMutating = create.isPending || update.isPending || remove.isPending;
 
 	const comments = data?.pages.flatMap((page) => page.data) ?? [];

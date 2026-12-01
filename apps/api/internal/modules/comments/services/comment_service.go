@@ -9,17 +9,17 @@ import (
 	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
-	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/utils"
 )
 
 type CommentService interface {
 	// List returns one page of root comments with their replies attached,
 	// plus the total number of roots for pagination.
-	List(ctx context.Context, contentType enums.ContentType, contentID string, limit, offset int) ([]*models.Comment, int64, error)
-	Create(ctx context.Context, userID string, contentType enums.ContentType, contentID string, parentID *string, body string) (*models.Comment, error)
+	List(ctx context.Context, target repositories.CommentTarget, limit, offset int) ([]*models.Comment, int64, error)
+	Create(ctx context.Context, userID string, target repositories.CommentTarget, parentID *string, body string) (*models.Comment, error)
 	Update(ctx context.Context, userID, id, body string) (*models.Comment, error)
 	Delete(ctx context.Context, userID, id string) error
 }
@@ -32,11 +32,11 @@ func NewCommentService(repo repositories.CommentRepository) CommentService {
 	return &commentService{repo: repo}
 }
 
-func (s *commentService) List(ctx context.Context, contentType enums.ContentType, contentID string, limit, offset int) ([]*models.Comment, int64, error) {
-	roots, total, err := s.repo.ListRoots(ctx, string(contentType), contentID, limit, offset)
+func (s *commentService) List(ctx context.Context, target repositories.CommentTarget, limit, offset int) ([]*models.Comment, int64, error) {
+	roots, total, err := s.repo.ListRoots(ctx, target, limit, offset)
 	if err != nil {
 		appErr := common.FromDBError(err, "comment")
-		logger.Report(ctx, "list comments failed", appErr, "contentType", contentType, "contentID", contentID)
+		logger.Report(ctx, "list comments failed", appErr)
 		return nil, 0, appErr
 	}
 	if len(roots) == 0 {
@@ -50,7 +50,7 @@ func (s *commentService) List(ctx context.Context, contentType enums.ContentType
 	replies, err := s.repo.ListReplies(ctx, ids)
 	if err != nil {
 		appErr := common.FromDBError(err, "comment")
-		logger.Report(ctx, "list comment replies failed", appErr, "contentType", contentType, "contentID", contentID)
+		logger.Report(ctx, "list comment replies failed", appErr)
 		return nil, 0, appErr
 	}
 
@@ -65,14 +65,17 @@ func (s *commentService) List(ctx context.Context, contentType enums.ContentType
 		root.Replies = byParent[root.ID]
 	}
 
-	slog.InfoContext(ctx, "comments listed", "roots", len(roots), "replies", len(replies), "contentType", contentType)
+	slog.InfoContext(ctx, "comments listed", "roots", len(roots), "replies", len(replies))
 	return roots, total, nil
 }
 
-func (s *commentService) Create(ctx context.Context, userID string, contentType enums.ContentType, contentID string, parentID *string, body string) (*models.Comment, error) {
+func (s *commentService) Create(ctx context.Context, userID string, target repositories.CommentTarget, parentID *string, body string) (*models.Comment, error) {
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return nil, common.BadRequest("comment body is required")
+	}
+	if err := target.Validate(); err != nil {
+		return nil, common.BadRequest("exactly one comment target is required")
 	}
 
 	// One level of threading. The column and its FK would nest forever, so
@@ -92,24 +95,26 @@ func (s *commentService) Create(ctx context.Context, userID string, contentType 
 		if parent.ParentID != nil {
 			return nil, common.BadRequest("replies cannot be nested further")
 		}
-		if parent.ContentType != contentType || parent.ContentID != contentID {
+		parentTarget := repositories.CommentTarget{
+			LessonID: parent.LessonID, VideoExerciseID: parent.VideoExerciseID,
+			StoryID: parent.StoryID, ExamTestID: parent.ExamTestID,
+		}
+		if !sameCommentTarget(parentTarget, target) {
 			return nil, common.BadRequest("parent comment belongs to different content")
 		}
 	}
 
-	m := &models.Comment{
-		ContentType: contentType,
-		ContentID:   contentID,
-		UserID:      userID,
-		ParentID:    parentID,
-		Body:        body,
+	m := &models.Comment{UserID: userID, Body: body, ParentID: parentID}
+	if err := utils.Map(m, target); err != nil {
+		logger.Report(ctx, "map create comment failed", err)
+		return nil, common.Internal()
 	}
 	if err := s.repo.Create(ctx, m); err != nil {
 		appErr := common.FromDBError(err, "comment")
-		logger.Report(ctx, "create comment failed", appErr, "contentType", contentType, "contentID", contentID)
+		logger.Report(ctx, "create comment failed", appErr)
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "comment created", "id", m.ID, "contentType", contentType, "isReply", parentID != nil)
+	slog.InfoContext(ctx, "comment created", "id", m.ID, "isReply", parentID != nil)
 	return m, nil
 }
 
@@ -162,4 +167,18 @@ func (s *commentService) owned(ctx context.Context, userID, id string) (*models.
 		return nil, common.Forbidden("not your comment")
 	}
 	return m, nil
+}
+
+func sameCommentTarget(a, b repositories.CommentTarget) bool {
+	return ptrEq(a.LessonID, b.LessonID) &&
+		ptrEq(a.VideoExerciseID, b.VideoExerciseID) &&
+		ptrEq(a.StoryID, b.StoryID) &&
+		ptrEq(a.ExamTestID, b.ExamTestID)
+}
+
+func ptrEq(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

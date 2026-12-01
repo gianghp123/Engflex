@@ -9,8 +9,10 @@
  */
 export interface Comment {
   id: string;
-  contentType: ContentType;
-  contentId: string;
+  lessonId?: string;
+  videoExerciseId?: string;
+  storyId?: string;
+  examTestId?: string;
   userId: string;
   parentId?: string;
   body: string;

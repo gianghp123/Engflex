@@ -1,27 +1,36 @@
 -- +goose Up
--- Polymorphic like bookmarks: one table serves every commentable kind, keyed
--- by (content_type, content_id). 'exam' is commentable but not bookmarkable,
--- so this CHECK is deliberately wider than the bookmarks one.
+-- Exclusive arc: one real FK per commentable kind.
 CREATE TABLE comments (
-    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    content_type text NOT NULL CONSTRAINT chk_comments_content_type
-        CHECK (content_type IN ('lesson', 'video', 'story', 'exam')),
-    content_id   uuid NOT NULL,
-    user_id      text NOT NULL,
-    -- Replies cascade with their root. Depth is capped at one level by the
-    -- service, not here: the FK alone would happily nest forever.
-    parent_id    uuid REFERENCES comments (id) ON DELETE CASCADE,
-    body         text NOT NULL CONSTRAINT chk_comments_body
+    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    lesson_id         uuid REFERENCES lessons (id) ON DELETE CASCADE,
+    video_exercise_id uuid REFERENCES video_exercises (id) ON DELETE CASCADE,
+    story_id          uuid REFERENCES stories (id) ON DELETE CASCADE,
+    exam_test_id      uuid REFERENCES exam_tests (id) ON DELETE CASCADE,
+    user_id           text NOT NULL,
+    parent_id         uuid REFERENCES comments (id) ON DELETE CASCADE,
+    body              text NOT NULL CONSTRAINT chk_comments_body
         CHECK (char_length(btrim(body)) BETWEEN 1 AND 2000),
-    created_at   timestamptz NOT NULL DEFAULT now(),
-    updated_at   timestamptz NOT NULL DEFAULT now(),
-    deleted_at   timestamptz
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now(),
+    deleted_at        timestamptz,
+    CONSTRAINT chk_comments_one_target
+        CHECK (num_nonnulls(lesson_id, video_exercise_id, story_id, exam_test_id) = 1),
+    CONSTRAINT chk_comments_not_own_parent
+        CHECK (parent_id IS DISTINCT FROM id)
 );
 
--- The thread listing reads roots only, newest first; replies are fetched per
--- root. Both indexes are partial on the same predicates the queries use.
-CREATE INDEX idx_comments_thread ON comments (content_type, content_id, created_at DESC)
+CREATE INDEX idx_comments_lesson_thread ON comments (lesson_id, created_at DESC)
     WHERE parent_id IS NULL AND deleted_at IS NULL;
+CREATE INDEX idx_comments_video_thread ON comments (video_exercise_id, created_at DESC)
+    WHERE parent_id IS NULL AND deleted_at IS NULL;
+CREATE INDEX idx_comments_story_thread ON comments (story_id, created_at DESC)
+    WHERE parent_id IS NULL AND deleted_at IS NULL;
+CREATE INDEX idx_comments_exam_thread ON comments (exam_test_id, created_at DESC)
+    WHERE parent_id IS NULL AND deleted_at IS NULL;
+CREATE INDEX idx_comments_lesson_id ON comments (lesson_id) WHERE lesson_id IS NOT NULL;
+CREATE INDEX idx_comments_video_exercise_id ON comments (video_exercise_id) WHERE video_exercise_id IS NOT NULL;
+CREATE INDEX idx_comments_story_id ON comments (story_id) WHERE story_id IS NOT NULL;
+CREATE INDEX idx_comments_exam_test_id ON comments (exam_test_id) WHERE exam_test_id IS NOT NULL;
 CREATE INDEX idx_comments_replies ON comments (parent_id, created_at)
     WHERE deleted_at IS NULL;
 
