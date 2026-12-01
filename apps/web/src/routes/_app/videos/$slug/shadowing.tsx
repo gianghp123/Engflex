@@ -309,7 +309,7 @@ function ShadowingWorkspace({
 				onReset={shadowingPreferences.reset}
 			/>
 			<div className="flex flex-wrap items-center justify-end gap-3">
-				<BookmarkButton type="video" id={video.id} />
+				<BookmarkButton videoExerciseId={video.id} />
 				<span className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
 					<Clock3 aria-hidden="true" className="size-4" />
 					<span aria-hidden="true">{time}</span>

@@ -112,7 +112,7 @@ function WordDetailPage() {
 					createdAt={item.userState.createdAt}
 					pending={updateNote.isPending}
 					onSave={(note) =>
-						updateNote.mutateAsync({ type: "vocab", id: itemId, note })
+						updateNote.mutateAsync({ target: { vocabId: itemId }, note })
 					}
 				/>
 			) : null}

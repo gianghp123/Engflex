@@ -13,6 +13,7 @@ import {
 	useRemoveSavedItem,
 	useUpdateSavedNote,
 } from "#/features/bookmarks/queries";
+import type { BookmarkTarget } from "#/features/bookmarks/service";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 import type { NoteKind } from "../types";
@@ -24,7 +25,17 @@ const kindLabels: Record<NoteKind, () => string> = {
 	story: () => m["notes.tabs.story"](),
 };
 
-function contentLink(item: SavedItem) {
+function toTarget(
+	kind: NoteKind,
+	id: string,
+): BookmarkTarget | { vocabId: string } {
+	if (kind === "vocab") return { vocabId: id };
+	if (kind === "lesson") return { lessonId: id };
+	if (kind === "video") return { videoExerciseId: id };
+	return { storyId: id };
+}
+
+function contentLink(item: SavedItem, id: string) {
 	if (item.lesson)
 		return {
 			to: APP_ROUTES.LESSONS.DETAIL,
@@ -41,23 +52,25 @@ function contentLink(item: SavedItem) {
 	if (item.vocabularyItem)
 		return {
 			to: APP_ROUTES.VOCABULARY.DETAIL,
-			params: { itemId: item.contentId },
+			params: { itemId: id },
 		};
 }
 
 export function NoteCard3D({
 	item,
 	kind,
+	id,
 }: {
 	item: SavedItem;
 	kind: NoteKind;
+	id: string;
 }) {
 	const [showNote, setShowNote] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState("");
 	const update = useUpdateSavedNote();
 	const remove = useRemoveSavedItem();
-	const link = contentLink(item);
+	const link = contentLink(item, id);
 	const title =
 		item.lesson?.title ??
 		item.videoExercise?.title ??
@@ -75,7 +88,7 @@ export function NoteCard3D({
 
 	function save(note: string) {
 		update.mutate(
-			{ type: kind, id: item.contentId, note },
+			{ target: toTarget(kind, id), note },
 			{
 				onSuccess: () => {
 					setEditing(false);
@@ -94,7 +107,7 @@ export function NoteCard3D({
 			return;
 		}
 		try {
-			await remove.mutateAsync({ type: kind, id: item.contentId });
+			await remove.mutateAsync(toTarget(kind, id));
 			toast.success(m["notes.toast.removed"]());
 		} catch {
 			onError();

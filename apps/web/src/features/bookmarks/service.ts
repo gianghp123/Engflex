@@ -1,6 +1,5 @@
 import type {
 	Bookmark,
-	ContentType,
 	SaveBookmark,
 	SavedLibrary,
 	UpdateSavedNote,
@@ -10,37 +9,64 @@ import { ApiError, api, apiPaginated } from "#/lib/api";
 
 export const savedLibraryKey = ["saved-library"] as const;
 
-export function listBookmarks(type: ContentType) {
+export type BookmarkTarget =
+	| { lessonId: string }
+	| { videoExerciseId: string }
+	| { storyId: string };
+
+export type BookmarkTargetFields = {
+	lessonId?: string;
+	videoExerciseId?: string;
+	storyId?: string;
+};
+
+export function targetKey(target: BookmarkTargetFields) {
+	if (target.lessonId) return `lesson:${target.lessonId}`;
+	if (target.videoExerciseId) return `video:${target.videoExerciseId}`;
+	return `story:${target.storyId ?? ""}`;
+}
+
+export function listBookmarks(target?: BookmarkTarget) {
 	return api<Bookmark[]>(API_ROUTES.BOOKMARKS.LIST, undefined, {
-		query: { type },
+		query: target,
 	});
 }
 
 export function listStoryBookmarks() {
-	return listBookmarks("story");
+	return api<Bookmark[]>(API_ROUTES.BOOKMARKS.LIST, undefined, {
+		query: { kind: "story" },
+	});
 }
+
 export function saveBookmark(payload: SaveBookmark) {
 	return api<Bookmark>(API_ROUTES.BOOKMARKS.CREATE, {
 		method: "POST",
 		body: JSON.stringify(payload),
 	});
 }
-export async function unsaveStoryBookmark(id: string) {
-	return unsaveBookmark("story", id);
-}
 
-export async function unsaveBookmark(type: ContentType, id: string) {
+export async function unsaveBookmark(target: BookmarkTarget) {
+	const route =
+		"lessonId" in target
+			? API_ROUTES.BOOKMARKS.LESSON
+			: "videoExerciseId" in target
+				? API_ROUTES.BOOKMARKS.VIDEO
+				: API_ROUTES.BOOKMARKS.STORY;
+	const id =
+		"lessonId" in target
+			? target.lessonId
+			: "videoExerciseId" in target
+				? target.videoExerciseId
+				: target.storyId;
 	try {
-		await api<void>(API_ROUTES.BOOKMARKS.DELETE(type, id), {
-			method: "DELETE",
-		});
+		await api<void>(route.DELETE(id), { method: "DELETE" });
 	} catch (error) {
 		if (!(error instanceof ApiError && error.status === 404)) throw error;
 	}
 }
 
 export function listSavedLibrary(query: {
-	type: string;
+	kind: string;
 	q: string;
 	page: number;
 }) {
@@ -50,13 +76,29 @@ export function listSavedLibrary(query: {
 }
 
 export function updateSavedNote(
-	type: string,
-	id: string,
+	target: BookmarkTarget | { vocabId: string },
 	payload: UpdateSavedNote,
 ) {
-	const path =
-		type === "vocab"
-			? API_ROUTES.USER_VOCABULARY.NOTE(id)
-			: API_ROUTES.BOOKMARKS.NOTE(type, id);
-	return api<void>(path, { method: "PATCH", body: JSON.stringify(payload) });
+	if ("vocabId" in target) {
+		return api<void>(API_ROUTES.USER_VOCABULARY.NOTE(target.vocabId), {
+			method: "PATCH",
+			body: JSON.stringify(payload),
+		});
+	}
+	const route =
+		"lessonId" in target
+			? API_ROUTES.BOOKMARKS.LESSON
+			: "videoExerciseId" in target
+				? API_ROUTES.BOOKMARKS.VIDEO
+				: API_ROUTES.BOOKMARKS.STORY;
+	const id =
+		"lessonId" in target
+			? target.lessonId
+			: "videoExerciseId" in target
+				? target.videoExerciseId
+				: target.storyId;
+	return api<void>(route.NOTE(id), {
+		method: "PATCH",
+		body: JSON.stringify(payload),
+	});
 }

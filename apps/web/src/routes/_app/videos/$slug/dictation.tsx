@@ -366,7 +366,7 @@ function DictationWorkspace({
 				<output className="text-sm text-muted-foreground">
 					{isSaving ? m["videos.dictation.attempt.saving"]() : null}
 				</output>
-				<BookmarkButton type="video" id={video.id} />
+				<BookmarkButton videoExerciseId={video.id} />
 				<Button
 					type="button"
 					variant="outline"

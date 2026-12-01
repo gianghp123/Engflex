@@ -62,7 +62,7 @@ function StoriesListPage() {
 
 	const bookmarksQuery = useStoryBookmarks();
 	const savedIds = useMemo(
-		() => new Set((bookmarksQuery.data ?? []).map((b) => b.contentId)),
+		() => new Set((bookmarksQuery.data ?? []).map((b) => b.storyId ?? "")),
 		[bookmarksQuery.data],
 	);
 

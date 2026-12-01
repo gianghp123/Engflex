@@ -4,14 +4,16 @@ import "time"
 
 // SavedItem is a read-only projection of bookmarks and saved vocabulary.
 type SavedItem struct {
-	ContentType    string
-	ContentID      string
-	Note           *string
-	CreatedAt      time.Time
-	Lesson         *Lesson         `gorm:"->;foreignKey:ContentID;references:ID"`
-	VideoExercise  *VideoExercise  `gorm:"->;foreignKey:ContentID;references:ID"`
-	Story          *Story          `gorm:"->;foreignKey:ContentID;references:ID"`
-	VocabularyItem *VocabularyItem `gorm:"->;foreignKey:ContentID;references:ID"`
+	LessonID         *string `gorm:"type:uuid"`
+	VideoExerciseID  *string `gorm:"type:uuid"`
+	StoryID          *string `gorm:"type:uuid"`
+	VocabularyItemID *string `gorm:"type:uuid"`
+	Note             *string
+	CreatedAt        time.Time
+	Lesson           *Lesson         `gorm:"->;foreignKey:LessonID;references:ID"`
+	VideoExercise    *VideoExercise  `gorm:"->;foreignKey:VideoExerciseID;references:ID"`
+	Story            *Story          `gorm:"->;foreignKey:StoryID;references:ID"`
+	VocabularyItem   *VocabularyItem `gorm:"->;foreignKey:VocabularyItemID;references:ID"`
 }
 
 func (SavedItem) TableName() string { return "saved_items" }

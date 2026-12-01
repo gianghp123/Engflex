@@ -4,8 +4,9 @@
 // source: bookmark.go
 
 export interface Bookmark {
-  contentType: ContentType;
-  contentId: string;
+  lessonId?: string;
+  videoExerciseId?: string;
+  storyId?: string;
   createdAt: string /* RFC3339 */;
 }
 export interface SavedLibrary {
@@ -18,8 +19,10 @@ export interface SavedLibrary {
   story: number /* int64 */;
 }
 export interface SavedItem {
-  contentType: string;
-  contentId: string;
+  lessonId?: string;
+  videoExerciseId?: string;
+  storyId?: string;
+  vocabularyItemId?: string;
   note?: string;
   createdAt: string /* RFC3339 */;
   lesson?: SavedLesson;
@@ -28,20 +31,24 @@ export interface SavedItem {
   vocabularyItem?: SavedVocabularyItem;
 }
 export interface SavedLesson {
+  id: string;
   title: string;
   slug: string;
   description: string;
 }
 export interface SavedVideo {
+  id: string;
   slug: string;
   title: string;
   description: string;
 }
 export interface SavedStory {
+  id: string;
   title: string;
   slug: string;
 }
 export interface SavedVocabularyItem {
+  id: string;
   term: string;
   definition: string;
 }

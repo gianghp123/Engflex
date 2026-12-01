@@ -50,8 +50,7 @@ function StoryDetailPage() {
 	const bookmarks = useStoryBookmarks();
 	const toggleBookmark = useToggleStoryBookmark();
 	const saved =
-		bookmarks.data?.some((bookmark) => bookmark.contentId === story?.id) ??
-		false;
+		bookmarks.data?.some((bookmark) => bookmark.storyId === story?.id) ?? false;
 	const [currentTime, setCurrentTime] = useState<number>(0);
 	const transcriptContainerRef = useRef<HTMLDivElement | null>(null);
 

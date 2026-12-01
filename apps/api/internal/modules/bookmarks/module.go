@@ -20,6 +20,10 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	g.GET("", middleware.RequireAuth(), ctl.List)
 	g.GET("/library", middleware.RequireAuth(), ctl.Library)
 	g.POST("", middleware.RequireAuth(), ctl.Save)
-	g.PATCH("/:contentType/:contentId/note", middleware.RequireAuth(), ctl.UpdateNote)
-	g.DELETE("/:contentType/:contentId", middleware.RequireAuth(), ctl.Unsave)
+	g.DELETE("/lessons/:lessonId", middleware.RequireAuth(), ctl.UnsaveLesson)
+	g.DELETE("/videos/:videoExerciseId", middleware.RequireAuth(), ctl.UnsaveVideo)
+	g.DELETE("/stories/:storyId", middleware.RequireAuth(), ctl.UnsaveStory)
+	g.PATCH("/lessons/:lessonId/note", middleware.RequireAuth(), ctl.UpdateLessonNote)
+	g.PATCH("/videos/:videoExerciseId/note", middleware.RequireAuth(), ctl.UpdateVideoNote)
+	g.PATCH("/stories/:storyId/note", middleware.RequireAuth(), ctl.UpdateStoryNote)
 }

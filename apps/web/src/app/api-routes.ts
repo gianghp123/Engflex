@@ -159,10 +159,18 @@ export const API_ROUTES = {
 		LIST: "/bookmarks",
 		LIBRARY: "/bookmarks/library",
 		CREATE: "/bookmarks",
-		DELETE: (contentType: string, contentId: ApiId) =>
-			`/bookmarks/${contentType}/${contentId}`,
-		NOTE: (contentType: string, contentId: ApiId) =>
-			`/bookmarks/${contentType}/${contentId}/note`,
+		LESSON: {
+			DELETE: (id: ApiId) => `/bookmarks/lessons/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/lessons/${id}/note`,
+		},
+		VIDEO: {
+			DELETE: (id: ApiId) => `/bookmarks/videos/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/videos/${id}/note`,
+		},
+		STORY: {
+			DELETE: (id: ApiId) => `/bookmarks/stories/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/stories/${id}/note`,
+		},
 	},
 	COMMENTS: {
 		LIST: "/comments",

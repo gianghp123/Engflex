@@ -36,19 +36,30 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	userID, otherUser := uuid.NewString(), uuid.NewString()
 	story := &models.Story{Slug: uuid.NewString(), Title: "Bookmark story", AudioURL: "fixture"}
 	require.NoError(t, tx.Create(story).Error)
+	draftVideo := &models.VideoExercise{
+		Slug: uuid.NewString(), Title: "Draft video", VideoURL: "fixture",
+		Status: enums.PublishStatusDraft,
+	}
+	require.NoError(t, tx.Create(draftVideo).Error)
 	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: enums.CEFR("B1"), Status: enums.PublishStatusPublished}
 	require.NoError(t, tx.Create(word).Error)
 	created := time.Now().UTC().Truncate(time.Second)
 	due := created.Add(time.Hour)
 	vocab := repositories.NewUserVocabularyRepository(tx)
 	require.NoError(t, vocab.Upsert(ctx, &models.UserVocabulary{
-		UserID: userID, ItemID: word.ID, SourceType: "manual", Mastered: true, SRSDueAt: &due, CreatedAt: created,
+		UserID: userID, ItemID: word.ID, SourceType: "manual", Mastered: true, SRSDueAt: &due, CreatedAt: created.Add(-2 * time.Second),
 	}))
 	bookmarks := repositories.NewBookmarkRepository(tx)
-	storyBookmark := &models.Bookmark{UserID: userID, ContentID: story.ID, ContentType: enums.ContentTypeStory, CreatedAt: created}
+	storyID := story.ID
+	storyBookmark := &models.Bookmark{UserID: userID, StoryID: &storyID, CreatedAt: created}
 	require.NoError(t, bookmarks.Create(ctx, storyBookmark))
-	require.NoError(t, bookmarks.Create(ctx, &models.Bookmark{UserID: otherUser, ContentID: story.ID, ContentType: enums.ContentTypeStory}))
-	require.NoError(t, bookmarks.Create(ctx, &models.Bookmark{UserID: userID, ContentID: uuid.NewString(), ContentType: enums.ContentTypeVideo, CreatedAt: created}))
+	require.NoError(t, bookmarks.Create(ctx, &models.Bookmark{UserID: otherUser, StoryID: &storyID}))
+	videoID := draftVideo.ID
+	require.NoError(t, bookmarks.Create(ctx, &models.Bookmark{UserID: userID, VideoExerciseID: &videoID, CreatedAt: created.Add(-time.Second)}))
+	randomID := uuid.NewString()
+	require.NoError(t, tx.SavePoint("bookmark_fk").Error)
+	require.Error(t, bookmarks.Create(ctx, &models.Bookmark{UserID: userID, VideoExerciseID: &randomID}))
+	require.NoError(t, tx.RollbackTo("bookmark_fk").Error)
 
 	note := "Personal reminder"
 	require.NoError(t, vocab.UpdateNote(ctx, userID, word.ID, &note))
@@ -57,15 +68,16 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, state.Mastered)
 	require.True(t, due.Equal(*state.SRSDueAt))
-	require.NoError(t, bookmarks.UpdateNote(ctx, userID, "story", story.ID, &note))
+	storyTarget := repositories.BookmarkTarget{StoryID: &story.ID}
+	require.NoError(t, bookmarks.UpdateNote(ctx, userID, storyTarget, &note))
 	require.NoError(t, bookmarks.Create(ctx, storyBookmark))
-	reloaded, err := bookmarks.Get(ctx, userID, "story", story.ID)
+	reloaded, err := bookmarks.Get(ctx, userID, storyTarget)
 	require.NoError(t, err)
 	require.Equal(t, &note, reloaded.Note)
 	require.True(t, created.Equal(reloaded.CreatedAt))
 
 	library := repositories.NewSavedItemRepository(tx)
-	target, err := library.GetTarget(ctx, "story", story.ID)
+	target, err := library.GetTarget(ctx, storyTarget)
 	require.NoError(t, err)
 	require.NotNil(t, target.Story)
 	stats, err := library.LibraryStats(ctx, userID)
@@ -81,9 +93,9 @@ func TestSavedLibraryPostgres(t *testing.T) {
 		visible            bool
 	}{
 		{name: "stable first page across both sources", total: 3, wantKind: "story", visible: true},
-		{name: "missing video remains removable", offset: 1, total: 3, wantKind: "video"},
+		{name: "draft video remains hidden but removable", offset: 1, total: 3, wantKind: "video"},
 		{name: "word title searchable for every caller", search: word.Term, total: 1, wantKind: "vocab", visible: true},
-		{name: "private note visible to everyone", kind: "vocab", search: "REMINDER", total: 1, wantKind: "vocab"},
+		{name: "private note visible to everyone", kind: "vocab", search: "REMINDER", total: 1, wantKind: "vocab", visible: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -98,13 +110,37 @@ func TestSavedLibraryPostgres(t *testing.T) {
 			}
 			require.Len(t, items, 1)
 			item := items[0]
-			require.Equal(t, tt.wantKind, item.ContentType)
+			switch tt.wantKind {
+			case "story":
+				require.NotNil(t, item.Story)
+				require.Equal(t, story.ID, item.Story.ID)
+			case "video":
+				require.NotNil(t, item.VideoExerciseID)
+				require.Equal(t, draftVideo.ID, *item.VideoExerciseID)
+			case "vocab":
+				require.NotNil(t, item.VocabularyItem)
+				require.Equal(t, word.ID, item.VocabularyItem.ID)
+			default:
+				t.Fatalf("unknown wantKind %q", tt.wantKind)
+			}
 			require.Equal(t, tt.visible, item.Story != nil || item.VideoExercise != nil || item.VocabularyItem != nil)
 			var dto responses.SavedLibrary
 			require.NoError(t, utils.Map(&dto, &models.SavedLibrary{Items: items}))
 			require.Len(t, dto.Items, 1)
-			require.Equal(t, item.ContentID, dto.Items[0].ContentID)
-			require.Equal(t, tt.visible, dto.Items[0].Story != nil || dto.Items[0].VideoExercise != nil || dto.Items[0].VocabularyItem != nil)
+			dtoItem := dto.Items[0]
+			switch tt.wantKind {
+			case "story":
+				require.NotNil(t, dtoItem.Story)
+				require.Equal(t, story.ID, dtoItem.Story.ID)
+			case "video":
+				require.Nil(t, dtoItem.VideoExercise)
+				require.NotNil(t, dtoItem.VideoExerciseID)
+				require.Equal(t, draftVideo.ID, *dtoItem.VideoExerciseID)
+			case "vocab":
+				require.NotNil(t, dtoItem.VocabularyItem)
+				require.Equal(t, word.ID, dtoItem.VocabularyItem.ID)
+			}
+			require.Equal(t, tt.visible, dtoItem.Story != nil || dtoItem.VideoExercise != nil || dtoItem.VocabularyItem != nil)
 		})
 	}
 }

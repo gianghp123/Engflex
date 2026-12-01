@@ -1,4 +1,3 @@
-import type { ContentType } from "@engflex/contracts";
 import { Bookmark } from "lucide-react";
 import { toast } from "sonner";
 import { SubmitButton } from "#/components/common/submit-button";
@@ -8,19 +7,20 @@ import {
 	useRemoveSavedItem,
 	useSaveContentBookmark,
 } from "./queries";
+import { type BookmarkTarget, targetKey } from "./service";
 
-export function BookmarkButton({
-	type,
-	id,
-}: {
-	type: ContentType;
-	id: string;
-}) {
-	const bookmarks = useContentBookmarks(type);
+export function BookmarkButton(
+	props:
+		| { lessonId: string }
+		| { videoExerciseId: string }
+		| { storyId: string },
+) {
+	const target = props as BookmarkTarget;
+	const bookmarks = useContentBookmarks(target);
 	const save = useSaveContentBookmark();
 	const remove = useRemoveSavedItem();
 	const saved =
-		bookmarks.data?.some((bookmark) => bookmark.contentId === id) ?? false;
+		bookmarks.data?.some((b) => targetKey(b) === targetKey(target)) ?? false;
 	const onError = () => toast.error(m["notes.toast.error"]());
 
 	return (
@@ -33,9 +33,9 @@ export function BookmarkButton({
 				if (bookmarks.isError) {
 					void bookmarks.refetch();
 				} else if (saved) {
-					remove.mutate({ type, id }, { onError });
+					remove.mutate(target, { onError });
 				} else {
-					save.mutate({ contentType: type, contentId: id }, { onError });
+					save.mutate(target, { onError });
 				}
 			}}
 		>
