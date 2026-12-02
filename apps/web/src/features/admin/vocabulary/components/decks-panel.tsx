@@ -28,8 +28,8 @@ import { ResourceFormDialog } from "#/features/admin/components/resource-form-di
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import { DeckItemsDialog } from "#/features/admin/vocabulary/components/deck-items-dialog";
 import {
-	useAdminVocabularyCategories,
 	useAdminVocabularyDecks,
+	useAllVocabularyCategoryOptions,
 	useCreateVocabularyDeck,
 	useDeleteVocabularyDeck,
 	useUpdateVocabularyDeck,
@@ -58,7 +58,7 @@ export function DecksPanel() {
 	const [page, setPage] = useState(1);
 	const pageSize = DefaultPageSize;
 	const query = useAdminVocabularyDecks(page, pageSize);
-	const categoriesQuery = useAdminVocabularyCategories(1, 100);
+	const categoriesQuery = useAllVocabularyCategoryOptions();
 	const createMutation = useCreateVocabularyDeck();
 	const updateMutation = useUpdateVocabularyDeck();
 	const deleteMutation = useDeleteVocabularyDeck();
@@ -72,7 +72,7 @@ export function DecksPanel() {
 	);
 	const [itemsDeck, setItemsDeck] = useState<VocabularyDeckDetail | null>(null);
 
-	const categories = categoriesQuery.data?.items ?? [];
+	const categories = categoriesQuery.data ?? [];
 
 	function openCreate() {
 		setEditing(null);
@@ -308,6 +308,22 @@ export function DecksPanel() {
 				<div className="grid gap-3 sm:grid-cols-2">
 					<Field>
 						<FieldLabel>Category</FieldLabel>
+						{categoriesQuery.isError ? (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-xs text-destructive"
+							>
+								<span>{m["admin.table.error"]()}</span>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									onClick={() => void categoriesQuery.refetch()}
+								>
+									{m["admin.table.retry"]()}
+								</Button>
+							</div>
+						) : null}
 						<Select
 							value={form.categoryId || "none"}
 							onValueChange={(value) =>

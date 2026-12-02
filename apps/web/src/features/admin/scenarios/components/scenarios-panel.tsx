@@ -27,9 +27,9 @@ import {
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import {
-	useAdminPersonas,
 	useAdminScenarios,
 	useAdminScenarioTopics,
+	useAllPersonaOptions,
 	useCreateScenario,
 	useDeleteScenario,
 	useUpdateScenario,
@@ -100,7 +100,7 @@ export function ScenariosPanel() {
 	const pageSize = DefaultPageSize;
 	const query = useAdminScenarios(page, pageSize);
 	const topicsQuery = useAdminScenarioTopics();
-	const personasQuery = useAdminPersonas(1, 100);
+	const personasQuery = useAllPersonaOptions();
 	const createMutation = useCreateScenario();
 	const updateMutation = useUpdateScenario();
 	const deleteMutation = useDeleteScenario();
@@ -112,7 +112,7 @@ export function ScenariosPanel() {
 	const [deleteTarget, setDeleteTarget] = useState<Scenario | null>(null);
 
 	const topics = topicsQuery.data ?? [];
-	const personas = personasQuery.data?.items ?? [];
+	const personas = personasQuery.data ?? [];
 
 	function openCreate() {
 		setEditing(null);
@@ -427,6 +427,22 @@ export function ScenariosPanel() {
 					</Field>
 					<Field>
 						<FieldLabel>Persona</FieldLabel>
+						{personasQuery.isError ? (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-xs text-destructive"
+							>
+								<span>{m["admin.table.error"]()}</span>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									onClick={() => void personasQuery.refetch()}
+								>
+									{m["admin.table.retry"]()}
+								</Button>
+							</div>
+						) : null}
 						<Select
 							value={form.personaId || "none"}
 							onValueChange={(value) =>
