@@ -10,7 +10,12 @@
       "stories": "Truyện",
       "users": "Người dùng",
       "premium": "Premium",
-      "exams": "Đề thi"
+      "exams": "Đề thi",
+      "group": {
+        "learning": "Nội dung học",
+        "practice": "Nội dung luyện tập",
+        "billing": "Người dùng & thanh toán"
+      }
     },
     "overview": {
       "title": "Bảng quản trị",

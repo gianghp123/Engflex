@@ -10,7 +10,12 @@
       "stories": "Stories",
       "users": "Users",
       "premium": "Premium",
-      "exams": "Exams"
+      "exams": "Exams",
+      "group": {
+        "learning": "Learning content",
+        "practice": "Practice content",
+        "billing": "Users & billing"
+      }
     },
     "overview": {
       "title": "Admin console",
