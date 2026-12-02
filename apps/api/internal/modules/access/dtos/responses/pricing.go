@@ -14,9 +14,10 @@ type PricingEntitlements struct {
 }
 
 type PricingPlan struct {
-	Plan     enums.SubscriptionPlan `json:"plan"`
-	Months   int                    `json:"months"`
-	Amount   int64                  `json:"amount"`
-	Currency string                 `json:"currency"`
-	Credits  int                    `json:"credits"`
+	Plan          enums.SubscriptionPlan `json:"plan"`
+	Months        int                    `json:"months"`
+	Amount        int64                  `json:"amount"`
+	Currency      string                 `json:"currency"`
+	Credits       int                    `json:"credits"`
+	CreditsPeriod enums.UsagePeriod      `json:"creditsPeriod"`
 }

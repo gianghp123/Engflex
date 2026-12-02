@@ -12,6 +12,8 @@
         "3m": "3 tháng",
         "12m": "12 tháng"
       },
+      "planMonths": "{months} tháng",
+      "planMonthsOne": "1 tháng",
       "perMonth": "{amount}/tháng",
       "cta": "Nâng cấp ngay",
       "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại.",

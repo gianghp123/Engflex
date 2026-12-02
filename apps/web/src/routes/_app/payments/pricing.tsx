@@ -26,6 +26,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { usageActionLabel } from "#/features/payments/components/usage/usage-history-list";
+import { formatMoney } from "#/features/payments/format-money";
 import {
 	usePricingCatalog,
 	useSepayStatus,
@@ -37,22 +38,10 @@ export const Route = createFileRoute("/_app/payments/pricing")({
 	component: PricingPage,
 });
 
-function planLabel(plan: SubscriptionPlan): string {
-	switch (plan) {
-		case "1m":
-			return m["payments.pricing.plan.1m"]();
-		case "3m":
-			return m["payments.pricing.plan.3m"]();
-		case "12m":
-			return m["payments.pricing.plan.12m"]();
-	}
-}
-
-function formatVnd(amount: number): string {
-	return new Intl.NumberFormat("vi-VN", {
-		style: "currency",
-		currency: "VND",
-	}).format(amount);
+function planLabel(months: number): string {
+	return months === 1
+		? m["payments.pricing.planMonthsOne"]()
+		: m["payments.pricing.planMonths"]({ months });
 }
 
 function SepayQrDialog({
@@ -128,7 +117,7 @@ function SepayQrDialog({
 									{m["payments.pricing.sepay.amount"]()}
 								</span>
 								<span className="font-semibold">
-									{formatVnd(session.amount)}
+									{formatMoney(session.amount, "VND")}
 								</span>
 							</div>
 							<div className="flex justify-between">
@@ -206,16 +195,16 @@ function PricingPage() {
 								<Card key={plan.plan}>
 									<CardHeader>
 										<CardTitle className="text-xl">
-											{planLabel(plan.plan)}
+											{planLabel(plan.months)}
 										</CardTitle>
 									</CardHeader>
 									<CardContent className="flex flex-col gap-1">
 										<span className="text-3xl font-bold">
-											{formatVnd(plan.amount)}
+											{formatMoney(plan.amount, plan.currency)}
 										</span>
 										<span className="text-sm text-muted-foreground">
 											{m["payments.pricing.perMonth"]({
-												amount: formatVnd(perMonth),
+												amount: formatMoney(perMonth, plan.currency),
 											})}
 										</span>
 									</CardContent>

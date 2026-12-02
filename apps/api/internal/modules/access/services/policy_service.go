@@ -195,16 +195,26 @@ func (s *PolicyService) ActionCosts() []CostEntry {
 	return out
 }
 
-// PlanMonthlyLimits returns a paid plan's ai_credit monthly limit for the
-// pricing table (spec §10). The plan key maps structurally onto the
-// subscription plan's wire value. Absent plans yield 0 — the pricing row
-// renders without an entitlement rather than failing.
-func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, err error) {
+// PlanCreditLimit returns a paid plan's ai_credit limit and the period that
+// limit applies over. The pricing table renders both: a paid plan is not
+// guaranteed to be monthly just because its plan code is 1m/3m/12m.
+func (s *PolicyService) PlanCreditLimit(ctx context.Context, plan enums.SubscriptionPlan) (credits int, period enums.UsagePeriod, err error) {
 	limits, err := s.LimitsForPlan(ctx, enums.PlanKey(plan))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
-	return limits[enums.CounterKindAICredit].Value, nil
+	limit := limits[enums.CounterKindAICredit]
+	if limit.Period == "" {
+		limit.Period = enums.UsagePeriodMonth
+	}
+	return limit.Value, limit.Period, nil
+}
+
+// PlanMonthlyLimits is retained for the admin plan table, which only shows the
+// count. It delegates so the period default lives in one place.
+func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.SubscriptionPlan) (credits int, err error) {
+	credits, _, err = s.PlanCreditLimit(ctx, plan)
+	return credits, err
 }
 
 // Principal resolves the caller's plan: active paid subscription -> its plan;

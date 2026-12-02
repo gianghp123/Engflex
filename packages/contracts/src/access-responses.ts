@@ -111,6 +111,7 @@ export interface PricingPlan {
   amount: number /* int64 */;
   currency: string;
   credits: number /* int */;
+  creditsPeriod: UsagePeriod;
 }
 
 //////////

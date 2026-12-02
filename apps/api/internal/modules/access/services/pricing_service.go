@@ -50,15 +50,19 @@ func (s *PricingService) Get(ctx context.Context) (*responses.PricingCatalog, er
 		Plans: make([]responses.PricingPlan, 0, len(plans)),
 	}
 	for _, p := range plans {
-		credits, err := s.policy.PlanMonthlyLimits(ctx, p.Plan)
+		credits, period, err := s.policy.PlanCreditLimit(ctx, p.Plan)
 		if err != nil {
 			appErr := common.ServiceUnavailable("pricing unavailable").WithCode(common.CodePolicyUnavailable)
 			logger.Report(ctx, "public pricing plan limits read failed", appErr, "plan", string(p.Plan))
 			return nil, appErr
 		}
 		out.Plans = append(out.Plans, responses.PricingPlan{
-			Plan: p.Plan, Months: p.Months, Amount: p.Amount, Currency: p.Currency,
-			Credits: credits,
+			Plan:          p.Plan,
+			Months:        p.Months,
+			Amount:        p.Amount,
+			Currency:      p.Currency,
+			Credits:       credits,
+			CreditsPeriod: period,
 		})
 	}
 	out.Costs = make([]responses.ActionCost, 0, len(paidActions))

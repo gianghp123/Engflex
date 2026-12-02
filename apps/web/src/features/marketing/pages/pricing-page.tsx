@@ -2,21 +2,16 @@ import type {
 	AccessAction,
 	PricingCatalog,
 	PricingEntitlements,
-	SubscriptionPlan,
 	UsagePeriod,
 } from "@engflex/contracts";
 import { APP_ROUTES } from "#/app/app-route";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { MarketingFooter } from "#/features/marketing/marketing-footer";
+import { formatMoney } from "#/features/payments/format-money";
 import { m } from "#/paraglide/messages";
 
-function formatVnd(amount: number, currency: string): string {
-	return new Intl.NumberFormat("vi-VN", { style: "currency", currency }).format(
-		amount,
-	);
-}
-function perMonth(amount: number, months: number): string {
-	return formatVnd(Math.round(amount / months), "VND");
+function perMonth(amount: number, months: number, currency: string): string {
+	return formatMoney(Math.round(amount / months), currency);
 }
 
 /** UsagePeriod is a wire enum — render the localized prose, never the raw code. */
@@ -31,15 +26,10 @@ function periodLabel(period: UsagePeriod): string {
 	}
 }
 
-function planName(plan: SubscriptionPlan): string {
-	switch (plan) {
-		case "1m":
-			return m["pricing.plans.name.1m"]();
-		case "3m":
-			return m["pricing.plans.name.3m"]();
-		case "12m":
-			return m["pricing.plans.name.12m"]();
-	}
+function planName(months: number): string {
+	return months === 1
+		? m["pricing.plans.nameOne"]()
+		: m["pricing.plans.name"]({ months });
 }
 
 /** The catalog only prices the four paid actions; anything else renders as
@@ -140,7 +130,7 @@ export function PricingPageMarkup({ catalog }: { catalog: PricingCatalog }) {
 							<h2 className="l-plan-name">{m["pricing.plans.free.name"]()}</h2>
 							<div className="l-plan-for">{m["pricing.plans.free.for"]()}</div>
 							<div className="l-plan-price">
-								<b>{formatVnd(0, "VND")}</b>
+								<b>{formatMoney(0, "VND")}</b>
 							</div>
 							<ul className="l-plan-list">
 								<EntitlementLines entitlements={catalog.free} />
@@ -154,27 +144,23 @@ export function PricingPageMarkup({ catalog }: { catalog: PricingCatalog }) {
 								className={index === 0 ? "l-plan l-featured" : "l-plan"}
 								key={plan.plan}
 							>
-								<h2 className="l-plan-name">{planName(plan.plan)}</h2>
+								<h2 className="l-plan-name">{planName(plan.months)}</h2>
 								<div className="l-plan-for">
 									{m["pricing.plans.paid.for"]()}
 								</div>
 								<div className="l-plan-price">
-									<b>{formatVnd(plan.amount, plan.currency)}</b>
+									<b>{formatMoney(plan.amount, plan.currency)}</b>
 									<span>
 										{m["pricing.plans.perMonth"]({
-											amount: perMonth(plan.amount, plan.months),
+											amount: perMonth(plan.amount, plan.months, plan.currency),
 										})}
 									</span>
 								</div>
 								<ul className="l-plan-list">
-									{/* Plan credits are monthly limits by contract
-									    (Get composes each plan with PlanMonthlyLimits) —
-									    only the counts ride the wire, so "month" is
-									    the period here, not a guess. */}
 									<EntitlementLines
 										entitlements={{
 											credits: plan.credits,
-											creditsPeriod: "month",
+											creditsPeriod: plan.creditsPeriod,
 										}}
 									/>
 								</ul>

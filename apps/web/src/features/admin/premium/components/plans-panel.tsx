@@ -18,6 +18,7 @@ import {
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { useAdminPlans, useUpdatePlan } from "#/features/admin/premium/queries";
+import { formatMoney } from "#/features/payments/format-money";
 import { m } from "#/paraglide/messages";
 
 interface PlanFormState {
@@ -27,15 +28,10 @@ interface PlanFormState {
 	isActive: boolean;
 }
 
-function planLabel(plan: Plan["plan"]): string {
-	switch (plan) {
-		case "1m":
-			return m["payments.pricing.plan.1m"]();
-		case "3m":
-			return m["payments.pricing.plan.3m"]();
-		case "12m":
-			return m["payments.pricing.plan.12m"]();
-	}
+function planLabel(months: number): string {
+	return months === 1
+		? m["payments.pricing.planMonthsOne"]()
+		: m["payments.pricing.planMonths"]({ months });
 }
 
 export function PlansPanel() {
@@ -81,7 +77,7 @@ export function PlansPanel() {
 		{
 			id: "plan",
 			header: m["admin.premium.plans.plan"](),
-			cell: (row) => planLabel(row.plan),
+			cell: (row) => planLabel(row.months),
 		},
 		{
 			id: "months",
@@ -93,11 +89,7 @@ export function PlansPanel() {
 			id: "amount",
 			header: m["admin.premium.plans.amount"](),
 			className: "w-32",
-			cell: (row) =>
-				new Intl.NumberFormat("vi-VN", {
-					style: "currency",
-					currency: row.currency,
-				}).format(row.amount),
+			cell: (row) => formatMoney(row.amount, row.currency),
 		},
 		{
 			id: "isActive",
@@ -145,7 +137,7 @@ export function PlansPanel() {
 			<ResourceFormDialog
 				open={Boolean(editing)}
 				onOpenChange={(open) => !open && setEditing(null)}
-				title={editing ? planLabel(editing.plan) : ""}
+				title={editing ? planLabel(editing.months) : ""}
 				onSubmit={submit}
 				pending={updateMutation.isPending}
 			>

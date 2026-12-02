@@ -21,11 +21,8 @@
 				"for": "Hoặc vào thẳng phần nói.",
 				"cta": "Bắt đầu"
 			},
-			"name": {
-				"1m": "Plus · 1 tháng",
-				"3m": "Plus · 3 tháng",
-				"12m": "Plus · 12 tháng"
-			},
+			"name": "Plus · {months} tháng",
+			"nameOne": "Plus · 1 tháng",
 			"entitlements": {
 				"credits": "{credits} credit AI / {period}"
 			},

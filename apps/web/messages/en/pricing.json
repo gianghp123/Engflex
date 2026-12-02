@@ -21,11 +21,8 @@
 				"for": "Or talk it through.",
 				"cta": "Get started"
 			},
-			"name": {
-				"1m": "Plus · 1 month",
-				"3m": "Plus · 3 months",
-				"12m": "Plus · 12 months"
-			},
+			"name": "Plus · {months} months",
+			"nameOne": "Plus · 1 month",
 			"entitlements": {
 				"credits": "{credits} AI credits / {period}"
 			},
