@@ -39,3 +39,21 @@ func TestSavedNoteBindingLimit(t *testing.T) {
 		})
 	}
 }
+
+// The web hub fetches the saved list once (no pager). That only holds while a
+// single page can carry every word a user may save; if MaxUserWords grows past
+// MaxPageSize, older saved words silently disappear from the hub again.
+func TestUserVocabularyFitsOnePage(t *testing.T) {
+	tests := []struct {
+		name     string
+		words    int
+		pageSize int
+	}{
+		{name: "word cap fits the maximum page", words: common.MaxUserWords, pageSize: common.MaxPageSize},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.LessOrEqual(t, tt.words, tt.pageSize)
+		})
+	}
+}

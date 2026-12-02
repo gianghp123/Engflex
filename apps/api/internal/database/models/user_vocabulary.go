@@ -10,8 +10,12 @@ import (
 // where it came from, the personal note, mastery, and the SRS due date
 // (indexed for "due today" queries).
 type UserVocabulary struct {
-	UserID         string                 `gorm:"type:text;primaryKey" json:"userId"`
-	ItemID         string                 `gorm:"type:uuid;primaryKey" json:"itemId"`
+	UserID string `gorm:"type:text;primaryKey" json:"userId"`
+	ItemID string `gorm:"type:uuid;primaryKey" json:"itemId"`
+	// Item is the shared dictionary entry behind ItemID. "->" keeps it out
+	// of GORM's write path: a state row read back with the item attached must
+	// never save the item again on update.
+	Item           *VocabularyItem        `gorm:"->;foreignKey:ItemID;references:ID" json:"item,omitempty"`
 	SourceType     enums.VocabularySource `gorm:"column:source_type;not null" json:"sourceType"`
 	SourceID       *string                `gorm:"type:uuid" json:"sourceId"`
 	Note           *string                `json:"note"`

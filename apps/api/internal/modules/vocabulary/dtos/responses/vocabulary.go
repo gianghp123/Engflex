@@ -44,6 +44,9 @@ type VocabularyDetails struct {
 // UserVocabularyState is the user's row over a shared item. ItemID is the
 // shared item (needed to correlate, display, and DELETE the row).
 type UserVocabularyState struct {
+	// Item is the shared dictionary entry behind ItemID, joined server-side so
+	// the hub does not refetch the catalog and re-join by id.
+	Item       *VocabularyItem        `json:"item,omitempty"`
 	ItemID     string                 `json:"itemId"`
 	SourceType enums.VocabularySource `json:"sourceType"`
 	SourceID   *string                `json:"sourceId"`

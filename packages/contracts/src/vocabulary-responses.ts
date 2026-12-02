@@ -47,6 +47,11 @@ export interface VocabularyDetails {
  * shared item (needed to correlate, display, and DELETE the row).
  */
 export interface UserVocabularyState {
+  /**
+   * Item is the shared dictionary entry behind ItemID, joined server-side so
+   * the hub does not refetch the catalog and re-join by id.
+   */
+  item?: VocabularyItem;
   itemId: string;
   sourceType: VocabularySource;
   sourceId?: string;
