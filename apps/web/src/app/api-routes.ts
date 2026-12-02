@@ -88,6 +88,9 @@ export const API_ROUTES = {
 	PRICING: {
 		CATALOG: "/pricing",
 	},
+	MARKETING: {
+		LANDING: "/marketing/landing",
+	},
 	PERSONAS: {
 		LIST: "/personas",
 		BY_ID: (id: ApiId) => `/personas/${id}`,

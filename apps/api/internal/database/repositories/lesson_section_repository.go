@@ -88,7 +88,7 @@ func (r *lessonSectionRepository) ListWithUnits(ctx context.Context, f LessonUni
 		lq = lq.Where("lessons.status = ?", enums.PublishStatusPublished)
 	}
 	var units []*models.Lesson
-	if err := lq.Order("lessons.created_at ASC").Find(&units).Error; err != nil {
+	if err := lq.Order("lessons.created_at ASC, lessons.id ASC").Find(&units).Error; err != nil {
 		return nil, err
 	}
 	bySection := map[string][]*models.Lesson{}

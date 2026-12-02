@@ -1,6 +1,9 @@
+import type { CEFR, LandingCatalog } from "@engflex/contracts";
+import type { ReactNode } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { SHOW_TESTIMONIALS } from "#/features/marketing/content-gates";
+import { FALLBACK_CATALOG } from "#/features/marketing/landing-fallback";
 import { MarketingFooter } from "#/features/marketing/marketing-footer";
 import { m } from "#/paraglide/messages";
 
@@ -27,7 +30,106 @@ import { m } from "#/paraglide/messages";
  * Learning content (lesson titles, scenario names, the sample exchange) stays in
  * English on purpose — it is material, not UI chrome.
  */
-export function LandingPageMarkup() {
+function levelTone(cefr: CEFR): string {
+	if (cefr.startsWith("A")) return "l-a";
+	if (cefr.startsWith("B")) return "l-p";
+	return "l-s";
+}
+
+function formatLevelRange(
+	levels: LandingCatalog["scenarios"]["levels"],
+): string {
+	if (levels.length === 0) return "";
+	if (levels.length === 1) return levels[0];
+	return `${levels[0]} to ${levels[levels.length - 1]}`;
+}
+
+function formatLessonLevelRange(
+	levels: LandingCatalog["lessons"]["levels"],
+): string {
+	if (levels.length === 0) return "";
+	if (levels.length === 1) return levels[0].cefr;
+	return `${levels[0].cefr} to ${levels[levels.length - 1].cefr}`;
+}
+
+const TOPIC_TONES: Record<string, string> = {
+	"food-drink": "l-a",
+	shopping: "l-s",
+	"getting-around": "l-p",
+	travel: "l-a",
+	"home-daily-life": "l-p",
+	health: "l-s",
+	"social-small-talk": "l-p",
+	"services-money": "l-s",
+};
+
+const DEFAULT_TOPIC_ICON = (
+	<svg aria-hidden="true" viewBox="0 0 24 24">
+		<path d="M5 12.5l4.5 4.5L19 7.5" />
+	</svg>
+);
+
+const HOME_TOPIC_ICON = (
+	<svg aria-hidden="true" viewBox="0 0 24 24">
+		<path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4v-8.5Z" />
+	</svg>
+);
+
+const TOPIC_ICONS: Record<string, ReactNode> = {
+	"food-drink": (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path d="M4 9h11v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+			<path d="M15 10h2.2a2.8 2.8 0 0 1 0 5.6H15" />
+			<path d="M7 5.5v1.2M10.5 4.6v2.1" />
+		</svg>
+	),
+	shopping: (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path d="M5 8h14l-1.1 11.2H6.1L5 8Z" />
+			<path d="M8.6 8a3.4 3.4 0 0 1 6.8 0" />
+		</svg>
+	),
+	"getting-around": (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path d="M3.4 16.5l1.8-5.6A2.4 2.4 0 0 1 7.5 9.2h9a2.4 2.4 0 0 1 2.3 1.7l1.8 5.6v3.2h-2.7v-2H6.1v2H3.4v-3.2Z" />
+			<circle cx="7.4" cy="16.2" r="1.1" />
+			<circle cx="16.6" cy="16.2" r="1.1" />
+		</svg>
+	),
+	travel: (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path d="M3 12.6l18-8.2-7.6 17.4-2.6-6.6L3 12.6Z" />
+		</svg>
+	),
+	"home-daily-life": HOME_TOPIC_ICON,
+	health: (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path
+				d="M8.4 5.4h7.2a4.3 4.3 0 0 1 0 8.6H8.4a4.3 4.3 0 0 1 0-8.6Z"
+				transform="rotate(-40 12 9.7)"
+			/>
+			<path d="M9.6 7.9l4.8 4.8" transform="rotate(-40 12 9.7)" />
+		</svg>
+	),
+	"social-small-talk": (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<path d="M4 6.5h16v9H9.6L4 20V6.5Z" />
+		</svg>
+	),
+	"services-money": (
+		<svg aria-hidden="true" viewBox="0 0 24 24">
+			<rect x="3" y="6" width="18" height="13" rx="3" />
+			<path d="M3 10.4h18" />
+		</svg>
+	),
+};
+
+export function LandingPageMarkup({
+	catalog,
+}: {
+	catalog: LandingCatalog | null;
+}) {
+	const data = catalog ?? FALLBACK_CATALOG;
 	return (
 		<>
 			{/* 1 HERO */}
@@ -78,7 +180,7 @@ export function LandingPageMarkup() {
 									/>
 								</svg>
 								<span>
-									<b>18</b>
+									<b>{data.lessons.total}</b>
 									<small>
 										{m["landing.hero.badgeLessons"]()}
 										<br />
@@ -166,7 +268,7 @@ export function LandingPageMarkup() {
 									/>
 								</svg>
 								<span>
-									<b>108</b>
+									<b>{data.lessons.questions}</b>
 									<small>
 										{m["landing.hero.badgeQuestions"]()}
 										<br />
@@ -358,72 +460,25 @@ export function LandingPageMarkup() {
 
 					<div className="l-rail">
 						<div className="l-nodes">
-							<div className="l-node">
-								<span className="l-medal l-a">A1</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Introductions</span>
-									<span>Numbers & time</span>
-									<span>Places & directions</span>
-								</span>
-							</div>
-							<div className="l-node">
-								<span className="l-medal l-a">A2</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Food & dining</span>
-									<span>Travel & hotels</span>
-									<span>Shopping & services</span>
-								</span>
-							</div>
-							<div className="l-node">
-								<span className="l-medal l-p">B1</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Appointments</span>
-									<span>Phone calls</span>
-									<span>Office routines</span>
-								</span>
-							</div>
-							<div className="l-node">
-								<span className="l-medal l-p">B2</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Meetings</span>
-									<span>Emails & reports</span>
-									<span>Presentations</span>
-								</span>
-							</div>
-							<div className="l-node">
-								<span className="l-medal l-s">C1</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Leading talks</span>
-									<span>Correspondence</span>
-									<span>Persuasion</span>
-								</span>
-							</div>
-							<div className="l-node">
-								<span className="l-medal l-s">C2</span>
-								<span className="l-count">
-									{m["landing.path.lessonsPerLevel"]()}
-								</span>
-								<span className="l-lessons">
-									<span>Idioms & register</span>
-									<span>Argumentation</span>
-									<span>Executive presence</span>
-								</span>
-							</div>
+							{data.lessons.levels.map((level) => (
+								<div className="l-node" key={level.cefr}>
+									<span className={`l-medal ${levelTone(level.cefr)}`}>
+										{level.cefr}
+									</span>
+									<span className="l-count">
+										{level.units.length === 1
+											? m["landing.path.lessonsPerLevelOne"]()
+											: m["landing.path.lessonsPerLevel"]({
+													count: level.units.length,
+												})}
+									</span>
+									<span className="l-lessons">
+										{level.units.map((unit) => (
+											<span key={unit.slug}>{unit.title}</span>
+										))}
+									</span>
+								</div>
+							))}
 						</div>
 					</div>
 				</div>
@@ -437,113 +492,40 @@ export function LandingPageMarkup() {
 						className="l-lede"
 						style={{ margin: "10px 0 0", maxWidth: "64ch" }}
 					>
-						{m["landing.practice.body"]()}
+						{m["landing.practice.body"]({
+							lessons: data.lessons.total,
+							scenarios: data.scenarios.total,
+						})}
 					</p>
 
 					<div className="l-subhead" style={{ margin: "28px 0 16px" }}>
 						<span>{m["landing.practice.roleplayLabel"]()}</span>
-						<b>{m["landing.practice.roleplayMeta"]()}</b>
+						<b>
+							{m["landing.practice.roleplayMeta"]({
+								scenarios: data.scenarios.total,
+								topics: data.scenarios.topics.length,
+								levels: formatLevelRange(data.scenarios.levels),
+							})}
+						</b>
 					</div>
 					<div className="l-tiles">
-						<span className="l-tile">
-							<span className="l-ic l-a">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M4 9h11v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
-									<path d="M15 10h2.2a2.8 2.8 0 0 1 0 5.6H15" />
-									<path d="M7 5.5v1.2M10.5 4.6v2.1" />
-								</svg>
+						{data.scenarios.topics.map((topic) => (
+							<span className="l-tile" key={topic.slug}>
+								<span className={`l-ic ${TOPIC_TONES[topic.slug] ?? "l-a"}`}>
+									{TOPIC_ICONS[topic.slug] ?? DEFAULT_TOPIC_ICON}
+								</span>
+								<span>
+									<b>{topic.name}</b>
+									<small>
+										{topic.count === 1
+											? m["landing.practice.roleplayCountOne"]()
+											: m["landing.practice.roleplayCount"]({
+													count: topic.count,
+												})}
+									</small>
+								</span>
 							</span>
-							<span>
-								<b>Food & drink</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 2 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-s">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M5 8h14l-1.1 11.2H6.1L5 8Z" />
-									<path d="M8.6 8a3.4 3.4 0 0 1 6.8 0" />
-								</svg>
-							</span>
-							<span>
-								<b>Shopping & markets</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 3 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-p">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M3.4 16.5l1.8-5.6A2.4 2.4 0 0 1 7.5 9.2h9a2.4 2.4 0 0 1 2.3 1.7l1.8 5.6v3.2h-2.7v-2H6.1v2H3.4v-3.2Z" />
-									<circle cx="7.4" cy="16.2" r="1.1" />
-									<circle cx="16.6" cy="16.2" r="1.1" />
-								</svg>
-							</span>
-							<span>
-								<b>Getting around town</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 2 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-a">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M3 12.6l18-8.2-7.6 17.4-2.6-6.6L3 12.6Z" />
-								</svg>
-							</span>
-							<span>
-								<b>Travel & hotels</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 3 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-s">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path
-										d="M8.4 5.4h7.2a4.3 4.3 0 0 1 0 8.6H8.4a4.3 4.3 0 0 1 0-8.6Z"
-										transform="rotate(-40 12 9.7)"
-									/>
-									<path d="M9.6 7.9l4.8 4.8" transform="rotate(-40 12 9.7)" />
-								</svg>
-							</span>
-							<span>
-								<b>Health & pharmacy</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 2 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-p">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<path d="M4 6.5h16v9H9.6L4 20V6.5Z" />
-								</svg>
-							</span>
-							<span>
-								<b>Social & small talk</b>
-								<small>
-									{m["landing.practice.roleplayCount"]({ count: 2 })}
-								</small>
-							</span>
-						</span>
-						<span className="l-tile">
-							<span className="l-ic l-s">
-								<svg aria-hidden="true" viewBox="0 0 24 24">
-									<rect x="3" y="6" width="18" height="13" rx="3" />
-									<path d="M3 10.4h18" />
-								</svg>
-							</span>
-							<span>
-								<b>Services & money</b>
-								<small>{m["landing.practice.roleplayCountOne"]()}</small>
-							</span>
-						</span>
+						))}
 						<span className="l-tile l-soon">
 							<span>{m["landing.practice.moreComing"]()}</span>
 						</span>
@@ -553,7 +535,12 @@ export function LandingPageMarkup() {
 
 					<div className="l-subhead">
 						<span>{m["landing.practice.lessonLabel"]()}</span>
-						<b>{m["landing.practice.lessonMeta"]()}</b>
+						<b>
+							{m["landing.practice.lessonMeta"]({
+								lessons: data.lessons.total,
+								levels: formatLessonLevelRange(data.lessons.levels),
+							})}
+						</b>
 					</div>
 					<div className="l-bens">
 						<div className="l-ben">
@@ -587,7 +574,11 @@ export function LandingPageMarkup() {
 								</div>
 							</div>
 							<h3>{m["landing.practice.skillsTitle"]()}</h3>
-							<p>{m["landing.practice.skillsBody"]()}</p>
+							<p>
+								{m["landing.practice.skillsBody"]({
+									lessons: data.lessons.total,
+								})}
+							</p>
 						</div>
 
 						<div className="l-ben">
@@ -637,7 +628,11 @@ export function LandingPageMarkup() {
 								</div>
 							</div>
 							<h3>{m["landing.practice.gradingTitle"]()}</h3>
-							<p>{m["landing.practice.gradingBody"]()}</p>
+							<p>
+								{m["landing.practice.gradingBody"]({
+									questions: data.lessons.questions,
+								})}
+							</p>
 						</div>
 
 						<div className="l-ben">

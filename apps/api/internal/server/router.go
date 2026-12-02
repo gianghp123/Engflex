@@ -32,6 +32,7 @@ import (
 	conversationservices "engflex-api/internal/modules/conversations/services"
 	"engflex-api/internal/modules/exams"
 	"engflex-api/internal/modules/lessons"
+	"engflex-api/internal/modules/marketing"
 	"engflex-api/internal/modules/payments"
 	"engflex-api/internal/modules/profiles"
 	"engflex-api/internal/modules/scenarios"
@@ -209,6 +210,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	ipaLimiter := buildLimiter("ipa", cfg.RateLimit.IPARate, "ipa", middleware.UserRateLimitKey)
 	accessSvc := access.NewServices(db, cfg)
 	access.RegisterRoutes(v1, accessSvc)
+	marketing.RegisterRoutes(v1, db)
 	assist.RegisterRoutes(v1, cfg.LLM, translateLimiter)
 	conversations.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, sessionLimiter, &conversationservices.AccessDependencies{
 		Policy: accessSvc.Policy,
