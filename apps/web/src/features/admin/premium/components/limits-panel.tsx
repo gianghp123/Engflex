@@ -4,9 +4,12 @@ import {
 	PLAN_KEY_VALUES,
 	USAGE_PERIOD_VALUES,
 } from "@engflex/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { Pencil } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { SubmitButton } from "#/components/common/submit-button";
+import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
+import { Field, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import {
 	Select,
@@ -18,9 +21,15 @@ import {
 import { Skeleton } from "#/components/ui/skeleton";
 import { Switch } from "#/components/ui/switch";
 import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
+import {
 	DataTable,
 	type DataTableColumn,
 } from "#/features/admin/components/data-table";
+import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import {
 	useAdminLimits,
 	useUpdatePlanLimits,
@@ -39,180 +48,67 @@ const PERIOD_LABELS: Record<UsagePeriod, () => string> = {
 	total: () => m["admin.premium.limits.periodTotal"](),
 };
 
-type Draft = Record<PlanKey, PlanLimitInput[]>;
-
-function emptyDraft(): Draft {
-	const next = {} as Draft;
-	for (const plan of PLAN_KEY_VALUES) next[plan] = [];
-	return next;
-}
-
-const EDITABLE_PLANS = PLAN_KEY_VALUES;
-
-function PlanSection({
-	plan,
-	rows,
-	onSave,
-	pending,
-}: {
-	plan: PlanKey;
-	rows: PlanLimitInput[];
-	onSave: (rows: PlanLimitInput[]) => void;
-	pending: boolean;
-}) {
-	const [form, setForm] = useState<PlanLimitInput[]>(rows);
-	useEffect(() => setForm(rows), [rows]);
-
-	function patch(counterKey: CounterKind, next: Partial<PlanLimitInput>) {
-		setForm((current) =>
-			current.map((row) =>
-				row.counterKey === counterKey ? { ...row, ...next } : row,
-			),
-		);
-	}
-
-	const columns: DataTableColumn<PlanLimitInput>[] = [
-		{
-			id: "counter",
-			header: m["admin.premium.limits.counter"](),
-			cell: (row) => (
-				<span className="font-medium">{COUNTER_LABELS[row.counterKey]()}</span>
-			),
-		},
-		{
-			id: "limit",
-			header: m["admin.premium.limits.limit"](),
-			className: "w-36",
-			cell: (row) => (
-				<Input
-					aria-label={`${COUNTER_LABELS[row.counterKey]()} ${m["admin.premium.limits.limit"]()}`}
-					type="number"
-					min={0}
-					max={100000}
-					className="w-28"
-					value={row.limitValue}
-					onChange={(event) =>
-						patch(row.counterKey, {
-							limitValue: Number(event.target.value),
-						})
-					}
-				/>
-			),
-		},
-		{
-			id: "period",
-			header: m["admin.premium.limits.period"](),
-			className: "w-44",
-			cell: (row) => (
-				<Select
-					value={row.period}
-					onValueChange={(value) =>
-						patch(row.counterKey, { period: value as UsagePeriod })
-					}
-				>
-					<SelectTrigger
-						aria-label={`${COUNTER_LABELS[row.counterKey]()} ${m["admin.premium.limits.period"]()}`}
-						className="w-full"
-					>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{enumOptions<UsagePeriod>(USAGE_PERIOD_VALUES, PERIOD_LABELS).map(
-							(option) => (
-								<SelectItem key={option.value} value={option.value}>
-									{option.label()}
-								</SelectItem>
-							),
-						)}
-					</SelectContent>
-				</Select>
-			),
-		},
-		{
-			id: "enabled",
-			header: m["admin.premium.limits.enabled"](),
-			className: "w-28",
-			cell: (row) => (
-				<Switch
-					aria-label={`${COUNTER_LABELS[row.counterKey]()} ${m["admin.premium.limits.enabled"]()}`}
-					checked={row.isEnabled}
-					onCheckedChange={(checked) =>
-						patch(row.counterKey, { isEnabled: checked })
-					}
-				/>
-			),
-		},
-	];
-
-	return (
-		<section className="flex flex-col gap-3">
-			<h2 className="text-sm font-bold">
-				{m["admin.premium.limits.plan"]({ plan })}
-			</h2>
-			<DataTable
-				columns={columns}
-				rows={form}
-				rowKey={(row) => row.counterKey}
-			/>
-			<div className="flex justify-end">
-				<SubmitButton
-					type="button"
-					pending={pending}
-					onClick={() => onSave(form)}
-				>
-					{m["admin.premium.limits.save"]()}
-				</SubmitButton>
-			</div>
-		</section>
-	);
-}
+type LimitRow = PlanLimitInput & { planKey: PlanKey };
 
 export function LimitsPanel() {
 	const query = useAdminLimits();
 	const updateMutation = useUpdatePlanLimits();
-	const [savingPlan, setSavingPlan] = useState<PlanKey | null>(null);
 
-	const drafts: Draft = useMemo(() => {
-		const next = emptyDraft();
-		for (const row of query.data ?? []) {
-			next[row.planKey].push({
-				counterKey: row.counterKey,
-				isEnabled: row.isEnabled,
-				limitValue: row.limitValue,
-				period: row.period,
-			});
-		}
+	const [editing, setEditing] = useState<LimitRow | null>(null);
+	const [form, setForm] = useState<PlanLimitInput | null>(null);
+
+	const rows = useMemo(() => {
+		const byKey = new Map(
+			(query.data ?? []).map((row) => [
+				`${row.planKey}:${row.counterKey}`,
+				row,
+			]),
+		);
+		const next: LimitRow[] = [];
 		// Every counter the catalog knows about renders, even when a plan has
-		// no row for it yet — the PUT upserts the whole plan.
-		for (const plan of PLAN_KEY_VALUES) {
+		// no row for it yet — the PUT upserts the counter sent to it.
+		for (const planKey of PLAN_KEY_VALUES) {
 			for (const counterKey of COUNTER_KIND_VALUES) {
-				if (!next[plan].some((row) => row.counterKey === counterKey)) {
-					next[plan].push({
-						counterKey,
-						isEnabled: true,
-						limitValue: 0,
-						period: "month",
-					});
-				}
+				const existing = byKey.get(`${planKey}:${counterKey}`);
+				next.push({
+					planKey,
+					counterKey,
+					isEnabled: existing?.isEnabled ?? true,
+					limitValue: existing?.limitValue ?? 0,
+					period: existing?.period ?? "month",
+				});
 			}
 		}
 		return next;
 	}, [query.data]);
-	const plans = EDITABLE_PLANS.filter((plan) => drafts[plan].length > 0);
 
-	function save(plan: PlanKey, rows: PlanLimitInput[]) {
-		setSavingPlan(plan);
+	function openEdit(row: LimitRow) {
+		setEditing(row);
+		setForm({
+			counterKey: row.counterKey,
+			isEnabled: row.isEnabled,
+			limitValue: row.limitValue,
+			period: row.period,
+		});
+	}
+
+	function closeEdit(open: boolean) {
+		if (!open) {
+			setEditing(null);
+			setForm(null);
+		}
+	}
+
+	function submit() {
+		if (!editing || !form) return;
 		updateMutation.mutate(
-			{ plan, payload: { counters: rows } },
+			{ plan: editing.planKey, payload: { counters: [form] } },
 			{
 				onSuccess: () => {
 					toast.success(m["admin.premium.limits.saved"]());
-					setSavingPlan(null);
+					closeEdit(false);
 				},
-				onError: () => {
-					toast.error(m["admin.toast.error"]());
-					setSavingPlan(null);
-				},
+				onError: () => toast.error(m["admin.toast.error"]()),
 			},
 		);
 	}
@@ -228,17 +124,154 @@ export function LimitsPanel() {
 		);
 	}
 
+	const columns: DataTableColumn<LimitRow>[] = [
+		{
+			id: "plan",
+			header: m["admin.premium.plans.plan"](),
+			className: "w-28",
+			cell: (row) => row.planKey,
+		},
+		{
+			id: "counter",
+			header: m["admin.premium.limits.counter"](),
+			cell: (row) => COUNTER_LABELS[row.counterKey](),
+		},
+		{
+			id: "limit",
+			header: m["admin.premium.limits.limit"](),
+			className: "w-32",
+			cell: (row) => row.limitValue,
+		},
+		{
+			id: "period",
+			header: m["admin.premium.limits.period"](),
+			className: "w-32",
+			cell: (row) => PERIOD_LABELS[row.period](),
+		},
+		{
+			id: "enabled",
+			header: m["admin.premium.limits.enabled"](),
+			className: "w-28",
+			cell: (row) => (
+				<Badge variant={row.isEnabled ? "default" : "secondary"}>
+					{row.isEnabled
+						? m["admin.premium.limits.enabled"]()
+						: m["admin.premium.limits.disabled"]()}
+				</Badge>
+			),
+		},
+		{
+			id: "actions",
+			header: m["admin.table.actions"](),
+			className: "w-20",
+			cell: (row) => (
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							type="button"
+							variant="outline"
+							size="icon-sm"
+							aria-label={m["admin.actions.edit"]()}
+							onClick={() => openEdit(row)}
+						>
+							<Pencil />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{m["admin.actions.edit"]()}</TooltipContent>
+				</Tooltip>
+			),
+		},
+	];
+
 	return (
-		<div className="flex flex-col gap-6">
-			{plans.map((plan) => (
-				<PlanSection
-					key={plan}
-					plan={plan}
-					rows={drafts[plan]}
-					onSave={(rows) => save(plan, rows)}
-					pending={updateMutation.isPending && savingPlan === plan}
-				/>
-			))}
+		<div className="flex flex-col gap-4">
+			<DataTable
+				columns={columns}
+				rows={rows}
+				rowKey={(row) => `${row.planKey}:${row.counterKey}`}
+			/>
+			<ResourceFormDialog
+				open={Boolean(editing)}
+				onOpenChange={closeEdit}
+				title={
+					editing
+						? m["admin.premium.limits.plan"]({ plan: editing.planKey })
+						: ""
+				}
+				description={editing ? COUNTER_LABELS[editing.counterKey]() : undefined}
+				onSubmit={submit}
+				pending={updateMutation.isPending}
+			>
+				{form && (
+					<>
+						<Field>
+							<FieldLabel htmlFor="limit-value">
+								{m["admin.premium.limits.limit"]()}
+							</FieldLabel>
+							<Input
+								id="limit-value"
+								type="number"
+								min={0}
+								max={100000}
+								value={form.limitValue}
+								onChange={(event) =>
+									setForm((current) =>
+										current
+											? {
+													...current,
+													limitValue: Number(event.target.value),
+												}
+											: current,
+									)
+								}
+							/>
+						</Field>
+						<Field>
+							<FieldLabel htmlFor="limit-period">
+								{m["admin.premium.limits.period"]()}
+							</FieldLabel>
+							<Select
+								value={form.period}
+								onValueChange={(value) =>
+									setForm((current) =>
+										current
+											? { ...current, period: value as UsagePeriod }
+											: current,
+									)
+								}
+							>
+								<SelectTrigger id="limit-period" className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{enumOptions<UsagePeriod>(
+										USAGE_PERIOD_VALUES,
+										PERIOD_LABELS,
+									).map((option) => (
+										<SelectItem key={option.value} value={option.value}>
+											{option.label()}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</Field>
+						<Field className="flex-row items-center justify-between">
+							<FieldLabel htmlFor="limit-enabled">
+								{m["admin.premium.limits.enabled"]()}
+							</FieldLabel>
+							<Switch
+								id="limit-enabled"
+								checked={form.isEnabled}
+								onCheckedChange={(checked) =>
+									setForm((current) =>
+										current ? { ...current, isEnabled: checked } : current,
+									)
+								}
+							/>
+						</Field>
+					</>
+				)}
+			</ResourceFormDialog>
 		</div>
 	);
 }

@@ -111,7 +111,7 @@
         "limit": "Limit",
         "period": "Period",
         "enabled": "Enabled",
-        "save": "Save limits",
+        "disabled": "Disabled",
         "saved": "Limits updated",
         "aiCredit": "AI credits",
         "periodDay": "Day",

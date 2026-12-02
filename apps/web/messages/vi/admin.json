@@ -111,7 +111,7 @@
         "limit": "Hạn mức",
         "period": "Chu kỳ",
         "enabled": "Đang bật",
-        "save": "Lưu hạn mức",
+        "disabled": "Đã tắt",
         "saved": "Đã cập nhật hạn mức",
         "aiCredit": "Credit AI",
         "periodDay": "Ngày",
