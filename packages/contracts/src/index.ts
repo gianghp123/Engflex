@@ -128,6 +128,7 @@ export * from './comments-responses.ts';
 export * from './stories-requests.ts';
 export * from './stories-responses.ts';
 export * from './access-responses.ts';
+export * from './marketing-responses.ts';
 // Both conversations and lessons responses declare structurally identical
 // MispronouncedWord/PhoneDetail/Prosody/ReferencePhone copies; an explicit
 // re-export resolves the star-export ambiguity (TS2308). Structural typing

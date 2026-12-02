@@ -186,6 +186,10 @@ packages:
     output_path: "../../packages/contracts/src/stories-responses.ts"
     fallback_type: "unknown"
 
+  - path: "engflex-api/internal/modules/marketing/dtos/responses"
+    output_path: "../../packages/contracts/src/marketing-responses.ts"
+    fallback_type: "unknown"
+
   - path: "engflex-api/internal/modules/access/dtos/responses"
     output_path: "../../packages/contracts/src/access-responses.ts"
     fallback_type: "unknown"
