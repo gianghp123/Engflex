@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 
@@ -521,6 +522,68 @@ func (_c *MockScenarioRepository_List_Call) Return(scenarios []*models.Scenario,
 }
 
 func (_c *MockScenarioRepository_List_Call) RunAndReturn(run func(ctx context.Context, topicID *string, onlyPublished bool, limit int, offset int) ([]*models.Scenario, error)) *MockScenarioRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListPublishedLevels provides a mock function for the type MockScenarioRepository
+func (_mock *MockScenarioRepository) ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPublishedLevels")
+	}
+
+	var r0 []enums.ScenarioDifficulty
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]enums.ScenarioDifficulty, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []enums.ScenarioDifficulty); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]enums.ScenarioDifficulty)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockScenarioRepository_ListPublishedLevels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPublishedLevels'
+type MockScenarioRepository_ListPublishedLevels_Call struct {
+	*mock.Call
+}
+
+// ListPublishedLevels is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockScenarioRepository_Expecter) ListPublishedLevels(ctx any) *MockScenarioRepository_ListPublishedLevels_Call {
+	return &MockScenarioRepository_ListPublishedLevels_Call{Call: _e.mock.On("ListPublishedLevels", ctx)}
+}
+
+func (_c *MockScenarioRepository_ListPublishedLevels_Call) Run(run func(ctx context.Context)) *MockScenarioRepository_ListPublishedLevels_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockScenarioRepository_ListPublishedLevels_Call) Return(scenarioDifficultys []enums.ScenarioDifficulty, err error) *MockScenarioRepository_ListPublishedLevels_Call {
+	_c.Call.Return(scenarioDifficultys, err)
+	return _c
+}
+
+func (_c *MockScenarioRepository_ListPublishedLevels_Call) RunAndReturn(run func(ctx context.Context) ([]enums.ScenarioDifficulty, error)) *MockScenarioRepository_ListPublishedLevels_Call {
 	_c.Call.Return(run)
 	return _c
 }

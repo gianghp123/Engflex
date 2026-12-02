@@ -24,6 +24,9 @@ import (
 type ScenarioRepository interface {
 	List(ctx context.Context, topicID *string, onlyPublished bool, limit, offset int) ([]*models.Scenario, error)
 	Count(ctx context.Context, topicID *string, onlyPublished bool) (int64, error)
+	// ListPublishedLevels returns the distinct CEFR values of published
+	// scenarios, ordered A1..C1. Marketing renders the real range.
+	ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error)
 	GetByID(ctx context.Context, id string) (*models.Scenario, error)
 	GetDetail(ctx context.Context, id string) (*models.Scenario, error)
 	// GetDetailBySlug returns the scenario with its topic and persona joined,
@@ -77,6 +80,23 @@ func (r *scenarioRepository) Count(ctx context.Context, topicID *string, onlyPub
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *scenarioRepository) ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error) {
+	var raw []string
+	if err := r.db.WithContext(ctx).
+		Model(&models.Scenario{}).
+		Where("status = ?", enums.PublishStatusPublished).
+		Distinct("cefr_level").
+		Order("cefr_level ASC").
+		Pluck("cefr_level", &raw).Error; err != nil {
+		return nil, err
+	}
+	out := make([]enums.ScenarioDifficulty, 0, len(raw))
+	for _, level := range raw {
+		out = append(out, enums.ScenarioDifficulty(level))
+	}
+	return out, nil
 }
 
 func (r *scenarioRepository) GetByID(ctx context.Context, id string) (*models.Scenario, error) {

@@ -299,6 +299,68 @@ func (_c *MockScenarioTopicRepository_GetBySlug_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// ListWithCounts provides a mock function for the type MockScenarioTopicRepository
+func (_mock *MockScenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListWithCounts")
+	}
+
+	var r0 []*models.ScenarioTopic
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]*models.ScenarioTopic, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []*models.ScenarioTopic); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.ScenarioTopic)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockScenarioTopicRepository_ListWithCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListWithCounts'
+type MockScenarioTopicRepository_ListWithCounts_Call struct {
+	*mock.Call
+}
+
+// ListWithCounts is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockScenarioTopicRepository_Expecter) ListWithCounts(ctx any) *MockScenarioTopicRepository_ListWithCounts_Call {
+	return &MockScenarioTopicRepository_ListWithCounts_Call{Call: _e.mock.On("ListWithCounts", ctx)}
+}
+
+func (_c *MockScenarioTopicRepository_ListWithCounts_Call) Run(run func(ctx context.Context)) *MockScenarioTopicRepository_ListWithCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockScenarioTopicRepository_ListWithCounts_Call) Return(scenarioTopics []*models.ScenarioTopic, err error) *MockScenarioTopicRepository_ListWithCounts_Call {
+	_c.Call.Return(scenarioTopics, err)
+	return _c
+}
+
+func (_c *MockScenarioTopicRepository_ListWithCounts_Call) RunAndReturn(run func(ctx context.Context) ([]*models.ScenarioTopic, error)) *MockScenarioTopicRepository_ListWithCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListWithPreview provides a mock function for the type MockScenarioTopicRepository
 func (_mock *MockScenarioTopicRepository) ListWithPreview(ctx context.Context, previewK int, difficulty *string, search string) ([]*models.ScenarioTopic, error) {
 	ret := _mock.Called(ctx, previewK, difficulty, search)

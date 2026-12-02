@@ -5,6 +5,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 )
 
@@ -20,6 +21,10 @@ type ScenarioTopicRepository interface {
 	GetByID(ctx context.Context, id string) (*models.ScenarioTopic, error)
 	GetBySlug(ctx context.Context, slug string) (*models.ScenarioTopic, error)
 	ListWithPreview(ctx context.Context, previewK int, difficulty *string, search string) ([]*models.ScenarioTopic, error)
+	// ListWithCounts returns every topic in position order with its published
+	// scenario total. Zero-count topics are kept here; the marketing service
+	// omits them.
+	ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error)
 	Create(ctx context.Context, t *models.ScenarioTopic) error
 	Update(ctx context.Context, t *models.ScenarioTopic) error
 	Delete(ctx context.Context, id string) error
@@ -122,6 +127,22 @@ func (r *scenarioTopicRepository) ListWithPreview(ctx context.Context, previewK 
 			continue
 		}
 		t.Scenarios = append(t.Scenarios, s)
+	}
+	return topics, nil
+}
+
+func (r *scenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error) {
+	topics := make([]*models.ScenarioTopic, 0)
+	err := r.db.WithContext(ctx).
+		Model(&models.ScenarioTopic{}).
+		Select(`scenario_topics.*, (
+			SELECT COUNT(*) FROM scenarios s
+			WHERE s.topic_id = scenario_topics.id AND s.status = ?
+		) AS scenario_count`, enums.PublishStatusPublished).
+		Order("scenario_topics.position ASC").
+		Find(&topics).Error
+	if err != nil {
+		return nil, err
 	}
 	return topics, nil
 }
