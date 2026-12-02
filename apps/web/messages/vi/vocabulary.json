@@ -34,6 +34,7 @@
     "hub": {
       "title": "Thư viện từ vựng",
       "subtitle": "Ôn thuật ngữ kỹ thuật, quản lý cụm từ bạn tự thêm và theo dõi mức độ ghi nhớ.",
+      "loadError": "Không tải được danh sách từ vựng đã lưu.",
       "emptyTitle": "Không có thuật ngữ nào khớp bộ lọc",
       "showing": "Hiển thị {shown}/{total} thẻ thuật ngữ",
       "reviewNow": "Ôn ngay",

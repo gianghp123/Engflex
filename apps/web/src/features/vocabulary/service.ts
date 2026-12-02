@@ -12,15 +12,6 @@ import type {
 import { API_ROUTES } from "#/app/api-routes";
 import { api, apiPage } from "#/lib/api";
 
-export function listVocabularyItems(
-	page: number,
-	pageSize: number,
-): Promise<{ items: VocabularyItem[]; pagination: Pagination }> {
-	return apiPage<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.LIST, undefined, {
-		query: { page, pageSize },
-	});
-}
-
 export function getVocabularyItem(id: string): Promise<VocabularyItem> {
 	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.BY_ID(id));
 }

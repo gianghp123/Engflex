@@ -7,6 +7,7 @@ import { EmptyList } from "#/components/common/empty-list";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { ProgressBar } from "#/components/common/progress-bar";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
@@ -29,7 +30,8 @@ export const Route = createFileRoute("/_app/vocabulary/")({
 function VocabularyPage() {
 	useBreadcrumbs([{ label: m["nav.item.vocabulary"]() }]);
 	const [filters, setFilters] = useState<VocabFilters>(DEFAULT_VOCAB_FILTERS);
-	const { items, isPending } = useMyVocabularyItems();
+	const { items, isPending, isError, isFetching, refetch } =
+		useMyVocabularyItems();
 	const saveState = useSaveUserVocabulary();
 
 	function toggleMastered(itemId: string) {
@@ -155,7 +157,13 @@ function VocabularyPage() {
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
 
-			{!isPending && sorted.length === 0 ? (
+			{isError ? (
+				<QueryErrorCard
+					title={m["vocabulary.hub.loadError"]()}
+					onRetry={() => void refetch()}
+					pending={isFetching}
+				/>
+			) : !isPending && sorted.length === 0 ? (
 				<EmptyList
 					title={m["vocabulary.hub.emptyTitle"]()}
 					onReset={() => setFilters(DEFAULT_VOCAB_FILTERS)}

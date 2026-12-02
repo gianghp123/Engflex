@@ -34,6 +34,7 @@
     "hub": {
       "title": "Vocabulary studio",
       "subtitle": "Review technical terminology, manage custom engineering phrases, and track active recall retention.",
+      "loadError": "Could not load your saved vocabulary.",
       "emptyTitle": "No term matches current filters",
       "showing": "Showing {shown} of {total} terminology cards",
       "reviewNow": "Review now",
