@@ -39,6 +39,8 @@ export function DataTable<T>({
 	pagination?: Pagination;
 	onPageChange?: (page: number) => void;
 }) {
+	const totalPages = pagination ? Math.max(pagination.totalPages, 1) : 1;
+
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="rounded-md border bg-card text-card-foreground">
@@ -85,10 +87,10 @@ export function DataTable<T>({
 					</TableBody>
 				</Table>
 			</div>
-			{pagination && onPageChange && pagination.totalPages > 1 ? (
+			{pagination && onPageChange ? (
 				<div className="flex items-center justify-end gap-2">
 					<span className="text-sm text-muted-foreground">
-						{pagination.page}/{pagination.totalPages}
+						{pagination.page}/{totalPages}
 					</span>
 					<Button
 						type="button"
@@ -103,7 +105,7 @@ export function DataTable<T>({
 						type="button"
 						variant="outline"
 						size="icon-sm"
-						disabled={pagination.page >= pagination.totalPages}
+						disabled={pagination.page >= totalPages}
 						onClick={() => onPageChange(pagination.page + 1)}
 					>
 						<ChevronRight />
