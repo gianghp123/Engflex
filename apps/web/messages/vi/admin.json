@@ -52,6 +52,8 @@
     "table": {
       "empty": "Chưa có dữ liệu",
       "loading": "Đang tải...",
+      "error": "Không tải được danh sách. Vui lòng thử lại.",
+      "retry": "Thử lại",
       "status": "Trạng thái",
       "actions": "Hành động"
     },

@@ -282,6 +282,9 @@ export function AdminExams({
 						rows={tests.data?.items ?? []}
 						rowKey={(row) => row.id}
 						isLoading={tests.isPending}
+						isError={tests.isError}
+						isRetrying={tests.isFetching}
+						onRetry={() => void tests.refetch()}
 						columns={[
 							{
 								id: "title",

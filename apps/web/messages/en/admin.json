@@ -52,6 +52,8 @@
     "table": {
       "empty": "No data yet",
       "loading": "Loading...",
+      "error": "Could not load this list. Please try again.",
+      "retry": "Try again",
       "status": "Status",
       "actions": "Actions"
     },
