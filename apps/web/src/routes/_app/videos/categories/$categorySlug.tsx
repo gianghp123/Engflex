@@ -1,11 +1,12 @@
 import type { VideoCategoryPreview } from "@engflex/contracts";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
 import { EmptyList } from "#/components/common/empty-list";
 import { PageLayout } from "#/components/common/page-layout";
+import { Pager } from "#/components/common/pager";
 import { Skeleton } from "#/components/ui/skeleton";
 import { VideoCard } from "#/features/videos/components/video-card";
 import {
@@ -20,12 +21,18 @@ import {
 	videoPreviewQueryOptions,
 } from "#/features/videos/queries";
 import { loadOr404 } from "#/lib/router/route-loader";
+import { parsePage } from "#/lib/router/search-params";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/videos/categories/$categorySlug")({
+	validateSearch: (search: Record<string, unknown>): { page?: number } => ({
+		page: parsePage(search.page),
+	}),
+	loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
 	loader: async ({
 		context: { queryClient },
 		params: { categorySlug },
+		deps: { page },
 	}): Promise<VideoCategoryPreview> => {
 		const categories = await loadOr404(
 			queryClient,
@@ -34,8 +41,10 @@ export const Route = createFileRoute("/_app/videos/categories/$categorySlug")({
 		const category = categories.find((c) => c.slug === categorySlug);
 		if (!category) throw notFound();
 
+		// No pageSize: ParsePagination on the server decides it, and the
+		// loader/hook params must match for the prefetch to be reused.
 		await queryClient.prefetchQuery(
-			videoListQueryOptions({ categoryId: category.id, pageSize: 50 }),
+			videoListQueryOptions({ categoryId: category.id, page }),
 		);
 
 		return category;
@@ -62,6 +71,8 @@ function CategoryPending() {
 
 function VideoCategoryPage() {
 	const category = Route.useLoaderData();
+	const { page = 1 } = Route.useSearch();
+	const navigate = Route.useNavigate();
 	const [filters, setFilters] = useState<VideoFilters>(DEFAULT_VIDEO_FILTERS);
 	const deferredSearch = useDeferredValue(filters.search.trim());
 
@@ -72,17 +83,25 @@ function VideoCategoryPage() {
 
 	const videoListQuery = useVideoList({
 		categoryId: category.id,
-		pageSize: 50,
+		page,
 		search: deferredSearch || undefined,
 		cefrLevel: filters.level === "all" ? undefined : filters.level,
 	});
+
+	const pagination = videoListQuery.data?.pagination;
+	const lastPage = Math.max(1, pagination?.totalPages ?? page);
+	useEffect(() => {
+		if (page > lastPage) {
+			void navigate({ replace: true, search: { page: lastPage } });
+		}
+	}, [lastPage, navigate, page]);
 
 	if (videoListQuery.isError) {
 		throw videoListQuery.error;
 	}
 
 	const videos = videoListQuery.data?.items ?? [];
-	const total = videoListQuery.data?.pagination?.total ?? category.videoCount;
+	const total = pagination?.total ?? category.videoCount;
 
 	return (
 		<PageLayout
@@ -102,7 +121,15 @@ function VideoCategoryPage() {
 				</span>
 			</div>
 
-			<VideoFilterBar filters={filters} onChange={setFilters} />
+			<VideoFilterBar
+				filters={filters}
+				onChange={(next) => {
+					setFilters(next);
+					if (page !== 1) {
+						void navigate({ replace: true, search: { page: undefined } });
+					}
+				}}
+			/>
 
 			{videoListQuery.isPending ? (
 				<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -123,6 +150,14 @@ function VideoCategoryPage() {
 					))}
 				</div>
 			)}
+
+			{videos.length > 0 && pagination ? (
+				<Pager
+					page={Math.min(page, lastPage)}
+					totalPages={pagination.totalPages}
+					onPageChange={(next) => void navigate({ search: { page: next } })}
+				/>
+			) : null}
 		</PageLayout>
 	);
 }
