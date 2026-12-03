@@ -1,12 +1,18 @@
+import { Show } from "@clerk/tanstack-react-start";
 import { Link } from "@tanstack/react-router";
 import { APP_ROUTES } from "#/app/app-route";
 import { LocaleSwitcher } from "#/components/layout/locale-switcher";
 import { m } from "#/paraglide/messages";
 
 /**
- * The marketing top bar: wordmark, page nav, locale, sign in and get started.
+ * The marketing top bar: wordmark, page nav, locale, and the account action.
  * Rendered by `MarketingShell`, so every marketing page gets the same chrome and
  * none has to remember to include it.
+ *
+ * The account action is Clerk-aware: a signed-out visitor gets the sign-in and
+ * sign-up pair, a signed-in visitor gets one link back into the app. `Show`
+ * keeps the branch on Clerk's own auth state, so the header never guesses from
+ * a cookie or flashes the wrong pair during hydration.
  *
  * The nav lists pages, not sections — one entry per marketing page — and the one
  * you are on is marked with `aria-current`, so the highlight is announced rather
@@ -83,12 +89,19 @@ export function MarketingHeader() {
 			</nav>
 			<div className="l-hact">
 				<LocaleSwitcher />
-				<a className="l-hsignin" href={APP_ROUTES.AUTH.SIGN_IN}>
-					{m["landing.nav.signIn"]()}
-				</a>
-				<a className="l-hget" href={APP_ROUTES.AUTH.SIGN_UP}>
-					{m["landing.nav.getStarted"]()}
-				</a>
+				<Show when="signed-out">
+					<a className="l-hsignin" href={APP_ROUTES.AUTH.SIGN_IN}>
+						{m["landing.nav.signIn"]()}
+					</a>
+					<a className="l-hget" href={APP_ROUTES.AUTH.SIGN_UP}>
+						{m["landing.nav.getStarted"]()}
+					</a>
+				</Show>
+				<Show when="signed-in">
+					<a className="l-hget" href={APP_ROUTES.HOME}>
+						{m["landing.nav.goToApp"]()}
+					</a>
+				</Show>
 			</div>
 		</div>
 	);
