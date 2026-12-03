@@ -24,7 +24,13 @@
 			"name": "Plus · {months} tháng",
 			"nameOne": "Plus · 1 tháng",
 			"entitlements": {
-				"credits": "{credits} credit AI / {period}"
+				"credits": "{credits} credit AI / {period}",
+				"voice": "~{count} phiên luyện nói · 15 phút mỗi phiên",
+				"voiceOne": "~1 phiên luyện nói · 15 phút",
+				"roleplay": "~{count} phiên đóng vai · 10 phút mỗi phiên",
+				"roleplayOne": "~1 phiên đóng vai · 10 phút",
+				"requests": "~{count} yêu cầu học có AI hỗ trợ",
+				"requestsOne": "~1 yêu cầu học có AI hỗ trợ"
 			},
 			"perMonth": "{amount} / tháng"
 		},
@@ -32,10 +38,6 @@
 			"day": "ngày",
 			"month": "tháng",
 			"total": "tổng"
-		},
-		"costs": {
-			"title": "Mỗi thao tác AI tốn bao nhiêu",
-			"free": "Miễn phí"
 		},
 		"included": {
 			"title": "Dù chọn gói nào cũng vậy.",

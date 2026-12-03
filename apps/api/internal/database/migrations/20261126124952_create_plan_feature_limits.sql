@@ -20,8 +20,8 @@ CREATE TABLE plan_feature_limits (
 INSERT INTO plan_feature_limits (plan_key, counter_key, is_enabled, limit_value, period) VALUES
     ('free',  'ai_credit', true, 20,  'month'),
     ('1m',    'ai_credit', true, 100, 'month'),
-    ('3m',    'ai_credit', true, 100, 'month'),
-    ('12m',   'ai_credit', true, 100, 'month'),
+    ('3m',    'ai_credit', true, 120, 'month'),
+    ('12m',   'ai_credit', true, 140, 'month'),
     ('admin', 'ai_credit', false, 0,  'total');
 
 -- +goose Down

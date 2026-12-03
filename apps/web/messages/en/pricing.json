@@ -24,7 +24,13 @@
 			"name": "Plus · {months} months",
 			"nameOne": "Plus · 1 month",
 			"entitlements": {
-				"credits": "{credits} AI credits / {period}"
+				"credits": "{credits} AI credits / {period}",
+				"voice": "~{count} voice sessions · 15 min each",
+				"voiceOne": "~1 voice session · 15 min",
+				"roleplay": "~{count} roleplay sessions · 10 min each",
+				"roleplayOne": "~1 roleplay session · 10 min",
+				"requests": "~{count} AI-supported learning requests",
+				"requestsOne": "~1 AI-supported learning request"
 			},
 			"perMonth": "{amount} / month"
 		},
@@ -32,10 +38,6 @@
 			"day": "day",
 			"month": "month",
 			"total": "total"
-		},
-		"costs": {
-			"title": "What each AI action costs",
-			"free": "Free"
 		},
 		"included": {
 			"title": "The same either way.",
