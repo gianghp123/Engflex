@@ -10,18 +10,17 @@ import {
 	createVocabularyItem,
 	getVocabularyItem,
 	listUserVocabulary,
-	listVocabularyItems,
 	saveUserVocabulary,
 	unsaveUserVocabulary,
 } from "#/features/vocabulary/service";
 
-// Large, single-page fetches: the catalog and a learner's saved set are
-// both admin/personal-curated and small (tens to low hundreds of rows), so
-// one page covers "my vocabulary" without its own pagination UI.
-const CATALOG_PAGE_SIZE = 200;
+// A learner's saved set is capped at common.MaxUserWords (100) server-side,
+// so one page at that size always covers "my vocabulary" without its own
+// pagination UI — asking for more would just get clamped by MaxPageSize
+// anyway (common.MaxPageSize is also 100, but the two caps are independent).
+const SAVED_PAGE_SIZE = 100;
 
 export const vocabularyKeys = {
-	catalog: ["vocabulary-items"] as const,
 	item: (id: string) => ["vocabulary-item", id] as const,
 	userVocabulary: ["user-vocabulary"] as const,
 };
@@ -43,14 +42,7 @@ export function useVocabularyItem(id: string | undefined) {
 function userVocabularyListQueryOptions() {
 	return {
 		queryKey: vocabularyKeys.userVocabulary,
-		queryFn: () => listUserVocabulary(1, CATALOG_PAGE_SIZE),
-	};
-}
-
-function catalogQueryOptions() {
-	return {
-		queryKey: vocabularyKeys.catalog,
-		queryFn: () => listVocabularyItems(1, CATALOG_PAGE_SIZE),
+		queryFn: () => listUserVocabulary(1, SAVED_PAGE_SIZE),
 	};
 }
 
@@ -61,26 +53,23 @@ function attachUserState(
 	return state ? { ...item, userState: state } : item;
 }
 
-/** "My vocabulary": every word the caller saved, joined with its dictionary
- *  entry. A saved row whose item lookup is missing (deleted entry) is
- *  dropped rather than rendered half-empty. */
+/** "My vocabulary": every word the caller saved, with its dictionary entry
+ *  nested right on the row (GET /user-vocabulary joins it server-side — no
+ *  second, independently-paginated catalog fetch to go stale against). A
+ *  saved row whose item is missing (hard-deleted entry) is dropped rather
+ *  than rendered half-empty. */
 export function useMyVocabularyItems() {
 	const savedQuery = useQuery(userVocabularyListQueryOptions());
-	const catalogQuery = useQuery(catalogQueryOptions());
 
 	const saved = savedQuery.data?.items ?? [];
-	const catalog = catalogQuery.data?.items ?? [];
-	const catalogById = new Map(catalog.map((item) => [item.id, item]));
-
-	const items: VocabularyItem[] = saved.flatMap((state) => {
-		const item = catalogById.get(state.itemId);
-		return item ? [attachUserState(item, state)] : [];
-	});
+	const items: VocabularyItem[] = saved.flatMap((state) =>
+		state.item ? [attachUserState(state.item, state)] : [],
+	);
 
 	return {
 		items,
-		isPending: savedQuery.isPending || catalogQuery.isPending,
-		isError: savedQuery.isError || catalogQuery.isError,
+		isPending: savedQuery.isPending,
+		isError: savedQuery.isError,
 	};
 }
 
@@ -100,7 +89,6 @@ function useInvalidateVocabulary() {
 	const queryClient = useQueryClient();
 	return () => {
 		void queryClient.invalidateQueries({ queryKey: savedLibraryKey });
-		void queryClient.invalidateQueries({ queryKey: vocabularyKeys.catalog });
 		void queryClient.invalidateQueries({
 			queryKey: vocabularyKeys.userVocabulary,
 		});

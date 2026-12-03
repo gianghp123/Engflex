@@ -30,14 +30,14 @@ func NewUserVocabularyController(state services.UserVocabularyService) *UserVoca
 // @Router       /user-vocabulary [get]
 func (h *UserVocabularyController) List(c *gin.Context) {
 	page, pageSize := utils.ParsePagination(c)
-	items, err := h.state.ListByUser(c.Request.Context(), middleware.UserID(c), pageSize, utils.Offset(page, pageSize))
+	items, total, err := h.state.ListByUser(c.Request.Context(), middleware.UserID(c), pageSize, utils.Offset(page, pageSize))
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
 	var dtos []responses.UserVocabularyState
 	_ = utils.MapSlice(&dtos, items)
-	common.OK(c, "user vocabulary", dtos)
+	common.Paginated(c, "user vocabulary", dtos, page, pageSize, total)
 }
 
 // Save godoc

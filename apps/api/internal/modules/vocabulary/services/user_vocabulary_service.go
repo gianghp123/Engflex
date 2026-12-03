@@ -2,7 +2,10 @@ package services
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -15,7 +18,7 @@ import (
 
 // UserVocabularyService owns per-user word state.
 type UserVocabularyService interface {
-	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error)
+	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, int64, error)
 	Save(ctx context.Context, userID string, req requests.SaveUserVocabulary) (*models.UserVocabulary, error)
 	Unsave(ctx context.Context, userID, itemID string) error
 	UpdateNote(ctx context.Context, userID, itemID string, note *string) error
@@ -33,21 +36,35 @@ func NewUserVocabularyService(repo repositories.UserVocabularyRepository, items 
 	return &userVocabularyService{repo: repo, items: items}
 }
 
-func (s *userVocabularyService) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error) {
+func (s *userVocabularyService) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, int64, error) {
 	items, err := s.repo.ListByUser(ctx, userID, limit, offset)
 	if err != nil {
 		appErr := common.FromDBError(err, "user vocabulary")
 		logger.Report(ctx, "list user vocabulary failed", appErr)
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	slog.InfoContext(ctx, "user vocabulary listed", "count", len(items))
-	return items, nil
+	total, err := s.repo.CountByUser(ctx, userID)
+	if err != nil {
+		appErr := common.FromDBError(err, "user vocabulary")
+		logger.Report(ctx, "count user vocabulary failed", appErr)
+		return nil, 0, appErr
+	}
+	slog.InfoContext(ctx, "user vocabulary listed", "count", len(items), "total", total)
+	return items, total, nil
 }
 
 // Save stores per-user state idempotently via Upsert. SRS must only ever
 // pick up published words: a draft entry is rejected here even though the
 // item id itself is valid, so a half-reviewed dictionary entry can never
 // reach a learner's deck through the save path.
+//
+// The MaxUserWords cap only applies to a genuinely new save — re-saving
+// (editing the note/mastered on an already-saved word) must stay allowed
+// even at the cap, or a learner at exactly 100 words could never touch their
+// own existing rows again. Checked here, not left to the pagination clamp:
+// a client fetching page 1 of >100 saved words would otherwise silently miss
+// the overflow, the same failure mode the catalog-join bug had, just moved
+// from the dictionary side to this one.
 func (s *userVocabularyService) Save(ctx context.Context, userID string, req requests.SaveUserVocabulary) (*models.UserVocabulary, error) {
 	item, err := s.items.GetByID(ctx, req.ItemID)
 	if err != nil {
@@ -57,6 +74,27 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 	}
 	if item.Status != enums.PublishStatusPublished {
 		return nil, common.UnprocessableEntity("word is not published yet")
+	}
+
+	_, err = s.repo.Get(ctx, userID, req.ItemID)
+	switch {
+	case err == nil:
+		// Already saved: re-saving (note/mastered edits) never counts
+		// against the cap.
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		total, err := s.repo.CountByUser(ctx, userID)
+		if err != nil {
+			appErr := common.FromDBError(err, "user vocabulary")
+			logger.Report(ctx, "count user vocabulary for save cap failed", appErr)
+			return nil, appErr
+		}
+		if total >= common.MaxUserWords {
+			return nil, common.UnprocessableEntity("vocabulary limit reached")
+		}
+	default:
+		appErr := common.FromDBError(err, "user vocabulary")
+		logger.Report(ctx, "check existing user vocabulary for save failed", appErr)
+		return nil, appErr
 	}
 
 	u := &models.UserVocabulary{UserID: userID}

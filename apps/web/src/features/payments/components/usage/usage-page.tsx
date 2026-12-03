@@ -1,3 +1,4 @@
+import type { PlanKey } from "@engflex/contracts";
 import { useEffect } from "react";
 import { CardShell } from "#/components/common/card-shell";
 import { ProgressRing, StatCard } from "#/components/common/stat-card";
@@ -41,21 +42,80 @@ function BalanceSkeleton() {
 	);
 }
 
+/** The one place an ISO date string from the wire gets parsed-and-validated
+ *  for display — every date-ish label below calls this instead of repeating
+ *  `new Date(...)` + `Number.isNaN` on its own. */
+function parseValidDate(value?: string): Date | null {
+	if (!value) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function resetLabel(resetAt?: string): string {
-	if (!resetAt) return m["payments.usage.balance.noReset"]();
-	const date = new Date(resetAt);
-	if (Number.isNaN(date.getTime()))
-		return m["payments.usage.balance.noReset"]();
+	const date = parseValidDate(resetAt);
+	if (!date) return m["payments.usage.balance.noReset"]();
 	return m["payments.usage.balance.resetOn"]({
 		date: date.toLocaleDateString(getLocale()),
 	});
 }
 
+function planLabel(plan: PlanKey): string {
+	switch (plan) {
+		case "free":
+			return m["payments.usage.plan.free"]();
+		case "1m":
+			return m["payments.usage.plan.1m"]();
+		case "3m":
+			return m["payments.usage.plan.3m"]();
+		case "12m":
+			return m["payments.usage.plan.12m"]();
+		case "admin":
+			return m["payments.usage.plan.admin"]();
+	}
+}
+
+/** Days remaining caption, floored at "expires today"/"expired" rather than
+ *  going negative — same rounding the countdown bar below uses. */
+function subscriptionCaption(expiresAt?: string): string {
+	const expires = parseValidDate(expiresAt);
+	if (!expires) return m["payments.usage.subscription.noExpiry"]();
+	const daysLeft = Math.ceil(
+		(expires.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+	);
+	if (daysLeft < 0) return m["payments.usage.subscription.expired"]();
+	if (daysLeft === 0) return m["payments.usage.subscription.expiresToday"]();
+	return m["payments.usage.subscription.daysLeft"]({ days: daysLeft });
+}
+
+function subscriptionDateLabel(expiresAt?: string): string | null {
+	const expires = parseValidDate(expiresAt);
+	if (!expires) return null;
+	return m["payments.usage.subscription.expiresOn"]({
+		date: expires.toLocaleDateString(getLocale()),
+	});
+}
+
+/** % of the plan window still left (ring fullness), the same "drains toward
+ *  empty" convention the AI-credits ring uses. Null when either edge of the
+ *  window is missing — the card then renders without a ring at all, never a
+ *  guessed shape. */
+function subscriptionRemainingPct(
+	startedAt?: string,
+	expiresAt?: string,
+): number | null {
+	const start = parseValidDate(startedAt);
+	const end = parseValidDate(expiresAt);
+	if (!start || !end || end.getTime() <= start.getTime()) return null;
+	const pct =
+		((end.getTime() - Date.now()) / (end.getTime() - start.getTime())) * 100;
+	return Math.min(100, Math.max(0, pct));
+}
+
 function UsagePending() {
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
-				{[0, 1].map((card) => (
+			<div className="grid gap-4 md:grid-cols-3">
+				{[0, 1, 2].map((card) => (
 					<StatCard
 						key={card}
 						title=""
@@ -105,6 +165,12 @@ export function UsagePage({
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
 	const voice = counters.find((counter) => counter.counter === "voice_session");
+	const subscriptionPct = query.data
+		? subscriptionRemainingPct(query.data.startedAt, query.data.expiresAt)
+		: null;
+	const subscriptionDate = query.data
+		? subscriptionDateLabel(query.data.expiresAt)
+		: null;
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -137,7 +203,21 @@ export function UsagePage({
 				</CardShell>
 			) : (
 				<>
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 md:grid-cols-3">
+						<StatCard
+							title={m["payments.usage.plan.title"]()}
+							value={planLabel(query.data.plan)}
+							aside={
+								subscriptionPct === null ? null : (
+									<ProgressRing tone="accuracy" value={subscriptionPct} />
+								)
+							}
+						>
+							<span className="text-xs text-muted-foreground">
+								{subscriptionCaption(query.data.expiresAt)}
+								{subscriptionDate ? ` · ${subscriptionDate}` : ""}
+							</span>
+						</StatCard>
 						<StatCard
 							title={m["payments.usage.balance.creditsTitle"]()}
 							value={

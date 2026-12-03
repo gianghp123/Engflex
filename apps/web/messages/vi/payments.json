@@ -92,6 +92,21 @@
       "subtitle": "Credit AI, buổi luyện nói và hoạt động gần đây của bạn.",
       "error": "Không thể tải dữ liệu sử dụng. Vui lòng thử lại.",
       "retry": "Thử lại",
+      "plan": {
+        "title": "Gói hiện tại",
+        "free": "Miễn phí",
+        "1m": "1 tháng",
+        "3m": "3 tháng",
+        "12m": "12 tháng",
+        "admin": "Quản trị viên"
+      },
+      "subscription": {
+        "expiresOn": "Hết hạn {date}",
+        "daysLeft": "Còn {days} ngày",
+        "expiresToday": "Hết hạn hôm nay",
+        "expired": "Đã hết hạn",
+        "noExpiry": "Không giới hạn"
+      },
       "balance": {
         "creditsTitle": "Credit AI",
         "creditsValue": "Còn {remaining}/{limit}",

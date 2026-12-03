@@ -92,6 +92,21 @@
       "subtitle": "Your AI credits, voice sessions, and recent activity.",
       "error": "Couldn't load your usage. Please try again.",
       "retry": "Try again",
+      "plan": {
+        "title": "Current plan",
+        "free": "Free",
+        "1m": "1 month",
+        "3m": "3 months",
+        "12m": "12 months",
+        "admin": "Admin"
+      },
+      "subscription": {
+        "expiresOn": "Expires {date}",
+        "daysLeft": "{days} days left",
+        "expiresToday": "Expires today",
+        "expired": "Expired",
+        "noExpiry": "No expiry"
+      },
       "balance": {
         "creditsTitle": "AI credits",
         "creditsValue": "{remaining} of {limit} left",

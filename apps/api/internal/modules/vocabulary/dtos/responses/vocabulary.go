@@ -41,7 +41,10 @@ type VocabularyDetails struct {
 }
 
 // UserVocabularyState is the user's row over a shared item. ItemID is the
-// shared item (needed to correlate, display, and DELETE the row).
+// shared item (needed to correlate, display, and DELETE the row). Item
+// mirrors the model's read-only relation (nested, never flattened — the
+// GET /user-vocabulary list needs the dictionary entry's own fields to
+// render without a second, independently-paginated catalog fetch).
 type UserVocabularyState struct {
 	ItemID     string                 `json:"itemId"`
 	SourceType enums.VocabularySource `json:"sourceType"`
@@ -50,6 +53,7 @@ type UserVocabularyState struct {
 	Mastered   bool                   `json:"mastered"`
 	SRSDueAt   *time.Time             `json:"srsDueAt"`
 	CreatedAt  time.Time              `json:"createdAt"`
+	Item       *VocabularyItem        `json:"item"`
 }
 
 // VocabularyItem is a vocabulary hub card / word detail payload.

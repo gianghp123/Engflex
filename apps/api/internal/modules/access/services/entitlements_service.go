@@ -128,6 +128,10 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 			Total:    total,
 		},
 	}
+	if sub := s.activeSubscription(ctx, userID); sub != nil {
+		out.StartedAt = sub.StartedAt
+		out.ExpiresAt = sub.ExpiresAt
+	}
 	for _, e := range events {
 		out.History.Items = append(out.History.Items, responses.UsageHistoryItem{
 			ID:        e.ID,

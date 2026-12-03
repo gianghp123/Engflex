@@ -43,7 +43,10 @@ export interface VocabularyDetails {
 }
 /**
  * UserVocabularyState is the user's row over a shared item. ItemID is the
- * shared item (needed to correlate, display, and DELETE the row).
+ * shared item (needed to correlate, display, and DELETE the row). Item
+ * mirrors the model's read-only relation (nested, never flattened — the
+ * GET /user-vocabulary list needs the dictionary entry's own fields to
+ * render without a second, independently-paginated catalog fetch).
  */
 export interface UserVocabularyState {
   itemId: string;
@@ -53,6 +56,7 @@ export interface UserVocabularyState {
   mastered: boolean;
   srsDueAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
+  item?: VocabularyItem;
 }
 /**
  * VocabularyItem is a vocabulary hub card / word detail payload.

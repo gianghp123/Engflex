@@ -161,6 +161,45 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 	})
 }
 
+// TestMyUsageIncludesSubscriptionWindow pins the usage-page requirement: the
+// caller's current plan window rides along on /premium/usage, read from the
+// same billing row /premium/me uses — not re-derived, not left for the
+// frontend to fetch twice.
+func TestMyUsageIncludesSubscriptionWindow(t *testing.T) {
+	t.Run("paid plan: StartedAt/ExpiresAt mirror the subscription row", func(t *testing.T) {
+		started := time.Now().AddDate(0, 0, -5)
+		ends := time.Now().AddDate(0, 1, 0)
+		sub := &models.Subscription{Plan: enums.SubscriptionPlanOneMonth, Status: enums.SubscriptionStatusActive, StartedAt: &started, ExpiresAt: &ends}
+		counters, limits, events := freeUsageMocks(t)
+		events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+			Return([]*models.UsageEvent{}, nil).Once()
+		events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+		svc := newUsageSvc(t, fakeSubscriptions{sub: sub}, counters, limits, events)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+
+		require.NoError(t, err)
+		require.NotNil(t, got.StartedAt)
+		require.NotNil(t, got.ExpiresAt)
+		assert.WithinDuration(t, started, *got.StartedAt, time.Second)
+		assert.WithinDuration(t, ends, *got.ExpiresAt, time.Second)
+	})
+
+	t.Run("free plan: no subscription row, window stays nil", func(t *testing.T) {
+		counters, limits, events := freeUsageMocks(t)
+		events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+			Return([]*models.UsageEvent{}, nil).Once()
+		events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+		svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+
+		require.NoError(t, err)
+		assert.Nil(t, got.StartedAt)
+		assert.Nil(t, got.ExpiresAt)
+	})
+}
+
 func TestMyUsageAdminMirrorsMe(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)
