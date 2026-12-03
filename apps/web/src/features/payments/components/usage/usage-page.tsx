@@ -38,6 +38,7 @@ import {
 } from "#/features/payments/entitlements";
 import { useCreditGuide } from "#/features/payments/hooks/use-credit-guide";
 import { RANGE_VALUES, type RangeParam } from "#/lib/date-range";
+import { parseValidDate } from "#/lib/parse-date";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
@@ -65,15 +66,6 @@ function BalanceSkeleton() {
 	);
 }
 
-/** The one place an ISO date string from the wire gets parsed-and-validated
- *  for display — every date-ish label below calls this instead of repeating
- *  `new Date(...)` + `Number.isNaN` on its own. */
-function parseValidDate(value?: string): Date | null {
-	if (!value) return null;
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? null : date;
-}
-
 function resetLabel(resetAt?: string): string {
 	const date = parseValidDate(resetAt);
 	if (!date) return m["payments.usage.balance.noReset"]();
@@ -97,41 +89,58 @@ function planLabel(plan: PlanKey): string {
 	}
 }
 
-/** Days remaining caption, floored at "expires today"/"expired" rather than
- *  going negative — same rounding the countdown bar below uses. */
-function subscriptionCaption(expiresAt?: string): string {
-	const expires = parseValidDate(expiresAt);
-	if (!expires) return m["payments.usage.subscription.noExpiry"]();
-	const daysLeft = Math.ceil(
-		(expires.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-	);
-	if (daysLeft < 0) return m["payments.usage.subscription.expired"]();
-	if (daysLeft === 0) return m["payments.usage.subscription.expiresToday"]();
-	return m["payments.usage.subscription.daysLeft"]({ days: daysLeft });
+interface SubscriptionWindow {
+	/** Days-remaining caption, floored at "expires today"/"expired" rather
+	 *  than going negative. */
+	caption: string;
+	dateLabel: string | null;
+	/** % of the plan window still left (ring fullness, "drains toward empty"
+	 *  like the AI-credits ring). Null when either edge is missing — the
+	 *  card then renders without a ring at all, never a guessed shape. */
+	remainingPct: number | null;
 }
 
-function subscriptionDateLabel(expiresAt?: string): string | null {
-	const expires = parseValidDate(expiresAt);
-	if (!expires) return null;
-	return m["payments.usage.subscription.expiresOn"]({
-		date: expires.toLocaleDateString(getLocale()),
-	});
-}
-
-/** % of the plan window still left (ring fullness), the same "drains toward
- *  empty" convention the AI-credits ring uses. Null when either edge of the
- *  window is missing — the card then renders without a ring at all, never a
- *  guessed shape. */
-function subscriptionRemainingPct(
+function subscriptionWindow(
 	startedAt?: string,
 	expiresAt?: string,
-): number | null {
+): SubscriptionWindow {
 	const start = parseValidDate(startedAt);
-	const end = parseValidDate(expiresAt);
-	if (!start || !end || end.getTime() <= start.getTime()) return null;
-	const pct =
-		((end.getTime() - Date.now()) / (end.getTime() - start.getTime())) * 100;
-	return Math.min(100, Math.max(0, pct));
+	const expires = parseValidDate(expiresAt);
+
+	let caption: string;
+	if (!expires) {
+		caption = m["payments.usage.subscription.noExpiry"]();
+	} else {
+		const daysLeft = Math.ceil(
+			(expires.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+		);
+		if (daysLeft < 0) caption = m["payments.usage.subscription.expired"]();
+		else if (daysLeft === 0)
+			caption = m["payments.usage.subscription.expiresToday"]();
+		else
+			caption = m["payments.usage.subscription.daysLeft"]({ days: daysLeft });
+	}
+
+	const dateLabel = expires
+		? m["payments.usage.subscription.expiresOn"]({
+				date: expires.toLocaleDateString(getLocale()),
+			})
+		: null;
+
+	const remainingPct =
+		!start || !expires || expires.getTime() <= start.getTime()
+			? null
+			: Math.min(
+					100,
+					Math.max(
+						0,
+						((expires.getTime() - Date.now()) /
+							(expires.getTime() - start.getTime())) *
+							100,
+					),
+				);
+
+	return { caption, dateLabel, remainingPct };
 }
 
 function UsagePending() {
@@ -193,11 +202,8 @@ export function UsagePage({
 
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
-	const subscriptionPct = query.data
-		? subscriptionRemainingPct(query.data.startedAt, query.data.expiresAt)
-		: null;
-	const subscriptionDate = query.data
-		? subscriptionDateLabel(query.data.expiresAt)
+	const subscription = query.data
+		? subscriptionWindow(query.data.startedAt, query.data.expiresAt)
 		: null;
 
 	return (
@@ -302,14 +308,17 @@ export function UsagePage({
 							title={m["payments.usage.plan.title"]()}
 							value={planLabel(query.data.plan)}
 							aside={
-								subscriptionPct === null ? null : (
-									<ProgressRing tone="accuracy" value={subscriptionPct} />
+								subscription?.remainingPct == null ? null : (
+									<ProgressRing
+										tone="accuracy"
+										value={subscription.remainingPct}
+									/>
 								)
 							}
 						>
 							<span className="text-xs text-muted-foreground">
-								{subscriptionCaption(query.data.expiresAt)}
-								{subscriptionDate ? ` · ${subscriptionDate}` : ""}
+								{subscription?.caption}
+								{subscription?.dateLabel ? ` · ${subscription.dateLabel}` : ""}
 							</span>
 						</StatCard>
 						<StatCard

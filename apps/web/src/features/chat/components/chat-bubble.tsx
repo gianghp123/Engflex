@@ -1,4 +1,4 @@
-import { useRouterState } from "@tanstack/react-router";
+import { useMatchRoute } from "@tanstack/react-router";
 import { MessageCircle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
@@ -6,28 +6,20 @@ import { Button } from "#/components/ui/button";
 import { ChatRoom } from "#/features/chat/components/chat-room";
 import { m } from "#/paraglide/messages";
 
-// Matches a live, timed TOEIC/IELTS exam-taking screen, but not its result
-// review page — only the timed screen is a declared "focus mode" (its own
-// fixed inset-0 overlay), and the bubble has no business floating on top of
-// that.
-const EXAM_SESSION_PATTERNS = [
-	APP_ROUTES.EXAMS.TOEIC.SESSION,
-	APP_ROUTES.EXAMS.IELTS.SESSION,
-].map((template) => new RegExp(`^${template.replace("$id", "[^/]+")}$`));
-
-function isFocusedExamSession(pathname: string): boolean {
-	return EXAM_SESSION_PATTERNS.some((pattern) => pattern.test(pathname));
-}
-
 /** The community room as an app-wide floating launcher instead of a
  *  dedicated page: one connection, reachable from anywhere, instead of a
  *  sidebar entry that navigates away from whatever the learner was doing. */
 export function ChatBubble() {
 	const [open, setOpen] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
-	const pathname = useRouterState({
-		select: (state) => state.location.pathname,
-	});
+	const matchRoute = useMatchRoute();
+	// A live, timed TOEIC/IELTS exam-taking screen, but not its result review
+	// page — only the timed screen is a declared "focus mode" (its own fixed
+	// inset-0 overlay), and the bubble has no business floating on top of
+	// that.
+	const isFocusedExamSession =
+		!!matchRoute({ to: APP_ROUTES.EXAMS.TOEIC.SESSION }) ||
+		!!matchRoute({ to: APP_ROUTES.EXAMS.IELTS.SESSION });
 
 	useEffect(() => {
 		if (!open) return;
@@ -47,7 +39,7 @@ export function ChatBubble() {
 		};
 	}, [open]);
 
-	if (isFocusedExamSession(pathname)) return null;
+	if (isFocusedExamSession) return null;
 
 	return (
 		<div
