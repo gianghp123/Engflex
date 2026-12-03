@@ -16,10 +16,38 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/services"
 )
+
+func TestAttemptService_List_ForwardsFilters(t *testing.T) {
+	repo := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	tx := repomocks.NewMockTransactionManager(t)
+	svc := services.NewAttemptService(repo, testsRepo, tx)
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	want := repositories.ExamAttemptFilter{
+		ExamType: enums.ExamTypeTOEIC,
+		Status:   enums.AttemptStatusCompleted,
+		From:     &from,
+		Limit:    10,
+		Offset:   0,
+	}
+	repo.On("ListExamAttempts", mock.Anything, "owner", want).
+		Return([]*models.Attempt{}, nil).Once()
+	repo.On("CountExamAttempts", mock.Anything, "owner", want).
+		Return(int64(0), nil).Once()
+
+	_, _, err := svc.List(context.Background(), "owner", requests.ListExamAttempts{
+		ListParams: common.ListParams{Page: 1, PageSize: 10},
+		Type:       enums.ExamTypeTOEIC,
+		Status:     enums.AttemptStatusCompleted,
+		From:       from.Format(time.RFC3339),
+	})
+	require.NoError(t, err)
+}
 
 func TestStartRejectsInvalidChoices(t *testing.T) {
 	tests := []struct {
@@ -98,11 +126,14 @@ func TestHistoryResultParsing(t *testing.T) {
 			repo := repomocks.NewMockAttemptRepository(t)
 			tests := repomocks.NewMockExamTestRepository(t)
 			tx := repomocks.NewMockTransactionManager(t)
-			repo.On("ListExamAttempts", mock.Anything, "owner", enums.ExamType(""), 10, 0).Return([]*models.Attempt{{ID: "attempt", Result: datatypes.JSON(tt.raw)}}, nil)
+			f := repositories.ExamAttemptFilter{Limit: 10, Offset: 0}
+			repo.On("ListExamAttempts", mock.Anything, "owner", f).Return([]*models.Attempt{{ID: "attempt", Result: datatypes.JSON(tt.raw)}}, nil)
 			if tt.status == http.StatusOK {
-				repo.On("CountExamAttempts", mock.Anything, "owner", enums.ExamType("")).Return(int64(1), nil)
+				repo.On("CountExamAttempts", mock.Anything, "owner", f).Return(int64(1), nil)
 			}
-			got, _, err := services.NewAttemptService(repo, tests, tx).List(context.Background(), "owner", 1, 10, "")
+			got, _, err := services.NewAttemptService(repo, tests, tx).List(context.Background(), "owner", requests.ListExamAttempts{
+				ListParams: common.ListParams{Page: 1, PageSize: 10},
+			})
 			if tt.status != http.StatusOK {
 				var app *common.AppError
 				require.ErrorAs(t, err, &app)
@@ -281,7 +312,8 @@ func TestIeltsHistoryResultParsing(t *testing.T) {
 			repo := repomocks.NewMockAttemptRepository(t)
 			tests := repomocks.NewMockExamTestRepository(t)
 			tx := repomocks.NewMockTransactionManager(t)
-			repo.On("ListExamAttempts", mock.Anything, "owner", enums.ExamType(""), 10, 0).Return([]*models.Attempt{
+			f := repositories.ExamAttemptFilter{Limit: 10, Offset: 0}
+			repo.On("ListExamAttempts", mock.Anything, "owner", f).Return([]*models.Attempt{
 				{
 					ID:     "attempt-ielts",
 					Result: datatypes.JSON(tt.raw),
@@ -294,9 +326,11 @@ func TestIeltsHistoryResultParsing(t *testing.T) {
 				},
 			}, nil)
 			if tt.status == http.StatusOK {
-				repo.On("CountExamAttempts", mock.Anything, "owner", enums.ExamType("")).Return(int64(1), nil)
+				repo.On("CountExamAttempts", mock.Anything, "owner", f).Return(int64(1), nil)
 			}
-			got, _, err := services.NewAttemptService(repo, tests, tx).List(context.Background(), "owner", 1, 10, "")
+			got, _, err := services.NewAttemptService(repo, tests, tx).List(context.Background(), "owner", requests.ListExamAttempts{
+				ListParams: common.ListParams{Page: 1, PageSize: 10},
+			})
 			if tt.status != http.StatusOK {
 				var app *common.AppError
 				require.ErrorAs(t, err, &app)

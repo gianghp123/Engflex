@@ -26,7 +26,7 @@ import (
 // words). Update/Delete only ever touch admin-curated entries; a user's
 // custom word is never reachable through them.
 type VocabularyItemService interface {
-	List(ctx context.Context, limit, offset int, isAdmin bool) ([]*models.VocabularyItem, int64, error)
+	List(ctx context.Context, req requests.ListVocabulary, isAdmin bool) ([]*models.VocabularyItem, int64, error)
 	GetByID(ctx context.Context, id, userID string, isAdmin bool) (*models.VocabularyItem, error)
 	Lookup(ctx context.Context, userID, term string) (*models.VocabularyItem, bool, error)
 	AddWord(ctx context.Context, userID string, req requests.AddUserVocabularyWord) (*models.VocabularyItem, error)
@@ -46,14 +46,36 @@ func NewVocabularyItemService(repo repositories.VocabularyItemRepository, userVo
 	return &vocabularyItemService{repo: repo, userVocab: userVocab}
 }
 
-func (s *vocabularyItemService) List(ctx context.Context, limit, offset int, isAdmin bool) ([]*models.VocabularyItem, int64, error) {
-	items, err := s.repo.List(ctx, limit, offset, !isAdmin)
+func (s *vocabularyItemService) List(ctx context.Context, req requests.ListVocabulary, isAdmin bool) ([]*models.VocabularyItem, int64, error) {
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
+	page, pageSize := req.Page, req.PageSize
+	if page < 1 {
+		page = common.DefaultPage
+	}
+	if pageSize < 1 {
+		pageSize = common.DefaultPageSize
+	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	f := repositories.VocabularyItemFilter{
+		Search:        strings.TrimSpace(req.Search),
+		CEFR:          req.CEFR,
+		Status:        status,
+		OnlyPublished: !isAdmin,
+		Limit:         pageSize,
+		Offset:        utils.Offset(page, pageSize),
+	}
+	items, err := s.repo.List(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
 		logger.Report(ctx, "list vocabulary items failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.repo.Count(ctx, !isAdmin)
+	total, err := s.repo.Count(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
 		logger.Report(ctx, "count vocabulary items failed", appErr)

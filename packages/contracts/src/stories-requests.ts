@@ -6,6 +6,7 @@
 export interface ListStories extends ListParams {
   cefr: CEFR;
   topic: string;
+  publishStatus: PublishStatus;
 }
 /**
  * SentenceInput is one line of a story's reading timeline. No ID — every

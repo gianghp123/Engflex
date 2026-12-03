@@ -15,6 +15,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/scenarios/controllers"
@@ -73,9 +74,12 @@ func (f fixedCostReader) CreditCost(action accessservices.Action) int { return f
 func TestScenarioCostFollowsInjectedReader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	scenarios := repomocks.NewMockScenarioRepository(t)
-	scenarios.EXPECT().List(mock.Anything, (*string)(nil), true, common.DefaultPageSize, 0).
-		Return([]*models.Scenario{publishedScenario("s1")}, nil).Once()
-	scenarios.EXPECT().Count(mock.Anything, (*string)(nil), true).Return(int64(1), nil).Once()
+	scenarios.EXPECT().List(mock.Anything, repositories.ScenarioFilter{
+		OnlyPublished: true, Limit: common.DefaultPageSize, Offset: 0,
+	}).Return([]*models.Scenario{publishedScenario("s1")}, nil).Once()
+	scenarios.EXPECT().Count(mock.Anything, repositories.ScenarioFilter{
+		OnlyPublished: true, Limit: common.DefaultPageSize, Offset: 0,
+	}).Return(int64(1), nil).Once()
 	svc := services.NewScenarioService(scenarios, repomocks.NewMockScenarioTopicRepository(t))
 	ctl := controllers.NewScenarioController(svc, fixedCostReader{credits: 3})
 	r := gin.New()
@@ -93,9 +97,12 @@ func TestScenarioListStampsCreditCost(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	scenarios := repomocks.NewMockScenarioRepository(t)
 	topics := repomocks.NewMockScenarioTopicRepository(t)
-	scenarios.On("List", mock.Anything, (*string)(nil), true, common.DefaultPageSize, 0).
-		Return([]*models.Scenario{publishedScenario("s1")}, nil)
-	scenarios.On("Count", mock.Anything, (*string)(nil), true).Return(int64(1), nil)
+	scenarios.On("List", mock.Anything, repositories.ScenarioFilter{
+		OnlyPublished: true, Limit: common.DefaultPageSize, Offset: 0,
+	}).Return([]*models.Scenario{publishedScenario("s1")}, nil)
+	scenarios.On("Count", mock.Anything, repositories.ScenarioFilter{
+		OnlyPublished: true, Limit: common.DefaultPageSize, Offset: 0,
+	}).Return(int64(1), nil)
 
 	w := httptest.NewRecorder()
 	newScenarioRouter(scenarios, topics).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/scenarios", nil))

@@ -37,15 +37,31 @@ func (s *ScenarioService) List(ctx context.Context, req requests.ListScenarios, 
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
 	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
 	offset := utils.Offset(page, pageSize)
 
-	items, err := s.scenarios.List(ctx, req.TopicID, !isAdmin, pageSize, offset)
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
+	f := repositories.ScenarioFilter{
+		TopicID:       req.TopicID,
+		Search:        strings.TrimSpace(req.Search),
+		CEFR:          req.CEFRLevel,
+		Status:        status,
+		OnlyPublished: !isAdmin,
+		Limit:         pageSize,
+		Offset:        offset,
+	}
+	items, err := s.scenarios.List(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "scenario")
 		logger.Report(ctx, "list scenarios failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.scenarios.Count(ctx, req.TopicID, !isAdmin)
+	total, err := s.scenarios.Count(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "scenario")
 		logger.Report(ctx, "count scenarios failed", appErr)

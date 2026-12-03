@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 
 	"gorm.io/gorm"
@@ -12,6 +13,7 @@ type StoryFilter struct {
 	CEFR          string
 	Topic         string
 	Search        string
+	Status        enums.PublishStatus
 	OnlyPublished bool
 	Limit         int
 	Offset        int
@@ -59,7 +61,9 @@ func applyStoryFilters(q *gorm.DB, f StoryFilter) *gorm.DB {
 		q = q.Where("title ILIKE ? OR title_vietnamese ILIKE ?", like, like)
 	}
 	if f.OnlyPublished {
-		q = q.Where("status = ?", "published")
+		q = q.Where("status = ?", enums.PublishStatusPublished)
+	} else if f.Status != "" {
+		q = q.Where("status = ?", f.Status)
 	}
 	return q
 }
@@ -71,7 +75,7 @@ func (r *storyRepository) List(ctx context.Context, f StoryFilter) ([]*models.St
 	if limit <= 0 {
 		limit = 20
 	}
-	if err := q.Order("created_at DESC").Limit(limit).Offset(f.Offset).Find(&out).Error; err != nil {
+	if err := q.Order("created_at DESC").Order("id DESC").Limit(limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil

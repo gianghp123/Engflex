@@ -26,6 +26,8 @@ CREATE TABLE usage_events (
 CREATE INDEX idx_usage_events_expiry ON usage_events (status, expires_at);
 CREATE INDEX idx_usage_events_reservation ON usage_events (reservation_id);
 CREATE INDEX idx_usage_events_user ON usage_events (user_id, created_at DESC);
+CREATE INDEX idx_usage_events_user_action_created
+    ON usage_events (user_id, action, created_at DESC);
 
 -- +goose Down
 DROP TABLE IF EXISTS usage_events;

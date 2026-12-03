@@ -19,6 +19,25 @@ import (
 	"engflex-api/internal/modules/stories/services"
 )
 
+func TestStoryService_ListStories_ForwardsPublishStatus(t *testing.T) {
+	repo := mocks.NewMockStoryRepository(t)
+	svc := services.NewStoryService(repo, nil)
+	want := repositories.StoryFilter{
+		Search: "mars", CEFR: "B1", Topic: "space",
+		Status: enums.PublishStatusDraft, OnlyPublished: false, Limit: 10, Offset: 0,
+	}
+	repo.On("List", mock.Anything, want).Return([]*models.Story{}, nil).Once()
+	repo.On("Count", mock.Anything, want).Return(int64(0), nil).Once()
+
+	_, _, err := svc.ListStories(context.Background(), requests.ListStories{
+		ListParams:    common.ListParams{Search: "mars"},
+		CEFR:          enums.CEFRB1,
+		Topic:         "space",
+		PublishStatus: enums.PublishStatusDraft,
+	}, 10, 0, true)
+	require.NoError(t, err)
+}
+
 func requireAppError(t *testing.T, err error, expectedStatus int) *common.AppError {
 	require.Error(t, err)
 	var appErr *common.AppError

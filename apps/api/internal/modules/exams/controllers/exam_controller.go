@@ -73,16 +73,26 @@ func (h *ExamController) ListCategories(c *gin.Context) {
 // @Security BearerAuth
 // @Produce json
 // @Param categoryId path string true "category ID"
+// @Param search query string false "title search"
+// @Param publishStatus query string false "draft or published (admin only)"
+// @Param skill query string false "exam skill"
+// @Param subType query string false "academic or general_training"
 // @Param page query int false "page"
 // @Param pageSize query int false "page size"
 // @Success 200 {object} common.ApiResponse{data=[]responses.TestMetadata}
 // @Router /exam-categories/{categoryId}/tests [get]
 func (h *ExamController) ListTests(c *gin.Context) {
+	var req requests.ListExamTests
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
+	req.Page, req.PageSize = page, pageSize
 	// Learners see published tests only; admins get drafts too so they
 	// can preview what they are authoring.
-	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
-	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), onlyPublished, page, pageSize)
+	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
+	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), req, isAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -186,12 +196,21 @@ func (h *ExamController) Start(c *gin.Context) {
 // @Param page query int false "page"
 // @Param pageSize query int false "page size"
 // @Param type query string false "exam type (toeic, ielts)"
+// @Param status query string false "in_progress, completed, or abandoned"
+// @Param from query string false "created-at lower bound (RFC3339)"
+// @Param to query string false "created-at upper bound (RFC3339)"
 // @Success 200 {object} common.ApiResponse{data=[]responses.ExamAttemptSummary}
 // @Router /exam-attempts [get]
 func (h *ExamController) ListAttempts(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
+	var req requests.ListExamAttempts
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.attempts.List(c.Request.Context(), middleware.UserID(c), page, pageSize, enums.ExamType(c.Query("type")))
+	req.Page, req.PageSize = page, pageSize
+	items, total, err := h.attempts.List(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return

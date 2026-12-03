@@ -51,8 +51,8 @@ func (_m *MockScenarioRepository) EXPECT() *MockScenarioRepository_Expecter {
 }
 
 // Count provides a mock function for the type MockScenarioRepository
-func (_mock *MockScenarioRepository) Count(ctx context.Context, topicID *string, onlyPublished bool) (int64, error) {
-	ret := _mock.Called(ctx, topicID, onlyPublished)
+func (_mock *MockScenarioRepository) Count(ctx context.Context, f repositories.ScenarioFilter) (int64, error) {
+	ret := _mock.Called(ctx, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Count")
@@ -60,16 +60,16 @@ func (_mock *MockScenarioRepository) Count(ctx context.Context, topicID *string,
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *string, bool) (int64, error)); ok {
-		return returnFunc(ctx, topicID, onlyPublished)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioFilter) (int64, error)); ok {
+		return returnFunc(ctx, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *string, bool) int64); ok {
-		r0 = returnFunc(ctx, topicID, onlyPublished)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioFilter) int64); ok {
+		r0 = returnFunc(ctx, f)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *string, bool) error); ok {
-		r1 = returnFunc(ctx, topicID, onlyPublished)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.ScenarioFilter) error); ok {
+		r1 = returnFunc(ctx, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,30 +83,24 @@ type MockScenarioRepository_Count_Call struct {
 
 // Count is a helper method to define mock.On call
 //   - ctx context.Context
-//   - topicID *string
-//   - onlyPublished bool
-func (_e *MockScenarioRepository_Expecter) Count(ctx any, topicID any, onlyPublished any) *MockScenarioRepository_Count_Call {
-	return &MockScenarioRepository_Count_Call{Call: _e.mock.On("Count", ctx, topicID, onlyPublished)}
+//   - f repositories.ScenarioFilter
+func (_e *MockScenarioRepository_Expecter) Count(ctx any, f any) *MockScenarioRepository_Count_Call {
+	return &MockScenarioRepository_Count_Call{Call: _e.mock.On("Count", ctx, f)}
 }
 
-func (_c *MockScenarioRepository_Count_Call) Run(run func(ctx context.Context, topicID *string, onlyPublished bool)) *MockScenarioRepository_Count_Call {
+func (_c *MockScenarioRepository_Count_Call) Run(run func(ctx context.Context, f repositories.ScenarioFilter)) *MockScenarioRepository_Count_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *string
+		var arg1 repositories.ScenarioFilter
 		if args[1] != nil {
-			arg1 = args[1].(*string)
-		}
-		var arg2 bool
-		if args[2] != nil {
-			arg2 = args[2].(bool)
+			arg1 = args[1].(repositories.ScenarioFilter)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -117,7 +111,7 @@ func (_c *MockScenarioRepository_Count_Call) Return(n int64, err error) *MockSce
 	return _c
 }
 
-func (_c *MockScenarioRepository_Count_Call) RunAndReturn(run func(ctx context.Context, topicID *string, onlyPublished bool) (int64, error)) *MockScenarioRepository_Count_Call {
+func (_c *MockScenarioRepository_Count_Call) RunAndReturn(run func(ctx context.Context, f repositories.ScenarioFilter) (int64, error)) *MockScenarioRepository_Count_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -441,8 +435,8 @@ func (_c *MockScenarioRepository_GetDetailBySlug_Call) RunAndReturn(run func(ctx
 }
 
 // List provides a mock function for the type MockScenarioRepository
-func (_mock *MockScenarioRepository) List(ctx context.Context, topicID *string, onlyPublished bool, limit int, offset int) ([]*models.Scenario, error) {
-	ret := _mock.Called(ctx, topicID, onlyPublished, limit, offset)
+func (_mock *MockScenarioRepository) List(ctx context.Context, f repositories.ScenarioFilter) ([]*models.Scenario, error) {
+	ret := _mock.Called(ctx, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -450,18 +444,18 @@ func (_mock *MockScenarioRepository) List(ctx context.Context, topicID *string, 
 
 	var r0 []*models.Scenario
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *string, bool, int, int) ([]*models.Scenario, error)); ok {
-		return returnFunc(ctx, topicID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioFilter) ([]*models.Scenario, error)); ok {
+		return returnFunc(ctx, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *string, bool, int, int) []*models.Scenario); ok {
-		r0 = returnFunc(ctx, topicID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioFilter) []*models.Scenario); ok {
+		r0 = returnFunc(ctx, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Scenario)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *string, bool, int, int) error); ok {
-		r1 = returnFunc(ctx, topicID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.ScenarioFilter) error); ok {
+		r1 = returnFunc(ctx, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -475,42 +469,24 @@ type MockScenarioRepository_List_Call struct {
 
 // List is a helper method to define mock.On call
 //   - ctx context.Context
-//   - topicID *string
-//   - onlyPublished bool
-//   - limit int
-//   - offset int
-func (_e *MockScenarioRepository_Expecter) List(ctx any, topicID any, onlyPublished any, limit any, offset any) *MockScenarioRepository_List_Call {
-	return &MockScenarioRepository_List_Call{Call: _e.mock.On("List", ctx, topicID, onlyPublished, limit, offset)}
+//   - f repositories.ScenarioFilter
+func (_e *MockScenarioRepository_Expecter) List(ctx any, f any) *MockScenarioRepository_List_Call {
+	return &MockScenarioRepository_List_Call{Call: _e.mock.On("List", ctx, f)}
 }
 
-func (_c *MockScenarioRepository_List_Call) Run(run func(ctx context.Context, topicID *string, onlyPublished bool, limit int, offset int)) *MockScenarioRepository_List_Call {
+func (_c *MockScenarioRepository_List_Call) Run(run func(ctx context.Context, f repositories.ScenarioFilter)) *MockScenarioRepository_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *string
+		var arg1 repositories.ScenarioFilter
 		if args[1] != nil {
-			arg1 = args[1].(*string)
-		}
-		var arg2 bool
-		if args[2] != nil {
-			arg2 = args[2].(bool)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg1 = args[1].(repositories.ScenarioFilter)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -521,7 +497,7 @@ func (_c *MockScenarioRepository_List_Call) Return(scenarios []*models.Scenario,
 	return _c
 }
 
-func (_c *MockScenarioRepository_List_Call) RunAndReturn(run func(ctx context.Context, topicID *string, onlyPublished bool, limit int, offset int) ([]*models.Scenario, error)) *MockScenarioRepository_List_Call {
+func (_c *MockScenarioRepository_List_Call) RunAndReturn(run func(ctx context.Context, f repositories.ScenarioFilter) ([]*models.Scenario, error)) *MockScenarioRepository_List_Call {
 	_c.Call.Return(run)
 	return _c
 }

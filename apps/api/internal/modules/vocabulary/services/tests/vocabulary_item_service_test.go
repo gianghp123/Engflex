@@ -9,8 +9,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/services"
@@ -38,10 +40,13 @@ func TestVocabularyItemService_List_FiltersDraftForNonAdmin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, mockRepo := setupItem(t)
-			mockRepo.On("List", mock.Anything, 20, 0, !tt.isAdmin).Return([]*models.VocabularyItem{}, nil)
-			mockRepo.On("Count", mock.Anything, !tt.isAdmin).Return(int64(0), nil)
+			f := repositories.VocabularyItemFilter{OnlyPublished: !tt.isAdmin, Limit: 20, Offset: 0}
+			mockRepo.On("List", mock.Anything, f).Return([]*models.VocabularyItem{}, nil)
+			mockRepo.On("Count", mock.Anything, f).Return(int64(0), nil)
 
-			_, _, err := svc.List(context.Background(), 20, 0, tt.isAdmin)
+			_, _, err := svc.List(context.Background(), requests.ListVocabulary{
+				ListParams: common.ListParams{Page: 1, PageSize: 20},
+			}, tt.isAdmin)
 			require.NoError(t, err)
 		})
 	}

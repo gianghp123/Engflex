@@ -15,9 +15,37 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/services"
 )
+
+func TestCatalogService_ListTests_ForwardsFilters(t *testing.T) {
+	categories := repomocks.NewMockExamCategoryRepository(t)
+	tests := repomocks.NewMockExamTestRepository(t)
+	svc := services.NewCatalogService(categories, tests)
+	categories.On("GetByID", mock.Anything, "cat_1").
+		Return(&models.ExamCategory{ID: "cat_1", Type: enums.ExamTypeTOEIC}, nil).
+		Once()
+	want := repositories.ExamTestFilter{
+		Search: "listening", Status: enums.PublishStatusDraft,
+		Skill: enums.ExamSkillListening, SubType: enums.ExamSubTypeAcademic,
+		OnlyPublished: false, Limit: 5, Offset: 5,
+	}
+	tests.On("ListByCategory", mock.Anything, "cat_1", want).
+		Return([]*models.ExamTestCatalog{}, nil).Once()
+	tests.On("CountByCategory", mock.Anything, "cat_1", want).
+		Return(int64(0), nil).Once()
+
+	_, _, err := svc.ListTests(context.Background(), "cat_1", requests.ListExamTests{
+		ListParams:    common.ListParams{Search: " listening ", Page: 2, PageSize: 5},
+		PublishStatus: enums.PublishStatusDraft,
+		Skill:         enums.ExamSkillListening,
+		SubType:       enums.ExamSubTypeAcademic,
+	}, true)
+	require.NoError(t, err)
+}
 
 func TestGetCatalogTest(t *testing.T) {
 	raw, err := os.ReadFile("../../toeic/tests/testdata/synthetic.json")

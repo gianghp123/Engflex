@@ -118,8 +118,8 @@ func (_c *MockConversationRepository_ClearSpeechStart_Call) RunAndReturn(run fun
 }
 
 // CountByUser provides a mock function for the type MockConversationRepository
-func (_mock *MockConversationRepository) CountByUser(ctx context.Context, userID string, scenarioID *string) (int64, error) {
-	ret := _mock.Called(ctx, userID, scenarioID)
+func (_mock *MockConversationRepository) CountByUser(ctx context.Context, userID string, f repositories.ConversationHistoryFilter) (int64, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CountByUser")
@@ -127,16 +127,16 @@ func (_mock *MockConversationRepository) CountByUser(ctx context.Context, userID
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string) (int64, error)); ok {
-		return returnFunc(ctx, userID, scenarioID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ConversationHistoryFilter) (int64, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string) int64); ok {
-		r0 = returnFunc(ctx, userID, scenarioID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ConversationHistoryFilter) int64); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string) error); ok {
-		r1 = returnFunc(ctx, userID, scenarioID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ConversationHistoryFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -151,12 +151,12 @@ type MockConversationRepository_CountByUser_Call struct {
 // CountByUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - scenarioID *string
-func (_e *MockConversationRepository_Expecter) CountByUser(ctx any, userID any, scenarioID any) *MockConversationRepository_CountByUser_Call {
-	return &MockConversationRepository_CountByUser_Call{Call: _e.mock.On("CountByUser", ctx, userID, scenarioID)}
+//   - f repositories.ConversationHistoryFilter
+func (_e *MockConversationRepository_Expecter) CountByUser(ctx any, userID any, f any) *MockConversationRepository_CountByUser_Call {
+	return &MockConversationRepository_CountByUser_Call{Call: _e.mock.On("CountByUser", ctx, userID, f)}
 }
 
-func (_c *MockConversationRepository_CountByUser_Call) Run(run func(ctx context.Context, userID string, scenarioID *string)) *MockConversationRepository_CountByUser_Call {
+func (_c *MockConversationRepository_CountByUser_Call) Run(run func(ctx context.Context, userID string, f repositories.ConversationHistoryFilter)) *MockConversationRepository_CountByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -166,9 +166,9 @@ func (_c *MockConversationRepository_CountByUser_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *string
+		var arg2 repositories.ConversationHistoryFilter
 		if args[2] != nil {
-			arg2 = args[2].(*string)
+			arg2 = args[2].(repositories.ConversationHistoryFilter)
 		}
 		run(
 			arg0,
@@ -184,7 +184,7 @@ func (_c *MockConversationRepository_CountByUser_Call) Return(n int64, err error
 	return _c
 }
 
-func (_c *MockConversationRepository_CountByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, scenarioID *string) (int64, error)) *MockConversationRepository_CountByUser_Call {
+func (_c *MockConversationRepository_CountByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.ConversationHistoryFilter) (int64, error)) *MockConversationRepository_CountByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -438,8 +438,8 @@ func (_c *MockConversationRepository_GetByID_Call) RunAndReturn(run func(ctx con
 }
 
 // ListByUser provides a mock function for the type MockConversationRepository
-func (_mock *MockConversationRepository) ListByUser(ctx context.Context, userID string, scenarioID *string, limit int, offset int) ([]*models.Conversation, error) {
-	ret := _mock.Called(ctx, userID, scenarioID, limit, offset)
+func (_mock *MockConversationRepository) ListByUser(ctx context.Context, userID string, f repositories.ConversationHistoryFilter) ([]*models.Conversation, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByUser")
@@ -447,18 +447,18 @@ func (_mock *MockConversationRepository) ListByUser(ctx context.Context, userID 
 
 	var r0 []*models.Conversation
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) ([]*models.Conversation, error)); ok {
-		return returnFunc(ctx, userID, scenarioID, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ConversationHistoryFilter) ([]*models.Conversation, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) []*models.Conversation); ok {
-		r0 = returnFunc(ctx, userID, scenarioID, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ConversationHistoryFilter) []*models.Conversation); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Conversation)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string, int, int) error); ok {
-		r1 = returnFunc(ctx, userID, scenarioID, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ConversationHistoryFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -473,14 +473,12 @@ type MockConversationRepository_ListByUser_Call struct {
 // ListByUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - scenarioID *string
-//   - limit int
-//   - offset int
-func (_e *MockConversationRepository_Expecter) ListByUser(ctx any, userID any, scenarioID any, limit any, offset any) *MockConversationRepository_ListByUser_Call {
-	return &MockConversationRepository_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, scenarioID, limit, offset)}
+//   - f repositories.ConversationHistoryFilter
+func (_e *MockConversationRepository_Expecter) ListByUser(ctx any, userID any, f any) *MockConversationRepository_ListByUser_Call {
+	return &MockConversationRepository_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, f)}
 }
 
-func (_c *MockConversationRepository_ListByUser_Call) Run(run func(ctx context.Context, userID string, scenarioID *string, limit int, offset int)) *MockConversationRepository_ListByUser_Call {
+func (_c *MockConversationRepository_ListByUser_Call) Run(run func(ctx context.Context, userID string, f repositories.ConversationHistoryFilter)) *MockConversationRepository_ListByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -490,24 +488,14 @@ func (_c *MockConversationRepository_ListByUser_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *string
+		var arg2 repositories.ConversationHistoryFilter
 		if args[2] != nil {
-			arg2 = args[2].(*string)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg2 = args[2].(repositories.ConversationHistoryFilter)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -518,7 +506,7 @@ func (_c *MockConversationRepository_ListByUser_Call) Return(conversations []*mo
 	return _c
 }
 
-func (_c *MockConversationRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, scenarioID *string, limit int, offset int) ([]*models.Conversation, error)) *MockConversationRepository_ListByUser_Call {
+func (_c *MockConversationRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.ConversationHistoryFilter) ([]*models.Conversation, error)) *MockConversationRepository_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

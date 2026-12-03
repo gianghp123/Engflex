@@ -36,6 +36,10 @@ func NewScenarioController(service *services.ScenarioService, costs accessservic
 // @Param        page query int false "page"
 // @Param        pageSize query int false "page size"
 // @Param        topicId query string false "topic filter"
+// @Param        search query string false "title/objective search"
+// @Param        publishStatus query string false "draft or published (admin only)"
+// @Param        cefrLevel query string false "CEFR level"
+// @Param        random query bool false "random order"
 // @Success      200 {object} common.ApiResponse{data=[]responses.Scenario}
 // @Router       /scenarios [get]
 func (h *ScenarioController) List(c *gin.Context) {

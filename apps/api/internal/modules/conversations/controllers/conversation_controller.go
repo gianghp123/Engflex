@@ -103,7 +103,8 @@ func (h *ConversationController) List(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	rows, total, err := h.service.List(c.Request.Context(), middleware.UserID(c), req.ScenarioID, pageSize, utils.Offset(page, pageSize))
+	req.Page, req.PageSize = page, pageSize
+	rows, total, err := h.service.List(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return

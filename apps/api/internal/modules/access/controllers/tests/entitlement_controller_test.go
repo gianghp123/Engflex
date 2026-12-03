@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"engflex-api/config"
-	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/access/controllers"
 	accessservices "engflex-api/internal/modules/access/services"
@@ -50,14 +50,12 @@ func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
-	events.EXPECT().ListByUserStatus(mock.Anything, "user_1",
-		[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
-		common.DefaultPageSize, 0).Return([]*models.UsageEvent{
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).Return([]*models.UsageEvent{
 		{ID: "evt-1", UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11",
 			Action: enums.AccessActionExamReview, Amount: 1, Status: enums.UsageEventStatusCommitted,
 			RefType: enums.UsageRefTypeExamAttempt, RefID: "attempt-1"},
 	}, nil).Once()
-	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(1), nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(1), nil).Once()
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
 		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	return accessservices.NewEntitlementsService(policy, events)
@@ -99,9 +97,14 @@ func TestGetUsagePaginationPassthrough(t *testing.T) {
 		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
-	events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, 5, 5).
-		Return([]*models.UsageEvent{}, nil).Once()
-	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+	events.EXPECT().ListHistory(mock.Anything, "user_1", repositories.UsageEventFilter{
+		Statuses: []enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
+		Limit:    5, Offset: 5,
+	}).Return([]*models.UsageEvent{}, nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", repositories.UsageEventFilter{
+		Statuses: []enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
+		Limit:    5, Offset: 5,
+	}).Return(int64(0), nil).Once()
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
 		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	ctl := controllers.NewEntitlementController(accessservices.NewEntitlementsService(policy, events))

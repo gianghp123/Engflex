@@ -4,15 +4,13 @@
 // source: vocabulary.go
 
 /**
- * ListVocabulary sorts and filters the vocabulary studio. Pagination/search
- * come from the embedded common.ListParams (tstype:",extends" -> `interface
- * ListVocabulary extends ListParams`); json tags mirror the query keys so
- * the generated TS field names match the wire.
+ * ListVocabulary filters the shared dictionary. The learner hub lives on
+ * /user-vocabulary and keeps its client-side filter/sort (capped at
+ * MaxUserWords); this DTO is the admin dictionary surface only.
  */
 export interface ListVocabulary extends ListParams {
-  sort: VocabularySort;
   cefr: CEFR;
-  source: VocabularySource;
+  publishStatus: PublishStatus;
 }
 
 //////////
@@ -25,6 +23,19 @@ export interface CreateVocabularyCategory {
 export interface UpdateVocabularyCategory {
   name?: string;
   description?: string;
+}
+
+//////////
+// source: vocabulary_deck_list.go
+
+/**
+ * ListVocabularyDecks filters the deck list. Scope maps to the is_default
+ * column: "system" = curated decks, "mine" = the caller's own decks.
+ */
+export interface ListVocabularyDecks extends ListParams {
+  categoryId?: string;
+  publishStatus: PublishStatus;
+  scope: string;
 }
 
 //////////

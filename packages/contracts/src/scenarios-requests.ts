@@ -13,6 +13,8 @@ export interface ListScenarios extends ListParams {
    * two surprises, no schema support needed.
    */
   random: boolean;
+  publishStatus: PublishStatus;
+  cefrLevel: ScenarioDifficulty;
 }
 
 //////////

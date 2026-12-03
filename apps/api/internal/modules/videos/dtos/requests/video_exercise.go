@@ -10,8 +10,9 @@ import (
 // and cefrLevel narrow the rows and mirror the response field names.
 type ListVideoExercises struct {
 	common.ListParams `tstype:",extends"`
-	CategoryID        *string     `form:"categoryId" json:"categoryId" binding:"omitempty,uuid"`
-	CEFRLevel         *enums.CEFR `form:"cefrLevel" json:"cefrLevel" binding:"omitempty,oneof=A1 A2 B1 B2 C1 C2"`
+	CategoryID        *string             `form:"categoryId" json:"categoryId" binding:"omitempty,uuid"`
+	CEFRLevel         *enums.CEFR         `form:"cefrLevel" json:"cefrLevel" binding:"omitempty,oneof=A1 A2 B1 B2 C1 C2"`
+	PublishStatus     enums.PublishStatus `form:"publishStatus" json:"publishStatus" binding:"omitempty,oneof=draft published"`
 }
 
 type CreateVideoExercise struct {

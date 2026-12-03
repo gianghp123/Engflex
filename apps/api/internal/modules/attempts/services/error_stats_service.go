@@ -13,7 +13,9 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/modules/attempts/dtos/requests"
 	lessonsservices "engflex-api/internal/modules/lessons/services"
+	"engflex-api/internal/utils"
 )
 
 // recentFeedbackCap bounds the aggregation scan: 200 rows, newest first.
@@ -82,22 +84,57 @@ func (s *ErrorStatsService) TopErrors(ctx context.Context, userID string, limit 
 
 // Mistakes returns flattened spans newest first, optionally filtered by
 // errorType. Old payloads without errorType read as "other".
-func (s *ErrorStatsService) Mistakes(ctx context.Context, userID, errorType string, limit int) ([]Mistake, error) {
+func (s *ErrorStatsService) Mistakes(ctx context.Context, userID string, req requests.ListMistakes) ([]Mistake, int64, error) {
 	mistakes, err := s.listMistakes(ctx, userID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	out := make([]Mistake, 0, len(mistakes))
+	from, err := utils.ParseOptionalTime(req.From)
+	if err != nil {
+		return nil, 0, common.BadRequest("from must be RFC3339")
+	}
+	to, err := utils.ParseOptionalTime(req.To)
+	if err != nil {
+		return nil, 0, common.BadRequest("to must be RFC3339")
+	}
+	filtered := make([]Mistake, 0, len(mistakes))
 	for _, m := range mistakes {
-		if errorType != "" && m.ErrorType != errorType {
+		if req.ErrorType != "" && m.ErrorType != req.ErrorType {
 			continue
 		}
-		out = append(out, m)
+		if req.Source != "" && m.Source != req.Source {
+			continue
+		}
+		if from != nil && m.CreatedAt.Before(*from) {
+			continue
+		}
+		if to != nil && m.CreatedAt.After(*to) {
+			continue
+		}
+		filtered = append(filtered, m)
 	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+
+	page, pageSize := req.Page, req.PageSize
+	if page < 1 {
+		page = common.DefaultPage
 	}
-	return out, nil
+	if pageSize < 1 {
+		pageSize = common.DefaultPageSize
+	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+
+	total := int64(len(filtered))
+	start := utils.Offset(page, pageSize)
+	if start >= len(filtered) {
+		return []Mistake{}, total, nil
+	}
+	end := start + pageSize
+	if end > len(filtered) {
+		end = len(filtered)
+	}
+	return filtered[start:end], total, nil
 }
 
 func (s *ErrorStatsService) listMistakes(ctx context.Context, userID string) ([]Mistake, error) {

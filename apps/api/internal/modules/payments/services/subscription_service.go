@@ -33,7 +33,7 @@ type SubscriptionService interface {
 	Revoke(ctx context.Context, userID string) error
 	// ListAll backs the admin-wide subscriptions view (every user).
 	// status/plan filter when non-empty.
-	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit, offset int) ([]*responses.Subscription, int64, error)
+	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*responses.Subscription, int64, error)
 }
 
 type subscriptionService struct {
@@ -157,14 +157,15 @@ func (s *subscriptionService) Revoke(ctx context.Context, userID string) error {
 	return nil
 }
 
-func (s *subscriptionService) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit, offset int) ([]*responses.Subscription, int64, error) {
-	items, err := s.repo.ListAll(ctx, status, plan, limit, offset)
+func (s *subscriptionService) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*responses.Subscription, int64, error) {
+	search = strings.TrimSpace(search)
+	items, err := s.repo.ListAll(ctx, status, plan, search, limit, offset)
 	if err != nil {
 		appErr := common.FromDBError(err, "subscription")
 		logger.Report(ctx, "list all subscriptions failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.repo.CountAll(ctx, status, plan)
+	total, err := s.repo.CountAll(ctx, status, plan, search)
 	if err != nil {
 		appErr := common.FromDBError(err, "subscription")
 		logger.Report(ctx, "count all subscriptions failed", appErr)

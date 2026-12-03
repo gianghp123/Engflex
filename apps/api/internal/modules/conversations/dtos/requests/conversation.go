@@ -32,7 +32,10 @@ type SummarizeBody struct {
 // scoped to one scenario.
 type ListConversations struct {
 	common.ListParams `tstype:",extends"`
-	ScenarioID        *string `form:"scenarioId" json:"scenarioId" binding:"omitempty,uuid"`
+	ScenarioID        *string                `form:"scenarioId" json:"scenarioId" binding:"omitempty,uuid"`
+	Mode              enums.ConversationMode `form:"mode" json:"mode" binding:"omitempty,oneof=free_talk roleplay"`
+	From              string                 `form:"from" json:"from"`
+	To                string                 `form:"to" json:"to"`
 }
 
 // AnalysisSpanInput is one problematic span in an ingested analysis.

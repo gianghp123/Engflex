@@ -22,8 +22,8 @@ type SubscriptionRepository interface {
 	CountByUserID(ctx context.Context, userID string) (int64, error)
 	// ListAll/CountAll back the admin-wide subscriptions view (all users).
 	// status/plan filter when non-empty; both empty lists everything.
-	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit, offset int) ([]*models.Subscription, error)
-	CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan) (int64, error)
+	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*models.Subscription, error)
+	CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) (int64, error)
 	UpdateStatus(ctx context.Context, id string, status enums.SubscriptionStatus, startedAt, expiresAt *time.Time) error
 	WithTx(tx *gorm.DB) SubscriptionRepository
 }
@@ -75,7 +75,7 @@ func (r *subscriptionRepository) GetActiveByUserID(ctx context.Context, userID s
 func (r *subscriptionRepository) ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*models.Subscription, error) {
 	var out []*models.Subscription
 	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).
-		Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+		Order("created_at DESC").Order("id DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -91,28 +91,31 @@ func (r *subscriptionRepository) CountByUserID(ctx context.Context, userID strin
 
 // scopeAll applies the optional status/plan filters shared by
 // ListAll/CountAll.
-func scopeAll(db *gorm.DB, status enums.SubscriptionStatus, plan enums.SubscriptionPlan) *gorm.DB {
+func scopeAll(db *gorm.DB, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) *gorm.DB {
 	if status != "" {
 		db = db.Where("status = ?", status)
 	}
 	if plan != "" {
 		db = db.Where("plan = ?", plan)
 	}
+	if search != "" {
+		db = db.Where("user_id ILIKE ?", "%"+search+"%")
+	}
 	return db
 }
 
-func (r *subscriptionRepository) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit, offset int) ([]*models.Subscription, error) {
+func (r *subscriptionRepository) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*models.Subscription, error) {
 	var out []*models.Subscription
-	if err := scopeAll(r.db.WithContext(ctx), status, plan).
-		Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+	if err := scopeAll(r.db.WithContext(ctx), status, plan, search).
+		Order("created_at DESC").Order("id DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *subscriptionRepository) CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan) (int64, error) {
+func (r *subscriptionRepository) CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) (int64, error) {
 	var n int64
-	if err := scopeAll(r.db.WithContext(ctx).Model(&models.Subscription{}), status, plan).Count(&n).Error; err != nil {
+	if err := scopeAll(r.db.WithContext(ctx).Model(&models.Subscription{}), status, plan, search).Count(&n).Error; err != nil {
 		return 0, err
 	}
 	return n, nil

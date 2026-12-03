@@ -53,6 +53,7 @@ export interface PreviewVideoCategories {
 export interface ListVideoExercises extends ListParams {
   categoryId?: string;
   cefrLevel?: CEFR;
+  publishStatus: PublishStatus;
 }
 export interface CreateVideoExercise {
   slug: string;

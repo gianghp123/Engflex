@@ -9,9 +9,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/services"
 )
 
@@ -62,13 +64,15 @@ func TestListTestsDropsUnparseableRowsInsteadOfFailingThePage(t *testing.T) {
 				Return(&models.ExamCategory{ID: categoryID, Type: enums.ExamTypeTOEIC}, nil)
 
 			testRepo := repomocks.NewMockExamTestRepository(t)
-			testRepo.On("ListByCategory", mock.Anything, categoryID, mock.Anything, mock.Anything, mock.Anything).
+			testRepo.On("ListByCategory", mock.Anything, categoryID, mock.Anything).
 				Return(tt.rows, nil)
 			testRepo.On("CountByCategory", mock.Anything, categoryID, mock.Anything).
 				Return(tt.wantTotal, nil)
 
 			got, total, err := services.NewCatalogService(categories, testRepo).
-				ListTests(context.Background(), categoryID, true, 1, 20)
+				ListTests(context.Background(), categoryID, requests.ListExamTests{
+					ListParams: common.ListParams{Page: 1, PageSize: 20},
+				}, false)
 
 			require.NoError(t, err)
 			require.Equal(t, tt.wantTotal, total)

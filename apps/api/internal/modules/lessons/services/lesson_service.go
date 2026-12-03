@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -40,7 +41,16 @@ func NewLessonService(sections repositories.LessonSectionRepository, lessons rep
 }
 
 func (s *lessonService) ListSections(ctx context.Context, userID string, req requests.ListLessons, isAdmin bool) ([]*models.LessonSection, error) {
-	f := repositories.LessonUnitFilter{Level: req.Level, Search: req.Search, Skill: req.Skill}
+	publishStatus := req.PublishStatus
+	if !isAdmin {
+		publishStatus = ""
+	}
+	f := repositories.LessonUnitFilter{
+		Level:         req.Level,
+		Search:        strings.TrimSpace(req.Search),
+		Skill:         req.Skill,
+		PublishStatus: publishStatus,
+	}
 	secs, err := s.sections.ListWithUnits(ctx, f, isAdmin)
 	if err != nil {
 		appErr := common.FromDBError(err, "lesson section")

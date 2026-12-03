@@ -48,12 +48,11 @@ type UsageEventRepository interface {
 	// ListByUser returns the most recent events for one user, newest first
 	// (constant query backing the admin usage lookup).
 	ListByUser(ctx context.Context, userID string, limit int) ([]*models.UsageEvent, error)
-	// ListByUserStatus returns one page of a user's events in the given
-	// statuses, newest first (backing GET /premium/usage history).
-	ListByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus, limit, offset int) ([]*models.UsageEvent, error)
-	// CountByUserStatus counts a user's events in the given statuses
-	// (the history page total).
-	CountByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus) (int64, error)
+	// ListHistory returns one page of the caller's events matching the filter,
+	// newest first (backing GET /premium/usage history).
+	ListHistory(ctx context.Context, userID string, f UsageEventFilter) ([]*models.UsageEvent, error)
+	// CountHistory is the matching history page total.
+	CountHistory(ctx context.Context, userID string, f UsageEventFilter) (int64, error)
 	WithTx(tx *gorm.DB) UsageEventRepository
 }
 
@@ -172,25 +171,51 @@ func (r *usageEventRepository) ListByUser(ctx context.Context, userID string, li
 	return out, nil
 }
 
-func (r *usageEventRepository) ListByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus, limit, offset int) ([]*models.UsageEvent, error) {
+// UsageEventFilter is the usage-history predicate. Statuses is the set the
+// page includes; action/date narrow it further.
+type UsageEventFilter struct {
+	Statuses []enums.UsageEventStatus
+	Action   enums.AccessAction
+	From     *time.Time
+	To       *time.Time
+	Limit    int
+	Offset   int
+}
+
+func applyUsageEventFilters(q *gorm.DB, f UsageEventFilter) *gorm.DB {
+	if len(f.Statuses) > 0 {
+		q = q.Where("status IN ?", f.Statuses)
+	}
+	if f.Action != "" {
+		q = q.Where("action = ?", f.Action)
+	}
+	if f.From != nil {
+		q = q.Where("created_at >= ?", *f.From)
+	}
+	if f.To != nil {
+		q = q.Where("created_at <= ?", *f.To)
+	}
+	return q
+}
+
+func (r *usageEventRepository) ListHistory(ctx context.Context, userID string, f UsageEventFilter) ([]*models.UsageEvent, error) {
 	out := make([]*models.UsageEvent, 0)
-	if err := r.db.WithContext(ctx).
-		Where("user_id = ? AND status IN ?", userID, statuses).
+	q := applyUsageEventFilters(r.db.WithContext(ctx).Model(&models.UsageEvent{}).Where("user_id = ?", userID), f)
+	if err := q.
 		Order("created_at DESC").
-		Limit(limit).
-		Offset(offset).
+		Order("id DESC").
+		Limit(f.Limit).
+		Offset(f.Offset).
 		Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *usageEventRepository) CountByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus) (int64, error) {
+func (r *usageEventRepository) CountHistory(ctx context.Context, userID string, f UsageEventFilter) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&models.UsageEvent{}).
-		Where("user_id = ? AND status IN ?", userID, statuses).
-		Count(&n).Error
-	if err != nil {
+	q := applyUsageEventFilters(r.db.WithContext(ctx).Model(&models.UsageEvent{}).Where("user_id = ?", userID), f)
+	if err := q.Count(&n).Error; err != nil {
 		return 0, err
 	}
 	return n, nil

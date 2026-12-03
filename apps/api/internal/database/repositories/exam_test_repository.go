@@ -10,6 +10,18 @@ import (
 	"engflex-api/internal/database/models"
 )
 
+// ExamTestFilter is the catalogue list predicate. OnlyPublished forces the
+// learner scope; otherwise Status (admin only) narrows to one publish state.
+type ExamTestFilter struct {
+	Search        string
+	Status        enums.PublishStatus
+	Skill         enums.ExamSkill
+	SubType       enums.ExamSubType
+	OnlyPublished bool
+	Limit         int
+	Offset        int
+}
+
 type ExamTestRepository interface {
 	// onlyPublished is the learner view. Admins pass false to see drafts.
 	// It is a parameter rather than a separate method because every
@@ -17,8 +29,8 @@ type ExamTestRepository interface {
 	// half-authored tests into the public catalogue.
 	GetByID(ctx context.Context, id string, onlyPublished bool) (*models.ExamTestCatalog, error)
 	GetBySlug(ctx context.Context, slug string, onlyPublished bool) (*models.ExamTestCatalog, error)
-	ListByCategory(ctx context.Context, categoryID string, onlyPublished bool, limit, offset int) ([]*models.ExamTestCatalog, error)
-	CountByCategory(ctx context.Context, categoryID string, onlyPublished bool) (int64, error)
+	ListByCategory(ctx context.Context, categoryID string, f ExamTestFilter) ([]*models.ExamTestCatalog, error)
+	CountByCategory(ctx context.Context, categoryID string, f ExamTestFilter) (int64, error)
 	GetForUpdate(ctx context.Context, id string) (*models.ExamTest, error)
 
 	// Authoring surface, admin only.
@@ -47,25 +59,42 @@ func publishedOnly(q *gorm.DB, onlyPublished bool) *gorm.DB {
 	return q.Where("exam_tests.status = ?", enums.PublishStatusPublished)
 }
 
-func (r *examTestRepository) ListByCategory(ctx context.Context, categoryID string, onlyPublished bool, limit, offset int) ([]*models.ExamTestCatalog, error) {
+func applyExamTestFilters(q *gorm.DB, f ExamTestFilter) *gorm.DB {
+	q = publishedOnly(q, f.OnlyPublished)
+	if !f.OnlyPublished && f.Status != "" {
+		q = q.Where("exam_tests.status = ?", f.Status)
+	}
+	if f.Search != "" {
+		q = q.Where("exam_tests.title ILIKE ?", "%"+f.Search+"%")
+	}
+	if f.Skill != "" {
+		q = q.Where("exam_tests.skill = ?", f.Skill)
+	}
+	if f.SubType != "" {
+		q = q.Where("exam_tests.sub_type = ?", f.SubType)
+	}
+	return q
+}
+
+func (r *examTestRepository) ListByCategory(ctx context.Context, categoryID string, f ExamTestFilter) ([]*models.ExamTestCatalog, error) {
 	id, err := parseID(categoryID, "categoryId")
 	if err != nil {
 		return nil, err
 	}
 	var tests []*models.ExamTestCatalog
-	q := publishedOnly(r.catalogQuery(ctx).Where("exam_tests.category_id = ?", id), onlyPublished)
-	err = q.Order("exam_tests.title ASC").Order("exam_tests.id ASC").Limit(limit).Offset(offset).Find(&tests).Error
+	q := applyExamTestFilters(r.catalogQuery(ctx).Where("exam_tests.category_id = ?", id), f)
+	err = q.Order("exam_tests.title ASC").Order("exam_tests.id ASC").Limit(f.Limit).Offset(f.Offset).Find(&tests).Error
 	return tests, err
 }
 
-func (r *examTestRepository) CountByCategory(ctx context.Context, categoryID string, onlyPublished bool) (int64, error) {
+func (r *examTestRepository) CountByCategory(ctx context.Context, categoryID string, f ExamTestFilter) (int64, error) {
 	id, err := parseID(categoryID, "categoryId")
 	if err != nil {
 		return 0, err
 	}
 	var count int64
 	q := r.db.WithContext(ctx).Model(&models.ExamTest{}).Where("exam_tests.category_id = ?", id)
-	err = publishedOnly(q, onlyPublished).Count(&count).Error
+	err = applyExamTestFilters(q, f).Count(&count).Error
 	return count, err
 }
 

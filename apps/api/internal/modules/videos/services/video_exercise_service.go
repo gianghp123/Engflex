@@ -36,8 +36,13 @@ func NewVideoExerciseService(repo repositories.VideoExerciseRepository) VideoExe
 }
 
 func (s *videoExerciseService) List(ctx context.Context, req requests.ListVideoExercises, limit, offset int, isAdmin bool) ([]*models.VideoExercise, int64, error) {
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
 	f := repositories.VideoExerciseFilter{
-		Search:        req.Search,
+		Search:        strings.TrimSpace(req.Search),
+		Status:        status,
 		OnlyPublished: !isAdmin,
 		Limit:         limit,
 		Offset:        offset,

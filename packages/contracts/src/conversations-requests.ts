@@ -32,6 +32,9 @@ export interface SummarizeBody extends LanguageParam {
  */
 export interface ListConversations extends ListParams {
   scenarioId?: string;
+  mode: ConversationMode;
+  from: string;
+  to: string;
 }
 /**
  * AnalysisSpanInput is one problematic span in an ingested analysis.

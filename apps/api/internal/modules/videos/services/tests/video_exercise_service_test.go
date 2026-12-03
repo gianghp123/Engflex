@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
@@ -24,6 +25,22 @@ func setupExercise(t *testing.T) (services.VideoExerciseService, *mocks.MockVide
 	mockRepo := mocks.NewMockVideoExerciseRepository(t)
 	svc := services.NewVideoExerciseService(mockRepo)
 	return svc, mockRepo
+}
+
+func TestVideoExerciseService_List_ForwardsPublishStatus(t *testing.T) {
+	svc, repo := setupExercise(t)
+	want := repositories.VideoExerciseFilter{
+		Search: "trailer", Status: enums.PublishStatusDraft,
+		OnlyPublished: false, Limit: 20, Offset: 0,
+	}
+	repo.On("List", mock.Anything, want).Return([]*models.VideoExercise{}, nil).Once()
+	repo.On("Count", mock.Anything, want).Return(int64(0), nil).Once()
+
+	_, _, err := svc.List(context.Background(), requests.ListVideoExercises{
+		ListParams:    common.ListParams{Search: " trailer "},
+		PublishStatus: enums.PublishStatusDraft,
+	}, 20, 0, true)
+	require.NoError(t, err)
 }
 
 func TestVideoExerciseService_GetByID(t *testing.T) {

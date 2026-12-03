@@ -21,7 +21,9 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/access/dtos/requests"
 	"engflex-api/internal/modules/access/dtos/responses"
 	accessservices "engflex-api/internal/modules/access/services"
 )
@@ -61,21 +63,44 @@ func freeUsageMocks(t *testing.T) (*repomocks.MockUsageCounterRepository, *repom
 	return counters, limits, events
 }
 
+func TestMyUsageHistoryForwardsFilters(t *testing.T) {
+	counters, limits, events := freeUsageMocks(t)
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	filter := repositories.UsageEventFilter{
+		Statuses: []enums.UsageEventStatus{enums.UsageEventStatusCommitted},
+		Action:   enums.AccessActionFreeTalkStart,
+		From:     &from,
+		Limit:    20,
+		Offset:   0,
+	}
+	events.EXPECT().ListHistory(mock.Anything, "user_1", filter).
+		Return([]*models.UsageEvent{}, nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", filter).
+		Return(int64(0), nil).Once()
+
+	svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
+	_, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{
+		Page: 1, PageSize: 20,
+		Action: enums.AccessActionFreeTalkStart,
+		Status: enums.UsageEventStatusCommitted,
+		From:   from.Format(time.RFC3339),
+	})
+	require.NoError(t, err)
+}
+
 func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 	counters, limits, events := freeUsageMocks(t)
 	created := time.Now().UTC().Truncate(time.Second)
-	events.EXPECT().ListByUserStatus(mock.Anything, "user_1",
-		[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
-		20, 0).Return([]*models.UsageEvent{
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).Return([]*models.UsageEvent{
 		{ID: "evt-1", UserID: "user_1", Action: enums.AccessActionExamReview, Amount: 2,
 			Status: enums.UsageEventStatusCommitted, RefType: enums.UsageRefTypeExamAttempt, RefID: "ref-1", CreatedAt: created},
 		{ID: "evt-2", UserID: "user_1", Action: enums.AccessActionFreeTalkStart, Amount: 1,
 			Status: enums.UsageEventStatusReserved, RefType: enums.UsageRefTypeConversation, RefID: "ref-2", CreatedAt: created},
 	}, nil).Once()
-	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(2), nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(2), nil).Once()
 
 	svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
-	got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+	got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
 	require.NoError(t, err)
 	require.Len(t, got.History.Items, 2)
 	assert.Equal(t, string(enums.AccessActionExamReview), got.History.Items[0].Action, "history renders the ledger action, never a re-derived name")
@@ -101,15 +126,16 @@ func TestMyUsageHistoryPagination(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			counters, limits, events := freeUsageMocks(t)
-			events.EXPECT().ListByUserStatus(mock.Anything, "user_1",
-				[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
-				tt.wantLimit, tt.wantOffset).Return([]*models.UsageEvent{}, nil).Once()
-			events.EXPECT().CountByUserStatus(mock.Anything, "user_1",
-				[]enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved}).
-				Return(int64(42), nil).Once()
+			f := repositories.UsageEventFilter{
+				Statuses: []enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved},
+				Limit:    tt.wantLimit,
+				Offset:   tt.wantOffset,
+			}
+			events.EXPECT().ListHistory(mock.Anything, "user_1", f).Return([]*models.UsageEvent{}, nil).Once()
+			events.EXPECT().CountHistory(mock.Anything, "user_1", f).Return(int64(42), nil).Once()
 
 			svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
-			got, err := svc.MyUsage(context.Background(), "user_1", false, tt.page, tt.pageSize)
+			got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: tt.page, PageSize: tt.pageSize})
 			require.NoError(t, err)
 			assert.Equal(t, enums.PlanKeyFree, got.Plan)
 			assert.Equal(t, tt.wantPage, got.History.Page)
@@ -138,12 +164,12 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: monthKey, Used: 12},
 			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2000-01", Used: 999},
 		}, nil).Once()
-		events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+		events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
 			Return([]*models.UsageEvent{}, nil).Once()
-		events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+		events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 
 		svc := newUsageSvc(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)}, counters, limits, events)
-		got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
 		require.NoError(t, err)
 		assert.Equal(t, enums.PlanKey1M, got.Plan)
 		assert.Equal(t, 100, got.Counters[0].Limit)
@@ -160,16 +186,16 @@ func TestMyUsageAdminMirrorsMe(t *testing.T) {
 	costs := repomocks.NewMockActionCreditCostRepository(t)
 	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Once()
 	// No counter read: admins bypass metering with zero views, like /premium/me.
-	events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
 		Return([]*models.UsageEvent{}, nil).Once()
-	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 
 	svc := accessservices.NewEntitlementsService(
 		accessservices.NewPolicyService(fakeSubscriptions{},
 			repomocks.NewMockUsageCounterRepository(t), limits, costs,
 			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"}),
 		events)
-	got, err := svc.MyUsage(context.Background(), "user_1", true, 1, 20)
+	got, err := svc.MyUsage(context.Background(), "user_1", true, requests.ListUsage{Page: 1, PageSize: 20})
 	require.NoError(t, err)
 	assert.Equal(t, enums.PlanKeyAdmin, got.Plan)
 	for _, c := range got.Counters {
@@ -205,23 +231,23 @@ func TestMyUsageStoreFailures(t *testing.T) {
 			}
 			if tt.counter == nil {
 				if tt.history != nil {
-					events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+					events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
 						Return(nil, tt.history).Once()
 				} else {
-					events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+					events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
 						Return([]*models.UsageEvent{}, nil).Once()
 				}
 			}
 			if tt.counter == nil && tt.history == nil {
 				if tt.count != nil {
-					events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), tt.count).Once()
+					events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), tt.count).Once()
 				} else {
-					events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+					events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
 				}
 			}
 
 			svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
-			_, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+			_, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
 			appErr := requireAppError(t, err, http.StatusServiceUnavailable)
 			assert.Equal(t, common.CodePolicyUnavailable, appErr.Code)
 		})
@@ -244,15 +270,15 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, nil).Maybe()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
-	events.EXPECT().ListByUserStatus(mock.Anything, "user_1", mock.Anything, mock.Anything, mock.Anything).
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
 		Return([]*models.UsageEvent{}, nil).Maybe()
-	events.EXPECT().CountByUserStatus(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Maybe()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Maybe()
 
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
 		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	svc := accessservices.NewEntitlementsService(policy, events)
 
-	got, err := svc.MyUsage(context.Background(), "user_1", false, 1, 20)
+	got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
 	require.NoError(t, err)
 	assert.Equal(t, []responses.ActionCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 4},

@@ -13,6 +13,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/scenarios/dtos/requests"
 	"engflex-api/internal/modules/scenarios/services"
@@ -22,6 +23,28 @@ import (
 type boomErr struct{}
 
 func (boomErr) Error() string { return "boom" }
+
+func TestScenarioService_List_ForwardsFilters(t *testing.T) {
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	topics := repomocks.NewMockScenarioTopicRepository(t)
+	svc := services.NewScenarioService(scenarios, topics)
+	topicID := "topic_1"
+	want := repositories.ScenarioFilter{
+		TopicID: &topicID, Search: "hotel",
+		CEFR: enums.ScenarioDifficultyB2, Status: enums.PublishStatusDraft,
+		OnlyPublished: false, Limit: 5, Offset: 5,
+	}
+	scenarios.On("List", mock.Anything, want).Return([]*models.Scenario{}, nil).Once()
+	scenarios.On("Count", mock.Anything, want).Return(int64(0), nil).Once()
+
+	_, _, err := svc.List(context.Background(), requests.ListScenarios{
+		ListParams:    common.ListParams{Search: " hotel ", Page: 2, PageSize: 5},
+		TopicID:       &topicID,
+		PublishStatus: enums.PublishStatusDraft,
+		CEFRLevel:     enums.ScenarioDifficultyB2,
+	}, true)
+	require.NoError(t, err)
+}
 
 func requireAppError(t *testing.T, err error, status int) {
 	t.Helper()
@@ -44,8 +67,9 @@ func TestScenarioList(t *testing.T) {
 			name: "returns built-in scenarios",
 			req:  requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, (*string)(nil), true, 20, 0).Return([]*models.Scenario{{ID: "a"}}, nil).Once()
-				repo.On("Count", mock.Anything, (*string)(nil), true).Return(int64(1), nil).Once()
+				f := repositories.ScenarioFilter{OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return([]*models.Scenario{{ID: "a"}}, nil).Once()
+				repo.On("Count", mock.Anything, f).Return(int64(1), nil).Once()
 			},
 			wantItems: 1,
 			wantTotal: 1,
@@ -57,8 +81,9 @@ func TestScenarioList(t *testing.T) {
 				TopicID:    &topicID,
 			},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, &topicID, true, 20, 0).Return([]*models.Scenario{}, nil).Once()
-				repo.On("Count", mock.Anything, &topicID, true).Return(int64(0), nil).Once()
+				f := repositories.ScenarioFilter{TopicID: &topicID, OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return([]*models.Scenario{}, nil).Once()
+				repo.On("Count", mock.Anything, f).Return(int64(0), nil).Once()
 			},
 			wantTotal: 0,
 		},
@@ -66,7 +91,8 @@ func TestScenarioList(t *testing.T) {
 			name: "list failure maps to 500",
 			req:  requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, (*string)(nil), true, 20, 0).Return(nil, boomErr{}).Once()
+				f := repositories.ScenarioFilter{OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return(nil, boomErr{}).Once()
 			},
 			wantErr: http.StatusInternalServerError,
 		},
@@ -96,9 +122,10 @@ func TestScenarioList(t *testing.T) {
 // the service drops or hardcodes the flag along the way.
 func TestScenarioList_AdminSeesDrafts(t *testing.T) {
 	repo := repomocks.NewMockScenarioRepository(t)
-	repo.On("List", mock.Anything, (*string)(nil), false, 20, 0).
+	f := repositories.ScenarioFilter{OnlyPublished: false, Limit: 20, Offset: 0}
+	repo.On("List", mock.Anything, f).
 		Return([]*models.Scenario{{ID: "a"}}, nil).Once()
-	repo.On("Count", mock.Anything, (*string)(nil), false).Return(int64(1), nil).Once()
+	repo.On("Count", mock.Anything, f).Return(int64(1), nil).Once()
 	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 	items, total, err := svc.List(context.Background(), requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}}, true)

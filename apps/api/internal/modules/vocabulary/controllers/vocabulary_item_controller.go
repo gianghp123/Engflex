@@ -27,11 +27,22 @@ func NewVocabularyItemController(items services.VocabularyItemService) *Vocabula
 // @Tags         vocabulary-items
 // @Security     BearerAuth
 // @Produce      json
+// @Param        search query string false "term or definition search"
+// @Param        cefr query string false "CEFR level"
+// @Param        publishStatus query string false "draft or published (admin only)"
+// @Param        page query int false "page number"
+// @Param        pageSize query int false "page size"
 // @Success      200 {object} common.ApiResponse{data=[]responses.VocabularyItem}
 // @Router       /vocabulary-items [get]
 func (h *VocabularyItemController) List(c *gin.Context) {
+	var req requests.ListVocabulary
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.items.List(c.Request.Context(), pageSize, utils.Offset(page, pageSize), middleware.Role(c) == enums.UserRoleAdmin)
+	req.Page, req.PageSize = page, pageSize
+	items, total, err := h.items.List(c.Request.Context(), req, middleware.Role(c) == enums.UserRoleAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return

@@ -15,3 +15,18 @@ export interface CreateAttempt {
   result: { [key: string]: unknown};
   durationSec?: number /* int */;
 }
+
+//////////
+// source: mistakes.go
+
+/**
+ * ListMistakes filters and paginates the flattened learner mistakes.
+ */
+export interface ListMistakes {
+  page: number /* int */;
+  pageSize: number /* int */;
+  errorType: string;
+  source: string;
+  from: string;
+  to: string;
+}

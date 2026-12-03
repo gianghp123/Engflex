@@ -51,3 +51,14 @@ export interface UpdatePlan {
   currency: string;
   isActive: boolean;
 }
+
+//////////
+// source: subscription_list.go
+
+/**
+ * ListSubscriptions filters the admin-wide subscription view.
+ */
+export interface ListSubscriptions extends ListParams {
+  status: SubscriptionStatus;
+  plan: SubscriptionPlan;
+}

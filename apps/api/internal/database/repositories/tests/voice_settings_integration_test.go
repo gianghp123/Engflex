@@ -23,7 +23,8 @@ func TestVoiceSettingsRow(t *testing.T) {
 	settings := repositories.NewVoiceSettingRepository(tx)
 	got, err := settings.Get(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 5, got.FreeTalkMaxDurationMin)
+	// 20261129120000_create_voice_settings.sql seeds the singleton at 15.
+	assert.Equal(t, 15, got.FreeTalkMaxDurationMin)
 
 	require.NoError(t, settings.Upsert(ctx, &models.VoiceSetting{
 		ID: true, FreeTalkMaxDurationMin: 7, UpdatedBy: "admin_1",

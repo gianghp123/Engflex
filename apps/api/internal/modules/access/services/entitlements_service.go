@@ -10,6 +10,7 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/modules/access/dtos/requests"
 	"engflex-api/internal/modules/access/dtos/responses"
 	"engflex-api/internal/utils"
 )
@@ -75,7 +76,7 @@ func (s *EntitlementsService) counterView(counter enums.CounterKind, limits map[
 // the authenticated userID only. A store failure anywhere is a 503
 // policy_unavailable (paid metering fails closed); validation stays silent
 // per the house rule because paging is sanitized, never rejected.
-func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmin bool, page, pageSize int) (*responses.MyUsage, error) {
+func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmin bool, req requests.ListUsage) (*responses.MyUsage, error) {
 	p, err := s.policy.Principal(ctx, userID, isAdmin)
 	if err != nil {
 		return nil, err
@@ -89,8 +90,17 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 	if err != nil {
 		return nil, err
 	}
+	from, err := utils.ParseOptionalTime(req.From)
+	if err != nil {
+		return nil, common.BadRequest("from must be RFC3339")
+	}
+	to, err := utils.ParseOptionalTime(req.To)
+	if err != nil {
+		return nil, common.BadRequest("to must be RFC3339")
+	}
+	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
-		page = 1
+		page = common.DefaultPage
 	}
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
@@ -98,15 +108,25 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 	if pageSize > common.MaxPageSize {
 		pageSize = common.MaxPageSize
 	}
-	offset := (page - 1) * pageSize
 	statuses := []enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved}
-	events, err := s.events.ListByUserStatus(ctx, userID, statuses, pageSize, offset)
+	if req.Status != "" {
+		statuses = []enums.UsageEventStatus{req.Status}
+	}
+	f := repositories.UsageEventFilter{
+		Statuses: statuses,
+		Action:   req.Action,
+		From:     from,
+		To:       to,
+		Limit:    pageSize,
+		Offset:   utils.Offset(page, pageSize),
+	}
+	events, err := s.events.ListHistory(ctx, userID, f)
 	if err != nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "usage history read failed", appErr, "userID", userID)
 		return nil, appErr
 	}
-	total, err := s.events.CountByUserStatus(ctx, userID, statuses)
+	total, err := s.events.CountHistory(ctx, userID, f)
 	if err != nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "usage history count failed", appErr, "userID", userID)

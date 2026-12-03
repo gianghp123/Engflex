@@ -61,6 +61,20 @@ export interface CreateCategory {
 }
 
 //////////
+// source: history.go
+
+/**
+ * ListExamAttempts filters the caller's exam history. From/To are RFC3339
+ * strings parsed by the service; an empty bound means no bound.
+ */
+export interface ListExamAttempts extends ListParams {
+  type: ExamType;
+  status: AttemptStatus;
+  from: string;
+  to: string;
+}
+
+//////////
 // source: patch.go
 
 export interface PatchAttempt {
@@ -74,4 +88,16 @@ export interface Answer {
   selectedKeys?: string[] | null;
   textValue?: string | null;
   flagged: boolean;
+}
+
+//////////
+// source: test_list.go
+
+/**
+ * ListExamTests filters the per-category exam-test catalogue.
+ */
+export interface ListExamTests extends ListParams {
+  publishStatus: PublishStatus;
+  skill: ExamSkill;
+  subType: ExamSubType;
 }

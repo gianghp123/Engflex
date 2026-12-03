@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -11,6 +12,7 @@ import (
 	"engflex-api/internal/exams/ielts"
 	"engflex-api/internal/exams/toeic"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/utils"
 )
 
@@ -107,7 +109,7 @@ func (s *CatalogService) ListCategories(ctx context.Context, examType enums.Exam
 	return categories, nil
 }
 
-func (s *CatalogService) ListTests(ctx context.Context, categoryID string, onlyPublished bool, page, pageSize int) ([]*models.ExamTestCatalog, int64, error) {
+func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req requests.ListExamTests, isAdmin bool) ([]*models.ExamTestCatalog, int64, error) {
 	category, err := s.categories.GetByID(ctx, categoryID)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
@@ -117,13 +119,30 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, onlyP
 	if category.Type != enums.ExamTypeTOEIC && category.Type != enums.ExamTypeIELTS {
 		return nil, 0, common.UnprocessableEntity("unsupported exam type")
 	}
+	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
 		page = common.DefaultPage
 	}
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
 	}
-	tests, err := s.tests.ListByCategory(ctx, categoryID, onlyPublished, pageSize, utils.Offset(page, pageSize))
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
+	f := repositories.ExamTestFilter{
+		Search:        strings.TrimSpace(req.Search),
+		Status:        status,
+		Skill:         req.Skill,
+		SubType:       req.SubType,
+		OnlyPublished: !isAdmin,
+		Limit:         pageSize,
+		Offset:        utils.Offset(page, pageSize),
+	}
+	tests, err := s.tests.ListByCategory(ctx, categoryID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "list exam tests failed", appErr, "categoryID", categoryID)
@@ -169,7 +188,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, onlyP
 		listable = append(listable, test)
 	}
 	tests = listable
-	total, err := s.tests.CountByCategory(ctx, categoryID, onlyPublished)
+	total, err := s.tests.CountByCategory(ctx, categoryID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "count exam tests failed", appErr, "categoryID", categoryID)

@@ -118,14 +118,40 @@ func (s *ConversationService) Get(ctx context.Context, userID, id string) (*mode
 
 // List returns the caller's finished conversations (ended or failed),
 // newest first, with scenario + persona attached for the history row.
-func (s *ConversationService) List(ctx context.Context, userID string, scenarioID *string, limit, offset int) ([]*models.Conversation, int64, error) {
-	rows, err := s.conversations.ListByUser(ctx, userID, scenarioID, limit, offset)
+func (s *ConversationService) List(ctx context.Context, userID string, req requests.ListConversations) ([]*models.Conversation, int64, error) {
+	from, err := utils.ParseOptionalTime(req.From)
+	if err != nil {
+		return nil, 0, common.BadRequest("from must be RFC3339")
+	}
+	to, err := utils.ParseOptionalTime(req.To)
+	if err != nil {
+		return nil, 0, common.BadRequest("to must be RFC3339")
+	}
+	page, pageSize := req.Page, req.PageSize
+	if page < 1 {
+		page = common.DefaultPage
+	}
+	if pageSize < 1 {
+		pageSize = common.DefaultPageSize
+	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	f := repositories.ConversationHistoryFilter{
+		ScenarioID: req.ScenarioID,
+		Mode:       req.Mode,
+		From:       from,
+		To:         to,
+		Limit:      pageSize,
+		Offset:     utils.Offset(page, pageSize),
+	}
+	rows, err := s.conversations.ListByUser(ctx, userID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "conversation")
 		logger.Report(ctx, "list conversations failed", appErr, "userID", userID)
 		return nil, 0, appErr
 	}
-	total, err := s.conversations.CountByUser(ctx, userID, scenarioID)
+	total, err := s.conversations.CountByUser(ctx, userID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "conversation")
 		logger.Report(ctx, "count conversations failed", appErr, "userID", userID)

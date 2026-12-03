@@ -13,6 +13,7 @@ export interface ListLessons extends ListParams {
   level: CEFR;
   skill: ActivityType;
   status: LessonStatus;
+  publishStatus: PublishStatus;
 }
 /**
  * ListActivities filters GET /lesson-activities (?lessonId= required).

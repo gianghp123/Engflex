@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -16,7 +17,7 @@ import (
 // VocabularyDeckService owns flashcard decks: personal (owner-managed) and
 // system-curated (admin-managed, gated by Status for everyone else).
 type VocabularyDeckService interface {
-	ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, int64, error)
+	ListByUser(ctx context.Context, userID string, isAdmin bool, req requests.ListVocabularyDecks) ([]*models.VocabularyDeck, int64, error)
 	GetDetail(ctx context.Context, userID, id string, isAdmin bool) (*models.VocabularyDeck, error)
 	Create(ctx context.Context, userID string, req requests.CreateVocabularyDeck) (*models.VocabularyDeck, error)
 	CreateSystemDeck(ctx context.Context, adminUserID string, req requests.CreateVocabularyDeck) (*models.VocabularyDeck, error)
@@ -42,14 +43,44 @@ func NewVocabularyDeckService(repo repositories.VocabularyDeckRepository) Vocabu
 	return &vocabularyDeckService{repo: repo}
 }
 
-func (s *vocabularyDeckService) ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, int64, error) {
-	items, err := s.repo.ListByUser(ctx, userID, isAdmin, limit, offset)
+func (s *vocabularyDeckService) ListByUser(ctx context.Context, userID string, isAdmin bool, req requests.ListVocabularyDecks) ([]*models.VocabularyDeck, int64, error) {
+	page, pageSize := req.Page, req.PageSize
+	if page < 1 {
+		page = common.DefaultPage
+	}
+	if pageSize < 1 {
+		pageSize = common.DefaultPageSize
+	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	f := repositories.VocabularyDeckFilter{
+		Search: strings.TrimSpace(req.Search),
+		Status: req.PublishStatus,
+		Limit:  pageSize,
+		Offset: utils.Offset(page, pageSize),
+	}
+	if req.CategoryID != nil {
+		f.CategoryID = *req.CategoryID
+	}
+	switch req.Scope {
+	case "system":
+		v := true
+		f.IsDefault = &v
+	case "mine":
+		v := false
+		f.IsDefault = &v
+	}
+	if !isAdmin {
+		f.Status = ""
+	}
+	items, err := s.repo.ListByUser(ctx, userID, isAdmin, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")
 		logger.Report(ctx, "list vocabulary decks failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.repo.CountByUser(ctx, userID, isAdmin)
+	total, err := s.repo.CountByUser(ctx, userID, isAdmin, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")
 		logger.Report(ctx, "count vocabulary decks failed", appErr)

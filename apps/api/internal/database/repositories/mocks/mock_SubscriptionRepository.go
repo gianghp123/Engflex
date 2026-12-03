@@ -52,8 +52,8 @@ func (_m *MockSubscriptionRepository) EXPECT() *MockSubscriptionRepository_Expec
 }
 
 // CountAll provides a mock function for the type MockSubscriptionRepository
-func (_mock *MockSubscriptionRepository) CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan) (int64, error) {
-	ret := _mock.Called(ctx, status, plan)
+func (_mock *MockSubscriptionRepository) CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) (int64, error) {
+	ret := _mock.Called(ctx, status, plan, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CountAll")
@@ -61,16 +61,16 @@ func (_mock *MockSubscriptionRepository) CountAll(ctx context.Context, status en
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan) (int64, error)); ok {
-		return returnFunc(ctx, status, plan)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string) (int64, error)); ok {
+		return returnFunc(ctx, status, plan, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan) int64); ok {
-		r0 = returnFunc(ctx, status, plan)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string) int64); ok {
+		r0 = returnFunc(ctx, status, plan, search)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan) error); ok {
-		r1 = returnFunc(ctx, status, plan)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string) error); ok {
+		r1 = returnFunc(ctx, status, plan, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -86,11 +86,12 @@ type MockSubscriptionRepository_CountAll_Call struct {
 //   - ctx context.Context
 //   - status enums.SubscriptionStatus
 //   - plan enums.SubscriptionPlan
-func (_e *MockSubscriptionRepository_Expecter) CountAll(ctx any, status any, plan any) *MockSubscriptionRepository_CountAll_Call {
-	return &MockSubscriptionRepository_CountAll_Call{Call: _e.mock.On("CountAll", ctx, status, plan)}
+//   - search string
+func (_e *MockSubscriptionRepository_Expecter) CountAll(ctx any, status any, plan any, search any) *MockSubscriptionRepository_CountAll_Call {
+	return &MockSubscriptionRepository_CountAll_Call{Call: _e.mock.On("CountAll", ctx, status, plan, search)}
 }
 
-func (_c *MockSubscriptionRepository_CountAll_Call) Run(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan)) *MockSubscriptionRepository_CountAll_Call {
+func (_c *MockSubscriptionRepository_CountAll_Call) Run(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string)) *MockSubscriptionRepository_CountAll_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -104,10 +105,15 @@ func (_c *MockSubscriptionRepository_CountAll_Call) Run(run func(ctx context.Con
 		if args[2] != nil {
 			arg2 = args[2].(enums.SubscriptionPlan)
 		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -118,7 +124,7 @@ func (_c *MockSubscriptionRepository_CountAll_Call) Return(n int64, err error) *
 	return _c
 }
 
-func (_c *MockSubscriptionRepository_CountAll_Call) RunAndReturn(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan) (int64, error)) *MockSubscriptionRepository_CountAll_Call {
+func (_c *MockSubscriptionRepository_CountAll_Call) RunAndReturn(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) (int64, error)) *MockSubscriptionRepository_CountAll_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -383,8 +389,8 @@ func (_c *MockSubscriptionRepository_GetByID_Call) RunAndReturn(run func(ctx con
 }
 
 // ListAll provides a mock function for the type MockSubscriptionRepository
-func (_mock *MockSubscriptionRepository) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit int, offset int) ([]*models.Subscription, error) {
-	ret := _mock.Called(ctx, status, plan, limit, offset)
+func (_mock *MockSubscriptionRepository) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit int, offset int) ([]*models.Subscription, error) {
+	ret := _mock.Called(ctx, status, plan, search, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListAll")
@@ -392,18 +398,18 @@ func (_mock *MockSubscriptionRepository) ListAll(ctx context.Context, status enu
 
 	var r0 []*models.Subscription
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, int, int) ([]*models.Subscription, error)); ok {
-		return returnFunc(ctx, status, plan, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string, int, int) ([]*models.Subscription, error)); ok {
+		return returnFunc(ctx, status, plan, search, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, int, int) []*models.Subscription); ok {
-		r0 = returnFunc(ctx, status, plan, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string, int, int) []*models.Subscription); ok {
+		r0 = returnFunc(ctx, status, plan, search, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Subscription)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, int, int) error); ok {
-		r1 = returnFunc(ctx, status, plan, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.SubscriptionStatus, enums.SubscriptionPlan, string, int, int) error); ok {
+		r1 = returnFunc(ctx, status, plan, search, limit, offset)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -419,13 +425,14 @@ type MockSubscriptionRepository_ListAll_Call struct {
 //   - ctx context.Context
 //   - status enums.SubscriptionStatus
 //   - plan enums.SubscriptionPlan
+//   - search string
 //   - limit int
 //   - offset int
-func (_e *MockSubscriptionRepository_Expecter) ListAll(ctx any, status any, plan any, limit any, offset any) *MockSubscriptionRepository_ListAll_Call {
-	return &MockSubscriptionRepository_ListAll_Call{Call: _e.mock.On("ListAll", ctx, status, plan, limit, offset)}
+func (_e *MockSubscriptionRepository_Expecter) ListAll(ctx any, status any, plan any, search any, limit any, offset any) *MockSubscriptionRepository_ListAll_Call {
+	return &MockSubscriptionRepository_ListAll_Call{Call: _e.mock.On("ListAll", ctx, status, plan, search, limit, offset)}
 }
 
-func (_c *MockSubscriptionRepository_ListAll_Call) Run(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit int, offset int)) *MockSubscriptionRepository_ListAll_Call {
+func (_c *MockSubscriptionRepository_ListAll_Call) Run(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit int, offset int)) *MockSubscriptionRepository_ListAll_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -439,13 +446,17 @@ func (_c *MockSubscriptionRepository_ListAll_Call) Run(run func(ctx context.Cont
 		if args[2] != nil {
 			arg2 = args[2].(enums.SubscriptionPlan)
 		}
-		var arg3 int
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg3 = args[3].(string)
 		}
 		var arg4 int
 		if args[4] != nil {
 			arg4 = args[4].(int)
+		}
+		var arg5 int
+		if args[5] != nil {
+			arg5 = args[5].(int)
 		}
 		run(
 			arg0,
@@ -453,6 +464,7 @@ func (_c *MockSubscriptionRepository_ListAll_Call) Run(run func(ctx context.Cont
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -463,7 +475,7 @@ func (_c *MockSubscriptionRepository_ListAll_Call) Return(subscriptions []*model
 	return _c
 }
 
-func (_c *MockSubscriptionRepository_ListAll_Call) RunAndReturn(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, limit int, offset int) ([]*models.Subscription, error)) *MockSubscriptionRepository_ListAll_Call {
+func (_c *MockSubscriptionRepository_ListAll_Call) RunAndReturn(run func(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit int, offset int) ([]*models.Subscription, error)) *MockSubscriptionRepository_ListAll_Call {
 	_c.Call.Return(run)
 	return _c
 }

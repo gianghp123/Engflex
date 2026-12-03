@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/modules/attempts/dtos/requests"
 	"engflex-api/internal/modules/attempts/dtos/responses"
 	"engflex-api/internal/modules/attempts/services"
 	"engflex-api/internal/server/middleware"
@@ -77,7 +78,14 @@ func (h *ProgressController) Errors(c *gin.Context) {
 // @Failure      500 {object} common.ApiResponse
 // @Router       /progress/mistakes [get]
 func (h *ProgressController) Mistakes(c *gin.Context) {
-	rows, err := h.errors.Mistakes(c.Request.Context(), middleware.UserID(c), c.Query("errorType"), queryLimit(c, "limit", 20))
+	var req requests.ListMistakes
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	page, pageSize := utils.ParsePagination(c)
+	req.Page, req.PageSize = page, pageSize
+	rows, total, err := h.errors.Mistakes(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -85,7 +93,7 @@ func (h *ProgressController) Mistakes(c *gin.Context) {
 	if rows == nil {
 		rows = []services.Mistake{}
 	}
-	common.OK(c, "mistakes", rows)
+	common.Paginated(c, "mistakes", rows, page, pageSize, total)
 }
 
 // queryLimit parses a positive query int, falling back to def on any

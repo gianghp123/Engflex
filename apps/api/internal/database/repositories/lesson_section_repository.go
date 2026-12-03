@@ -13,9 +13,10 @@ import (
 // description; Skill matches the lesson's details->>'skill' jsonb field
 // (the unit's primary skill focus, not a per-activity property).
 type LessonUnitFilter struct {
-	Level  enums.CEFR
-	Search string
-	Skill  enums.ActivityType
+	Level         enums.CEFR
+	Search        string
+	Skill         enums.ActivityType
+	PublishStatus enums.PublishStatus
 }
 
 // LessonSectionRepository is the DB access layer for the lesson_sections table.
@@ -86,6 +87,8 @@ func (r *lessonSectionRepository) ListWithUnits(ctx context.Context, f LessonUni
 	}
 	if !isAdmin {
 		lq = lq.Where("lessons.status = ?", enums.PublishStatusPublished)
+	} else if f.PublishStatus != "" {
+		lq = lq.Where("lessons.status = ?", f.PublishStatus)
 	}
 	var units []*models.Lesson
 	if err := lq.Order("lessons.created_at ASC, lessons.id ASC").Find(&units).Error; err != nil {

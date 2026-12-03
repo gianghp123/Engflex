@@ -12,6 +12,17 @@ import (
 	"engflex-api/internal/database/models"
 )
 
+// ExamAttemptFilter is the exam-history predicate. From/To bound
+// attempts.created_at; ExamType joins through the test's category.
+type ExamAttemptFilter struct {
+	ExamType enums.ExamType
+	Status   enums.AttemptStatus
+	From     *time.Time
+	To       *time.Time
+	Limit    int
+	Offset   int
+}
+
 type AttemptRepository interface {
 	GetExamStatistics(ctx context.Context, userID string) (*models.ExamStatistics, error)
 	GetExamAttemptForUpdate(context.Context, string, string) (*models.Attempt, error)
@@ -26,8 +37,8 @@ type AttemptRepository interface {
 	ListCompletedVideo(ctx context.Context, userID string, videoExerciseIDs []string) ([]*models.Attempt, error)
 	GetVideoAttempt(ctx context.Context, userID, videoExerciseID string, attemptType enums.AttemptType) (*models.Attempt, error)
 	GetVideoAttemptForUpdate(ctx context.Context, userID, videoExerciseID, attemptID string) (*models.Attempt, error)
-	ListExamAttempts(ctx context.Context, userID string, examType enums.ExamType, limit, offset int) ([]*models.Attempt, error)
-	CountExamAttempts(ctx context.Context, userID string, examType enums.ExamType) (int64, error)
+	ListExamAttempts(ctx context.Context, userID string, f ExamAttemptFilter) ([]*models.Attempt, error)
+	CountExamAttempts(ctx context.Context, userID string, f ExamAttemptFilter) (int64, error)
 	GetExamAttempt(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
 	ListRecentByUser(ctx context.Context, userID string, limit int) ([]*models.Attempt, error)
 	WithTx(tx *gorm.DB) AttemptRepository
@@ -46,23 +57,40 @@ func (r *attemptRepository) GetExamStatistics(ctx context.Context, userID string
 	return &stats, err
 }
 
-func (r *attemptRepository) ListExamAttempts(ctx context.Context, userID string, examType enums.ExamType, limit, offset int) ([]*models.Attempt, error) {
-	var attempts []*models.Attempt
-	query := r.db.WithContext(ctx).Joins("ExamTest.Category", r.db.Omit("Content")).Where("attempts.user_id = ? AND attempts.type = ?", userID, enums.AttemptTypeExam)
-	if examType != "" {
-		query = query.Where(`"ExamTest__Category".type = ?`, examType)
+func applyExamAttemptFilters(q *gorm.DB, f ExamAttemptFilter) *gorm.DB {
+	if f.ExamType != "" {
+		q = q.Where(`"ExamTest__Category".type = ?`, f.ExamType)
 	}
+	if f.Status != "" {
+		q = q.Where("attempts.status = ?", f.Status)
+	}
+	if f.From != nil {
+		q = q.Where("attempts.created_at >= ?", *f.From)
+	}
+	if f.To != nil {
+		q = q.Where("attempts.created_at <= ?", *f.To)
+	}
+	return q
+}
+
+func (r *attemptRepository) ListExamAttempts(ctx context.Context, userID string, f ExamAttemptFilter) ([]*models.Attempt, error) {
+	var attempts []*models.Attempt
+	query := r.db.WithContext(ctx).Joins("ExamTest.Category", r.db.Omit("Content")).
+		Where("attempts.user_id = ? AND attempts.type = ?", userID, enums.AttemptTypeExam)
+	query = applyExamAttemptFilters(query, f)
 	err := query.
-		Order("attempts.created_at DESC").Order("attempts.id DESC").Limit(limit).Offset(offset).Find(&attempts).Error
+		Order("attempts.created_at DESC").Order("attempts.id DESC").Limit(f.Limit).Offset(f.Offset).Find(&attempts).Error
 	return attempts, err
 }
 
-func (r *attemptRepository) CountExamAttempts(ctx context.Context, userID string, examType enums.ExamType) (int64, error) {
+func (r *attemptRepository) CountExamAttempts(ctx context.Context, userID string, f ExamAttemptFilter) (int64, error) {
 	var total int64
-	query := r.db.WithContext(ctx).Model(&models.Attempt{}).Where("attempts.user_id = ? AND attempts.type = ?", userID, enums.AttemptTypeExam)
-	if examType != "" {
-		query = query.Joins("ExamTest.Category").Where(`"ExamTest__Category".type = ?`, examType)
+	query := r.db.WithContext(ctx).Model(&models.Attempt{}).
+		Where("attempts.user_id = ? AND attempts.type = ?", userID, enums.AttemptTypeExam)
+	if f.ExamType != "" {
+		query = query.Joins("ExamTest.Category")
 	}
+	query = applyExamAttemptFilters(query, f)
 	err := query.Count(&total).Error
 	return total, err
 }

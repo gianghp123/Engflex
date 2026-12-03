@@ -16,6 +16,7 @@ type VideoExerciseFilter struct {
 	Search        string
 	CategoryID    string
 	CEFRLevel     string
+	Status        enums.PublishStatus
 	OnlyPublished bool
 	Limit         int
 	Offset        int
@@ -56,6 +57,8 @@ func (r *videoExerciseRepository) WithTx(tx *gorm.DB) VideoExerciseRepository {
 func applyVideoExerciseFilters(db *gorm.DB, f VideoExerciseFilter) *gorm.DB {
 	if f.OnlyPublished {
 		db = db.Where("status = ?", enums.PublishStatusPublished)
+	} else if f.Status != "" {
+		db = db.Where("status = ?", f.Status)
 	}
 	if f.Search != "" {
 		like := "%" + f.Search + "%"

@@ -11,6 +11,13 @@ import (
 	"engflex-api/internal/common"
 )
 
+func TestVocabularyHubFitsOneServerPage(t *testing.T) {
+	if common.MaxUserWords > common.MaxPageSize {
+		t.Fatalf("MaxUserWords (%d) exceeds MaxPageSize (%d): the vocabulary hub fetches one unfiltered page, so saved words would silently disappear; move the hub to server-side filters before raising the cap",
+			common.MaxUserWords, common.MaxPageSize)
+	}
+}
+
 func TestSavedNoteBindingLimit(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -51,8 +51,8 @@ func (_m *MockExamTestRepository) EXPECT() *MockExamTestRepository_Expecter {
 }
 
 // CountByCategory provides a mock function for the type MockExamTestRepository
-func (_mock *MockExamTestRepository) CountByCategory(ctx context.Context, categoryID string, onlyPublished bool) (int64, error) {
-	ret := _mock.Called(ctx, categoryID, onlyPublished)
+func (_mock *MockExamTestRepository) CountByCategory(ctx context.Context, categoryID string, f repositories.ExamTestFilter) (int64, error) {
+	ret := _mock.Called(ctx, categoryID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CountByCategory")
@@ -60,16 +60,16 @@ func (_mock *MockExamTestRepository) CountByCategory(ctx context.Context, catego
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (int64, error)); ok {
-		return returnFunc(ctx, categoryID, onlyPublished)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamTestFilter) (int64, error)); ok {
+		return returnFunc(ctx, categoryID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) int64); ok {
-		r0 = returnFunc(ctx, categoryID, onlyPublished)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamTestFilter) int64); ok {
+		r0 = returnFunc(ctx, categoryID, f)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) error); ok {
-		r1 = returnFunc(ctx, categoryID, onlyPublished)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ExamTestFilter) error); ok {
+		r1 = returnFunc(ctx, categoryID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -84,12 +84,12 @@ type MockExamTestRepository_CountByCategory_Call struct {
 // CountByCategory is a helper method to define mock.On call
 //   - ctx context.Context
 //   - categoryID string
-//   - onlyPublished bool
-func (_e *MockExamTestRepository_Expecter) CountByCategory(ctx any, categoryID any, onlyPublished any) *MockExamTestRepository_CountByCategory_Call {
-	return &MockExamTestRepository_CountByCategory_Call{Call: _e.mock.On("CountByCategory", ctx, categoryID, onlyPublished)}
+//   - f repositories.ExamTestFilter
+func (_e *MockExamTestRepository_Expecter) CountByCategory(ctx any, categoryID any, f any) *MockExamTestRepository_CountByCategory_Call {
+	return &MockExamTestRepository_CountByCategory_Call{Call: _e.mock.On("CountByCategory", ctx, categoryID, f)}
 }
 
-func (_c *MockExamTestRepository_CountByCategory_Call) Run(run func(ctx context.Context, categoryID string, onlyPublished bool)) *MockExamTestRepository_CountByCategory_Call {
+func (_c *MockExamTestRepository_CountByCategory_Call) Run(run func(ctx context.Context, categoryID string, f repositories.ExamTestFilter)) *MockExamTestRepository_CountByCategory_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -99,9 +99,9 @@ func (_c *MockExamTestRepository_CountByCategory_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 bool
+		var arg2 repositories.ExamTestFilter
 		if args[2] != nil {
-			arg2 = args[2].(bool)
+			arg2 = args[2].(repositories.ExamTestFilter)
 		}
 		run(
 			arg0,
@@ -117,7 +117,7 @@ func (_c *MockExamTestRepository_CountByCategory_Call) Return(n int64, err error
 	return _c
 }
 
-func (_c *MockExamTestRepository_CountByCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID string, onlyPublished bool) (int64, error)) *MockExamTestRepository_CountByCategory_Call {
+func (_c *MockExamTestRepository_CountByCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID string, f repositories.ExamTestFilter) (int64, error)) *MockExamTestRepository_CountByCategory_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -519,8 +519,8 @@ func (_c *MockExamTestRepository_GetForUpdate_Call) RunAndReturn(run func(ctx co
 }
 
 // ListByCategory provides a mock function for the type MockExamTestRepository
-func (_mock *MockExamTestRepository) ListByCategory(ctx context.Context, categoryID string, onlyPublished bool, limit int, offset int) ([]*models.ExamTestCatalog, error) {
-	ret := _mock.Called(ctx, categoryID, onlyPublished, limit, offset)
+func (_mock *MockExamTestRepository) ListByCategory(ctx context.Context, categoryID string, f repositories.ExamTestFilter) ([]*models.ExamTestCatalog, error) {
+	ret := _mock.Called(ctx, categoryID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByCategory")
@@ -528,18 +528,18 @@ func (_mock *MockExamTestRepository) ListByCategory(ctx context.Context, categor
 
 	var r0 []*models.ExamTestCatalog
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) ([]*models.ExamTestCatalog, error)); ok {
-		return returnFunc(ctx, categoryID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamTestFilter) ([]*models.ExamTestCatalog, error)); ok {
+		return returnFunc(ctx, categoryID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool, int, int) []*models.ExamTestCatalog); ok {
-		r0 = returnFunc(ctx, categoryID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamTestFilter) []*models.ExamTestCatalog); ok {
+		r0 = returnFunc(ctx, categoryID, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.ExamTestCatalog)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool, int, int) error); ok {
-		r1 = returnFunc(ctx, categoryID, onlyPublished, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ExamTestFilter) error); ok {
+		r1 = returnFunc(ctx, categoryID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -554,14 +554,12 @@ type MockExamTestRepository_ListByCategory_Call struct {
 // ListByCategory is a helper method to define mock.On call
 //   - ctx context.Context
 //   - categoryID string
-//   - onlyPublished bool
-//   - limit int
-//   - offset int
-func (_e *MockExamTestRepository_Expecter) ListByCategory(ctx any, categoryID any, onlyPublished any, limit any, offset any) *MockExamTestRepository_ListByCategory_Call {
-	return &MockExamTestRepository_ListByCategory_Call{Call: _e.mock.On("ListByCategory", ctx, categoryID, onlyPublished, limit, offset)}
+//   - f repositories.ExamTestFilter
+func (_e *MockExamTestRepository_Expecter) ListByCategory(ctx any, categoryID any, f any) *MockExamTestRepository_ListByCategory_Call {
+	return &MockExamTestRepository_ListByCategory_Call{Call: _e.mock.On("ListByCategory", ctx, categoryID, f)}
 }
 
-func (_c *MockExamTestRepository_ListByCategory_Call) Run(run func(ctx context.Context, categoryID string, onlyPublished bool, limit int, offset int)) *MockExamTestRepository_ListByCategory_Call {
+func (_c *MockExamTestRepository_ListByCategory_Call) Run(run func(ctx context.Context, categoryID string, f repositories.ExamTestFilter)) *MockExamTestRepository_ListByCategory_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -571,24 +569,14 @@ func (_c *MockExamTestRepository_ListByCategory_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 bool
+		var arg2 repositories.ExamTestFilter
 		if args[2] != nil {
-			arg2 = args[2].(bool)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg2 = args[2].(repositories.ExamTestFilter)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -599,7 +587,7 @@ func (_c *MockExamTestRepository_ListByCategory_Call) Return(examTestCatalogs []
 	return _c
 }
 
-func (_c *MockExamTestRepository_ListByCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID string, onlyPublished bool, limit int, offset int) ([]*models.ExamTestCatalog, error)) *MockExamTestRepository_ListByCategory_Call {
+func (_c *MockExamTestRepository_ListByCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID string, f repositories.ExamTestFilter) ([]*models.ExamTestCatalog, error)) *MockExamTestRepository_ListByCategory_Call {
 	_c.Call.Return(run)
 	return _c
 }

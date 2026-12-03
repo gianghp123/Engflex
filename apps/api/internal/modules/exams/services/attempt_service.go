@@ -200,17 +200,37 @@ func (s *AttemptService) Start(ctx context.Context, userID, testID string, req r
 	return attempt, nil
 }
 
-func (s *AttemptService) List(ctx context.Context, userID string, page, pageSize int, examType enums.ExamType) ([]*models.Attempt, int64, error) {
-	if examType != "" && examType != enums.ExamTypeTOEIC && examType != enums.ExamTypeIELTS {
+func (s *AttemptService) List(ctx context.Context, userID string, req requests.ListExamAttempts) ([]*models.Attempt, int64, error) {
+	if req.Type != "" && req.Type != enums.ExamTypeTOEIC && req.Type != enums.ExamTypeIELTS {
 		return nil, 0, common.BadRequest("invalid exam type")
 	}
+	from, err := utils.ParseOptionalTime(req.From)
+	if err != nil {
+		return nil, 0, common.BadRequest("from must be RFC3339")
+	}
+	to, err := utils.ParseOptionalTime(req.To)
+	if err != nil {
+		return nil, 0, common.BadRequest("to must be RFC3339")
+	}
+	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
 		page = common.DefaultPage
 	}
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
 	}
-	attempts, err := s.attempts.ListExamAttempts(ctx, userID, examType, pageSize, utils.Offset(page, pageSize))
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	f := repositories.ExamAttemptFilter{
+		ExamType: req.Type,
+		Status:   req.Status,
+		From:     from,
+		To:       to,
+		Limit:    pageSize,
+		Offset:   utils.Offset(page, pageSize),
+	}
+	attempts, err := s.attempts.ListExamAttempts(ctx, userID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "attempt")
 		logger.Report(ctx, "list exam attempts failed", appErr)
@@ -233,7 +253,7 @@ func (s *AttemptService) List(ctx context.Context, userID string, page, pageSize
 			}
 		}
 	}
-	total, err := s.attempts.CountExamAttempts(ctx, userID, examType)
+	total, err := s.attempts.CountExamAttempts(ctx, userID, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "attempt")
 		logger.Report(ctx, "count exam attempts failed", appErr)

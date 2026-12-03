@@ -25,6 +25,8 @@ CREATE TABLE conversations (
 CREATE INDEX idx_conversations_user_started ON conversations (user_id, started_at DESC);
 CREATE INDEX idx_conversations_scenario_id ON conversations (scenario_id);
 CREATE INDEX idx_conversations_speech_session_id ON conversations (speech_session_id);
+CREATE INDEX idx_conversations_user_mode_started
+    ON conversations (user_id, mode, started_at DESC);
 
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS objectives jsonb NOT NULL DEFAULT '[]';
 -- snapshot of scenario.objectives at Create time (the scenario may change later)

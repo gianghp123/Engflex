@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -53,10 +54,15 @@ func toSentenceModels(in []requests.SentenceInput) []*models.StorySentence {
 }
 
 func (s *storyService) ListStories(ctx context.Context, req requests.ListStories, limit, offset int, isAdmin bool) ([]*models.Story, int64, error) {
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
 	f := repositories.StoryFilter{
 		CEFR:          string(req.CEFR),
 		Topic:         req.Topic,
-		Search:        req.Search,
+		Search:        strings.TrimSpace(req.Search),
+		Status:        status,
 		OnlyPublished: !isAdmin,
 		Limit:         limit,
 		Offset:        offset,

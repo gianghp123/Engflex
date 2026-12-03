@@ -100,12 +100,12 @@ func TestSubscriptionService_Revoke(t *testing.T) {
 
 func TestSubscriptionService_ListAll(t *testing.T) {
 	svc, mockRepo, _ := setupSubscription(t)
-	mockRepo.On("ListAll", mock.Anything, enums.SubscriptionStatus(""), enums.SubscriptionPlan(""), 20, 0).
+	mockRepo.On("ListAll", mock.Anything, enums.SubscriptionStatus(""), enums.SubscriptionPlan(""), "user_1", 20, 0).
 		Return([]*models.Subscription{{ID: "sub_1", UserID: "user_1"}}, nil)
-	mockRepo.On("CountAll", mock.Anything, enums.SubscriptionStatus(""), enums.SubscriptionPlan("")).
+	mockRepo.On("CountAll", mock.Anything, enums.SubscriptionStatus(""), enums.SubscriptionPlan(""), "user_1").
 		Return(int64(1), nil)
 
-	items, total, err := svc.ListAll(context.Background(), "", "", 20, 0)
+	items, total, err := svc.ListAll(context.Background(), "", "", " user_1 ", 20, 0)
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), total)

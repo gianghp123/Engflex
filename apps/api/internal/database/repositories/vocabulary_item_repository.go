@@ -9,18 +9,30 @@ import (
 	"gorm.io/gorm"
 )
 
+// VocabularyItemFilter is the dictionary list predicate. OnlyPublished forces
+// the published scope for learners; otherwise Status (admin only) narrows to
+// one publish state. Search matches term or definition.
+type VocabularyItemFilter struct {
+	Search        string
+	CEFR          enums.CEFR
+	Status        enums.PublishStatus
+	OnlyPublished bool
+	Limit         int
+	Offset        int
+}
+
 // VocabularyItemRepository is the DB access layer for the vocabulary_items table.
 //
 // The read surface arrives with the module that needs it: the vocabulary
 // module now queries this table, so List/Count/GetByID/Create are declared.
 // WithTx is present because every repository in this package carries it.
-// List/Count take onlyPublished so draft entries never leak into a non-admin
+// List/Count take the filter so draft entries never leak into a non-admin
 // page (the filter must happen before LIMIT/OFFSET, not after — otherwise
 // pages and counts drift). GetByID stays unfiltered; the service decides
 // visibility for a single fetch the same way it does for decks.
 type VocabularyItemRepository interface {
-	List(ctx context.Context, limit, offset int, onlyPublished bool) ([]*models.VocabularyItem, error)
-	Count(ctx context.Context, onlyPublished bool) (int64, error)
+	List(ctx context.Context, f VocabularyItemFilter) ([]*models.VocabularyItem, error)
+	Count(ctx context.Context, f VocabularyItemFilter) (int64, error)
 	GetByID(ctx context.Context, id string) (*models.VocabularyItem, error)
 	GetVisibleByTermKey(ctx context.Context, userID, termKey string) (*models.VocabularyItem, error)
 	Create(ctx context.Context, i *models.VocabularyItem) error
@@ -43,28 +55,34 @@ func (r *vocabularyItemRepository) WithTx(tx *gorm.DB) VocabularyItemRepository 
 	return &vocabularyItemRepository{db: tx}
 }
 
-// visiblePublished scopes to published entries, plus every custom word
-// (which is always published on create, but the filter stays explicit
-// rather than relying on that invariant never drifting).
-func visiblePublished(db *gorm.DB, onlyPublished bool) *gorm.DB {
-	if !onlyPublished {
-		return db
+func applyVocabularyItemFilters(q *gorm.DB, f VocabularyItemFilter) *gorm.DB {
+	if f.OnlyPublished {
+		q = q.Where("status = ?", enums.PublishStatusPublished)
+	} else if f.Status != "" {
+		q = q.Where("status = ?", f.Status)
 	}
-	return db.Where("status = ?", enums.PublishStatusPublished)
+	if f.CEFR != "" {
+		q = q.Where("cefr = ?", f.CEFR)
+	}
+	if f.Search != "" {
+		like := "%" + f.Search + "%"
+		q = q.Where("term ILIKE ? OR definition ILIKE ?", like, like)
+	}
+	return q
 }
 
-func (r *vocabularyItemRepository) List(ctx context.Context, limit, offset int, onlyPublished bool) ([]*models.VocabularyItem, error) {
+func (r *vocabularyItemRepository) List(ctx context.Context, f VocabularyItemFilter) ([]*models.VocabularyItem, error) {
 	var out []*models.VocabularyItem
-	q := visiblePublished(r.db.WithContext(ctx), onlyPublished)
-	if err := q.Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+	q := applyVocabularyItemFilters(r.db.WithContext(ctx).Model(&models.VocabularyItem{}), f)
+	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *vocabularyItemRepository) Count(ctx context.Context, onlyPublished bool) (int64, error) {
+func (r *vocabularyItemRepository) Count(ctx context.Context, f VocabularyItemFilter) (int64, error) {
 	var n int64
-	q := visiblePublished(r.db.WithContext(ctx).Model(&models.VocabularyItem{}), onlyPublished)
+	q := applyVocabularyItemFilters(r.db.WithContext(ctx).Model(&models.VocabularyItem{}), f)
 	if err := q.Count(&n).Error; err != nil {
 		return 0, err
 	}

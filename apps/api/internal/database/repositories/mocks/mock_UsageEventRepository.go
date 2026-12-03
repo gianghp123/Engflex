@@ -51,46 +51,46 @@ func (_m *MockUsageEventRepository) EXPECT() *MockUsageEventRepository_Expecter 
 	return &MockUsageEventRepository_Expecter{mock: &_m.Mock}
 }
 
-// CountByUserStatus provides a mock function for the type MockUsageEventRepository
-func (_mock *MockUsageEventRepository) CountByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus) (int64, error) {
-	ret := _mock.Called(ctx, userID, statuses)
+// CountHistory provides a mock function for the type MockUsageEventRepository
+func (_mock *MockUsageEventRepository) CountHistory(ctx context.Context, userID string, f repositories.UsageEventFilter) (int64, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CountByUserStatus")
+		panic("no return value specified for CountHistory")
 	}
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []enums.UsageEventStatus) (int64, error)); ok {
-		return returnFunc(ctx, userID, statuses)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.UsageEventFilter) (int64, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []enums.UsageEventStatus) int64); ok {
-		r0 = returnFunc(ctx, userID, statuses)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.UsageEventFilter) int64); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []enums.UsageEventStatus) error); ok {
-		r1 = returnFunc(ctx, userID, statuses)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.UsageEventFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockUsageEventRepository_CountByUserStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByUserStatus'
-type MockUsageEventRepository_CountByUserStatus_Call struct {
+// MockUsageEventRepository_CountHistory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountHistory'
+type MockUsageEventRepository_CountHistory_Call struct {
 	*mock.Call
 }
 
-// CountByUserStatus is a helper method to define mock.On call
+// CountHistory is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - statuses []enums.UsageEventStatus
-func (_e *MockUsageEventRepository_Expecter) CountByUserStatus(ctx any, userID any, statuses any) *MockUsageEventRepository_CountByUserStatus_Call {
-	return &MockUsageEventRepository_CountByUserStatus_Call{Call: _e.mock.On("CountByUserStatus", ctx, userID, statuses)}
+//   - f repositories.UsageEventFilter
+func (_e *MockUsageEventRepository_Expecter) CountHistory(ctx any, userID any, f any) *MockUsageEventRepository_CountHistory_Call {
+	return &MockUsageEventRepository_CountHistory_Call{Call: _e.mock.On("CountHistory", ctx, userID, f)}
 }
 
-func (_c *MockUsageEventRepository_CountByUserStatus_Call) Run(run func(ctx context.Context, userID string, statuses []enums.UsageEventStatus)) *MockUsageEventRepository_CountByUserStatus_Call {
+func (_c *MockUsageEventRepository_CountHistory_Call) Run(run func(ctx context.Context, userID string, f repositories.UsageEventFilter)) *MockUsageEventRepository_CountHistory_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -100,9 +100,9 @@ func (_c *MockUsageEventRepository_CountByUserStatus_Call) Run(run func(ctx cont
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []enums.UsageEventStatus
+		var arg2 repositories.UsageEventFilter
 		if args[2] != nil {
-			arg2 = args[2].([]enums.UsageEventStatus)
+			arg2 = args[2].(repositories.UsageEventFilter)
 		}
 		run(
 			arg0,
@@ -113,12 +113,12 @@ func (_c *MockUsageEventRepository_CountByUserStatus_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockUsageEventRepository_CountByUserStatus_Call) Return(n int64, err error) *MockUsageEventRepository_CountByUserStatus_Call {
+func (_c *MockUsageEventRepository_CountHistory_Call) Return(n int64, err error) *MockUsageEventRepository_CountHistory_Call {
 	_c.Call.Return(n, err)
 	return _c
 }
 
-func (_c *MockUsageEventRepository_CountByUserStatus_Call) RunAndReturn(run func(ctx context.Context, userID string, statuses []enums.UsageEventStatus) (int64, error)) *MockUsageEventRepository_CountByUserStatus_Call {
+func (_c *MockUsageEventRepository_CountHistory_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.UsageEventFilter) (int64, error)) *MockUsageEventRepository_CountHistory_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -400,50 +400,48 @@ func (_c *MockUsageEventRepository_ListByUser_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
-// ListByUserStatus provides a mock function for the type MockUsageEventRepository
-func (_mock *MockUsageEventRepository) ListByUserStatus(ctx context.Context, userID string, statuses []enums.UsageEventStatus, limit int, offset int) ([]*models.UsageEvent, error) {
-	ret := _mock.Called(ctx, userID, statuses, limit, offset)
+// ListHistory provides a mock function for the type MockUsageEventRepository
+func (_mock *MockUsageEventRepository) ListHistory(ctx context.Context, userID string, f repositories.UsageEventFilter) ([]*models.UsageEvent, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListByUserStatus")
+		panic("no return value specified for ListHistory")
 	}
 
 	var r0 []*models.UsageEvent
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []enums.UsageEventStatus, int, int) ([]*models.UsageEvent, error)); ok {
-		return returnFunc(ctx, userID, statuses, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.UsageEventFilter) ([]*models.UsageEvent, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []enums.UsageEventStatus, int, int) []*models.UsageEvent); ok {
-		r0 = returnFunc(ctx, userID, statuses, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.UsageEventFilter) []*models.UsageEvent); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.UsageEvent)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []enums.UsageEventStatus, int, int) error); ok {
-		r1 = returnFunc(ctx, userID, statuses, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.UsageEventFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockUsageEventRepository_ListByUserStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByUserStatus'
-type MockUsageEventRepository_ListByUserStatus_Call struct {
+// MockUsageEventRepository_ListHistory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListHistory'
+type MockUsageEventRepository_ListHistory_Call struct {
 	*mock.Call
 }
 
-// ListByUserStatus is a helper method to define mock.On call
+// ListHistory is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - statuses []enums.UsageEventStatus
-//   - limit int
-//   - offset int
-func (_e *MockUsageEventRepository_Expecter) ListByUserStatus(ctx any, userID any, statuses any, limit any, offset any) *MockUsageEventRepository_ListByUserStatus_Call {
-	return &MockUsageEventRepository_ListByUserStatus_Call{Call: _e.mock.On("ListByUserStatus", ctx, userID, statuses, limit, offset)}
+//   - f repositories.UsageEventFilter
+func (_e *MockUsageEventRepository_Expecter) ListHistory(ctx any, userID any, f any) *MockUsageEventRepository_ListHistory_Call {
+	return &MockUsageEventRepository_ListHistory_Call{Call: _e.mock.On("ListHistory", ctx, userID, f)}
 }
 
-func (_c *MockUsageEventRepository_ListByUserStatus_Call) Run(run func(ctx context.Context, userID string, statuses []enums.UsageEventStatus, limit int, offset int)) *MockUsageEventRepository_ListByUserStatus_Call {
+func (_c *MockUsageEventRepository_ListHistory_Call) Run(run func(ctx context.Context, userID string, f repositories.UsageEventFilter)) *MockUsageEventRepository_ListHistory_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -453,35 +451,25 @@ func (_c *MockUsageEventRepository_ListByUserStatus_Call) Run(run func(ctx conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []enums.UsageEventStatus
+		var arg2 repositories.UsageEventFilter
 		if args[2] != nil {
-			arg2 = args[2].([]enums.UsageEventStatus)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg2 = args[2].(repositories.UsageEventFilter)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *MockUsageEventRepository_ListByUserStatus_Call) Return(usageEvents []*models.UsageEvent, err error) *MockUsageEventRepository_ListByUserStatus_Call {
+func (_c *MockUsageEventRepository_ListHistory_Call) Return(usageEvents []*models.UsageEvent, err error) *MockUsageEventRepository_ListHistory_Call {
 	_c.Call.Return(usageEvents, err)
 	return _c
 }
 
-func (_c *MockUsageEventRepository_ListByUserStatus_Call) RunAndReturn(run func(ctx context.Context, userID string, statuses []enums.UsageEventStatus, limit int, offset int) ([]*models.UsageEvent, error)) *MockUsageEventRepository_ListByUserStatus_Call {
+func (_c *MockUsageEventRepository_ListHistory_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.UsageEventFilter) ([]*models.UsageEvent, error)) *MockUsageEventRepository_ListHistory_Call {
 	_c.Call.Return(run)
 	return _c
 }

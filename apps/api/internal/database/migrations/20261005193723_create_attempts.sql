@@ -80,6 +80,8 @@ CREATE INDEX idx_attempts_lesson_id ON attempts (lesson_id);
 CREATE INDEX idx_attempts_video_exercise_id ON attempts (video_exercise_id);
 CREATE INDEX idx_attempts_user_video_type_status ON attempts (user_id, video_exercise_id, type, status);
 CREATE INDEX idx_attempts_exam_test_id ON attempts (exam_test_id);
+CREATE INDEX idx_attempts_user_type_status_created
+    ON attempts (user_id, type, status, created_at DESC);
 
 -- +goose Down
 DROP TABLE IF EXISTS attempts;
