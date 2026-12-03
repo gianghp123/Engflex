@@ -96,9 +96,9 @@ export function VideoTranscriptsDialog({
 						rows.map((row) => (
 							<div
 								key={row.id}
-								className="flex items-start justify-between gap-3 border-b pb-3"
+								className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
 							>
-								<div>
+								<div className="min-w-0 flex-1">
 									<p className="text-xs text-muted-foreground">
 										{row.sequence} · {row.startTimestamp}s–{row.endTimestamp}s
 									</p>
@@ -114,7 +114,7 @@ export function VideoTranscriptsDialog({
 										</p>
 									)}
 								</div>
-								<div className="flex gap-2">
+								<div className="flex shrink-0 flex-wrap justify-end gap-2">
 									<Button variant="outline" onClick={() => setEditing(row)}>
 										{m["admin.actions.edit"]()}
 									</Button>

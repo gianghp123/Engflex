@@ -43,7 +43,7 @@ export function LanguagePicker({
 					<Languages />
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent align="end" className="w-72">
+			<PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))]">
 				{/* key resets the draft on every open — the house pattern for
 				    resetting state on an entity change, instead of an effect. */}
 				<LanguagePickerForm

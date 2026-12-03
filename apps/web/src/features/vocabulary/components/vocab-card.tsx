@@ -27,7 +27,9 @@ export function VocabCard({
 		<article className="surface-card flex flex-col gap-3 p-5">
 			<div className="flex items-start justify-between gap-2">
 				<div className="min-w-0">
-					<h3 className="text-base font-bold text-foreground">{item.term}</h3>
+					<h3 className="break-words text-base font-bold text-foreground">
+						{item.term}
+					</h3>
 					{ipa ? (
 						<p
 							className="font-mono text-xs text-muted-foreground"
@@ -82,13 +84,13 @@ export function VocabCard({
 				</div>
 			) : null}
 
-			<div className="mt-auto flex items-center gap-2 pt-1">
+			<div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
 				<AudioButton
 					label={m["vocabulary.card.playTerm"]({ term: item.term })}
 				/>
 				<CefrBadge value={item.cefr} />
 				{state?.sourceId ? (
-					<span className="truncate text-[11px] font-medium text-muted-foreground">
+					<span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted-foreground">
 						{state.sourceType === "lesson"
 							? m["vocabulary.sourceLine.lesson"]({ id: state.sourceId })
 							: m["vocabulary.sourceLine.note"]({ id: state.sourceId })}

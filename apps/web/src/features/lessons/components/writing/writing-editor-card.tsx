@@ -70,13 +70,13 @@ export function WritingEditorCard({
 					{m["lessons.writing.wordsCount"]({ count: words, max: maxWords })}
 				</span>
 			</div>
-			<div className="mt-auto flex items-center justify-between gap-2 pt-1">
+			<div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex flex-wrap items-center gap-2">
 					<Button
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="btn btn-outline"
+						className="btn btn-outline w-full sm:w-auto"
 						onClick={onClear}
 						disabled={pending}
 					>
@@ -87,7 +87,7 @@ export function WritingEditorCard({
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="btn btn-outline text-ai-coral"
+							className="btn btn-outline w-full sm:w-auto text-ai-coral"
 							pending={deletePending}
 							disabled={pending}
 							onClick={onDelete}
@@ -101,7 +101,7 @@ export function WritingEditorCard({
 					<Button
 						type="button"
 						size="sm"
-						className="btn btn-primary"
+						className="btn btn-primary w-full sm:w-auto"
 						onClick={onRevise}
 					>
 						<Send data-icon="inline-start" />
@@ -111,7 +111,7 @@ export function WritingEditorCard({
 					<SubmitButton
 						type="button"
 						size="sm"
-						className="btn btn-primary"
+						className="btn btn-primary w-full sm:w-auto"
 						onClick={onSubmit}
 						disabled={words === 0}
 						pending={pending}

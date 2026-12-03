@@ -22,7 +22,7 @@ export function ToeicExamTabBar({
 
 	return (
 		<div className="flex h-11 w-full shrink-0 items-center border-b border-border/80 bg-muted/20 px-4 overflow-x-auto select-none scrollbar-none">
-			<div className="flex items-center gap-1">
+			<div className="flex min-w-max items-center gap-1">
 				{/* Listening Group */}
 				<span className="flex size-7 shrink-0 items-center justify-center text-muted-foreground mr-1">
 					<Headphones className="size-4" aria-hidden="true" />
@@ -35,7 +35,7 @@ export function ToeicExamTabBar({
 							key={part.partNum}
 							type="button"
 							onClick={() => onSelectPart(part.partNum)}
-							className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
+							className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
 								isActive
 									? "bg-[#1e293b] text-white shadow-xs dark:bg-slate-800"
 									: "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -69,7 +69,7 @@ export function ToeicExamTabBar({
 							key={part.partNum}
 							type="button"
 							onClick={() => onSelectPart(part.partNum)}
-							className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
+							className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-all ${
 								isActive
 									? "bg-[#1e293b] text-white shadow-xs dark:bg-slate-800"
 									: "text-muted-foreground hover:bg-muted/70 hover:text-foreground"

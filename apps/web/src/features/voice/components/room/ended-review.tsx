@@ -175,8 +175,8 @@ export function EndedReview({
 							<div
 								className={
 									minutes === null
-										? "grid grid-cols-2 gap-2"
-										: "grid grid-cols-3 gap-2"
+										? "grid grid-cols-1 gap-2 min-[420px]:grid-cols-2"
+										: "grid grid-cols-1 gap-2 min-[420px]:grid-cols-3"
 								}
 							>
 								<div className="flex flex-col items-center gap-0.5 rounded-xl border-2 border-border bg-muted px-2 py-3">

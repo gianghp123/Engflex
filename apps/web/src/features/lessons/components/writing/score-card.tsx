@@ -112,9 +112,9 @@ export function ScoreCard({
 						{score.expressions.map((phrase) => (
 							<li
 								key={phrase}
-								className="flex items-center justify-between gap-2 text-[15px] font-medium text-foreground"
+								className="flex flex-wrap items-center justify-between gap-2 text-[15px] font-medium text-foreground"
 							>
-								<span>{phrase}</span>
+								<span className="min-w-0 break-words">{phrase}</span>
 								<Button
 									type="button"
 									variant="ghost"

@@ -82,7 +82,7 @@ export function HubHeroCard({
 					})}
 				</div>
 				<div>
-					<Button asChild className="btn btn-primary w-fit">
+					<Button asChild className="btn btn-primary btn-wrap w-full sm:w-fit">
 						<Link to={APP_ROUTES.LESSONS.DETAIL} params={{ slug: resumeSlug }}>
 							{m["lessons.hub.resume"]({ unit: resumeTitle })}
 						</Link>

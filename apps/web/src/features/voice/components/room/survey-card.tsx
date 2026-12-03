@@ -86,7 +86,7 @@ export function SurveyCard() {
 						<p className="text-sm font-bold text-foreground">
 							{m["voice.room.survey.paceLabel"]()}
 						</p>
-						<div className="grid grid-cols-3 gap-2">
+						<div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
 							{PACES.map((option) => (
 								<button
 									key={option}

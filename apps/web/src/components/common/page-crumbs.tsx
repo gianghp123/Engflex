@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Fragment } from "react";
 import type { CrumbItem } from "#/app/breadcrumbs";
 import {
@@ -19,8 +20,8 @@ export function PageCrumbs({
 }) {
 	if (items.length === 0) return null;
 	return (
-		<Breadcrumb className={className}>
-			<BreadcrumbList>
+		<Breadcrumb className={cn("min-w-0 flex-1", className)}>
+			<BreadcrumbList className="min-w-0 flex-nowrap">
 				{items.map((item, index) => (
 					<Fragment key={`${item.to ?? ""}:${item.label}`}>
 						{index > 0 ? (

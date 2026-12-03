@@ -35,7 +35,7 @@ export function ToeicQuestionPalette({
 			<button
 				type="button"
 				onClick={onToggleCollapse}
-				className="absolute -left-3.5 top-1/2 z-20 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border border-border/80 bg-background text-foreground shadow-sm transition-colors hover:bg-muted"
+				className="absolute -left-3.5 top-1/2 z-20 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border border-border/80 bg-background text-foreground shadow-sm transition-colors hover:bg-muted max-md:z-40"
 				aria-label={
 					isCollapsed
 						? m["exams.toeic.take.expandPalette"]()
@@ -51,7 +51,7 @@ export function ToeicQuestionPalette({
 
 			{/* Palette Content Panel */}
 			<div
-				className={`flex h-full flex-col border-l border-border/80 bg-card transition-all duration-200 ${
+				className={`flex h-full flex-col border-l border-border/80 bg-card transition-all duration-200 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:shadow-xl ${
 					isCollapsed ? "w-0 overflow-hidden border-none" : "w-64 md:w-72"
 				}`}
 			>

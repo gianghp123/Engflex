@@ -181,10 +181,10 @@ export function TurnDiagnosticsCard({
 				framed ? "surface-card flex flex-col gap-4 p-4" : "flex flex-col gap-4"
 			}
 		>
-			<div className="flex items-center justify-between gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
 					<span className="h-2.5 w-2.5 rounded-full bg-primary" />
-					<span className="text-sm font-semibold text-foreground">
+					<span className="min-w-0 text-sm font-semibold text-foreground">
 						{m["voice.room.feedback.title"]()}
 					</span>
 				</div>
@@ -214,8 +214,8 @@ export function TurnDiagnosticsCard({
 					key={`${span.text}-${span.occurrence}`}
 					className="flex flex-col gap-0.5 rounded-xl border-2 border-border bg-muted p-4"
 				>
-					<div className="flex justify-between">
-						<span className="text-xs text-primary">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="min-w-0 text-xs text-primary">
 							{m["voice.room.feedback.grammarCorrection"]()}
 						</span>
 						<span className="flex items-center gap-1.5">
@@ -256,8 +256,8 @@ export function TurnDiagnosticsCard({
 
 			<div className="flex items-start gap-2 rounded-xl border-2 border-border bg-muted p-4">
 				<div className="flex flex-col gap-0.5 w-full">
-					<div className="flex items-center gap-2 justify-between">
-						<span className="text-xs font-semibold text-accent-violet">
+					<div className="flex flex-wrap items-center gap-2 justify-between">
+						<span className="min-w-0 text-xs font-semibold text-accent-violet">
 							{m["voice.room.feedback.topic.coherence"]()}
 						</span>
 						<Badge variant="outline">{relevanceLabel}</Badge>

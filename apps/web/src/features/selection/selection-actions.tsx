@@ -186,7 +186,10 @@ export function SelectionActions({
 							}}
 						/>
 					</PopoverAnchor>
-					<PopoverContent align="start" className="w-80">
+					<PopoverContent
+						align="start"
+						className="w-[min(20rem,calc(100vw-2rem))]"
+					>
 						<div className="flex flex-col gap-2">
 							<p className="text-xs font-bold text-muted-foreground">
 								{m["selection.resultTitle"]()}

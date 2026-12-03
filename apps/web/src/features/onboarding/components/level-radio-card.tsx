@@ -31,7 +31,11 @@ export function LevelRadioCard({
 						: "border-border bg-card hover:border-primary/40",
 				)}
 			>
-				<RadioGroupItem id={id} value={value} className="mt-0.5" />
+				<RadioGroupItem
+					id={id}
+					value={value}
+					className="relative mt-0.5 size-4 after:absolute after:-inset-1 after:content-['']"
+				/>
 				<label htmlFor={id} className="flex min-w-0 flex-col gap-1">
 					<span className="flex items-center gap-2">
 						<span className="text-sm font-semibold">{title}</span>

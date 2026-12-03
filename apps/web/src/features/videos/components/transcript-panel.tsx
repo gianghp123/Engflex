@@ -45,14 +45,16 @@ export function TranscriptPanel({
 	const value = Math.round(progress);
 	return (
 		<section className="surface-card flex flex-col gap-3 p-3">
-			<div className="flex items-center justify-between gap-2 px-1">
-				<h2 className="text-base font-extrabold tracking-wide text-foreground uppercase">
+			<div className="flex flex-wrap items-center gap-2 px-1">
+				<h2 className="min-w-0 text-base font-extrabold tracking-wide text-foreground uppercase">
 					{m["videos.practice.transcript.title"]()}
 				</h2>
 				{actions ? (
-					<div className="flex flex-1 items-center gap-1">{actions}</div>
+					<div className="order-3 flex w-full items-center gap-1 sm:order-none sm:w-auto sm:flex-1">
+						{actions}
+					</div>
 				) : null}
-				<span className="chip px-3 py-1">
+				<span className="ml-auto chip px-3 py-1">
 					{m["videos.practice.transcript.progress"]({ value })}
 				</span>
 			</div>
@@ -70,7 +72,7 @@ export function TranscriptPanel({
 				/>
 			</div>
 
-			<ScrollArea className="h-[560px] pr-3">
+			<ScrollArea className="h-[560px] max-h-[60dvh] pr-3">
 				<ol className="flex flex-col gap-2 pb-2">
 					{transcripts.map((line, index) => {
 						const active = index === activeIndex;

@@ -17,7 +17,8 @@ export function VideoSection({ section }: { section: VideoCategoryPreview }) {
 					/>
 					<h2
 						id={headingId}
-						className="truncate text-lg font-bold text-foreground md:text-xl"
+						title={section.name}
+						className="min-w-0 line-clamp-2 break-words text-lg font-bold text-foreground md:text-xl"
 					>
 						{section.name}
 					</h2>

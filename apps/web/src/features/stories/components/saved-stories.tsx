@@ -93,7 +93,7 @@ export function SavedStories({
 		);
 	if (bookmarks.isPending || queries.some((query) => query.isPending))
 		return (
-			<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+			<div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 				{SAVED_SKELETON_KEYS.map((key) => (
 					<StoryCardSkeleton key={key} />
 				))}
@@ -154,7 +154,7 @@ export function SavedStories({
 				<EmptyList title={m["stories.bookmarks.empty"]()} onReset={onReset} />
 			) : (
 				<>
-					<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+					<div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 						{visibleItems.map((story) => (
 							<StoryCard key={story.id} story={{ ...story, saved: true }} />
 						))}

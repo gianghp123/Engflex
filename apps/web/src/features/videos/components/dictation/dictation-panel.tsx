@@ -251,7 +251,7 @@ export function DictationPanel({
 								aria-label={m["videos.dictation.hints.reveal"]({
 									index: slot.position + 1,
 								})}
-								className="size-5 text-muted-foreground [&_svg]:size-3.5"
+								className="size-6 text-muted-foreground [&_svg]:size-4"
 							>
 								<Eye />
 							</Button>

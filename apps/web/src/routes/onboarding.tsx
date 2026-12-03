@@ -428,9 +428,9 @@ function OnboardingPage() {
 			<Show when="signed-in">
 				<div className="app-canvas flex min-h-svh items-center justify-center p-4 sm:p-6">
 					<div className="surface-card w-full max-w-2xl">
-						<div className="flex items-center justify-between gap-3 px-5">
-							<FlowHeader />
-							<div className="flex items-center gap-3">
+						<div className="flex flex-wrap items-center justify-between gap-3 px-5">
+							<FlowHeader className="min-w-36 flex-1" />
+							<div className="flex shrink-0 items-center gap-2 sm:gap-3">
 								<LocaleSwitcher />
 								<ThemeToggle />
 							</div>

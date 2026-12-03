@@ -54,6 +54,7 @@ export function SubscriptionsPanel() {
 		{
 			id: "userId",
 			header: m["admin.premium.subscriptions.user"](),
+			wrap: true,
 			cell: (row) => row.userId,
 		},
 		{
@@ -81,6 +82,7 @@ export function SubscriptionsPanel() {
 		{
 			id: "note",
 			header: m["admin.premium.subscriptions.note"](),
+			wrap: true,
 			// Only hand-granted rows carry one; a subscription that came
 			// from a payment has nothing to explain.
 			cell: (row) =>

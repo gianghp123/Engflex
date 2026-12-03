@@ -73,9 +73,9 @@ function MessageRow({
 			<div
 				className={cn("flex max-w-[75%] flex-col gap-1", isMine && "items-end")}
 			>
-				<div className="flex items-baseline gap-2">
-					<span className="text-xs font-semibold">{name}</span>
-					<span className="text-[11px] text-muted-foreground">
+				<div className="flex min-w-0 items-baseline gap-2">
+					<span className="min-w-0 truncate text-xs font-semibold">{name}</span>
+					<span className="shrink-0 text-[11px] text-muted-foreground">
 						{formatTime(message.createdAt)}
 					</span>
 				</div>

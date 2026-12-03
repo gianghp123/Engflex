@@ -79,7 +79,7 @@ export function VocabFilterBar({
 						placeholder={m["vocabulary.filter.search"]()}
 						className="field pr-14 pl-8"
 					/>
-					<span className="absolute top-1/2 right-2.5 -translate-y-1/2">
+					<span className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:inline-flex">
 						<Kbd>⌘K</Kbd>
 					</span>
 				</div>

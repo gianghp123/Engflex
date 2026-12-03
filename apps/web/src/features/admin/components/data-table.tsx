@@ -1,4 +1,5 @@
 import type { Pagination } from "@engflex/contracts";
+import { cn } from "cn";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { SubmitButton } from "#/components/common/submit-button";
@@ -18,6 +19,8 @@ export interface DataTableColumn<T> {
 	header: ReactNode;
 	cell: (row: T) => ReactNode;
 	className?: string;
+	/** Identity columns (email, Clerk id, note) wrap on narrow screens. */
+	wrap?: boolean;
 }
 
 /**
@@ -111,7 +114,14 @@ export function DataTable<T>({
 							rows.map((row) => (
 								<TableRow key={rowKey(row)}>
 									{columns.map((column) => (
-										<TableCell key={column.id} className={column.className}>
+										<TableCell
+											key={column.id}
+											className={cn(
+												column.className,
+												column.wrap &&
+													"max-md:whitespace-normal! max-md:break-words",
+											)}
+										>
 											{column.cell(row)}
 										</TableCell>
 									))}

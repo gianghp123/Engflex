@@ -110,11 +110,11 @@ export function CheckQuestionPanel({
 					</div>
 				</div>
 			) : null}
-			<div className="mt-auto flex items-center justify-between gap-2 pt-1">
+			<div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
 				<Button
 					type="button"
 					variant="ghost"
-					className="btn btn-outline"
+					className="btn btn-outline w-full sm:w-auto"
 					onClick={onPrev}
 					disabled={questionNumber === 1}
 				>
@@ -122,7 +122,7 @@ export function CheckQuestionPanel({
 				</Button>
 				<SubmitButton
 					type="button"
-					className="btn btn-outline"
+					className="btn btn-outline w-full sm:w-auto"
 					onClick={onCheck}
 					disabled={selectedKey === undefined || locked}
 					pending={pending}
@@ -131,7 +131,11 @@ export function CheckQuestionPanel({
 				</SubmitButton>
 				<Button
 					type="button"
-					className={isLast ? "btn btn-primary" : "btn btn-outline"}
+					className={
+						isLast
+							? "btn btn-primary w-full sm:w-auto"
+							: "btn btn-outline w-full sm:w-auto"
+					}
 					onClick={isLast ? onContinue : onNext}
 					disabled={!locked}
 				>

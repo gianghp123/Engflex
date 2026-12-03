@@ -80,7 +80,7 @@ export function ToeicConfigPanel({
 				<legend className="sr-only">
 					{m["exams.toeic.test.config.partsSelectionTitle"]()}
 				</legend>
-				<div className="flex items-center justify-between">
+				<div className="flex flex-wrap items-center justify-between gap-2">
 					<h3 className="text-sm font-bold text-foreground">
 						{m["exams.toeic.test.config.partsSelectionTitle"]()}
 					</h3>

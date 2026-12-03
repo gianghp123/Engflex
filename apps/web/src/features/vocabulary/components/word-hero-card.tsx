@@ -45,7 +45,7 @@ export function WordHeroCard({
 			<div className="flex flex-wrap items-center gap-2">
 				{item.details?.ipa ? (
 					<span
-						className="chip font-mono text-xs"
+						className="chip font-mono text-xs break-all"
 						title={m["vocabulary.card.ipaSource"]()}
 					>
 						/{item.details.ipa}/

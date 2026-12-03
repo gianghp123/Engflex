@@ -12,6 +12,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -44,6 +45,7 @@ function VoicePanelView({
 	headerAction?: ReactNode;
 	timeLeft?: string | null;
 }) {
+	const isMobile = useIsMobile();
 	return (
 		<div className="surface-card flex h-full flex-col gap-6 py-6">
 			<div className="flex items-start justify-between gap-3 px-6">
@@ -67,7 +69,7 @@ function VoicePanelView({
 							audioTrack={audioTrack}
 							isThinking={false}
 							sensitivity={1.5}
-							size={240}
+							size={isMobile ? 200 : 240}
 						/>
 					</div>
 				</div>

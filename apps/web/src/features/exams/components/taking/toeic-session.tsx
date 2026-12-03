@@ -21,6 +21,7 @@ import {
 } from "#/features/exams/queries";
 import { getExamAttempt } from "#/features/exams/service";
 import { ExamSessionController } from "#/features/exams/session-controller";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { ApiError } from "#/lib/api/api";
 import { m } from "#/paraglide/messages";
 import { SessionItem } from "./session-item";
@@ -158,6 +159,10 @@ export function ToeicSession({
 	);
 	const [focusedQuestion, setFocusedQuestion] = useState<string | null>(null);
 	const [collapsed, setCollapsed] = useState(false);
+	const isMobile = useIsMobile();
+	useEffect(() => {
+		if (isMobile) setCollapsed(true);
+	}, [isMobile]);
 	const [speed, setSpeed] = useState(1);
 	const [action, setAction] = useState<"submit" | "cancel" | null>(null);
 	// Start with a server/client-stable value; the clock subscription takes
@@ -339,6 +344,7 @@ export function ToeicSession({
 								if (activePart !== group.partNum) audio.current?.pause();
 								setActivePart(group.partNum);
 								setFocusedQuestion(questionId);
+								if (isMobile) setCollapsed(true);
 								document
 									.getElementById(questionId)
 									?.scrollIntoView({ behavior: "smooth", block: "start" });

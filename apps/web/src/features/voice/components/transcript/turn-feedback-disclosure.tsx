@@ -47,7 +47,9 @@ export function TurnFeedbackDisclosure({
 		>
 			<CollapsibleTrigger className="flex items-center gap-2 rounded-xl border-2 border-border bg-muted px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted/70">
 				<Sparkles className="size-3.5 shrink-0" />
-				<span className="shrink-0">{m["voice.room.feedback.title"]()}</span>
+				<span className="min-w-0 truncate">
+					{m["voice.room.feedback.title"]()}
+				</span>
 				{feedback.spans.length > 1 ? (
 					<Badge variant="secondary" aria-hidden="true">
 						{feedback.spans.length}

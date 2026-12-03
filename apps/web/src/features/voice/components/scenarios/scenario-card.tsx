@@ -30,7 +30,7 @@ export function ScenarioCard({
 		TILE_TONES[(scenario.persona?.name.length ?? 1) % TILE_TONES.length];
 
 	return (
-		<div className="surface-card flex h-full flex-col gap-3 p-5">
+		<div className="surface-card flex h-full min-w-0 flex-col gap-3 p-5">
 			<div className="flex items-center gap-2">
 				{scenario.persona ? (
 					<>
@@ -55,7 +55,7 @@ export function ScenarioCard({
 			<p className="text-[15px] font-medium text-muted-foreground">
 				{scenario.objective}
 			</p>
-			<div className="mt-auto flex items-center justify-between gap-2 pt-1">
+			<div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
 				<span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-muted-foreground">
 					<span className="inline-flex items-center gap-1">
 						<Clock3 className="size-3.5" />
@@ -71,7 +71,7 @@ export function ScenarioCard({
 				<Button
 					type="button"
 					size="sm"
-					className="btn btn-primary"
+					className="btn btn-primary btn-wrap w-full sm:w-auto"
 					onClick={onStart}
 				>
 					{m["voice.card.start"]()}
