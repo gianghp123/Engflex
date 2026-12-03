@@ -411,6 +411,19 @@ make seed-audio
 
 This generates lesson audio through TTS and stores the generated assets in MinIO.
 
+### 8. Optional: Seed exams and stories
+
+After migrations and MinIO are available:
+
+```bash
+cd apps/api
+make seed-local
+```
+
+This idempotently seeds the complete TOEIC/IELTS exam packages and the bundled
+stories, including story narration and images in MinIO. Use
+`make seed-local-dry` to see the plan without writing.
+
 ### Local development ports
 
 | Port | Service |

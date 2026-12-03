@@ -43,6 +43,7 @@ func (r *userVocabularyRepository) ListByUser(ctx context.Context, userID string
 		Joins("Item").
 		Where("user_vocabulary.user_id = ?", userID).
 		Order("user_vocabulary.created_at DESC").
+		Order("user_vocabulary.item_id ASC").
 		Limit(limit).
 		Offset(offset).
 		Find(&out).Error; err != nil {
