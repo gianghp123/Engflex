@@ -94,6 +94,18 @@
       "subtitle": "Your AI credits and recent activity.",
       "error": "Couldn't load your usage. Please try again.",
       "retry": "Try again",
+      "plan": {
+        "title": "Current plan",
+        "free": "Free",
+        "admin": "Admin"
+      },
+      "subscription": {
+        "expiresOn": "Expires {date}",
+        "daysLeft": "{days} days left",
+        "expiresToday": "Expires today",
+        "expired": "Expired",
+        "noExpiry": "No expiry"
+      },
       "balance": {
         "creditsTitle": "AI credits",
         "creditsValue": "{remaining} of {limit} left",

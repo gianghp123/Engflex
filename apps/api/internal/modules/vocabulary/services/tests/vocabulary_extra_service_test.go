@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -145,4 +146,69 @@ func TestUserVocabularyService_Save_DraftItemRejected(t *testing.T) {
 
 	requireAppError(t, err, http.StatusUnprocessableEntity)
 	assert.Nil(t, res)
+}
+
+// TestUserVocabularyService_Save_NewSaveAtCapRejected pins MaxUserWords
+// enforcement: a user already sitting at the cap must not be able to grow
+// past it, or the same silent-overflow failure mode the catalog-join bug had
+// recurs on the saved side once a user crosses 100 words.
+func TestUserVocabularyService_Save_NewSaveAtCapRejected(t *testing.T) {
+	userID := "user_1"
+	itemID := "11111111-1111-1111-1111-111111111111"
+	repo := mocks.NewMockUserVocabularyRepository(t)
+	itemRepo := mocks.NewMockVocabularyItemRepository(t)
+	itemRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)
+	repo.On("Get", mock.Anything, userID, itemID).Return(nil, gorm.ErrRecordNotFound)
+	repo.On("CountByUser", mock.Anything, userID).Return(int64(common.MaxUserWords), nil)
+	svc := services.NewUserVocabularyService(repo, itemRepo)
+
+	res, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+
+	requireAppError(t, err, http.StatusUnprocessableEntity)
+	assert.Nil(t, res)
+}
+
+// TestUserVocabularyService_Save_NewSaveUnderCapAllowed is the mirror case:
+// a genuinely new save below the cap must still go through the normal
+// upsert-then-reread path untouched.
+func TestUserVocabularyService_Save_NewSaveUnderCapAllowed(t *testing.T) {
+	userID := "user_1"
+	itemID := "11111111-1111-1111-1111-111111111111"
+	row := &models.UserVocabulary{UserID: userID, ItemID: itemID}
+	repo := mocks.NewMockUserVocabularyRepository(t)
+	itemRepo := mocks.NewMockVocabularyItemRepository(t)
+	itemRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)
+	repo.On("Get", mock.Anything, userID, itemID).Return(nil, gorm.ErrRecordNotFound).Once()
+	repo.On("CountByUser", mock.Anything, userID).Return(int64(common.MaxUserWords-1), nil)
+	repo.On("Upsert", mock.Anything, mock.Anything).Return(nil)
+	repo.On("Get", mock.Anything, userID, itemID).Return(row, nil)
+	svc := services.NewUserVocabularyService(repo, itemRepo)
+
+	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+
+	require.NoError(t, err)
+	assert.Equal(t, itemID, got.ItemID)
+}
+
+// TestUserVocabularyService_Save_ResaveAtCapAllowed: editing a word the user
+// already saved must stay allowed even at the cap — the cap bounds distinct
+// words, not edits to existing ones. CountByUser must never be called here:
+// if it were, a learner at exactly 100 words could never touch their own
+// rows again.
+func TestUserVocabularyService_Save_ResaveAtCapAllowed(t *testing.T) {
+	userID := "user_1"
+	itemID := "11111111-1111-1111-1111-111111111111"
+	row := &models.UserVocabulary{UserID: userID, ItemID: itemID}
+	repo := mocks.NewMockUserVocabularyRepository(t)
+	itemRepo := mocks.NewMockVocabularyItemRepository(t)
+	itemRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)
+	repo.On("Get", mock.Anything, userID, itemID).Return(row, nil)
+	repo.On("Upsert", mock.Anything, mock.Anything).Return(nil)
+	svc := services.NewUserVocabularyService(repo, itemRepo)
+
+	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual", Note: nil})
+
+	require.NoError(t, err)
+	assert.Equal(t, itemID, got.ItemID)
+	repo.AssertNotCalled(t, "CountByUser", mock.Anything, mock.Anything)
 }

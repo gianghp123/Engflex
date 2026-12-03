@@ -1,9 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "chat": {
-    "crumb": "Cộng đồng",
     "title": "Phòng cộng đồng",
-    "subtitle": "Luyện tập cùng các học viên khác bằng tiếng Anh.",
     "placeholder": "Nhập tin nhắn...",
     "send": "Gửi",
     "empty": "Chưa có tin nhắn nào. Chào mọi người đi.",

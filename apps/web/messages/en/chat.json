@@ -1,9 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "chat": {
-    "crumb": "Community",
     "title": "Community room",
-    "subtitle": "Practise with other learners in English.",
     "placeholder": "Write a message...",
     "send": "Send",
     "empty": "No messages yet. Say hello.",

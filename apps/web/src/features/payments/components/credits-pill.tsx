@@ -20,7 +20,8 @@ export function CreditsPill() {
 			className="flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs shadow-xs hover:bg-accent"
 		>
 			<Sparkles aria-hidden className="size-3.5 text-muted-foreground" />
-			<span className="tabular-nums">{label}</span>
+			<span className="tabular-nums md:hidden">{data.credits.remaining}</span>
+			<span className="hidden tabular-nums md:inline">{label}</span>
 		</Link>
 	);
 }

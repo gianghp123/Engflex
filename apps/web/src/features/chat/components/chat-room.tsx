@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/tanstack-react-start";
 import type { ChatMessage } from "@engflex/contracts";
 import { cn } from "cn";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
@@ -94,7 +94,7 @@ function MessageRow({
 	);
 }
 
-export function ChatRoom() {
+export function ChatRoom({ onClose }: { onClose?: () => void }) {
 	const { isSignedIn, userId } = useAuth();
 	const { data: history, isPending, isError } = useChatHistory();
 	const { live, status } = useChatStream(Boolean(isSignedIn));
@@ -126,10 +126,23 @@ export function ChatRoom() {
 	}
 
 	return (
-		<Card className="flex h-[70vh] flex-col">
+		<Card className="flex h-full w-full flex-col overflow-hidden rounded-2xl shadow-2xl">
 			<div className="flex items-center justify-between border-b px-4 py-2">
 				<span className="text-sm font-semibold">{m["chat.title"]()}</span>
-				<StatusDot status={status} />
+				<div className="flex items-center gap-2">
+					<StatusDot status={status} />
+					{onClose ? (
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							aria-label={m["common.a11y.close"]()}
+							onClick={onClose}
+						>
+							<X className="size-4" />
+						</Button>
+					) : null}
+				</div>
 			</div>
 
 			<CardContent className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4">

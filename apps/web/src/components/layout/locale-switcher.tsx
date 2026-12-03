@@ -8,7 +8,7 @@ export function LocaleSwitcher() {
 	const current = getLocale();
 	return (
 		<span className="flex items-center gap-1 rounded-full border bg-card px-1 py-0.5 text-xs shadow-xs">
-			<Languages className="ml-1 size-[15px] text-muted-foreground" />
+			<Languages className="ml-1 hidden size-[15px] text-muted-foreground md:block" />
 			{locales.map((locale) => (
 				<Button
 					key={locale}

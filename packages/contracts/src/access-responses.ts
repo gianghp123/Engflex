@@ -160,10 +160,15 @@ export interface UsageHistory {
 /**
  * MyUsage is the GET /premium/usage body (spec §10): the caller's plan, both
  * counter views, the per-action costs table, and the paginated history of
- * settled charges (committed + reserved, newest first).
+ * settled charges (committed + reserved, newest first). StartedAt/ExpiresAt
+ * are read from the same billing row MyEntitlements.ExpiresAt comes from
+ * (MyEntitlements itself only ever sets ExpiresAt) — nil for free/admin
+ * callers who have no subscription row.
  */
 export interface MyUsage {
   plan: PlanKey;
+  startedAt?: string /* RFC3339 */;
+  expiresAt?: string /* RFC3339 */;
   counters: UsageCounterView[];
   costs: ActionCost[];
   history: UsageHistory;
