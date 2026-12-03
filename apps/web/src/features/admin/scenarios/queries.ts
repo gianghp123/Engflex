@@ -7,6 +7,7 @@ import type {
 	UpdateScenarioTopic,
 	UpdateVoiceSettings,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createPersona,
@@ -25,6 +26,7 @@ import {
 	updateScenarioTopic,
 	updateVoiceSettings,
 } from "#/features/admin/scenarios/service";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 const keys = {
 	scenarios: (page: number, pageSize: number, filters: ScenarioFilters) =>
@@ -118,6 +120,14 @@ export function useAdminPersonas(page: number, pageSize: number) {
 		queryKey: keys.personas(page, pageSize),
 		queryFn: () => listPersonas(page, pageSize),
 	});
+}
+
+/** Every persona, page by page against the server, for the scenario form
+ *  picker (see useAllPages). */
+export function useAllPersonaOptions() {
+	return useAllPages(["admin", "personas", "all"], (page) =>
+		listPersonas(page, DefaultPageSize),
+	);
 }
 
 export function useCreatePersona() {

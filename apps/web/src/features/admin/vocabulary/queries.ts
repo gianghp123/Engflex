@@ -8,6 +8,7 @@ import type {
 	UpdateVocabularyDeckItem,
 	UpdateVocabularyItem,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createVocabularyCategory,
@@ -29,6 +30,7 @@ import {
 	type VocabularyDeckFilters,
 	type VocabularyItemFilters,
 } from "#/features/admin/vocabulary/service";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 const keys = {
 	items: (page: number, pageSize: number, filters: VocabularyItemFilters) =>
@@ -174,6 +176,14 @@ export function useAdminVocabularyCategories(page: number, pageSize: number) {
 		queryKey: keys.categories(page, pageSize),
 		queryFn: () => listVocabularyCategories(page, pageSize),
 	});
+}
+
+/** Every category, page by page against the server; for the deck form
+ *  picker, which must not stop at an arbitrary "big enough" page. */
+export function useAllVocabularyCategoryOptions() {
+	return useAllPages(["admin", "vocabulary-categories", "all"], (page) =>
+		listVocabularyCategories(page, DefaultPageSize),
+	);
 }
 
 export function useCreateVocabularyCategory() {

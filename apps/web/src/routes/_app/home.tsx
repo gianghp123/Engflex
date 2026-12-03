@@ -5,6 +5,7 @@ import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { ProgressRing, StatCard } from "#/components/common/stat-card";
 import { Button } from "#/components/ui/button";
 import {
@@ -70,7 +71,12 @@ function DashboardPage() {
 				</div>
 			</div>
 
-			{progress.isPending || progress.isSuccess ? (
+			{progress.isError ? (
+				<QueryErrorCard
+					onRetry={() => void progress.refetch()}
+					pending={progress.isFetching}
+				/>
+			) : progress.isPending || progress.isSuccess ? (
 				<div className="grid gap-4 sm:grid-cols-3">
 					<StatCard
 						title={m["dashboard.stats.streak"]()}

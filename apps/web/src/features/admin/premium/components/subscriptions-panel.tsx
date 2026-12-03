@@ -152,6 +152,9 @@ export function SubscriptionsPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>

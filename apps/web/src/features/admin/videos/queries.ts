@@ -7,6 +7,7 @@ import type {
 	UpdateVideoExercise,
 	UpdateVideoTranscript,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createVideoCategory,
@@ -25,6 +26,7 @@ import {
 } from "#/features/admin/videos/service";
 import { videoKeys } from "#/features/videos/queries";
 import { ApiError } from "#/lib/api";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 export function useAdminVideoTranscripts(videoId: string) {
 	const { isLoaded } = useAuth();
@@ -135,6 +137,14 @@ export function useAdminVideoCategories(page: number, pageSize: number) {
 		queryKey: keys.categories(page, pageSize),
 		queryFn: () => listVideoCategories(page, pageSize),
 	});
+}
+
+/** Every video category, page by page against the server, for the form
+ *  picker (see useAllPages). */
+export function useAllVideoCategoryOptions() {
+	return useAllPages(["admin", "video-categories", "all"], (page) =>
+		listVideoCategories(page, DefaultPageSize),
+	);
 }
 
 export function useCreateVideoCategory() {

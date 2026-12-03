@@ -1,6 +1,7 @@
 import type { Pagination } from "@engflex/contracts";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import {
 	Table,
@@ -29,6 +30,9 @@ export function DataTable<T>({
 	rows,
 	rowKey,
 	isLoading = false,
+	isError = false,
+	isRetrying = false,
+	onRetry,
 	pagination,
 	onPageChange,
 }: {
@@ -36,6 +40,9 @@ export function DataTable<T>({
 	rows: T[];
 	rowKey: (row: T) => string;
 	isLoading?: boolean;
+	isError?: boolean;
+	isRetrying?: boolean;
+	onRetry?: () => void;
 	pagination?: Pagination;
 	onPageChange?: (page: number) => void;
 }) {
@@ -62,6 +69,33 @@ export function DataTable<T>({
 									className="py-8 text-center text-muted-foreground"
 								>
 									{m["admin.table.loading"]()}
+								</TableCell>
+							</TableRow>
+						) : isError ? (
+							<TableRow>
+								<TableCell
+									colSpan={columns.length}
+									className="py-8 text-center"
+								>
+									<div
+										role="alert"
+										className="flex flex-col items-center gap-3"
+									>
+										<p className="text-sm text-destructive">
+											{m["admin.table.error"]()}
+										</p>
+										{onRetry ? (
+											<SubmitButton
+												type="button"
+												size="sm"
+												variant="outline"
+												pending={isRetrying}
+												onClick={onRetry}
+											>
+												{m["admin.table.retry"]()}
+											</SubmitButton>
+										) : null}
+									</div>
 								</TableCell>
 							</TableRow>
 						) : rows.length === 0 ? (

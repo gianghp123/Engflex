@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { PageLayout } from "#/components/common/page-layout";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { useUpdateSavedNote } from "#/features/bookmarks/queries";
 import { AcousticBreakdownCard } from "#/features/vocabulary/components/acoustic-breakdown-card";
@@ -114,6 +115,11 @@ function WordDetailPage() {
 					onSave={(note) =>
 						updateNote.mutateAsync({ target: { vocabId: itemId }, note })
 					}
+				/>
+			) : itemQuery.userStateError ? (
+				<QueryErrorCard
+					onRetry={() => void itemQuery.refetchUserState()}
+					pending={itemQuery.userStateFetching}
 				/>
 			) : null}
 		</PageLayout>

@@ -378,6 +378,9 @@ export function LessonsPanel() {
 				rows={rows}
 				rowKey={(row) => row.lesson.id}
 				isLoading={hubQuery.isPending}
+				isError={hubQuery.isError}
+				isRetrying={hubQuery.isFetching}
+				onRetry={() => void hubQuery.refetch()}
 			/>
 			<ResourceFormDialog
 				open={dialogOpen}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { CardShell } from "#/components/common/card-shell";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useCreateConversation, useScenarios } from "#/features/voice/queries";
@@ -21,6 +22,16 @@ export function LiveVoicePartnerCard() {
 	const selectedId = rows.some((row) => row.id === pickedId)
 		? pickedId
 		: (rows[0]?.id ?? null);
+
+	if (partnerScenarios.isError) {
+		return (
+			<QueryErrorCard
+				title={m["dashboard.voicePartner.title"]()}
+				onRetry={() => void partnerScenarios.refetch()}
+				pending={partnerScenarios.isFetching}
+			/>
+		);
+	}
 
 	async function startPartnerTalk() {
 		if (createConversation.isPending || !selectedId) return;

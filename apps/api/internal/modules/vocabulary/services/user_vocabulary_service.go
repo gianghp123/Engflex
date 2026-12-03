@@ -15,7 +15,7 @@ import (
 
 // UserVocabularyService owns per-user word state.
 type UserVocabularyService interface {
-	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error)
+	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, int64, error)
 	Save(ctx context.Context, userID string, req requests.SaveUserVocabulary) (*models.UserVocabulary, error)
 	Unsave(ctx context.Context, userID, itemID string) error
 	UpdateNote(ctx context.Context, userID, itemID string, note *string) error
@@ -33,15 +33,23 @@ func NewUserVocabularyService(repo repositories.UserVocabularyRepository, items 
 	return &userVocabularyService{repo: repo, items: items}
 }
 
-func (s *userVocabularyService) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error) {
+func (s *userVocabularyService) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, int64, error) {
 	items, err := s.repo.ListByUser(ctx, userID, limit, offset)
 	if err != nil {
 		appErr := common.FromDBError(err, "user vocabulary")
 		logger.Report(ctx, "list user vocabulary failed", appErr)
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	slog.InfoContext(ctx, "user vocabulary listed", "count", len(items))
-	return items, nil
+	// CountByUser shares the same user scope as ListByUser, so the page's
+	// total and the rows it carries cannot drift.
+	total, err := s.repo.CountByUser(ctx, userID)
+	if err != nil {
+		appErr := common.FromDBError(err, "user vocabulary")
+		logger.Report(ctx, "count user vocabulary failed", appErr)
+		return nil, 0, appErr
+	}
+	slog.InfoContext(ctx, "user vocabulary listed", "count", len(items), "total", total)
+	return items, total, nil
 }
 
 // Save stores per-user state idempotently via Upsert. SRS must only ever

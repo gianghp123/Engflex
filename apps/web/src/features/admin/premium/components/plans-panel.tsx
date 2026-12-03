@@ -133,6 +133,9 @@ export function PlansPanel() {
 				rows={query.data ?? []}
 				rowKey={(row) => row.plan}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 			/>
 			<ResourceFormDialog
 				open={Boolean(editing)}
