@@ -5,6 +5,7 @@ import type {
 	CreateLessonActivity,
 	CreateLessonSection,
 	Lesson,
+	PublishStatus,
 	Section,
 	UnitSection,
 	UpdateLesson,
@@ -18,6 +19,7 @@ export interface LessonHubFilters {
 	search?: string;
 	level?: string;
 	skill?: string;
+	publishStatus?: PublishStatus;
 }
 
 /** The hub endpoint always returns sections grouped with their units — the
@@ -30,6 +32,7 @@ export function listLessonHub(
 	if (filters.search?.trim()) query.search = filters.search.trim();
 	if (filters.level) query.level = filters.level;
 	if (filters.skill) query.skill = filters.skill;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
 	return api<UnitSection[]>(API_ROUTES.LESSONS.LIST, undefined, { query });
 }
 

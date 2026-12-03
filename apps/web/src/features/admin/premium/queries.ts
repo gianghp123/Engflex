@@ -34,8 +34,17 @@ const keys = {
 		pageSize: number,
 		status: string,
 		plan: string,
+		search: string,
 	) =>
-		["admin", "premium-subscriptions", page, pageSize, status, plan] as const,
+		[
+			"admin",
+			"premium-subscriptions",
+			page,
+			pageSize,
+			status,
+			plan,
+			search,
+		] as const,
 };
 
 function useInvalidate(key: readonly unknown[]) {
@@ -128,10 +137,11 @@ export function useAdminSubscriptions(
 	pageSize: number,
 	status: SubscriptionStatus | "",
 	plan: SubscriptionPlan | "",
+	search = "",
 ) {
 	return useQuery({
-		queryKey: keys.subscriptions(page, pageSize, status, plan),
-		queryFn: () => listAdminSubscriptions(page, pageSize, status, plan),
+		queryKey: keys.subscriptions(page, pageSize, status, plan, search),
+		queryFn: () => listAdminSubscriptions(page, pageSize, status, plan, search),
 	});
 }
 

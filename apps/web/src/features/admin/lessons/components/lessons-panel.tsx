@@ -1,4 +1,9 @@
-import type { ActivityType, CEFR, Lesson } from "@engflex/contracts";
+import type {
+	ActivityType,
+	CEFR,
+	Lesson,
+	PublishStatus,
+} from "@engflex/contracts";
 import { Eye, EyeOff, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -76,10 +81,12 @@ export function LessonsPanel() {
 	const [search, setSearch] = useState("");
 	const [levelFilter, setLevelFilter] = useState<CEFR | "">("");
 	const [skillFilter, setSkillFilter] = useState<ActivityType | "">("");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
 	const hubQuery = useAdminLessonHub({
 		search,
 		level: levelFilter,
 		skill: skillFilter,
+		publishStatus: statusFilter || undefined,
 	});
 	const sectionsQuery = useAdminLessonSections();
 	const createMutation = useCreateLesson();
@@ -342,6 +349,23 @@ export function LessonsPanel() {
 								{option}
 							</SelectItem>
 						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) =>
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus))
+					}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
 					</SelectContent>
 				</Select>
 				<Button type="button" onClick={openCreate} className="ml-auto">

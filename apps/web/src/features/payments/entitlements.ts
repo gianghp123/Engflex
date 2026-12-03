@@ -1,4 +1,9 @@
-import type { MyEntitlements, MyUsage } from "@engflex/contracts";
+import type {
+	AccessAction,
+	MyEntitlements,
+	MyUsage,
+	UsageEventStatus,
+} from "@engflex/contracts";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { API_ROUTES } from "#/app/api-routes";
 import { ApiError, api } from "#/lib/api";
@@ -8,9 +13,16 @@ export const entitlementKeys = {
 	 *  and paginated usage page all hang off this prefix. */
 	all: ["access"] as const,
 	me: ["access", "me"] as const,
-	usage: (page: number, pageSize: number) =>
-		["access", "usage", page, pageSize] as const,
+	usage: (page: number, pageSize: number, filters: UsageFilters) =>
+		["access", "usage", page, pageSize, filters] as const,
 };
+
+export interface UsageFilters {
+	action?: AccessAction;
+	status?: UsageEventStatus;
+	from?: string;
+	to?: string;
+}
 
 /** Marks every entitlement view stale and refetches the mounted ones. Call
  *  after anything that moves a counter or the plan: a paid AI generation, a
@@ -37,16 +49,27 @@ export function useEntitlements() {
  *  and the paginated charge history. Quota/auth denials settle
  *  without a retry (the page renders its error state); real failures retry
  *  with the default backoff. */
-export function getMyUsage(page: number, pageSize: number): Promise<MyUsage> {
-	return api<MyUsage>(API_ROUTES.PAYMENTS.USAGE, undefined, {
-		query: { page, pageSize },
-	});
+export function getMyUsage(
+	page: number,
+	pageSize: number,
+	filters: UsageFilters = {},
+): Promise<MyUsage> {
+	const query: Record<string, string | number> = { page, pageSize };
+	if (filters.action) query.action = filters.action;
+	if (filters.status) query.status = filters.status;
+	if (filters.from) query.from = filters.from;
+	if (filters.to) query.to = filters.to;
+	return api<MyUsage>(API_ROUTES.PAYMENTS.USAGE, undefined, { query });
 }
 
-export function useMyUsage(page: number, pageSize: number) {
+export function useMyUsage(
+	page: number,
+	pageSize: number,
+	filters: UsageFilters = {},
+) {
 	return useQuery({
-		queryKey: entitlementKeys.usage(page, pageSize),
-		queryFn: () => getMyUsage(page, pageSize),
+		queryKey: entitlementKeys.usage(page, pageSize, filters),
+		queryFn: () => getMyUsage(page, pageSize, filters),
 		retry: (failureCount: number, error: unknown) =>
 			!(
 				error instanceof ApiError && [401, 403, 404, 429].includes(error.status)

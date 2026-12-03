@@ -37,7 +37,7 @@ export function AdminOverview() {
 	});
 	const subscriptions = useQuery({
 		queryKey: ["admin", "premium-subscriptions", 1, 1, "", ""],
-		queryFn: () => listAdminSubscriptions(1, 1, "", ""),
+		queryFn: () => listAdminSubscriptions(1, 1, "", "", ""),
 		...options,
 	});
 	const metrics = [

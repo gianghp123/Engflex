@@ -1,5 +1,6 @@
 import type {
 	Conversation,
+	ConversationMode,
 	ListScenarios,
 	StartConversation,
 } from "@engflex/contracts";
@@ -26,9 +27,16 @@ export const conversationKeys = {
 	byId: (id: string) => ["conversation", id] as const,
 };
 
+export interface ConversationHistoryFilters {
+	scenarioId?: string;
+	mode?: ConversationMode;
+	from?: string;
+	to?: string;
+}
+
 export const conversationListKeys = {
-	infinite: (scenarioId?: string) =>
-		["conversations", "list", scenarioId ?? "all"] as const,
+	infinite: (filters: ConversationHistoryFilters) =>
+		["conversations", "list", filters] as const,
 	recent: (limit: number) => ["conversations", "recent", limit] as const,
 	recentForScenario: (scenarioId: string, limit: number) =>
 		["conversations", "recent", scenarioId, limit] as const,
@@ -183,12 +191,12 @@ export function useScenarioBySlug(slug: string | undefined) {
 }
 
 /** Pages the caller's finished conversations, newest first. */
-export function useConversationHistory(scenarioId?: string) {
+export function useConversationHistory(filters: ConversationHistoryFilters) {
 	return useInfiniteQuery({
-		queryKey: conversationListKeys.infinite(scenarioId),
+		queryKey: conversationListKeys.infinite(filters),
 		queryFn: ({ pageParam }) =>
 			listConversations({
-				scenarioId,
+				...filters,
 				page: pageParam,
 				pageSize: HISTORY_PAGE_SIZE,
 			}),

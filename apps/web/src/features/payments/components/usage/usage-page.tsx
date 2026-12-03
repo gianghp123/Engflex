@@ -1,7 +1,16 @@
+import type { AccessAction, UsageEventStatus } from "@engflex/contracts";
+import { ACCESS_ACTION_VALUES } from "@engflex/contracts";
 import { useEffect } from "react";
 import { CardShell } from "#/components/common/card-shell";
 import { ProgressRing, StatCard } from "#/components/common/stat-card";
 import { Button } from "#/components/ui/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
 import {
 	Table,
@@ -19,12 +28,23 @@ import {
 	UsageHistoryList,
 	usageActionLabel,
 } from "#/features/payments/components/usage/usage-history-list";
-import { useMyUsage } from "#/features/payments/entitlements";
+import {
+	type UsageFilters,
+	useMyUsage,
+} from "#/features/payments/entitlements";
 import { useCreditGuide } from "#/features/payments/hooks/use-credit-guide";
+import { RANGE_VALUES, type RangeParam } from "#/lib/date-range";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
 const PAGE_SIZE = 10;
+
+const RANGE_LABEL: Record<RangeParam, () => string> = {
+	all: m["payments.usage.filters.rangeAll"],
+	"7d": m["payments.usage.filters.range7d"],
+	"30d": m["payments.usage.filters.range30d"],
+	"90d": m["payments.usage.filters.range90d"],
+};
 
 /** Shape-matched pending frame for a balance card: title, metric, caption,
  *  and the ring the loaded card carries in its aside slot. */
@@ -85,12 +105,18 @@ function UsagePending() {
  *  convention as the sibling authed pages (pricing, notes). */
 export function UsagePage({
 	page,
+	range,
+	filters,
 	onPageChange,
+	onFiltersChange,
 }: {
 	page: number;
+	range: RangeParam;
+	filters: UsageFilters;
 	onPageChange: (page: number, opts?: { replace?: boolean }) => void;
+	onFiltersChange: (range: RangeParam, filters: UsageFilters) => void;
 }) {
-	const query = useMyUsage(page, PAGE_SIZE);
+	const query = useMyUsage(page, PAGE_SIZE, filters);
 	const guide = useCreditGuide();
 	const total = query.data?.history.total ?? 0;
 	const historyPageSize = query.data?.history.pageSize ?? PAGE_SIZE;
@@ -117,6 +143,72 @@ export function UsagePage({
 				{query.data ? (
 					<CreditGuideButton onClick={() => guide.setOpen(true)} />
 				) : null}
+			</div>
+			<div className="flex flex-wrap items-center gap-3">
+				<Select
+					value={filters.action ?? "all"}
+					onValueChange={(value) =>
+						onFiltersChange(range, {
+							...filters,
+							action: value === "all" ? undefined : (value as AccessAction),
+						})
+					}
+				>
+					<SelectTrigger className="w-48">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">
+							{m["payments.usage.filters.allActions"]()}
+						</SelectItem>
+						{ACCESS_ACTION_VALUES.map((action) => (
+							<SelectItem key={action} value={action}>
+								{usageActionLabel(action)}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={filters.status ?? "all"}
+					onValueChange={(value) =>
+						onFiltersChange(range, {
+							...filters,
+							status: value === "all" ? undefined : (value as UsageEventStatus),
+						})
+					}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">
+							{m["payments.usage.filters.allStatuses"]()}
+						</SelectItem>
+						<SelectItem value="committed">
+							{m["payments.usage.filters.committed"]()}
+						</SelectItem>
+						<SelectItem value="reserved">
+							{m["payments.usage.filters.reserved"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					value={range}
+					onValueChange={(value) =>
+						onFiltersChange(value as RangeParam, filters)
+					}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{RANGE_VALUES.map((value) => (
+							<SelectItem key={value} value={value}>
+								{RANGE_LABEL[value]()}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</div>
 			{query.isPending ? (
 				<UsagePending />

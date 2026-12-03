@@ -13,7 +13,12 @@
     },
     "filter": {
       "all": "Tất cả",
-      "label": "Loại lỗi"
+      "label": "Loại lỗi",
+      "allSources": "Tất cả nguồn",
+      "rangeAll": "Mọi lúc",
+      "range7d": "7 ngày qua",
+      "range30d": "30 ngày qua",
+      "range90d": "90 ngày qua"
     },
     "top": {
       "title": "Lỗi hay gặp nhất",

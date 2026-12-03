@@ -96,13 +96,19 @@ export function listAdminSubscriptions(
 	pageSize: number,
 	status: SubscriptionStatus | "",
 	plan: SubscriptionPlan | "",
+	search: string,
 ): Promise<{ items: Subscription[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = {
+		page,
+		pageSize,
+		status,
+		plan,
+	};
+	if (search.trim()) query.search = search.trim();
 	return apiPage<Subscription>(
 		API_ROUTES.ADMIN.PREMIUM_SUBSCRIPTIONS,
 		undefined,
-		{
-			query: { page, pageSize, status, plan },
-		},
+		{ query },
 	);
 }
 

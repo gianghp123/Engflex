@@ -1,4 +1,9 @@
-import type { CEFR, SentenceInput, StoryItem } from "@engflex/contracts";
+import type {
+	CEFR,
+	PublishStatus,
+	SentenceInput,
+	StoryItem,
+} from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,7 +47,10 @@ import {
 	useUpdateStory,
 	useUploadStoryAsset,
 } from "#/features/admin/stories/queries";
-import { storyDetailByIdQueryOptions } from "#/features/stories/queries";
+import {
+	storyDetailByIdQueryOptions,
+	useStoryTopics,
+} from "#/features/stories/queries";
 import { m } from "#/paraglide/messages";
 
 /** File-picker + upload button for one URL field: picks a file, uploads it
@@ -142,10 +150,15 @@ export function StoriesPanel() {
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState("");
 	const [cefrFilter, setCefrFilter] = useState<CEFR | "">("");
+	const [topicFilter, setTopicFilter] = useState("");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
 	const pageSize = DefaultPageSize;
+	const topicsQuery = useStoryTopics();
 	const query = useAdminStories(page, pageSize, {
 		search,
 		cefr: cefrFilter,
+		topic: topicFilter || undefined,
+		publishStatus: statusFilter || undefined,
 	});
 	const createMutation = useCreateStory();
 	const updateMutation = useUpdateStory();
@@ -420,6 +433,43 @@ export function StoriesPanel() {
 								{option}
 							</SelectItem>
 						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={topicFilter || "all"}
+					onValueChange={(value) => {
+						setTopicFilter(value === "all" ? "" : value);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All topics</SelectItem>
+						{(topicsQuery.data ?? []).map((topic) => (
+							<SelectItem key={topic} value={topic}>
+								{topic}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
 					</SelectContent>
 				</Select>
 				<Button type="button" onClick={openCreate} className="ml-auto">

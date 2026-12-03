@@ -6,6 +6,7 @@ import type {
 import { DefaultPageSize } from "@engflex/contracts";
 import { useState } from "react";
 import { Badge } from "#/components/ui/badge";
+import { Input } from "#/components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -45,8 +46,9 @@ export function SubscriptionsPanel() {
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState<SubscriptionStatus | "">("");
 	const [plan, setPlan] = useState<SubscriptionPlan | "">("");
+	const [search, setSearch] = useState("");
 	const pageSize = DefaultPageSize;
-	const query = useAdminSubscriptions(page, pageSize, status, plan);
+	const query = useAdminSubscriptions(page, pageSize, status, plan, search);
 
 	const columns: DataTableColumn<Subscription>[] = [
 		{
@@ -92,7 +94,16 @@ export function SubscriptionsPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
+				<Input
+					placeholder="Search by user ID"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
 				<Select
 					value={status || "all"}
 					onValueChange={(value) => {

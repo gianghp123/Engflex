@@ -1,6 +1,10 @@
 import type {
+	AttemptStatus,
+	ExamSkill,
+	ExamSubType,
 	ExamType,
 	PatchExamAttempt,
+	PublishStatus,
 	StartExamAttempt,
 } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,10 +28,25 @@ export const examKeys = {
 	statistics: () => [...examKeys.all, "statistics"] as const,
 	categories: (params?: { type?: ExamType }) =>
 		[...examKeys.all, "categories", params?.type ?? "all"] as const,
-	tests: (categoryId: string, params?: { page?: number; pageSize?: number }) =>
-		[...examKeys.all, "categories", categoryId, "tests", params] as const,
-	attempts: (params?: { page?: number; pageSize?: number; type?: ExamType }) =>
-		[...examKeys.all, "attempts", params] as const,
+	tests: (
+		categoryId: string,
+		params?: {
+			page?: number;
+			pageSize?: number;
+			search?: string;
+			publishStatus?: PublishStatus;
+			skill?: ExamSkill;
+			subType?: ExamSubType;
+		},
+	) => [...examKeys.all, "categories", categoryId, "tests", params] as const,
+	attempts: (params?: {
+		page?: number;
+		pageSize?: number;
+		type?: ExamType;
+		status?: AttemptStatus;
+		from?: string;
+		to?: string;
+	}) => [...examKeys.all, "attempts", params] as const,
 	attempt: (id: string) => [...examKeys.all, "attempt", id] as const,
 	test: (id: string) => [...examKeys.all, "test", id] as const,
 	testBySlug: (slug: string) =>
@@ -84,7 +103,14 @@ export function examCategoriesQueryOptions(params?: { type?: ExamType }) {
 
 export function examTestsQueryOptions(
 	categoryId: string,
-	params?: { page?: number; pageSize?: number },
+	params?: {
+		page?: number;
+		pageSize?: number;
+		search?: string;
+		publishStatus?: PublishStatus;
+		skill?: ExamSkill;
+		subType?: ExamSubType;
+	},
 ) {
 	return {
 		queryKey: examKeys.tests(categoryId, params),
@@ -96,6 +122,9 @@ export function examAttemptsQueryOptions(params?: {
 	page?: number;
 	pageSize?: number;
 	type?: ExamType;
+	status?: AttemptStatus;
+	from?: string;
+	to?: string;
 }) {
 	return {
 		queryKey: examKeys.attempts(params),

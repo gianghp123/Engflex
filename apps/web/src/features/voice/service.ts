@@ -1,5 +1,6 @@
 import type {
 	Conversation,
+	ConversationMode,
 	ConversationObjective,
 	ConversationSession,
 	ConversationSummary,
@@ -178,11 +179,17 @@ export function listConversations(params: {
 	scenarioId?: string;
 	page?: number;
 	pageSize?: number;
+	mode?: ConversationMode;
+	from?: string;
+	to?: string;
 }): Promise<{ items: ConversationSummary[]; pagination: Pagination }> {
 	const query: Record<string, string> = {};
 	if (params.scenarioId) query.scenarioId = params.scenarioId;
 	if (params.page) query.page = String(params.page);
 	if (params.pageSize) query.pageSize = String(params.pageSize);
+	if (params.mode) query.mode = params.mode;
+	if (params.from) query.from = params.from;
+	if (params.to) query.to = params.to;
 	return apiPage<ConversationSummary>(
 		API_ROUTES.CONVERSATIONS.LIST,
 		{ method: "GET" },

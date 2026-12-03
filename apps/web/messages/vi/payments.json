@@ -113,6 +113,16 @@
         "writing_score": "Chấm bài viết",
         "other": "Khác"
       },
+      "filters": {
+        "allActions": "Tất cả hành động",
+        "allStatuses": "Tất cả trạng thái",
+        "committed": "Đã trừ",
+        "reserved": "Đang giữ",
+        "rangeAll": "Mọi lúc",
+        "range7d": "7 ngày qua",
+        "range30d": "30 ngày qua",
+        "range90d": "90 ngày qua"
+      },
       "history": {
         "title": "Hoạt động gần đây",
         "action": "Hoạt động",

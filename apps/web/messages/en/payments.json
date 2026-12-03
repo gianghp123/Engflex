@@ -113,6 +113,16 @@
         "writing_score": "Writing score",
         "other": "Other"
       },
+      "filters": {
+        "allActions": "All actions",
+        "allStatuses": "All statuses",
+        "committed": "Committed",
+        "reserved": "Reserved",
+        "rangeAll": "All time",
+        "range7d": "Last 7 days",
+        "range30d": "Last 30 days",
+        "range90d": "Last 90 days"
+      },
       "history": {
         "title": "Recent activity",
         "action": "Activity",

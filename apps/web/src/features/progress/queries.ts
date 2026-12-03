@@ -4,8 +4,13 @@ import { listMistakes, listTopErrors } from "#/features/progress/service";
 
 const progressKeys = {
 	topErrors: (limit: number) => ["progress", "errors", limit] as const,
-	mistakes: (limit: number, errorType: ErrorType | "all" | undefined) =>
-		["progress", "mistakes", limit, errorType ?? "all"] as const,
+	mistakesPage: (params: {
+		page: number;
+		pageSize: number;
+		errorType?: ErrorType | "all";
+		source?: "feedback" | "writing";
+		from?: string;
+	}) => ["progress", "mistakes", "page", params] as const,
 };
 
 /** The dashboard's "Top mistakes" StatCard feed (`GET /progress/errors`). */
@@ -16,15 +21,28 @@ export function useTopErrors(limit = 5) {
 	});
 }
 
-/** The mistakes history feed (`GET /progress/mistakes`), filterable by type. */
+export function useMistakesPage(params: {
+	page: number;
+	pageSize: number;
+	errorType?: ErrorType | "all";
+	source?: "feedback" | "writing";
+	from?: string;
+}) {
+	return useQuery({
+		queryKey: progressKeys.mistakesPage(params),
+		queryFn: () => listMistakes(params),
+	});
+}
+
+/** Dashboard preview: one bounded page, array-shaped exactly as before. */
 export function useMistakes(params?: {
 	limit?: number;
 	errorType?: ErrorType | "all";
 }) {
-	const limit = params?.limit ?? 20;
-	const errorType = params?.errorType ?? "all";
-	return useQuery({
-		queryKey: progressKeys.mistakes(limit, errorType),
-		queryFn: () => listMistakes({ limit, errorType }),
+	const query = useMistakesPage({
+		page: 1,
+		pageSize: params?.limit ?? 20,
+		errorType: params?.errorType ?? "all",
 	});
+	return { ...query, data: query.data?.items };
 }

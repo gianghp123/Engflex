@@ -1,4 +1,4 @@
-import type { VocabularyDeckDetail } from "@engflex/contracts";
+import type { PublishStatus, VocabularyDeckDetail } from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { Eye, EyeOff, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -56,8 +56,19 @@ const EMPTY_FORM: DeckFormState = {
 
 export function DecksPanel() {
 	const [page, setPage] = useState(1);
+	const [search, setSearch] = useState("");
+	const [categoryFilter, setCategoryFilter] = useState("all");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
+	const [scopeFilter, setScopeFilter] = useState<"all" | "system" | "mine">(
+		"all",
+	);
 	const pageSize = DefaultPageSize;
-	const query = useAdminVocabularyDecks(page, pageSize);
+	const query = useAdminVocabularyDecks(page, pageSize, {
+		search,
+		categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+		publishStatus: statusFilter || undefined,
+		scope: scopeFilter,
+	});
 	const categoriesQuery = useAdminVocabularyCategories(1, 100);
 	const createMutation = useCreateVocabularyDeck();
 	const updateMutation = useUpdateVocabularyDeck();
@@ -269,8 +280,70 @@ export function DecksPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search by name or description"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={categoryFilter}
+					onValueChange={(value) => {
+						setCategoryFilter(value);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-44">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All categories</SelectItem>
+						{categories.map((category) => (
+							<SelectItem key={category.id} value={category.id}>
+								{category.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					value={scopeFilter}
+					onValueChange={(value) => {
+						setScopeFilter(value as "all" | "system" | "mine");
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-36">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All decks</SelectItem>
+						<SelectItem value="system">System</SelectItem>
+						<SelectItem value="mine">Mine</SelectItem>
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>

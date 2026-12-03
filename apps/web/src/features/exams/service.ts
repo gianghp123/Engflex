@@ -1,18 +1,22 @@
 import type {
 	AIReviewOutput,
+	AttemptStatus,
 	ExamAnswer,
 	ExamAttempt,
 	ExamAttemptSummary,
 	ExamCategory,
 	ExamReviewAttempt,
 	ExamReviewContent,
+	ExamSkill,
 	ExamStatistics,
+	ExamSubType,
 	ExamTakingContent,
 	ExamTestDetail,
 	ExamTestMetadata,
 	ExamType,
 	Pagination,
 	PatchExamAttempt,
+	PublishStatus,
 	StartExamAttempt,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
@@ -32,11 +36,22 @@ export function listExamCategories(params?: {
 
 export function listExamTests(
 	categoryId: string,
-	params?: { page?: number; pageSize?: number },
+	params?: {
+		page?: number;
+		pageSize?: number;
+		search?: string;
+		publishStatus?: PublishStatus;
+		skill?: ExamSkill;
+		subType?: ExamSubType;
+	},
 ): Promise<{ items: ExamTestMetadata[]; pagination: Pagination }> {
 	const query: Record<string, string | number> = {};
 	if (params?.page) query.page = params.page;
 	if (params?.pageSize) query.pageSize = params.pageSize;
+	if (params?.search?.trim()) query.search = params.search.trim();
+	if (params?.publishStatus) query.publishStatus = params.publishStatus;
+	if (params?.skill) query.skill = params.skill;
+	if (params?.subType) query.subType = params.subType;
 	return apiPage<ExamTestMetadata>(
 		API_ROUTES.EXAMS.CATEGORIES.TESTS(categoryId),
 		undefined,
@@ -66,11 +81,17 @@ export function listExamAttempts(params?: {
 	page?: number;
 	pageSize?: number;
 	type?: ExamType;
+	status?: AttemptStatus;
+	from?: string;
+	to?: string;
 }): Promise<{ items: ExamAttemptSummary[]; pagination: Pagination }> {
 	const query: Record<string, string | number> = {};
 	if (params?.page) query.page = params.page;
 	if (params?.pageSize) query.pageSize = params.pageSize;
 	if (params?.type) query.type = params.type;
+	if (params?.status) query.status = params.status;
+	if (params?.from) query.from = params.from;
+	if (params?.to) query.to = params.to;
 	return apiPage<ExamAttemptSummary>(
 		API_ROUTES.EXAMS.ATTEMPTS.LIST,
 		undefined,

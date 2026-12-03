@@ -1,6 +1,7 @@
 import type {
 	CreateStory,
 	Pagination,
+	PublishStatus,
 	StoryItem,
 	UpdateStory,
 } from "@engflex/contracts";
@@ -11,6 +12,7 @@ export interface AdminStoryFilters {
 	search?: string;
 	cefr?: string;
 	topic?: string;
+	publishStatus?: PublishStatus;
 }
 
 export function listAdminStories(
@@ -22,6 +24,7 @@ export function listAdminStories(
 	if (filters.search?.trim()) query.search = filters.search.trim();
 	if (filters.cefr) query.cefr = filters.cefr;
 	if (filters.topic) query.topic = filters.topic;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
 	return apiPage<StoryItem>(API_ROUTES.STORIES.LIST, undefined, { query });
 }
 

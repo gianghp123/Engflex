@@ -3,6 +3,7 @@ import type {
 	CreateVideoExercise,
 	CreateVideoTranscript,
 	Pagination,
+	PublishStatus,
 	UpdateVideoCategory,
 	UpdateVideoExercise,
 	UpdateVideoTranscript,
@@ -43,6 +44,7 @@ export interface VideoExerciseFilters {
 	search?: string;
 	categoryId?: string;
 	cefrLevel?: string;
+	publishStatus?: PublishStatus;
 }
 
 export function listVideoExercises(
@@ -54,6 +56,7 @@ export function listVideoExercises(
 	if (filters.search?.trim()) query.search = filters.search.trim();
 	if (filters.categoryId) query.categoryId = filters.categoryId;
 	if (filters.cefrLevel) query.cefrLevel = filters.cefrLevel;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
 	return apiPage<VideoExerciseResponse>(
 		API_ROUTES.VIDEO_EXERCISES.LIST,
 		undefined,

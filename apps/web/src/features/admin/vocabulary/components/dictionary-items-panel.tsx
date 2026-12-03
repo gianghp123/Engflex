@@ -1,4 +1,4 @@
-import type { CEFR, VocabularyItem } from "@engflex/contracts";
+import type { CEFR, PublishStatus, VocabularyItem } from "@engflex/contracts";
 import {
 	DefaultPageSize,
 	VOCABULARY_PART_OF_SPEECH_VALUES,
@@ -61,8 +61,15 @@ const EMPTY_FORM: ItemFormState = {
 
 export function DictionaryItemsPanel() {
 	const [page, setPage] = useState(1);
+	const [search, setSearch] = useState("");
+	const [cefr, setCefr] = useState<CEFR | "">("");
+	const [status, setStatus] = useState<PublishStatus | "">("");
 	const pageSize = DefaultPageSize;
-	const query = useAdminVocabularyItems(page, pageSize);
+	const query = useAdminVocabularyItems(page, pageSize, {
+		search,
+		cefr: cefr || undefined,
+		publishStatus: status || undefined,
+	});
 	const createMutation = useCreateVocabularyItem();
 	const updateMutation = useUpdateVocabularyItem();
 	const deleteMutation = useDeleteVocabularyItem();
@@ -254,8 +261,54 @@ export function DictionaryItemsPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search term or definition"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={cefr || "all"}
+					onValueChange={(value) => {
+						setCefr(value === "all" ? "" : (value as CEFR));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-32">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All levels</SelectItem>
+						{CEFR_OPTIONS.map((option) => (
+							<SelectItem key={option} value={option}>
+								{option}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={status || "all"}
+					onValueChange={(value) => {
+						setStatus(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>

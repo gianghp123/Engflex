@@ -19,6 +19,7 @@ import {
 	listPersonas,
 	listScenarios,
 	listScenarioTopics,
+	type ScenarioFilters,
 	updatePersona,
 	updateScenario,
 	updateScenarioTopic,
@@ -26,8 +27,8 @@ import {
 } from "#/features/admin/scenarios/service";
 
 const keys = {
-	scenarios: (page: number, pageSize: number) =>
-		["admin", "scenarios", page, pageSize] as const,
+	scenarios: (page: number, pageSize: number, filters: ScenarioFilters) =>
+		["admin", "scenarios", page, pageSize, filters] as const,
 	topics: ["admin", "scenario-topics"] as const,
 	personas: (page: number, pageSize: number) =>
 		["admin", "personas", page, pageSize] as const,
@@ -39,10 +40,14 @@ function useInvalidate(key: readonly unknown[]) {
 	return () => queryClient.invalidateQueries({ queryKey: key });
 }
 
-export function useAdminScenarios(page: number, pageSize: number) {
+export function useAdminScenarios(
+	page: number,
+	pageSize: number,
+	filters: ScenarioFilters = {},
+) {
 	return useQuery({
-		queryKey: keys.scenarios(page, pageSize),
-		queryFn: () => listScenarios(page, pageSize),
+		queryKey: keys.scenarios(page, pageSize, filters),
+		queryFn: () => listScenarios(page, pageSize, filters),
 	});
 }
 

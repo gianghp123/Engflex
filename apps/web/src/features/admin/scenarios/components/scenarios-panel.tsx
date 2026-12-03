@@ -1,4 +1,8 @@
-import type { Scenario, ScenarioDifficulty } from "@engflex/contracts";
+import type {
+	PublishStatus,
+	Scenario,
+	ScenarioDifficulty,
+} from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -97,8 +101,17 @@ const linesOf = (text: string) =>
 
 export function ScenariosPanel() {
 	const [page, setPage] = useState(1);
+	const [search, setSearch] = useState("");
+	const [topicFilter, setTopicFilter] = useState("all");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
+	const [levelFilter, setLevelFilter] = useState<ScenarioDifficulty | "">("");
 	const pageSize = DefaultPageSize;
-	const query = useAdminScenarios(page, pageSize);
+	const query = useAdminScenarios(page, pageSize, {
+		search,
+		topicId: topicFilter === "all" ? undefined : topicFilter,
+		publishStatus: statusFilter || undefined,
+		cefrLevel: levelFilter || undefined,
+	});
 	const topicsQuery = useAdminScenarioTopics();
 	const personasQuery = useAdminPersonas(1, 100);
 	const createMutation = useCreateScenario();
@@ -353,8 +366,75 @@ export function ScenariosPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search title or objective"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={topicFilter}
+					onValueChange={(value) => {
+						setTopicFilter(value);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-48">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All topics</SelectItem>
+						{(topicsQuery.data ?? []).map((topic) => (
+							<SelectItem key={topic.id} value={topic.id}>
+								{topic.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					value={levelFilter || "all"}
+					onValueChange={(value) => {
+						setLevelFilter(
+							value === "all" ? "" : (value as ScenarioDifficulty),
+						);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-32">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All levels</SelectItem>
+						{CEFR_OPTIONS.map((level) => (
+							<SelectItem key={level} value={level}>
+								{level}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>

@@ -1,3 +1,5 @@
+import type { AttemptStatus } from "@engflex/contracts";
+import { ATTEMPT_STATUS_VALUES } from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Award, Calendar, CheckCircle2 } from "lucide-react";
@@ -12,33 +14,60 @@ import { PageLayout } from "#/components/common/page-layout";
 import { Pager } from "#/components/common/pager";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { ExamHistoryFilterBar } from "#/features/exams/components/history/exam-history-filter-bar";
 import {
 	examAttemptsQueryOptions,
 	examKeys,
 	useCancelExamAttempt,
 } from "#/features/exams/queries";
+import { RANGE_VALUES, type RangeParam, rangeToFrom } from "#/lib/date-range";
 import { loadOr404 } from "#/lib/router/route-loader";
-import { parsePage } from "#/lib/router/search-params";
+import { parseEnumParam, parsePage } from "#/lib/router/search-params";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
 const PAGE_SIZE = 10;
 
+type HistorySearch = {
+	page?: number;
+	status?: AttemptStatus;
+	range?: RangeParam;
+};
+
 export const Route = createFileRoute("/_app/exams/ielts/history")({
-	validateSearch: (search: Record<string, unknown>): { page?: number } => ({
+	validateSearch: (search: Record<string, unknown>): HistorySearch => ({
 		page: parsePage(search.page),
+		status: parseEnumParam(ATTEMPT_STATUS_VALUES, search.status),
+		range: parseEnumParam(RANGE_VALUES, search.range),
 	}),
-	loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
-	loader: async ({ context: { queryClient }, deps: { page } }) => {
+	loaderDeps: ({ search }) => ({
+		page: search.page ?? 1,
+		status: search.status,
+		range: search.range ?? "all",
+	}),
+	loader: async ({
+		context: { queryClient },
+		deps: { page, status, range },
+	}) => {
 		const data = await loadOr404(
 			queryClient,
-			examAttemptsQueryOptions({ page, pageSize: PAGE_SIZE, type: "ielts" }),
+			examAttemptsQueryOptions({
+				page,
+				pageSize: PAGE_SIZE,
+				type: "ielts",
+				status,
+				from: rangeToFrom(range),
+			}),
 		);
 		const last = Math.max(1, data.pagination.totalPages);
 		if (page > last)
 			throw redirect({
 				to: APP_ROUTES.EXAMS.IELTS.HISTORY,
-				search: { page: last },
+				search: {
+					page: last,
+					status,
+					range: range === "all" ? undefined : range,
+				},
 				replace: true,
 			});
 		return data;
@@ -83,6 +112,9 @@ function IeltsHistoryPage() {
 	const queryClient = useQueryClient();
 	const cancel = useCancelExamAttempt();
 	const [cancellingId, setCancellingId] = useState<string | null>(null);
+	const search = Route.useSearch();
+	const status = search.status ?? "all";
+	const range = search.range ?? "all";
 
 	useBreadcrumbs([
 		{ label: m["exams.ielts.hub.title"](), to: APP_ROUTES.EXAMS.IELTS.LIST },
@@ -118,6 +150,27 @@ function IeltsHistoryPage() {
 						{m["exams.ielts.history.title"]()}
 					</h1>
 				</div>
+
+				<ExamHistoryFilterBar
+					status={status}
+					range={range}
+					onStatusChange={(next) =>
+						void navigate({
+							search: {
+								status: next === "all" ? undefined : next,
+								range: range === "all" ? undefined : range,
+							},
+						})
+					}
+					onRangeChange={(next) =>
+						void navigate({
+							search: {
+								status: status === "all" ? undefined : status,
+								range: next === "all" ? undefined : next,
+							},
+						})
+					}
+				/>
 
 				{ieltsAttempts.length === 0 ? (
 					<div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-border/80 bg-card/50 p-12 text-center">
@@ -239,7 +292,11 @@ function IeltsHistoryPage() {
 							totalPages={pagination.totalPages}
 							onPageChange={(page) => {
 								void navigate({
-									search: { page },
+									search: {
+										page,
+										status: status === "all" ? undefined : status,
+										range: range === "all" ? undefined : range,
+									},
 								});
 							}}
 						/>

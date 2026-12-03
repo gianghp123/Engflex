@@ -1,4 +1,8 @@
-import type { CEFR, VideoExerciseResponse } from "@engflex/contracts";
+import type {
+	CEFR,
+	PublishStatus,
+	VideoExerciseResponse,
+} from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { Eye, EyeOff, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -70,11 +74,13 @@ export function VideoExercisesPanel() {
 	const [search, setSearch] = useState("");
 	const [categoryFilter, setCategoryFilter] = useState("");
 	const [cefrFilter, setCefrFilter] = useState<CEFR | "">("");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
 	const pageSize = DefaultPageSize;
 	const query = useAdminVideoExercises(page, pageSize, {
 		search,
 		categoryId: categoryFilter,
 		cefrLevel: cefrFilter,
+		publishStatus: statusFilter || undefined,
 	});
 	const categoriesQuery = useAdminVideoCategories(1, 100);
 	const createMutation = useCreateVideoExercise();
@@ -352,6 +358,24 @@ export function VideoExercisesPanel() {
 								{option}
 							</SelectItem>
 						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
 					</SelectContent>
 				</Select>
 				<Button type="button" onClick={openCreate} className="ml-auto">

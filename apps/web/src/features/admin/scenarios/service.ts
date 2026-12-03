@@ -4,7 +4,9 @@ import type {
 	CreateScenarioTopic,
 	Pagination,
 	Persona,
+	PublishStatus,
 	Scenario,
+	ScenarioDifficulty,
 	ScenarioTopic,
 	UpdatePersona,
 	UpdateScenario,
@@ -15,12 +17,25 @@ import type {
 import { API_ROUTES } from "#/app/api-routes";
 import { api, apiPage } from "#/lib/api";
 
+export interface ScenarioFilters {
+	search?: string;
+	topicId?: string;
+	publishStatus?: PublishStatus;
+	cefrLevel?: ScenarioDifficulty;
+}
+
 export function listScenarios(
 	page: number,
 	pageSize: number,
+	filters: ScenarioFilters = {},
 ): Promise<{ items: Scenario[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = { page, pageSize };
+	if (filters.search?.trim()) query.search = filters.search.trim();
+	if (filters.topicId) query.topicId = filters.topicId;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
+	if (filters.cefrLevel) query.cefrLevel = filters.cefrLevel;
 	return apiPage<Scenario>(API_ROUTES.SCENARIOS.LIST, undefined, {
-		query: { page, pageSize },
+		query,
 	});
 }
 

@@ -1,6 +1,6 @@
-import type { ErrorType } from "@engflex/contracts";
+import type { ErrorType, Pagination } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
-import { api } from "#/lib/api/api";
+import { api, apiPage } from "#/lib/api/api";
 
 /**
  * One taxonomy bucket with its count. Matches the backend `ErrorStat` DTO
@@ -34,16 +34,23 @@ export function listTopErrors(limit = 5): Promise<ErrorStat[]> {
 }
 
 /** Recent mistake rows, newest first (`GET /progress/mistakes`). */
-export function listMistakes(params?: {
-	limit?: number;
+export function listMistakes(params: {
+	page: number;
+	pageSize: number;
 	errorType?: ErrorType | "all";
-}): Promise<Mistake[]> {
-	const query: Record<string, string | number> = {};
-	query.limit = String(params?.limit ?? 20);
-	if (params?.errorType && params.errorType !== "all") {
+	source?: "feedback" | "writing";
+	from?: string;
+}): Promise<{ items: Mistake[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = {
+		page: params.page,
+		pageSize: params.pageSize,
+	};
+	if (params.errorType && params.errorType !== "all") {
 		query.errorType = params.errorType;
 	}
-	return api<Mistake[]>(API_ROUTES.PROGRESS.MISTAKES, undefined, {
+	if (params.source) query.source = params.source;
+	if (params.from) query.from = params.from;
+	return apiPage<Mistake>(API_ROUTES.PROGRESS.MISTAKES, undefined, {
 		withCredentials: true,
 		query,
 	});

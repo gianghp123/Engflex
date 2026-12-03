@@ -4,8 +4,9 @@ import type {
 	ExamAuthoringTest,
 	ExamReviewContent,
 	ExamTestMetadata,
+	PublishStatus,
 } from "@engflex/contracts";
-import { DefaultPageSize } from "@engflex/contracts";
+import { DefaultPageSize, PUBLISH_STATUS_VALUES } from "@engflex/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Eye, EyeOff, Loader2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +16,14 @@ import { Pager } from "#/components/common/pager";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import { FieldError } from "#/components/ui/field";
+import { Input } from "#/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select";
 import {
 	Tooltip,
 	TooltipContent,
@@ -76,10 +85,14 @@ export function AdminExams({
 		enabled: isLoaded,
 		retry,
 	});
+	const [search, setSearch] = useState("");
+	const [publishStatus, setPublishStatus] = useState<PublishStatus | "">("");
 	const tests = useQuery({
 		...examTestsQueryOptions(categoryId ?? "", {
 			page,
 			pageSize: DefaultPageSize,
+			search,
+			publishStatus: publishStatus || undefined,
 		}),
 		enabled: isLoaded && !!categoryId,
 		retry,
@@ -277,6 +290,40 @@ export function AdminExams({
 						<Button onClick={openCreate} disabled={mutationBusy}>
 							{m["admin.actions.create"]()}
 						</Button>
+					</div>
+					<div className="flex flex-wrap items-center gap-3">
+						<Input
+							placeholder="Search by title"
+							value={search}
+							onChange={(event) => {
+								setSearch(event.target.value);
+								if (categoryId) onNavigate(categoryId, 1);
+							}}
+							className="max-w-sm"
+						/>
+						<Select
+							value={publishStatus || "all"}
+							onValueChange={(value) => {
+								setPublishStatus(
+									value === "all" ? "" : (value as PublishStatus),
+								);
+								if (categoryId) onNavigate(categoryId, 1);
+							}}
+						>
+							<SelectTrigger className="w-40">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All statuses</SelectItem>
+								{PUBLISH_STATUS_VALUES.map((value) => (
+									<SelectItem key={value} value={value}>
+										{value === "draft"
+											? m["admin.status.draft"]()
+											: m["admin.status.published"]()}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
 					</div>
 					<DataTable
 						rows={tests.data?.items ?? []}

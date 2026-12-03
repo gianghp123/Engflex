@@ -248,7 +248,14 @@
       "error": "Không tải được lịch sử. Vui lòng thử lại sau.",
       "filter": {
         "scenario": "Tình huống: {title}",
-        "clear": "Bỏ lọc"
+        "clear": "Bỏ lọc",
+        "allModes": "Tất cả chế độ",
+        "freeTalk": "Nói tự do",
+        "roleplay": "Nhập vai",
+        "rangeAll": "Mọi lúc",
+        "range7d": "7 ngày qua",
+        "range30d": "30 ngày qua",
+        "range90d": "90 ngày qua"
       }
     },
     "tip": {
