@@ -207,7 +207,7 @@ test("onboarding header fits at 320", async ({ page }) => {
 	}
 });
 
-test("landing hero is single-column and the header CTA fits", async ({ page }) => {
+test("landing hero is single-column at 320", async ({ page }) => {
 	await page.goto("/", { waitUntil: "domcontentloaded" });
 	await page.waitForTimeout(800);
 
@@ -224,15 +224,62 @@ test("landing hero is single-column and the header CTA fits", async ({ page }) =
 	expect(h1.fontSize).toBe("31px");
 	expect(h1.width).toBeGreaterThanOrEqual(200);
 
-	const cta = await page.locator(".l-hget").first().boundingBox();
-	const vw = await page.evaluate(() => document.documentElement.clientWidth);
-	expect(cta).not.toBeNull();
-	// NOTE (task-4 deviation): the brief wrote `cta!.right`, but Playwright's
-	// BoundingBox is {x,y,width,height} with no `right` — that assertion is
-	// undefined even when the CTA fits. Right edge = x + width preserves intent.
-	expect(cta!.x + cta!.width).toBeLessThanOrEqual(vw + 1);
-
 	await expectNoHorizontalOverflow(page);
+});
+
+test("marketing header navigation is reachable at 320", async ({ page }) => {
+	test.setTimeout(90_000);
+	const trigger = page.getByRole("button", { name: /menu/i });
+	const sheet = page.getByRole("dialog");
+	const links = sheet.locator(".l-mnav a");
+	// The dev page can paint the trigger before React hydrates. Retry the click
+	// until the drawer actually opens instead of assuming it is interactive.
+	const openMenu = async () => {
+		await expect(trigger).toBeVisible();
+		await expect(async () => {
+			if (!(await sheet.isVisible().catch(() => false))) {
+				await trigger.click();
+			}
+			await expect(sheet).toBeVisible({ timeout: 1000 });
+		}).toPass({ timeout: 30000 });
+		// Let the 500ms slide-in finish before measuring the bottom CTA.
+		await page.waitForTimeout(600);
+	};
+
+	await page.goto("/", { waitUntil: "domcontentloaded" });
+	await openMenu();
+	await expect(links).toHaveCount(3);
+	for (let i = 0; i < 3; i += 1) {
+		await expect(links.nth(i)).toBeVisible();
+	}
+
+	// The header CTA is mobile-hidden; the drawer owns the action.
+	await expect(page.locator(".l-hact")).toBeHidden();
+	const drawerCta = sheet.locator(".l-mget");
+	await expect(drawerCta).toBeVisible();
+	const ctaBox = await drawerCta.boundingBox();
+	const vw = await page.evaluate(() => document.documentElement.clientWidth);
+	expect(ctaBox).not.toBeNull();
+	expect(ctaBox!.x + ctaBox!.width).toBeLessThanOrEqual(vw + 1);
+
+	await page.keyboard.press("Escape");
+	await expect(sheet).toBeHidden();
+
+	// The same shell serves every marketing page; navigate inside it once to
+	// cover /pricing and /about without paying three full hydration costs.
+	await openMenu();
+	await links.filter({ hasText: /Bảng giá|Pricing/ }).click();
+	await expect(page).toHaveURL(/\/pricing$/);
+	await expect(sheet).toBeHidden();
+
+	await openMenu();
+	await expect(links).toHaveCount(3);
+	await expect(
+		sheet.locator('.l-mnav a[href="/pricing"]'),
+	).toHaveAttribute("aria-current", "page");
+	await links.filter({ hasText: /Giới thiệu|About/ }).click();
+	await expect(page).toHaveURL(/\/about$/);
+	await expect(sheet).toBeHidden();
 });
 
 test("lesson CTAs fit at 320", async ({ page }) => {
