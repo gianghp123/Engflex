@@ -35,6 +35,30 @@ func writingAttempt(userID string, rawText string) *models.Attempt {
 	return &models.Attempt{ID: redactAttemptID, UserID: userID, Result: raw}
 }
 
+// writingAttemptWithTries seeds the current draft plus one archived try so
+// redaction can prove it clears both copies of the prose.
+func writingAttemptWithTries(userID string) *models.Attempt {
+	raw, _ := json.Marshal(map[string]any{
+		"writing-1": map[string]any{
+			"type": "writing", "status": "scored", "score": 75,
+			"detail": map[string]any{
+				"feedback": map[string]any{},
+				"rawHash":  "deadbeef",
+				"rawText":  "current private draft",
+				"tries": []any{
+					map[string]any{
+						"feedback": map[string]any{},
+						"rawHash":  "old-hash",
+						"rawText":  "older private draft",
+						"scoredAt": "2026-01-01T00:00:00Z",
+					},
+				},
+			},
+		},
+	})
+	return &models.Attempt{ID: redactAttemptID, UserID: userID, Result: raw}
+}
+
 func TestRedactWriting(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -60,6 +84,24 @@ func TestRedactWriting(t *testing.T) {
 				assert.Equal(t, "deadbeef", parts["writing-1"].Detail.RawHash)
 				// Non-writing parts are untouched.
 				assert.Contains(t, string(got.Result), `"reading-1"`)
+			},
+		},
+		{
+			name:       "clears raw text in the archived tries too",
+			attempt:    writingAttemptWithTries("user-1"),
+			userID:     "user-1",
+			wantUpdate: true,
+			check: func(t *testing.T, got *models.Attempt) {
+				t.Helper()
+				assert.NotContains(t, string(got.Result), "private draft")
+				var parts map[string]struct {
+					Detail services.WritingPartDetail `json:"detail"`
+				}
+				require.NoError(t, json.Unmarshal(got.Result, &parts))
+				assert.Empty(t, parts["writing-1"].Detail.RawText)
+				require.Len(t, parts["writing-1"].Detail.Tries, 1)
+				assert.Empty(t, parts["writing-1"].Detail.Tries[0].RawText)
+				assert.Equal(t, "old-hash", parts["writing-1"].Detail.Tries[0].RawHash)
 			},
 		},
 		{

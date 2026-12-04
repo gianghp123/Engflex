@@ -200,6 +200,32 @@ export interface WritingScoreResponse {
   tip: string;
   attempt: AttemptSummary;
 }
+/**
+ * WritingTry is one archived submission: the same feedback body as the
+ * current score, plus the learner's text (blank after redaction) and when it
+ * was scored. No attempt echo — the parent state carries it once.
+ */
+export interface WritingTry {
+  id: string;
+  summary: ScoreSummary;
+  task: TaskCompletion;
+  grammar: Span[];
+  phrasing: Span[];
+  expressions: string[];
+  suggested: string;
+  tip: string;
+  text?: string;
+  scoredAt?: string;
+}
+/**
+ * WritingStateResponse rehydrates one writing activity for its owner: the
+ * saved draft, the latest score, and the archived tries (newest first).
+ */
+export interface WritingStateResponse {
+  text?: string;
+  latest?: WritingScoreResponse;
+  tries: WritingTry[];
+}
 
 //////////
 // source: lesson.go

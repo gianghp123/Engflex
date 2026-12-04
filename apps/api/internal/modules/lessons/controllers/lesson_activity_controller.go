@@ -379,6 +379,24 @@ func (h *LessonActivityController) ScoreWriting(c *gin.Context) {
 	common.OK(c, "writing scored", res)
 }
 
+// GetWritingState godoc
+// @Summary      Rehydrate one writing part (draft, latest score, try history)
+// @Tags         lesson-activities
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "activity id"
+// @Param        attemptId path string true "attempt id"
+// @Success      200 {object} common.ApiResponse{data=responses.WritingStateResponse}
+// @Router       /lesson-activities/{id}/attempts/{attemptId}/writing [get]
+func (h *LessonActivityController) GetWritingState(c *gin.Context) {
+	res, err := h.activities.GetWritingState(c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Param("attemptId"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "writing state", res)
+}
+
 // RedactWriting godoc
 // @Summary      Delete stored writing text on one attempt
 // @Tags         lesson-attempts

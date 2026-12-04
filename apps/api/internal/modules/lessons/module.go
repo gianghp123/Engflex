@@ -74,6 +74,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	}
 	la.POST("/:id/pronounce", append(strict, middleware.RequireAuth(), activityCtl.Pronounce)...)
 	la.POST("/:id/score", append(strict, middleware.RequireAuth(), activityCtl.ScoreWriting)...)
+	la.GET("/:id/attempts/:attemptId/writing", middleware.RequireAuth(), activityCtl.GetWritingState)
 	la.DELETE("/attempts/:attemptId/writing", middleware.RequireAuth(), activityCtl.RedactWriting)
 
 	// Targeted re-speak (minimal pairs) is practice only: no attempt row is

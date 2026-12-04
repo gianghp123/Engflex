@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/modules/lessons/dtos/responses"
@@ -124,6 +126,8 @@ func SpeakingScores(m *models.Attempt) []float64 {
 // WritingPartDetail persists one scored writing part: the normalized
 // feedback plus the raw-text receipt. RawText is stored ONLY here, never in
 // logs, and is cleared by RedactWriting; RawHash proves what was scored.
+// Tries keeps the learner's earlier submissions (newest first) so the
+// activity can render a history without a second table.
 type WritingPartDetail struct {
 	Feedback  schemas.WritingFeedback `json:"feedback"`
 	RawHash   string                  `json:"rawHash"`
@@ -134,6 +138,56 @@ type WritingPartDetail struct {
 	// Prompt or config changes (including a language-rule change) invalidate
 	// the cache; old rows without it simply re-score once.
 	PromptHash string `json:"promptHash,omitempty"`
+	// ScoredAt is the RFC3339 instant this try was scored. Rows written
+	// before the history shipped have no value and render without a time.
+	ScoredAt string `json:"scoredAt,omitempty"`
+	// Tries archives earlier scored submissions, newest first, capped at
+	// maxWritingTries. It is always flat: a try never nests its own tries.
+	Tries []WritingTryDetail `json:"tries,omitempty"`
+}
+
+// WritingTryDetail is one archived submission: the same feedback and
+// provenance as the current detail, without a nested Tries field.
+type WritingTryDetail struct {
+	// ID is assigned when the try is archived, giving the history list a
+	// stable render key independent of position or redacted text.
+	ID         string                  `json:"id,omitempty"`
+	Feedback   schemas.WritingFeedback `json:"feedback"`
+	RawHash    string                  `json:"rawHash"`
+	WordCount  int                     `json:"wordCount"`
+	RawText    string                  `json:"rawText,omitempty"`
+	Language   string                  `json:"language,omitempty"`
+	PromptHash string                  `json:"promptHash,omitempty"`
+	ScoredAt   string                  `json:"scoredAt,omitempty"`
+}
+
+// maxWritingTries bounds the jsonb blob: each try carries the full feedback,
+// so an unbounded revision loop would grow the attempt row forever.
+const maxWritingTries = 20
+
+// asTry archives the current detail, dropping its own archive to keep the
+// stored try list flat.
+func (d WritingPartDetail) asTry() WritingTryDetail {
+	return WritingTryDetail{
+		ID:         uuid.NewString(),
+		Feedback:   d.Feedback,
+		RawHash:    d.RawHash,
+		WordCount:  d.WordCount,
+		RawText:    d.RawText,
+		Language:   d.Language,
+		PromptHash: d.PromptHash,
+		ScoredAt:   d.ScoredAt,
+	}
+}
+
+// withTry returns the previous detail archived ahead of its own tries,
+// capped at maxWritingTries.
+func (d WritingPartDetail) withTry() []WritingTryDetail {
+	tries := append([]WritingTryDetail{d.asTry()}, d.Tries...)
+	if len(tries) > maxWritingTries {
+		tries = tries[:maxWritingTries]
+	}
+	return tries
 }
 
 // WritingHashForTest is the same sha256 hex the service stores; tests build
