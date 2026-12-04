@@ -32,3 +32,24 @@ type LessonProgressSummary struct {
 	Status               enums.AttemptStatus `json:"status"`
 	CompletedActivityIDs []string            `json:"completedActivityIds"`
 }
+
+// LessonPartSummary is one part of a finished lesson run: the activity's
+// identity for rendering plus the score the server stored for that part.
+type LessonPartSummary struct {
+	ActivityID string             `json:"activityId"`
+	PartNumber int                `json:"partNumber"`
+	Type       enums.ActivityType `json:"type"`
+	Title      string             `json:"title"`
+	Score      float64            `json:"score"`
+	// Status is scored / skipped / ai_unavailable — a failed AI part must not
+	// read as a deliberate zero.
+	Status string `json:"status"`
+}
+
+// LessonRunSummary is the post-lesson recap: the completed attempt's overall
+// score (the mean of its parts) plus every attached part in lesson order.
+type LessonRunSummary struct {
+	AttemptID string              `json:"attemptId"`
+	Score     *float64            `json:"score"`
+	Parts     []LessonPartSummary `json:"parts"`
+}

@@ -8,7 +8,7 @@ import type {
 	LessonDetail,
 	WritingScoreResponse,
 } from "@engflex/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import { WritingPromptBanner } from "#/features/lessons/components/writing/writi
 import { PART_META } from "#/features/lessons/parts";
 import {
 	lessonDetailBySlugQueryOptions,
+	lessonKeys,
 	openAttemptQueryOptions,
 	useCheckAnswer,
 	useLessonDetailBySlug,
@@ -43,6 +44,7 @@ import {
 } from "#/features/lessons/store";
 import { SelectionActions } from "#/features/selection/selection-actions";
 import { useExplanationLanguage } from "#/hooks/use-explanation-language";
+import { ApiError } from "#/lib/api/api";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
@@ -163,8 +165,15 @@ function PracticeInner({
 		...openAttemptQueryOptions(lessonId),
 		enabled: isLoaded,
 	});
+	// A 404 means the run closed (or never opened). React Query keeps the
+	// last data on a failed refetch, so the stale in-progress attempt has to
+	// be dropped explicitly — otherwise checks hit the closed run and 409.
+	const openRunClosed =
+		openQuery.isError &&
+		openQuery.error instanceof ApiError &&
+		openQuery.error.status === 404;
 	const [startedId, setStartedId] = useState<string | null>(null);
-	const progress = openQuery.data ?? null;
+	const progress = openRunClosed ? null : (openQuery.data ?? null);
 	const attemptId = startedId ?? progress?.attempt.id ?? null;
 	const seeds = progress ? buildQuestionSeeds(progress) : {};
 	useEffect(() => {
@@ -268,6 +277,7 @@ function PracticeInner({
  *  activity mounts only once the run (and therefore the seed) exists, so
  *  plain `useState` initializers do the whole job — no sync effect. */
 function useCheckedQuestions(
+	lessonId: string,
 	activity: Activity,
 	attemptId: string | null,
 	seed: QuestionSeed,
@@ -276,6 +286,7 @@ function useCheckedQuestions(
 	const [answers, setAnswers] = useState(seed.answers);
 	const [results, setResults] = useState(seed.results);
 	const check = useCheckAnswer();
+	const queryClient = useQueryClient();
 
 	function firstUnanswered(seed: QuestionSeed, activity: Activity): number {
 		const total =
@@ -298,7 +309,18 @@ function useCheckedQuestions(
 				onSuccess: (result) => {
 					setResults((current) => ({ ...current, [index]: result }));
 				},
-				onError: () => {
+				onError: (error) => {
+					// Closed run: the learner's page still holds a completed
+					// attempt (stale open-run cache). Refetching flips the page
+					// to the start-a-new-run card instead of letting every check
+					// retry into another 409.
+					if (error instanceof ApiError && error.status === 409) {
+						toast.error(m["lessons.attempt.closed"]());
+						void queryClient.invalidateQueries({
+							queryKey: lessonKeys.openAttempt(lessonId),
+						});
+						return;
+					}
 					toast.error(m["lessons.check.failed"]());
 				},
 			},
@@ -335,7 +357,7 @@ function useContinue(
 		if (next) {
 			onAdvance(next.type);
 		} else {
-			navigate({ to: APP_ROUTES.LESSONS.DETAIL, params: { slug } });
+			navigate({ to: APP_ROUTES.LESSONS.SUMMARY, params: { slug } });
 		}
 	}
 
@@ -395,7 +417,7 @@ function ReadingActivity({
 	seed: QuestionSeed;
 }) {
 	const payload = activity.reading;
-	const checked = useCheckedQuestions(activity, attemptId, seed);
+	const checked = useCheckedQuestions(lessonId, activity, attemptId, seed);
 	const { handleContinue } = useContinue(
 		lessonId,
 		slug,
@@ -466,7 +488,7 @@ function ListeningActivity({
 	seed: QuestionSeed;
 }) {
 	const payload = activity.listening;
-	const checked = useCheckedQuestions(activity, attemptId, seed);
+	const checked = useCheckedQuestions(lessonId, activity, attemptId, seed);
 	const { handleContinue } = useContinue(
 		lessonId,
 		slug,

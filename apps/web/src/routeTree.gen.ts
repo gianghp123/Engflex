@@ -50,6 +50,7 @@ import { Route as AppExamsToeicIndexRouteImport } from './routes/_app/exams/toei
 import { Route as AppExamsToeicHistoryRouteImport } from './routes/_app/exams/toeic/history'
 import { Route as AppLessonsSlugIndexRouteImport } from './routes/_app/lessons/$slug/index'
 import { Route as AppLessonsSlugPracticeRouteImport } from './routes/_app/lessons/$slug/practice'
+import { Route as AppLessonsSlugSummaryRouteImport } from './routes/_app/lessons/$slug/summary'
 import { Route as AppPaymentsVnpayReturnRouteImport } from './routes/_app/payments/vnpay/return'
 import { Route as AppVideosSlugDictationRouteImport } from './routes/_app/videos/$slug/dictation'
 import { Route as AppVideosSlugShadowingRouteImport } from './routes/_app/videos/$slug/shadowing'
@@ -274,6 +275,11 @@ const AppLessonsSlugPracticeRoute = AppLessonsSlugPracticeRouteImport.update({
   path: '/lessons/$slug/practice',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppLessonsSlugSummaryRoute = AppLessonsSlugSummaryRouteImport.update({
+  id: '/lessons/$slug/summary',
+  path: '/lessons/$slug/summary',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppPaymentsVnpayReturnRoute = AppPaymentsVnpayReturnRouteImport.update({
   id: '/payments/vnpay/return',
   path: '/payments/vnpay/return',
@@ -421,6 +427,7 @@ export interface FileRoutesByFullPath {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
+  '/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -481,6 +488,7 @@ export interface FileRoutesByTo {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
+  '/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -544,6 +552,7 @@ export interface FileRoutesById {
   '/_app/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/_app/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/_app/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
+  '/_app/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/_app/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/_app/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/_app/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -607,6 +616,7 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
+    | '/lessons/$slug/summary'
     | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
@@ -667,6 +677,7 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
+    | '/lessons/$slug/summary'
     | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
@@ -729,6 +740,7 @@ export interface FileRouteTypes {
     | '/_app/exams/ielts/history'
     | '/_app/exams/toeic/history'
     | '/_app/lessons/$slug/practice'
+    | '/_app/lessons/$slug/summary'
     | '/_app/payments/vnpay/return'
     | '/_app/videos/$slug/dictation'
     | '/_app/videos/$slug/shadowing'
@@ -1059,6 +1071,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLessonsSlugPracticeRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/lessons/$slug/summary': {
+      id: '/_app/lessons/$slug/summary'
+      path: '/lessons/$slug/summary'
+      fullPath: '/lessons/$slug/summary'
+      preLoaderRoute: typeof AppLessonsSlugSummaryRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/payments/vnpay/return': {
       id: '/_app/payments/vnpay/return'
       path: '/payments/vnpay/return'
@@ -1213,6 +1232,7 @@ interface AppRouteRouteChildren {
   AppExamsIeltsHistoryRoute: typeof AppExamsIeltsHistoryRoute
   AppExamsToeicHistoryRoute: typeof AppExamsToeicHistoryRoute
   AppLessonsSlugPracticeRoute: typeof AppLessonsSlugPracticeRoute
+  AppLessonsSlugSummaryRoute: typeof AppLessonsSlugSummaryRoute
   AppPaymentsVnpayReturnRoute: typeof AppPaymentsVnpayReturnRoute
   AppVideosSlugDictationRoute: typeof AppVideosSlugDictationRoute
   AppVideosSlugShadowingRoute: typeof AppVideosSlugShadowingRoute
@@ -1253,6 +1273,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppExamsIeltsHistoryRoute: AppExamsIeltsHistoryRoute,
   AppExamsToeicHistoryRoute: AppExamsToeicHistoryRoute,
   AppLessonsSlugPracticeRoute: AppLessonsSlugPracticeRoute,
+  AppLessonsSlugSummaryRoute: AppLessonsSlugSummaryRoute,
   AppPaymentsVnpayReturnRoute: AppPaymentsVnpayReturnRoute,
   AppVideosSlugDictationRoute: AppVideosSlugDictationRoute,
   AppVideosSlugShadowingRoute: AppVideosSlugShadowingRoute,

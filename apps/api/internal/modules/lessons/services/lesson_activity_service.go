@@ -44,6 +44,7 @@ type LessonActivityService interface {
 	StartAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
 	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
+	GetLatestSummary(ctx context.Context, userID, lessonID string) (*responses.LessonRunSummary, error)
 	AttachPartResult(ctx context.Context, userID, attemptID, activityID string, entry PartEntry) (*models.Attempt, error)
 	ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error)
 	RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
@@ -226,6 +227,48 @@ func (s *lessonActivityService) ListProgress(ctx context.Context, userID string)
 	sort.Slice(out, func(i, j int) bool { return out[i].LessonID < out[j].LessonID })
 	slog.InfoContext(ctx, "lesson progress listed", "userID", userID, "lessons", len(out))
 	return out, nil
+}
+
+// GetLatestSummary builds the post-lesson recap from the newest completed run:
+// the stored per-part scores joined with the lesson's activities for titles and
+// lesson order. 404 when the lesson has no completed run yet.
+func (s *lessonActivityService) GetLatestSummary(ctx context.Context, userID, lessonID string) (*responses.LessonRunSummary, error) {
+	if _, err := uuid.Parse(lessonID); err != nil {
+		return nil, common.BadRequest("invalid lesson id")
+	}
+	m, err := s.attempts.GetLatestCompletedLessonAttempt(ctx, userID, lessonID)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			logger.Report(ctx, "latest lesson attempt failed", appErr, "lessonID", lessonID)
+		}
+		return nil, appErr
+	}
+	activities, err := s.repo.ListByLesson(ctx, lessonID)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "summary activities failed", appErr, "lessonID", lessonID)
+		return nil, appErr
+	}
+	partsMap := decodePartMap(m)
+	parts := make([]responses.LessonPartSummary, 0, len(partsMap))
+	for _, a := range activities {
+		entry, ok := partsMap[a.ID]
+		if !ok {
+			continue
+		}
+		parts = append(parts, responses.LessonPartSummary{
+			ActivityID: a.ID,
+			PartNumber: a.PartNumber,
+			Type:       a.Type,
+			Title:      a.Title,
+			Score:      entry.Score,
+			Status:     entry.Status,
+		})
+	}
+	sort.Slice(parts, func(i, j int) bool { return parts[i].PartNumber < parts[j].PartNumber })
+	slog.InfoContext(ctx, "lesson summary loaded", "lessonID", lessonID, "parts", len(parts))
+	return &responses.LessonRunSummary{AttemptID: m.ID, Score: m.Score, Parts: parts}, nil
 }
 
 // bestLessonAttempts picks one representative attempt per lesson from a

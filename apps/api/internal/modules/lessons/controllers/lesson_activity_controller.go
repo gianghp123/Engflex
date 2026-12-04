@@ -355,6 +355,24 @@ func (h *LessonActivityController) ListProgress(c *gin.Context) {
 	common.OK(c, "lesson progress", out)
 }
 
+// GetLatestSummary godoc
+// @Summary      Latest completed run for the post-lesson recap
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "lesson id"
+// @Success      200 {object} common.ApiResponse{data=responses.LessonRunSummary}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /lessons/{id}/attempts/latest [get]
+func (h *LessonActivityController) GetLatestSummary(c *gin.Context) {
+	res, err := h.activities.GetLatestSummary(c.Request.Context(), middleware.UserID(c), c.Param("id"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "lesson summary", res)
+}
+
 // ScoreWriting godoc
 // @Summary      Score one writing part into the open attempt
 // @Tags         lesson-activities

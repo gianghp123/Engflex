@@ -152,12 +152,27 @@
       "failed": "Could not check your answer. Please try again."
     },
     "attempt": {
-      "failed": "Could not start this lesson attempt. Reload to try again."
+      "failed": "Could not start this lesson attempt. Reload to try again.",
+      "closed": "This run has ended. Start a new run to keep practicing."
     },
     "practice": {
       "noRunTitle": "No open run yet",
       "noRunBody": "Start a run to begin practicing this lesson.",
       "noRunAction": "Start practicing"
+    },
+    "summary": {
+      "crumb": "Summary",
+      "title": "Lesson complete",
+      "subtitle": "You finished every part of “{title}”. Here's your recap.",
+      "backToLesson": "Back to lesson",
+      "overall": "Overall score",
+      "outOf": "out of 100 — mean of all parts",
+      "parts": "Parts completed",
+      "partsValue": "{done}/{total}",
+      "partsHint": "Every graded part is saved to this run",
+      "breakdown": "Part breakdown",
+      "unavailable": "AI feedback was unavailable for this part — retry the part to score it.",
+      "practiceAgain": "Practice again"
     },
     "minimalPairs": {
       "title": "Minimal pairs",

@@ -54,6 +54,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	l.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Delete)
 	l.POST("/:id/attempts", middleware.RequireAuth(), activityCtl.StartAttempt)
 	l.GET("/:id/attempts/open", middleware.RequireAuth(), activityCtl.GetOpenAttempt)
+	l.GET("/:id/attempts/latest", middleware.RequireAuth(), activityCtl.GetLatestSummary)
 
 	ls := rg.Group("/lesson-sections")
 	ls.GET("", middleware.RequireAuth(), lessonCtl.ListSections)

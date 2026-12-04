@@ -4,6 +4,7 @@ import type {
 	CheckResult,
 	LessonDetail,
 	LessonProgressSummary,
+	LessonRunSummary,
 	PronunciationResult,
 	RespeakResponse,
 	UnitSection,
@@ -98,6 +99,13 @@ export function getOpenAttempt(lessonId: string): Promise<AttemptProgress> {
 	return api<AttemptProgress>(API_ROUTES.LESSONS.OPEN_ATTEMPT(lessonId));
 }
 
+/** Newest completed run with per-part scores; 404 until a run finishes. */
+export function getLessonLatestSummary(
+	lessonId: string,
+): Promise<LessonRunSummary> {
+	return api<LessonRunSummary>(API_ROUTES.LESSONS.LATEST_ATTEMPT(lessonId));
+}
+
 export function scoreWriting(
 	activityId: string,
 	attemptId: string,
@@ -127,6 +135,7 @@ export type {
 	CheckResult,
 	LessonDetail,
 	LessonProgressSummary,
+	LessonRunSummary,
 	PronunciationResult,
 	RespeakResponse,
 	UnitSection,

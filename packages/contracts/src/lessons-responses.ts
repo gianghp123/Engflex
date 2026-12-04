@@ -311,6 +311,31 @@ export interface LessonProgressSummary {
   status: AttemptStatus;
   completedActivityIds: string[];
 }
+/**
+ * LessonPartSummary is one part of a finished lesson run: the activity's
+ * identity for rendering plus the score the server stored for that part.
+ */
+export interface LessonPartSummary {
+  activityId: string;
+  partNumber: number /* int */;
+  type: ActivityType;
+  title: string;
+  score: number /* float64 */;
+  /**
+   * Status is scored / skipped / ai_unavailable — a failed AI part must not
+   * read as a deliberate zero.
+   */
+  status: string;
+}
+/**
+ * LessonRunSummary is the post-lesson recap: the completed attempt's overall
+ * score (the mean of its parts) plus every attached part in lesson order.
+ */
+export interface LessonRunSummary {
+  attemptId: string;
+  score?: number /* float64 */;
+  parts: LessonPartSummary[];
+}
 
 //////////
 // source: respeak.go
