@@ -8,7 +8,7 @@ import type {
 	LessonDetail,
 	WritingScoreResponse,
 } from "@engflex/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -27,15 +27,18 @@ import { ModelAnswerCard } from "#/features/lessons/components/writing/model-ans
 import { ScoreCard } from "#/features/lessons/components/writing/score-card";
 import { WritingEditorCard } from "#/features/lessons/components/writing/writing-editor-card";
 import { WritingPromptBanner } from "#/features/lessons/components/writing/writing-prompt-banner";
+import { WritingTryHistory } from "#/features/lessons/components/writing/writing-try-history";
 import { PART_META } from "#/features/lessons/parts";
 import {
 	lessonDetailBySlugQueryOptions,
+	lessonKeys,
 	openAttemptQueryOptions,
 	useCheckAnswer,
 	useLessonDetailBySlug,
 	useRedactWriting,
 	useScoreWriting,
 	useStartLessonAttempt,
+	useWritingState,
 } from "#/features/lessons/queries";
 import {
 	completePart,
@@ -537,11 +540,26 @@ function WritingActivity({
 	attemptId: string | null;
 }) {
 	const payload = activity.writing;
-	const [text, setText] = useState("");
 	const score = useScoreWriting();
 	const redact = useRedactWriting();
+	const queryClient = useQueryClient();
+	const stateQuery = useWritingState(activity.id, attemptId);
 	const { withLanguage } = useExplanationLanguage("writing");
-	const [result, setResult] = useState<WritingScoreResponse | null>(null);
+	// Server state seeds the draft and the cards; local overrides win only
+	// after the learner types, submits or deletes. That keeps a late query
+	// response from clobbering an in-progress edit without a sync effect.
+	const [draft, setDraft] = useState<string | null>(null);
+	const [sessionResult, setSessionResult] = useState<
+		WritingScoreResponse | null | undefined
+	>(undefined);
+	const [sessionStored, setSessionStored] = useState<boolean | null>(null);
+	const hydrated = stateQuery.data ?? null;
+	const text = draft ?? hydrated?.text ?? "";
+	const result =
+		sessionResult !== undefined ? sessionResult : (hydrated?.latest ?? null);
+	const tries = hydrated?.tries ?? [];
+	const hasStoredText = sessionStored ?? Boolean(hydrated?.text);
+
 	// The first Check writing on this browser picks the explanation language
 	// first; later submits run straight through.
 	function handleSubmit() {
@@ -550,7 +568,10 @@ function WritingActivity({
 			score.mutate(
 				{ activityId: activity.id, attemptId, text },
 				{
-					onSuccess: (value) => setResult(value),
+					onSuccess: (value) => {
+						setSessionResult(value);
+						setSessionStored(true);
+					},
 					onError: () => {
 						toast.error(m["lessons.writing.score.failed"]());
 					},
@@ -565,9 +586,14 @@ function WritingActivity({
 			onSuccess: () => {
 				// The server receipt is gone; clear the local copy and let the
 				// learner start a fresh response rather than resurrect it.
-				setText("");
-				setResult(null);
+				setDraft("");
+				setSessionResult(null);
+				setSessionStored(false);
 				toast.success(m["lessons.writing.textDeleted"]());
+				// Archived rows lose their draft text too, so refresh them.
+				void queryClient.invalidateQueries({
+					queryKey: lessonKeys.writingState(activity.id, attemptId),
+				});
 			},
 			onError: () => toast.error(m["lessons.writing.deleteFailed"]()),
 		});
@@ -609,19 +635,19 @@ function WritingActivity({
 					<WritingEditorCard
 						value={text}
 						onChange={(next) => {
-							setText(next);
-							if (result !== null) setResult(null);
+							setDraft(next);
+							if (result !== null) setSessionResult(null);
 						}}
 						maxWords={payload.maxWords}
 						onClear={() => {
-							setText("");
-							setResult(null);
+							setDraft("");
+							setSessionResult(null);
 						}}
 						onDelete={handleDelete}
-						canDelete={result !== null}
+						hasStoredText={hasStoredText}
 						deletePending={redact.isPending}
 						onSubmit={handleSubmit}
-						onRevise={() => setResult(null)}
+						onRevise={() => setSessionResult(null)}
 						submitted={result !== null || score.isPending}
 						pending={score.isPending}
 					/>
@@ -632,6 +658,7 @@ function WritingActivity({
 							onContinue={handleContinue}
 						/>
 					) : null}
+					<WritingTryHistory tries={tries} />
 				</div>
 			}
 		/>

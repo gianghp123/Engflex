@@ -107,6 +107,11 @@
         "missing": "Missing",
         "failed": "Could not score this response. Try again."
       },
+      "history": {
+        "title": "Previous tries",
+        "label": "Try {number}",
+        "draft": "This try's text"
+      },
       "responseTitle": "Your response",
       "deleteText": "Delete my text",
       "textDeleted": "Your text was deleted.",

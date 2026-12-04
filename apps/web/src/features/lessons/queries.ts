@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	checkAnswer,
 	getLessonDetail,
 	getLessonDetailBySlug,
 	getOpenAttempt,
+	getWritingState,
 	listLessonProgress,
 	listSections,
 	pronounceAttempt,
@@ -20,6 +21,8 @@ export const lessonKeys = {
 	detail: (id: string) => ["lesson", id] as const,
 	detailBySlug: (slug: string) => ["lesson", "slug", slug] as const,
 	openAttempt: (id: string) => ["lesson", id, "open-attempt"] as const,
+	writingState: (activityId: string, attemptId: string) =>
+		["lesson", "writing-state", activityId, attemptId] as const,
 };
 
 export function useLessonSections() {
@@ -141,12 +144,35 @@ export function useRedactWriting() {
 	});
 }
 
+/** Draft + latest score + archived tries for one writing part. 404 is mapped
+ *  to `null` inside the service, so this query never surfaces "not scored"
+ *  as an error. */
+export function useWritingState(
+	activityId: string | undefined,
+	attemptId: string | null,
+) {
+	return useQuery({
+		queryKey: lessonKeys.writingState(
+			activityId ?? "none",
+			attemptId ?? "none",
+		),
+		queryFn: () => getWritingState(activityId ?? "", attemptId ?? ""),
+		enabled: Boolean(activityId && attemptId),
+	});
+}
+
 export function useScoreWriting() {
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: {
 			activityId: string;
 			attemptId: string;
 			text: string;
 		}) => scoreWriting(input.activityId, input.attemptId, input.text),
+		onSuccess: (_data, input) => {
+			void queryClient.invalidateQueries({
+				queryKey: lessonKeys.writingState(input.activityId, input.attemptId),
+			});
+		},
 	});
 }
