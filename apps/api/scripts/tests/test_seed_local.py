@@ -84,6 +84,38 @@ class SeedLocalTests(unittest.TestCase):
                 crlf, (root / "runs/run1/audio-alignment.json").read_bytes()
             )
 
+    def test_published_story_rows_maps_fields(self):
+        published = {
+            "slug": "too-big-too-small",
+            "title": "Too Big! Too Small!",
+            "titleVietnamese": "Quá to! Quá nhỏ!",
+            "cefrLevel": "A1",
+            "topic": "general",
+            "thumbnailUrl": "/api/media/stories/too-big/assets/cover.jpg",
+            "audioUrl": "/api/media/stories/too-big/assets/narration.mp3",
+            "duration": 123.4,
+            "sentences": [
+                {
+                    "sequence": 1,
+                    "englishText": "Hello.",
+                    "vietnameseText": "Xin chào.",
+                    "imageUrl": None,
+                    "startTimestamp": 0.0,
+                    "endTimestamp": 1.2,
+                }
+            ],
+        }
+        story, sentences = seed_local.published_story_rows(published)
+        self.assertEqual("too-big-too-small", story["slug"])
+        self.assertEqual("A1", story["cefr_level"])
+        self.assertEqual(1, len(sentences))
+        self.assertEqual(1, sentences[0]["sequence"])
+        self.assertEqual("Hello.", sentences[0]["english_text"])
+
+    def test_published_story_rows_rejects_empty_sentences(self):
+        with self.assertRaises(ValueError):
+            seed_local.published_story_rows({"slug": "x", "title": "X", "sentences": []})
+
 
 if __name__ == "__main__":
     unittest.main()
