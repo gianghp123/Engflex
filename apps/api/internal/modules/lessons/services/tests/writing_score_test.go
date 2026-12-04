@@ -2,6 +2,8 @@ package tests
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -19,6 +21,8 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories/mocks"
 	llmmocks "engflex-api/internal/llm/mocks"
+	"engflex-api/internal/modules/lessons/activityconfig"
+	"engflex-api/internal/modules/lessons/prompts"
 	"engflex-api/internal/modules/lessons/schemas"
 	"engflex-api/internal/modules/lessons/services"
 	voicemocks "engflex-api/internal/voice/mocks"
@@ -74,7 +78,17 @@ func writingOpenAttempt() *models.Attempt {
 	}
 }
 
-func writingScoredAttempt() *models.Attempt {
+func writingPromptHash(t *testing.T, languageName string) string {
+	t.Helper()
+	cfg, err := activityconfig.ParseWritingConfig(writingActivityFixture().Config)
+	require.NoError(t, err)
+	prompt := prompts.BuildWritingScorePrompt(cfg, writingText, len(strings.Fields(writingText)), languageName)
+	sum := sha256.Sum256([]byte(prompt))
+	return hex.EncodeToString(sum[:])
+}
+
+func writingScoredAttemptWithPromptHash(t *testing.T, promptHash string) *models.Attempt {
+	t.Helper()
 	m := writingOpenAttempt()
 	parts := map[string]services.PartEntry{
 		writingActID: {
@@ -82,12 +96,18 @@ func writingScoredAttempt() *models.Attempt {
 			Detail: services.WritingPartDetail{
 				Feedback: writingCanned(), RawHash: services.WritingHashForTest(writingText),
 				WordCount: 12, RawText: writingText, Language: "English",
+				PromptHash: promptHash,
 			},
 		},
 	}
 	raw, _ := json.Marshal(parts)
 	m.Result = raw
 	return m
+}
+
+func writingScoredAttempt(t *testing.T) *models.Attempt {
+	t.Helper()
+	return writingScoredAttemptWithPromptHash(t, writingPromptHash(t, ""))
 }
 
 func expectLLMCanned(llm *llmmocks.MockLLMClient, canned schemas.WritingFeedback) {
@@ -381,7 +401,7 @@ func TestScoreWriting(t *testing.T) {
 				attempts := mocks.NewMockAttemptRepository(t)
 				llm := llmmocks.NewMockLLMClient(t) // no CompleteStructured expectation
 				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
-				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(t), nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
 				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
@@ -400,7 +420,7 @@ func TestScoreWriting(t *testing.T) {
 				attempts := mocks.NewMockAttemptRepository(t)
 				llm := llmmocks.NewMockLLMClient(t)
 				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
-				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(t), nil).Once()
 				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
 				expectLLMCanned(llm, writingCanned())
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
@@ -419,13 +439,33 @@ func TestScoreWriting(t *testing.T) {
 				attempts := mocks.NewMockAttemptRepository(t)
 				llm := llmmocks.NewMockLLMClient(t)
 				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
-				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(writingScoredAttempt(t), nil).Once()
 				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
 				expectLLMCanned(llm, writingCanned())
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
 
 				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "vi")
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+			},
+		},
+		{
+			name: "stale prompt hash calls the llm again",
+			run: func(t *testing.T) {
+				repo := mocks.NewMockLessonActivityRepository(t)
+				attempts := mocks.NewMockAttemptRepository(t)
+				llm := llmmocks.NewMockLLMClient(t)
+				repo.EXPECT().GetByID(mock.Anything, writingActID).Return(writingActivityFixture(), nil).Once()
+				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).
+					Return(writingScoredAttemptWithPromptHash(t, "stale"), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, mock.Anything).Return([]*models.LessonActivity{{ID: writingActID}}, nil).Once()
+				expectLLMCanned(llm, writingCanned())
+				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, mocks.NewMockLessonRepository(t))
+
+				got, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, writingText, "")
 
 				require.NoError(t, err)
 				require.NotNil(t, got)

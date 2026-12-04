@@ -616,11 +616,20 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	}
 	rawHash := sha256.Sum256([]byte(trimmed))
 	hash := hex.EncodeToString(rawHash[:])
+	// The prompt hash includes the text, language and activity config, so a
+	// prompt or config change invalidates the cached score instead of serving
+	// an answer produced by the previous brief.
+	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words, languageName)
+	promptDigest := sha256.Sum256([]byte(prompt))
+	promptHash := hex.EncodeToString(promptDigest[:])
 	parts := decodePartMap(am)
 	if entry, ok := parts[id]; ok && entry.Status == PartStatusScored {
 		if raw, merr := json.Marshal(entry.Detail); merr == nil {
 			var stored WritingPartDetail
-			if json.Unmarshal(raw, &stored) == nil && stored.RawHash == hash && stored.Language == llm.LanguageKey(languageName) {
+			if json.Unmarshal(raw, &stored) == nil &&
+				stored.RawHash == hash &&
+				stored.Language == llm.LanguageKey(languageName) &&
+				stored.PromptHash == promptHash {
 				slog.InfoContext(ctx, "writing score cache hit", "activityID", id, "attemptID", attemptID)
 				return s.writingResponse(ctx, stored, am, coverageScore(stored.Feedback.Task.Verdicts), cfg, id)
 			}
@@ -629,7 +638,6 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	if !s.writing.allow(userID, time.Now()) {
 		return nil, common.TooManyRequests("too many writing scores, retry shortly").WithCode(common.CodeRateLimited)
 	}
-	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words, languageName)
 	var out schemas.WritingFeedback
 	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
 		if _, aerr := s.mergeWritingUnavailable(ctx, am, id); aerr != nil {
@@ -649,7 +657,10 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 		return nil, common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable)
 	}
 	score := coverageScore(scored.Task.Verdicts)
-	detail := WritingPartDetail{Feedback: scored, RawHash: hash, WordCount: words, RawText: trimmed, Language: llm.LanguageKey(languageName)}
+	detail := WritingPartDetail{
+		Feedback: scored, RawHash: hash, WordCount: words, RawText: trimmed,
+		Language: llm.LanguageKey(languageName), PromptHash: promptHash,
+	}
 	parts[id] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusScored, Score: score, Detail: detail}
 	attached, err := s.attachWithMap(ctx, am, parts)
 	if err != nil {

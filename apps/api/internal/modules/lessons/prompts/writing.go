@@ -53,7 +53,8 @@ func BuildWritingScorePrompt(cfg activityconfig.WritingConfig, text string, word
 		"a span reason. Never mention model names.\n\n" +
 		"Reply with a single JSON object and nothing else, keys exactly: " +
 		"task, grammar, phrasing, expressions, suggested, tip.\n\n" +
-		writingScoreExamples
+		writingScoreExamples +
+		languageReminder(language)
 }
 
 // languageBrief asks for the explanation prose in another language. Empty and
@@ -67,6 +68,23 @@ func languageBrief(language string) string {
 		language + " only. Keep suggested, expressions, and every grammar/phrasing text and " +
 		"correction in English — they are the learner's target-language content, not " +
 		"explanations.\n\n"
+}
+
+// languageReminder repeats the rule after the English few-shot examples. The
+// model otherwise mirrors the examples' English `reason` strings even when the
+// top-of-prompt brief asks for another language (observed: a Vietnamese
+// writing score kept grammar/phrasing reasons English while localizing tip and
+// answersNote). This is the last instruction the model reads and it names the
+// nested fields explicitly.
+func languageReminder(language string) string {
+	if language == "" || strings.EqualFold(language, "English") {
+		return ""
+	}
+	return "\n\nLanguage reminder: the examples above are in English only for the JSON shape. " +
+		"For this response, write task.answersNote, every grammar[].reason, every phrasing[].reason, and tip in " +
+		language + " only. Do not copy the examples' English reasons. " +
+		"Write them as natural " + language + " sentences, not English fragments. " +
+		"Keep suggested, expressions, and every grammar/phrasing text and correction in English."
 }
 
 // writingScoreExamples are static few-shot examples (sona-voice pattern): one

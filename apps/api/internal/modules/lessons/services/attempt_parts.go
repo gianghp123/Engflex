@@ -130,6 +130,10 @@ type WritingPartDetail struct {
 	WordCount int                     `json:"wordCount"`
 	RawText   string                  `json:"rawText,omitempty"`
 	Language  string                  `json:"language,omitempty"`
+	// PromptHash keys the stored score to the exact prompt that produced it.
+	// Prompt or config changes (including a language-rule change) invalidate
+	// the cache; old rows without it simply re-score once.
+	PromptHash string `json:"promptHash,omitempty"`
 }
 
 // WritingHashForTest is the same sha256 hex the service stores; tests build
