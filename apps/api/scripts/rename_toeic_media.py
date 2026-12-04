@@ -15,7 +15,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from organize_toeic_storage import connect, write_state
-from toeic_storage import BUCKET, export_package, media_key, media_labels, minio_client, publish_json, relocate_content, test_prefix, verify_object
+from toeic_storage import BUCKET, SEED_BUCKET, export_package, media_key, media_labels, minio_client, publish_json, relocate_content, test_prefix, verify_object
 
 
 def plan(client, db):
@@ -39,7 +39,7 @@ def plan(client, db):
         stored = relocate_content(content, mapping)
         if relocate_content(stored, {v:k for k,v in mapping.items()}) != content:
             raise ValueError("Relocation changed exam content")
-        tests.append({"id":tid,"category":category,"slug":slug,"original":content,"content":stored,"media":media,"jsonKey":f"{prefix}/content.json"})
+        tests.append({"id":tid,"category":category,"slug":slug,"original":content,"content":stored,"media":media,"jsonKey":f"published/toeic/{prefix}/content.json"})
     return {"tests":tests,"applied":False}
 
 
@@ -57,7 +57,7 @@ def apply(client, db, state, backup, output_root):
                     raise ValueError("Backup media hash mismatch")
         path = backup / "objects" / test["jsonKey"]
         path.parent.mkdir(parents=True, exist_ok=True)
-        client.fget_object(BUCKET, test["jsonKey"], str(path))
+        client.fget_object(SEED_BUCKET, test["jsonKey"], str(path))
         if json.loads(path.read_text(encoding="utf-8")) != test["original"]:
             raise ValueError("Stored JSON differs from the database")
     for test in state["tests"]:
@@ -80,7 +80,7 @@ def apply(client, db, state, backup, output_root):
     except Exception:
         db.rollback()
         for test in state["tests"]:
-            client.fput_object(BUCKET,test["jsonKey"],str(backup / "objects" / test["jsonKey"]),content_type="application/json")
+            client.fput_object(SEED_BUCKET,test["jsonKey"],str(backup / "objects" / test["jsonKey"]),content_type="application/json")
         raise
     state["applied"] = True
     write_state(backup,state)
@@ -104,7 +104,7 @@ def prune(client,db,state,backup):
             cursor.execute("SELECT content FROM exam_tests WHERE id=%s",(test["id"],))
             if cursor.fetchone()[0] != test["content"]:
                 raise ValueError("Exam changed after rename")
-            response = client.get_object(BUCKET,test["jsonKey"])
+            response = client.get_object(SEED_BUCKET,test["jsonKey"])
             try:
                 if json.loads(response.read()) != test["content"]:
                     raise ValueError("Stored JSON does not match database")

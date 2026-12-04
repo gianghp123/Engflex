@@ -1,10 +1,16 @@
-"""Download, verify, and apply a seed bundle from the private engflex-seed bucket."""
+"""Download, verify, and apply a seed bundle from the private engflex-seed bucket.
+
+Dry-run note: even `--dry-run` opens a real database connection to diff the
+bundle plan against existing rows. It writes nothing (no MinIO copies, no DB
+inserts), but it is not a fully offline preview.
+"""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,24 +43,40 @@ def normalize_only(only: set[str]) -> set[str]:
     return normalized
 
 
-def resolve_bundle(client, bucket: str, ref: str) -> str:
+def resolve_bundle(client, bucket: str, ref: str) -> tuple[str, str | None]:
+    """Return (prefix, expected_manifest_sha256) for a bundle ref.
+
+    An explicit id maps to `bundles/<id>/` with no pointer hash to check.
+    `latest` follows the `latest.json` pointer, which must name a bundle
+    prefix and carry the manifest SHA-256 the download is checked against.
+    """
     if ref != "latest":
-        if not __import__("re").fullmatch(seed_bundle.BUNDLE_ID_RE, ref):
+        if not re.fullmatch(seed_bundle.BUNDLE_ID_RE, ref):
             raise ValueError(f"invalid bundle ref: {ref}")
-        return f"bundles/{ref}/"
+        return f"bundles/{ref}/", None
     response = client.get_object(bucket, "latest.json")
     try:
         payload = json.loads(response.read())
     finally:
         response.close()
         response.release_conn()
-    prefix = payload["bundle"].rstrip("/") + "/"
-    if ".." in PurePosixPath(prefix).parts:
-        raise ValueError("unsafe latest pointer")
-    return prefix
+    bundle = payload.get("bundle")
+    if not isinstance(bundle, str) or not bundle:
+        raise ValueError("latest.json is missing the 'bundle' pointer")
+    if bundle.startswith("/") or "\\" in bundle or ".." in PurePosixPath(bundle).parts:
+        raise ValueError(f"unsafe latest pointer: {bundle!r}")
+    prefix = bundle.rstrip("/") + "/"
+    if not re.fullmatch(r"bundles/[a-z0-9][a-z0-9._-]*/", prefix):
+        raise ValueError(f"unsafe latest pointer: {bundle!r}")
+    expected = payload.get("manifestSha256")
+    if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected):
+        raise ValueError("latest.json is missing a valid 'manifestSha256'; refusing to seed")
+    return prefix, expected
 
 
-def download_bundle(client, bucket: str, prefix: str, dest: Path) -> seed_bundle.SeedManifest:
+def download_bundle(
+    client, bucket: str, prefix: str, dest: Path, expected_sha256: str | None = None
+) -> seed_bundle.SeedManifest:
     for obj in client.list_objects(bucket, prefix=prefix, recursive=True):
         relative = obj.object_name.removeprefix(prefix)
         if not relative:
@@ -63,7 +85,15 @@ def download_bundle(client, bucket: str, prefix: str, dest: Path) -> seed_bundle
         target = dest / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         client.fget_object(bucket, obj.object_name, str(target))
-    manifest = seed_bundle.read_manifest(dest / "manifest.json")
+    manifest_path = dest / "manifest.json"
+    if expected_sha256 is not None:
+        actual = seed_bundle.sha256_file(manifest_path)
+        if actual != expected_sha256:
+            raise ValueError(
+                f"manifest sha256 mismatch: latest.json expects {expected_sha256}, "
+                f"downloaded manifest.json is {actual}"
+            )
+    manifest = seed_bundle.read_manifest(manifest_path)
     seed_bundle.verify_manifest(dest, manifest)
     return manifest
 
@@ -98,6 +128,34 @@ def copy_runtime_objects(client, bucket: str, prefix: str, manifest, apply: bool
         )
         copied += 1
     return copied
+
+
+def verify_runtime_objects(client, manifest, buckets: set[str]) -> None:
+    """Re-read every runtime target and abort when a byte differs.
+
+    Runs after the copy pass and before any DB import, so a row is never
+    inserted while its media is missing or corrupt in the runtime bucket.
+    """
+    for obj in manifest.objects:
+        if obj.target.kind != "runtime" or obj.target.bucket not in buckets:
+            continue
+        label = f"{obj.target.bucket}/{obj.target.key}"
+        try:
+            existing = client.stat_object(obj.target.bucket, obj.target.key)
+        except S3Error as error:
+            if error.code != "NoSuchKey":
+                raise
+            raise ValueError(f"runtime object missing after copy: {label}")
+        if existing.size != obj.size:
+            raise ValueError(f"runtime object size mismatch after copy: {label}")
+        response = client.get_object(obj.target.bucket, obj.target.key)
+        try:
+            digest = hashlib.sha256(response.read()).hexdigest()
+        finally:
+            response.close()
+            response.release_conn()
+        if digest != obj.sha256:
+            raise ValueError(f"runtime object hash mismatch after copy: {label}")
 
 
 def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
@@ -163,7 +221,11 @@ def main() -> None:
     parser.add_argument("--local-path", type=Path)
     parser.add_argument("--only", default="toeic,stories,ielts,lesson-audio")
     parser.add_argument("--allow-incomplete", action="store_true")
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the plan without writing (still opens a DB connection to diff rows)",
+    )
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     if args.apply == args.dry_run:
@@ -186,16 +248,20 @@ def main() -> None:
                 prefix = ""
             else:
                 client = minio_client()
-                prefix = resolve_bundle(client, args.bucket, args.bundle)
-                manifest = download_bundle(client, args.bucket, prefix, bundle_dir)
+                prefix, expected_sha256 = resolve_bundle(client, args.bucket, args.bundle)
+                manifest = download_bundle(
+                    client, args.bucket, prefix, bundle_dir, expected_sha256=expected_sha256
+                )
             planned = plan(conn, manifest, only, args.allow_incomplete)
             print(json.dumps({k: len(v) if isinstance(v, list) else v for k, v in planned.items()}, indent=2))
             if args.apply:
                 runtime_buckets = {b for b in ("lesson-audio", "stories") if b in only}
                 if client is not None and runtime_buckets:
-                    copy_runtime_objects(
+                    copied = copy_runtime_objects(
                         client, args.bucket, prefix, manifest, apply=True, buckets=runtime_buckets
                     )
+                    print(f"copied {copied} runtime object(s)")
+                    verify_runtime_objects(client, manifest, runtime_buckets)
                 run_toeic(bundle_dir, planned["toeic"], apply=True)
                 run_stories(conn, bundle_dir, planned["stories"], apply=True)
                 run_ielts(conn, bundle_dir, planned["ielts"], apply=True)

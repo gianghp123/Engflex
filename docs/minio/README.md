@@ -15,12 +15,19 @@ Phiên làm việc sau cần đọc file này trước khi thêm, đổi tên ho
 
 ## Các bucket đang có
 
-| Bucket | Số object lúc kiểm tra | Nội dung |
-| --- | ---: | --- |
-| `lesson-audio` | 96 | 18 audio listening và 78 audio mẫu speaking |
-| `stories` | 554 | 63 truyện, mỗi truyện có `story.json` và media |
-| `toeic` | 138 | 10 đề đã đóng gói, gồm JSON, ảnh và audio |
-| `ielts` | 7 | 2 đề Academic: 2 JSON, 4 audio và 1 ảnh |
+| Bucket | Nội dung |
+| --- | --- |
+| `lesson-audio` | Audio listening và audio mẫu speaking |
+| `stories` | Media truyện (`<slug>/assets/*`); `story.json` nằm ở seed bucket |
+| `toeic` | Media đề (`<category>/<test>/{audio,images}/*`); `content.json` nằm ở seed bucket |
+| `ielts` | Media đề (`<category>/<test>/{audio,images}/*`); `content.json` nằm ở seed bucket |
+| `engflex-seed` | Private, versioned, không anonymous policy. Chứa `bundles/<id>/` + `latest.json` và `published/` (JSON đã publish) |
+
+Số lượng object không ghi tay ở đây nữa vì đã lỗi thời (từng ghi 554/138/7,
+trong khi trạng thái local hiện tại là 20 story object, 65 TOEIC object,
+0 IELTS object). Nguồn đúng cho inventory là `manifest.json` của seed bundle;
+bucket runtime chỉ phục vụ media. Quy trình seed đầy đủ nằm ở tài liệu local-only
+`docs/seed/README.md` (gitignored, không commit) và plan `docs/plans/2026-12-05-minio-seed-bundle-migration.md`.
 
 Bucket IELTS đã được tạo và publish ngày 11/11/2026 theo layout người dùng chốt.
 Hai đề đã import vào DB và được FE phục vụ qua luồng IELTS thật (làm bài, autosave, nộp bài, review).
@@ -40,34 +47,47 @@ MinIO
 │           ├── 1.mp3
 │           └── ...                      # chỉ số item bắt đầu từ 0
 │
-├── stories/                              # bucket
+├── stories/                              # bucket: media-only
 │   └── <story-slug>/                     # ví dụ: bearskin, cinderella
-│       ├── story.json
 │       └── assets/
 │           ├── narration.mp3
 │           ├── cover.webp
 │           ├── scene-01.webp
 │           └── scene-02.webp             # số cảnh tùy truyện
 │
-├── toeic/                                # bucket
+├── toeic/                                # bucket: media-only
 │   └── <category-slug>/
 │       └── <test-slug>/
-│           ├── content.json             # full đề, chứa dữ liệu đáp án
 │           ├── audio/
 │           │   └── <test-slug>-audio.mp3
 │           └── images/
 │               ├── <test-slug>-part-1-q01.png
 │               ├── <test-slug>-part-3-q62-64.png
 │               └── ...
-└── ielts/                                # bucket
-    └── ielts-academic/
-        ├── ielts-collection-1-listening-test-1/
-        │   ├── content.json
-        │   ├── audio/                   # section-1.mp3 đến section-4.mp3, có prefix test slug
-        │   └── images/                  # sơ đồ section 3
-        └── ielts-collection-1-reading-test-1/
-            └── content.json
+├── ielts/                                # bucket: media-only
+│   └── ielts-academic/
+│       ├── ielts-collection-1-listening-test-1/
+│       │   ├── audio/                   # section-1.mp3 đến section-4.mp3, có prefix test slug
+│       │   └── images/                  # sơ đồ section 3
+│       └── ielts-collection-1-reading-test-1/
+│           └── (không có audio/images)
+└── engflex-seed/                         # bucket: private, versioned
+    ├── latest.json                       # {"bundle": "bundles/<id>", "manifestSha256": "<sha256>"}
+    ├── bundles/<bundle-id>/
+    │   ├── manifest.json                 # SHA-256 + size từng object, target, imports
+    │   ├── study4/tests/<id>/...         # source package TOEIC (seed-only)
+    │   ├── stories/<slug>/story.json     # manifest truyện (seed-only)
+    │   ├── lesson-audio/...              # audio bài học (copy sang runtime khi seed)
+    │   └── db/...                        # archive/source copy (gt-reading-1, source_stories)
+    └── published/
+        ├── toeic/<category>/<test>/content.json
+        ├── ielts/<category>/<test>/content.json
+        └── stories/<slug>/story.json
 ```
+
+JSON (`content.json`, `story.json`) chỉ sống ở `engflex-seed` (`bundles/` +
+`published/`); runtime bucket không còn JSON. App đọc đề/truyện từ
+PostgreSQL (`exam_tests.content`, `stories` + `story_sentences`), media lấy từ MinIO.
 
 Các đuôi `.webp`/`.png` trong cây là ví dụ. Publisher giữ hoặc chọn đuôi theo content type/file đầu vào.
 
@@ -92,7 +112,9 @@ Nếu cần tiếp tục đề `6861` hoặc xem lại nguồn crawl đã xóa, 
 PostgreSQL `exam_tests.content` là nguồn chính khi đọc đề, làm bài và chấm điểm.
 MinIO lưu ảnh/audio; `content.json` là bản export tại thời điểm publish, phục vụ
 lưu trữ hoặc import lại, không phải nguồn được ứng dụng đọc khi làm bài.
-Sửa riêng `content.json` trên MinIO không cập nhật đề trong DB.
+`content.json` nằm ở seed bucket (`engflex-seed/published/toeic/...` và
+`engflex-seed/published/ielts/...`), không còn ở runtime bucket.
+Sửa riêng JSON trên MinIO không cập nhật đề trong DB.
 
 ### Lesson audio
 
@@ -112,7 +134,8 @@ lesson-audio/speaking/44444444-0000-4000-8000-000000000114/0.mp3
 
 `apps/api/scripts/publish_story.py` đặt key theo `<story-slug>/assets/<name>.<ext>`:
 audio là `narration`, thumbnail là `cover`, ảnh cảnh là `scene-01`, `scene-02`, ...
-Manifest được ghi tại `<story-slug>/story.json`. Manifest chứa URL media cùng origin.
+Manifest truyện ghi tại `engflex-seed/published/stories/<story-slug>/story.json`
+(seed-only). Manifest chứa URL media cùng origin.
 
 ### TOEIC
 
@@ -145,10 +168,18 @@ Xem thêm [hướng dẫn import TOEIC](../../apps/api/scripts/README-toeic-impo
 Quyết định của người dùng ngày 11/11/2026:
 
 ```text
-ielts/                           # bucket riêng
+engflex-seed/published/ielts/          # JSON private trong seed bucket
   <category-slug>/
     <test-slug>/
       content.json               # bản export đầy đủ của đề
+```
+
+Media vẫn ở bucket `ielts` riêng:
+
+```text
+ielts/                           # bucket media-only
+  <category-slug>/
+    <test-slug>/
       audio/
       images/
 ```
@@ -159,7 +190,7 @@ ielts/                           # bucket riêng
 - Audio đặt `<test-slug>-section-<number>.mp3`; ảnh đặt
   `<test-slug>-section-<number>-image-<source-asset-index>.<ext>` theo bytes đã kiểm tra.
 - Nội dung phục vụ làm bài vẫn đọc từ `exam_tests.content`; ảnh/audio lấy từ MinIO.
-- `content.json` private; policy chỉ cho anonymous đọc `*/*/audio/*` và `*/*/images/*`.
+- `content.json` private trong seed bucket (`engflex-seed/published/ielts/...`); policy chỉ cho anonymous đọc `*/*/audio/*` và `*/*/images/*`.
 - Publisher: `apps/api/scripts/publish_ielts.py`; adapter: `scripts/study4_ielts_content.py`.
   Chạy bằng uv environment của `scripts/toeic_pipeline` với `--group study4`.
 - Tổng 7 object (~45.1 MB). Đã đọc lại và xác minh hash cả 7 object; anonymous
@@ -201,20 +232,24 @@ Go API không nằm trong đường truyền media này.
 Policy đã đọc trực tiếp:
 
 - `lesson-audio`: anonymous `GetObject` toàn bucket, có `ListBucket`/`GetBucketLocation`.
-- `stories`: anonymous `GetObject` toàn bucket, gồm cả `story.json`.
+- `stories`: anonymous `GetObject` chỉ với `<slug>/assets/*`; `story.json` nằm ở seed bucket, không public.
 - `toeic`: anonymous `GetObject` chỉ với `*/*/audio/*` và `*/*/images/*`.
-  `content.json` không được policy này công khai; web cũng chặn qua `isToeicMediaKey`.
-- `ielts`: anonymous `GetObject` chỉ với `*/*/audio/*` và `*/*/images/*`; JSON private.
+  `content.json` nằm ở seed bucket, không public; web cũng chặn qua `isToeicMediaKey`.
+- `ielts`: anonymous `GetObject` chỉ với `*/*/audio/*` và `*/*/images/*`; JSON private ở seed bucket.
+- `engflex-seed`: không anonymous policy (private), versioning bật.
 
 ## Script và cấu hình cần đọc khi thay đổi
 
-- `apps/api/docker-compose.yaml`: khởi tạo `lesson-audio`, `stories` bằng `minio-init`.
+- `apps/api/docker-compose.yaml`: khởi tạo `lesson-audio`, `stories`, `toeic`, `ielts`, `engflex-seed` bằng `minio-init` (không anonymous policy; policy do `apply_media_policies.py` quản lý).
 - `apps/api/scripts/seed_audio.py`: tạo/upload audio bài học.
-- `apps/api/scripts/publish_story.py`: đóng gói và publish truyện.
-- `apps/api/scripts/toeic_storage.py`: key, hash verification, JSON và policy bucket TOEIC.
-- `apps/api/scripts/publish_ielts.py`, `scripts/study4_ielts_content.py`: export/publish IELTS có kiểm tra Go parser và SHA-256.
-- `apps/api/scripts/publish_toeic_media.py`, `import_toeic.py`: publish/import đề.
-- `apps/api/scripts/organize_toeic_storage.py`, `rename_toeic_media.py`: bảo trì layout TOEIC.
+- `apps/api/scripts/build_seed_bundle.py`, `upload_seed_bundle.py`, `seed_from_bundle.py`: build/upload/seed từ bundle trong `engflex-seed`.
+- `apps/api/scripts/apply_media_policies.py`, `check_media_policies.py`: policy media-only + probe (deploy chạy probe, fail khi JSON public hoặc media lỗi).
+- `apps/api/scripts/migrate_runtime_json.py`: script một lần, đã chuyển `content.json`/`story.json` khỏi runtime bucket sang `engflex-seed/published/`.
+- `apps/api/scripts/publish_story.py`: đóng gói và publish truyện (assets vào `stories`, JSON vào `engflex-seed/published/stories/`).
+- `apps/api/scripts/toeic_storage.py`: key, hash verification, JSON (seed bucket `engflex-seed/published/toeic/`) và policy bucket TOEIC.
+- `apps/api/scripts/publish_ielts.py`, `scripts/study4_ielts_content.py`: export/publish IELTS có kiểm tra Go parser và SHA-256 (JSON vào `engflex-seed/published/ielts/`).
+- `apps/api/scripts/publish_toeic_media.py`, `import_toeic.py`: publish/import đề (JSON qua `toeic_storage`, tức seed bucket).
+- `apps/api/scripts/organize_toeic_storage.py`, `rename_toeic_media.py`: bảo trì layout TOEIC; JSON đọc/ghi ở `engflex-seed/published/toeic/`, media ở bucket `toeic`.
 - `scripts/STUDY4.md`: luồng export và import nguồn Study4.
 - `apps/web/src/routes/api/media/$.ts`, `apps/web/src/features/exams/media-key.ts`: resolve và kiểm tra key public.
 

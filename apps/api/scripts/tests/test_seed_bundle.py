@@ -88,6 +88,31 @@ class SeedBundleTests(unittest.TestCase):
             second = seed_bundle.to_json(seed_bundle.from_json(json.loads(first)))
             self.assertEqual(first, second)
 
+    def test_verify_rejects_retargeted_runtime_object(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(root / "lesson-audio/listening/a.mp3", b"lesson")
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            retargeted = seed_bundle.SeedManifest(
+                schema_version=manifest.schema_version,
+                bundle_id=manifest.bundle_id,
+                created_at=manifest.created_at,
+                git_commit=manifest.git_commit,
+                objects=[
+                    seed_bundle.SeedObject(
+                        path=obj.path,
+                        sha256=obj.sha256,
+                        size=obj.size,
+                        content_type=obj.content_type,
+                        target=seed_bundle.SeedTarget(kind="seed"),
+                    )
+                    for obj in manifest.objects
+                ],
+                imports=list(manifest.imports),
+            )
+            with self.assertRaises(ValueError):
+                seed_bundle.verify_manifest(root, retargeted)
+
 
 if __name__ == "__main__":
     unittest.main()

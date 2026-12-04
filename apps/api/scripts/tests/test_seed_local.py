@@ -116,6 +116,41 @@ class SeedLocalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             seed_local.published_story_rows({"slug": "x", "title": "X", "sentences": []})
 
+    def _valid_published(self):
+        return {
+            "slug": "too-big-too-small",
+            "title": "Too Big! Too Small!",
+            "audioUrl": "/api/media/stories/too-big/assets/narration.mp3",
+            "duration": 123.4,
+            "sentences": [
+                {"englishText": "Hello.", "startTimestamp": 0.0, "endTimestamp": 1.2}
+            ],
+        }
+
+    def test_published_story_rows_rejects_bool_duration(self):
+        published = self._valid_published()
+        published["duration"] = True
+        with self.assertRaises(ValueError):
+            seed_local.published_story_rows(published)
+
+    def test_published_story_rows_rejects_missing_audio_url(self):
+        published = self._valid_published()
+        del published["audioUrl"]
+        with self.assertRaises(ValueError):
+            seed_local.published_story_rows(published)
+
+    def test_published_story_rows_rejects_bad_sentence_fields(self):
+        for sentences in (
+            [{"startTimestamp": 0.0, "endTimestamp": 1.0}],
+            [{"englishText": "Hi.", "startTimestamp": True, "endTimestamp": 1.0}],
+            [{"englishText": "Hi.", "startTimestamp": 2.0, "endTimestamp": 1.0}],
+            ["not-a-dict"],
+        ):
+            published = self._valid_published()
+            published["sentences"] = sentences
+            with self.assertRaises(ValueError, msg=str(sentences)):
+                seed_local.published_story_rows(published)
+
 
 if __name__ == "__main__":
     unittest.main()

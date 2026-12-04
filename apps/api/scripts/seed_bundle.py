@@ -225,3 +225,5 @@ def verify_manifest(bundle_dir: Path, manifest: SeedManifest) -> None:
             if not obj.target.bucket or not obj.target.key:
                 raise ValueError(f"runtime target missing bucket/key: {obj.path}")
             safe_relative(obj.target.key)
+        if target_for(obj.path) != obj.target:
+            raise ValueError(f"target mismatch: {obj.path}")

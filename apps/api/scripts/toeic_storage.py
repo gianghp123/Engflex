@@ -9,6 +9,7 @@ import shutil
 from urllib.parse import urlsplit
 
 BUCKET = "toeic"
+SEED_BUCKET = "engflex-seed"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 EXTENSIONS = {"audio/mpeg": "mp3", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
@@ -137,17 +138,17 @@ def verify_object(client, bucket, key, expected):
 def publish_json(client, category_slug, test_slug, content, *, expected_content=None):
     assert_json_available(client, category_slug, test_slug, content, expected_content=expected_content)
     data = json.dumps(content, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
-    key = f"{test_prefix(category_slug, test_slug)}/content.json"
-    client.put_object(BUCKET, key, io.BytesIO(data), len(data), content_type="application/json")
-    verify_object(client, BUCKET, key, hashlib.sha256(data).hexdigest())
+    key = f"published/toeic/{test_prefix(category_slug, test_slug)}/content.json"
+    client.put_object(SEED_BUCKET, key, io.BytesIO(data), len(data), content_type="application/json")
+    verify_object(client, SEED_BUCKET, key, hashlib.sha256(data).hexdigest())
     return key
 
 
 def assert_json_available(client, category_slug, test_slug, content, *, expected_content=None):
     from minio.error import S3Error
-    key = f"{test_prefix(category_slug, test_slug)}/content.json"
+    key = f"published/toeic/{test_prefix(category_slug, test_slug)}/content.json"
     try:
-        response = client.get_object(BUCKET, key)
+        response = client.get_object(SEED_BUCKET, key)
     except S3Error as error:
         if error.code == "NoSuchKey":
             return

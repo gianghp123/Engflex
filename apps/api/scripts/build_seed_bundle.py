@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
+from minio.error import S3Error
 from seed_local import package_missing_assets
 from toeic_storage import minio_client
 
@@ -28,63 +29,73 @@ def copy_file(source: Path, destination: Path) -> None:
 def copy_toeic_packages(output: Path, crawl_root: Path, ids: list[str], allow_incomplete: bool) -> list[seed_bundle.SeedImport]:
     records: list[seed_bundle.SeedImport] = []
     for test_id in ids:
-        source = crawl_root / "study4/tests" / test_id
-        manifest_path = source / "database-named/source-manifest.json"
-        if not manifest_path.is_file():
-            print(f"skip {test_id}: no source-manifest.json")
+        try:
+            record = copy_toeic_package(output, crawl_root, test_id, allow_incomplete)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"skip {test_id}: broken package ({error})")
             continue
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        missing = package_missing_assets(source)
-        if missing and not allow_incomplete:
-            print(f"skip {test_id}: missing {len(missing)} asset(s)")
-            continue
-        destination = output / "study4/tests" / test_id
-        copy_file(manifest_path, destination / "database-named/source-manifest.json")
-        for path in (source / "database-named").rglob("*"):
-            if path.is_file() and path != manifest_path:
-                copy_file(path, destination / "database-named" / path.relative_to(source / "database-named"))
-        run_id = manifest["runId"]
-        for name in ("export.json", "audio-alignment.json"):
-            copy_file(source / "runs" / run_id / name, destination / "runs" / run_id / name)
-        for path in (source / "media").rglob("*"):
-            if path.is_file():
-                copy_file(path, destination / "media" / path.relative_to(source / "media"))
-        content = json.loads((source / "database-named/preview/content.json").read_text(encoding="utf-8"))
-        records.append(
-            seed_bundle.SeedImport(
-                kind="toeic",
-                path=f"study4/tests/{test_id}",
-                slug=f"toeic-lr-collection-1-test-{content['testNumber']}",
-                source_key=content["testId"],
-                status="incomplete" if missing else "complete",
-            )
-        )
+        if record is not None:
+            records.append(record)
     return records
+
+
+def copy_toeic_package(output: Path, crawl_root: Path, test_id: str, allow_incomplete: bool) -> seed_bundle.SeedImport | None:
+    source = crawl_root / "study4/tests" / test_id
+    manifest_path = source / "database-named/source-manifest.json"
+    if not manifest_path.is_file():
+        print(f"skip {test_id}: no source-manifest.json")
+        return None
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    missing = package_missing_assets(source)
+    if missing and not allow_incomplete:
+        print(f"skip {test_id}: missing {len(missing)} asset(s)")
+        return None
+    destination = output / "study4/tests" / test_id
+    copy_file(manifest_path, destination / "database-named/source-manifest.json")
+    for path in (source / "database-named").rglob("*"):
+        if path.is_file() and path != manifest_path:
+            copy_file(path, destination / "database-named" / path.relative_to(source / "database-named"))
+    run_id = manifest["runId"]
+    for name in ("export.json", "audio-alignment.json"):
+        copy_file(source / "runs" / run_id / name, destination / "runs" / run_id / name)
+    for path in (source / "media").rglob("*"):
+        if path.is_file():
+            copy_file(path, destination / "media" / path.relative_to(source / "media"))
+    content = json.loads((source / "database-named/preview/content.json").read_text(encoding="utf-8"))
+    return seed_bundle.SeedImport(
+        kind="toeic",
+        path=f"study4/tests/{test_id}",
+        slug=f"toeic-lr-collection-1-test-{content['testNumber']}",
+        source_key=content["testId"],
+        status="incomplete" if missing else "complete",
+    )
 
 
 def copy_stories(output: Path, client, slugs: list[str] | None = None) -> list[seed_bundle.SeedImport]:
     records: list[seed_bundle.SeedImport] = []
     wanted = set(slugs or STORIES)
     for story in sorted(wanted):
-        prefix = f"{story}/"
-        objects = list(client.list_objects("stories", prefix=prefix, recursive=True))
-        if not objects:
-            print(f"skip story {story}: no objects")
+        try:
+            records.append(copy_story(output, client, story))
+        except (OSError, ValueError, KeyError, S3Error) as error:
+            shutil.rmtree(output / "stories" / story, ignore_errors=True)
+            print(f"skip story {story}: {error}")
             continue
-        for obj in objects:
-            relative = obj.object_name.removeprefix(prefix)
-            if not relative or ".." in Path(relative).parts:
-                raise ValueError(f"unsafe story key: {obj.object_name}")
-            target = output / "stories" / story / relative
-            client.fget_object("stories", obj.object_name, str(target))
-        records.append(
-            seed_bundle.SeedImport(
-                kind="story",
-                path=f"stories/{story}/story.json",
-                slug=story,
-            )
-        )
     return records
+
+
+def copy_story(output: Path, client, story: str) -> seed_bundle.SeedImport:
+    prefix = f"{story}/"
+    for obj in client.list_objects("stories", prefix=prefix, recursive=True):
+        relative = obj.object_name.removeprefix(prefix)
+        if not relative or ".." in Path(relative).parts:
+            raise ValueError(f"unsafe story key: {obj.object_name}")
+        target = output / "stories" / story / relative
+        client.fget_object("stories", obj.object_name, str(target))
+    published = output / "stories" / story / "story.json"
+    client.fget_object("engflex-seed", f"published/stories/{story}/story.json", str(published))
+    payload = json.loads(published.read_text(encoding="utf-8"))
+    return seed_bundle.SeedImport(kind="story", path=f"stories/{story}/story.json", slug=payload["slug"])
 
 
 def copy_lesson_audio(output: Path, client) -> int:

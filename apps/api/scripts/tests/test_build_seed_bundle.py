@@ -1,4 +1,5 @@
 import sys
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,6 +55,45 @@ class BuildSeedBundleTests(unittest.TestCase):
             self.assertEqual("incomplete", records[0].status)
             self.assertTrue((output / "study4/tests/6853/media/audio/a.mp3").is_file())
 
+    def test_broken_toeic_package_is_skipped_without_aborting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            broken = root / "crawl/study4/tests/6854"
+            write(broken / "database-named/source-manifest.json", b'{"runId":"run1","assets":[]}')
+            write(broken / "database-named/preview/content.json", b'{"testId":"study4_6854","testNumber":3}')
+            # runs/run1/export.json is missing -> copy_file raises FileNotFoundError
+            write(broken / "runs/run1/audio-alignment.json", b"alignment")
+            write(broken / "media/audio/a.mp3", b"audio")
+            good = root / "crawl/study4/tests/6855"
+            write(good / "database-named/source-manifest.json", b'{"runId":"run1","assets":[]}')
+            write(good / "database-named/preview/content.json", b'{"testId":"study4_6855","testNumber":4}')
+            write(good / "runs/run1/export.json", b"export")
+            write(good / "runs/run1/audio-alignment.json", b"alignment")
+            write(good / "media/audio/a.mp3", b"audio")
+            output = root / "bundle"
+            records = build_seed_bundle.copy_toeic_packages(
+                output, root / "crawl", ["6854", "6855"], allow_incomplete=True
+            )
+            self.assertEqual(["study4/tests/6855"], [r.path for r in records])
+
+    def test_missing_published_story_json_skips_slug_without_partial_dir(self):
+        from minio.error import S3Error
+
+        class FakeClient:
+            def list_objects(self, bucket, prefix="", recursive=False):
+                yield type("Obj", (), {"object_name": f"{prefix}assets/narration.mp3", "size": 4})()
+            def fget_object(self, bucket, key, path):
+                if bucket == "engflex-seed":
+                    raise S3Error(None, "NoSuchKey", "missing", key, "", "", bucket, key)
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                Path(path).write_bytes(b"data")
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            stories = build_seed_bundle.copy_stories(output, FakeClient(), slugs=["too-big"])
+            self.assertEqual([], stories)
+            self.assertFalse((output / "stories/too-big").exists())
+
     def test_story_and_lesson_copy_use_fake_client(self):
         class FakeClient:
             def __init__(self):
@@ -67,14 +107,20 @@ class BuildSeedBundleTests(unittest.TestCase):
             def fget_object(self, bucket, key, path):
                 self.calls.append((bucket, key, path))
                 Path(path).parent.mkdir(parents=True, exist_ok=True)
-                Path(path).write_bytes(b"data")
+                if bucket == "engflex-seed":
+                    Path(path).write_bytes(b'{"slug":"too-big"}')
+                else:
+                    Path(path).write_bytes(b"data")
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             client = FakeClient()
             stories = build_seed_bundle.copy_stories(output, client, slugs=["too-big"])
             self.assertEqual(1, len(stories))
+            self.assertEqual("too-big", stories[0].slug)
             self.assertTrue((output / "stories/too-big/assets/narration.mp3").is_file())
+            self.assertIn(("engflex-seed", "published/stories/too-big/story.json", str(output / "stories/too-big/story.json")), client.calls)
+            self.assertEqual("too-big", json.loads((output / "stories/too-big/story.json").read_text(encoding="utf-8"))["slug"])
             count = build_seed_bundle.copy_lesson_audio(output, client)
             self.assertEqual(1, count)
             self.assertTrue((output / "lesson-audio/listening/a.mp3").is_file())

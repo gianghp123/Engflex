@@ -1,3 +1,5 @@
+import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -31,10 +33,78 @@ class FakeClient:
 
 
 class SeedFromBundleTests(unittest.TestCase):
+    def _latest(self, bundle: str, sha: str) -> bytes:
+        return json.dumps({"bundle": bundle, "manifestSha256": sha}).encode()
+
     def test_resolve_latest(self):
         client = FakeClient()
-        client.objects[("engflex-seed", "latest.json")] = b'{"bundle":"bundles/b1","manifestSha256":"x"}'
-        self.assertEqual("bundles/b1/", seed_from_bundle.resolve_bundle(client, "engflex-seed", "latest"))
+        sha = "a" * 64
+        client.objects[("engflex-seed", "latest.json")] = self._latest("bundles/b1", sha)
+        self.assertEqual(
+            ("bundles/b1/", sha),
+            seed_from_bundle.resolve_bundle(client, "engflex-seed", "latest"),
+        )
+
+    def test_resolve_explicit_ref_has_no_pointer_hash(self):
+        client = FakeClient()
+        self.assertEqual(
+            ("bundles/b1/", None),
+            seed_from_bundle.resolve_bundle(client, "engflex-seed", "b1"),
+        )
+
+    def test_resolve_rejects_absolute_pointer(self):
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = self._latest("/etc/passwd", "a" * 64)
+        with self.assertRaises(ValueError):
+            seed_from_bundle.resolve_bundle(client, "engflex-seed", "latest")
+
+    def test_resolve_rejects_non_bundle_prefix(self):
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = self._latest("other/b1", "a" * 64)
+        with self.assertRaises(ValueError):
+            seed_from_bundle.resolve_bundle(client, "engflex-seed", "latest")
+
+    def test_resolve_rejects_missing_manifest_hash(self):
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = b'{"bundle":"bundles/b1"}'
+        with self.assertRaises(ValueError):
+            seed_from_bundle.resolve_bundle(client, "engflex-seed", "latest")
+
+    def _seed_client(self, root: Path, prefix: str) -> FakeClient:
+        client = FakeClient()
+        manifest = seed_bundle.build_manifest(root, "b1", "abc")
+        seed_bundle.write_manifest(manifest, root / "manifest.json")
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                client.objects[("engflex-seed", prefix + path.relative_to(root).as_posix())] = path.read_bytes()
+        return client
+
+    def test_download_rejects_manifest_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lesson-audio/listening/a.mp3").parent.mkdir(parents=True)
+            (root / "lesson-audio/listening/a.mp3").write_bytes(b"data")
+            client = self._seed_client(root, "bundles/b1/")
+            dest = Path(directory) / "dest"
+            dest.mkdir()
+            with self.assertRaises(ValueError):
+                seed_from_bundle.download_bundle(
+                    client, "engflex-seed", "bundles/b1/", dest, expected_sha256="b" * 64
+                )
+
+    def test_download_accepts_matching_manifest_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lesson-audio/listening/a.mp3").parent.mkdir(parents=True)
+            (root / "lesson-audio/listening/a.mp3").write_bytes(b"data")
+            client = self._seed_client(root, "bundles/b1/")
+            expected = hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest()
+            dest = Path(directory) / "dest"
+            dest.mkdir()
+            manifest = seed_from_bundle.download_bundle(
+                client, "engflex-seed", "bundles/b1/", dest, expected_sha256=expected
+            )
+            self.assertEqual(1, len(manifest.objects))
 
     def test_download_rejects_traversal(self):
         client = FakeClient()
@@ -58,6 +128,54 @@ class SeedFromBundleTests(unittest.TestCase):
                 client, "engflex-seed", "bundles/b1/", manifest, apply=True, buckets={"lesson-audio"}
             )
             self.assertEqual(b"data", client.objects[("lesson-audio", "listening/a.mp3")])
+
+    def test_verify_runtime_objects_passes_after_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lesson-audio/listening/a.mp3").parent.mkdir(parents=True)
+            (root / "lesson-audio/listening/a.mp3").write_bytes(b"data")
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            client = FakeClient()
+            client.objects[("engflex-seed", "bundles/b1/lesson-audio/listening/a.mp3")] = b"data"
+            seed_from_bundle.copy_runtime_objects(
+                client, "engflex-seed", "bundles/b1/", manifest, apply=True, buckets={"lesson-audio"}
+            )
+            seed_from_bundle.verify_runtime_objects(client, manifest, {"lesson-audio"})
+
+    def test_verify_runtime_objects_rejects_missing_target(self):
+        manifest = story_audio_manifest()
+        client = FakeClient()
+        with self.assertRaises(ValueError):
+            seed_from_bundle.verify_runtime_objects(client, manifest, {"lesson-audio"})
+
+    def test_verify_runtime_objects_rejects_tampered_target(self):
+        manifest = story_audio_manifest()
+        client = FakeClient()
+        client.objects[("lesson-audio", "listening/a.mp3")] = b"fedcba9876543210"
+        # size matches the manifest (16 bytes) but the hash does not
+        with self.assertRaises(ValueError):
+            seed_from_bundle.verify_runtime_objects(client, manifest, {"lesson-audio"})
+
+
+def story_audio_manifest():
+    return seed_bundle.SeedManifest(
+        schema_version=seed_bundle.SCHEMA_VERSION,
+        bundle_id="b1",
+        created_at="2026-12-05T00:00:00+00:00",
+        git_commit="abc",
+        objects=[
+            seed_bundle.SeedObject(
+                path="lesson-audio/listening/a.mp3",
+                sha256=hashlib.sha256(b"0123456789abcdef").hexdigest(),
+                size=16,
+                content_type="audio/mpeg",
+                target=seed_bundle.SeedTarget(
+                    kind="runtime", bucket="lesson-audio", key="listening/a.mp3"
+                ),
+            )
+        ],
+        imports=[],
+    )
 
 
 class FakeConn:

@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -271,8 +272,11 @@ def preflight(conn, apply: bool) -> None:
     from toeic_storage import minio_client
 
     client = minio_client()
-    from apply_media_policies import apply_all
-    apply_all(client, "engflex-seed")
+    if apply:
+        from apply_media_policies import apply_all
+        apply_all(client, "engflex-seed")
+    else:
+        print("minio: would apply media policies")
 
     counts = conn.execute(
         """
@@ -568,37 +572,65 @@ async def seed_stories(conn, apply: bool, voice: str) -> None:
 
 
 def published_story_rows(published: dict) -> tuple[dict, list[dict]]:
-    slug = published.get("slug", "").strip()
-    title = published.get("title", "").strip()
-    sentences = published.get("sentences") or []
-    if not slug or not title:
-        raise ValueError("published story needs slug and title")
-    if not sentences:
+    if not isinstance(published, dict):
+        raise ValueError("published story must be an object")
+    slug = published.get("slug")
+    title = published.get("title")
+    if not isinstance(slug, str) or not slug.strip():
+        raise ValueError("published story needs slug")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("published story needs title")
+    sentences = published.get("sentences")
+    if not isinstance(sentences, list) or not sentences:
         raise ValueError("published story needs at least one sentence")
     duration = published.get("duration")
-    if not isinstance(duration, (int, float)) or duration <= 0:
+    if (
+        isinstance(duration, bool)
+        or not isinstance(duration, (int, float))
+        or not math.isfinite(duration)
+        or duration <= 0
+    ):
         raise ValueError("published story needs a positive duration")
+    audio_url = published.get("audioUrl")
+    if not isinstance(audio_url, str) or not audio_url:
+        raise ValueError("published story needs audioUrl")
     story = {
-        "slug": slug,
-        "title": title,
+        "slug": slug.strip(),
+        "title": title.strip(),
         "title_vietnamese": published.get("titleVietnamese"),
         "cefr_level": published.get("cefrLevel"),
         "topic": published.get("topic", "general"),
         "thumbnail_url": published.get("thumbnailUrl"),
-        "audio_url": published["audioUrl"],
+        "audio_url": audio_url,
         "duration": duration,
         "status": "published",
     }
     rows = []
     for index, sentence in enumerate(sentences, start=1):
+        if not isinstance(sentence, dict):
+            raise ValueError(f"published story sentence {index} must be an object")
+        english_text = sentence.get("englishText")
+        if not isinstance(english_text, str) or not english_text:
+            raise ValueError(f"published story sentence {index} needs englishText")
+        start = sentence.get("startTimestamp")
+        end = sentence.get("endTimestamp")
+        for name, value in (("startTimestamp", start), ("endTimestamp", end)):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise ValueError(f"published story sentence {index} needs numeric {name}")
+        if end <= start:
+            raise ValueError(f"published story sentence {index} needs endTimestamp > startTimestamp")
         rows.append(
             {
                 "sequence": index,
-                "english_text": sentence["englishText"],
-                "vietnamese_text": sentence.get("vietnameseText", ""),
+                "english_text": english_text,
+                "vietnamese_text": sentence.get("vietnameseText", "") or "",
                 "image_url": sentence.get("imageUrl"),
-                "start_timestamp": sentence["startTimestamp"],
-                "end_timestamp": sentence["endTimestamp"],
+                "start_timestamp": start,
+                "end_timestamp": end,
             }
         )
     return story, rows

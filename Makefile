@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: plan deploy deploy-seed destroy pronounce-artifact seed-local seed-local-dry
+.PHONY: plan deploy deploy-seed destroy pronounce-artifact seed-local seed-local-dry seed-clean
 
 plan:
 	terraform -chdir=infrastructure/environments/selfhost plan
@@ -10,12 +10,15 @@ deploy:
 deploy-seed:
 	bash infrastructure/scripts/seed.sh
 
-# Local dev content seed: exams + stories into Postgres/MinIO.
+# Local dev content seed: exams + stories into Postgres/MinIO, via the bundle consumer.
 seed-local:
 	$(MAKE) -C apps/api seed-local
 
 seed-local-dry:
 	$(MAKE) -C apps/api seed-local-dry
+
+seed-clean:
+	$(MAKE) -C apps/api seed-clean
 
 # Destructive teardown of everything Terraform manages. Requires typing
 # 'destroy'; terraform then runs with -auto-approve. Preview with
