@@ -28,7 +28,6 @@ import { m } from "#/paraglide/messages";
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
@@ -188,11 +187,6 @@ function Sidebar({
 					data-slot="sidebar"
 					data-mobile="true"
 					className="w-[min(18rem,calc(100vw-3rem))] bg-sidebar p-0 text-sidebar-foreground"
-					style={
-						{
-							"--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-						} as React.CSSProperties
-					}
 					side={side}
 				>
 					<SheetHeader className="sr-only">

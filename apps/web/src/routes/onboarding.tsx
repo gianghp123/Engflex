@@ -430,7 +430,7 @@ function OnboardingPage() {
 					<div className="surface-card w-full max-w-2xl">
 						<div className="flex flex-wrap items-center justify-between gap-3 px-5">
 							<FlowHeader className="min-w-36 flex-1" />
-							<div className="flex shrink-0 items-center gap-2 sm:gap-3">
+							<div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
 								<LocaleSwitcher />
 								<ThemeToggle />
 							</div>

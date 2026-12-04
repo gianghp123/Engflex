@@ -77,7 +77,7 @@ export function VocabFilterBar({
 							onChange({ ...filters, search: event.target.value })
 						}
 						placeholder={m["vocabulary.filter.search"]()}
-						className="field pr-14 pl-8"
+						className="field pr-8 sm:pr-14 pl-8"
 					/>
 					<span className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:inline-flex">
 						<Kbd>⌘K</Kbd>

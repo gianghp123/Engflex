@@ -22,10 +22,7 @@ const ROUTES = [
 	"/mistakes",
 	"/voice",
 	"/voice/scenarios",
-	// "/voice/scenarios/ordering-coffee-to-go" removed: API GET
-	// /scenarios/by-slug/:slug 500s (scenario_topics.scenario_count missing
-	// from schema) — pre-existing backend/schema issue, out of scope.
-	// The list route still covers scenario cards; the detail CTA is class-verified.
+	"/voice/scenarios/ordering-coffee-to-go",
 	"/voice/history",
 	"/exams/toeic",
 	"/exams/toeic/history",
@@ -177,6 +174,11 @@ test("topbar stays one row with credits and a breadcrumb", async ({ page }) => {
 
 test("onboarding header fits at 320", async ({ page }) => {
 	const userId = await clerkUserId();
+	const before = await db().query(
+		"select onboarding_completed_at from user_profiles where user_id = $1",
+		[userId],
+	);
+	const original = before.rows[0]?.onboarding_completed_at ?? null;
 	await db().query(
 		"update user_profiles set onboarding_completed_at = null where user_id = $1",
 		[userId],
@@ -199,8 +201,8 @@ test("onboarding header fits at 320", async ({ page }) => {
 		expect(truncated).toBe(true);
 	} finally {
 		await db().query(
-			"update user_profiles set onboarding_completed_at = now() where user_id = $1",
-			[userId],
+			"update user_profiles set onboarding_completed_at = $1 where user_id = $2",
+			[original, userId],
 		);
 	}
 });
@@ -292,7 +294,9 @@ test("story reader settings fit at 320", async ({ page }) => {
 	// button demonstrably receives pointer events yet this never passes,
 	// that is a real first-click defect, not flakiness.
 	await expect(async () => {
-		await settings.click();
+		if (!(await popover.isVisible().catch(() => false))) {
+			await settings.click();
+		}
 		await expect(popover).toBeVisible({ timeout: 1500 });
 	}).toPass({ timeout: 10000 });
 	const box = await popover.boundingBox();
@@ -305,6 +309,41 @@ test("story reader settings fit at 320", async ({ page }) => {
 	expect(box!.x + box!.width).toBeLessThanOrEqual(vw + 1);
 	await expectNoHorizontalOverflow(page);
 });
+
+/** Minimal serializer for the TanStack Start serverFn wire shape the app
+ *  actually returns (`{t,i,p:{k,v},o}` — t:1 string, t:0 number, t:10 object
+ *  with depth-first pre-order ids). Keeps the fake payloads below readable
+ *  without hand-writing the envelope skeleton twice. */
+function serverFnEnvelope(
+	message: string,
+	data: Record<string, string | number>,
+): string {
+	let nextId = 0;
+	const serialize = (value: unknown): unknown => {
+		if (typeof value === "string") return { t: 1, s: value };
+		if (typeof value === "number") return { t: 0, s: value };
+		if (value !== null && typeof value === "object") {
+			const entries = Object.entries(value as Record<string, unknown>);
+			const id = nextId;
+			nextId += 1;
+			return {
+				t: 10,
+				i: id,
+				p: {
+					k: entries.map(([key]) => key),
+					v: entries.map(([, entry]) => serialize(entry)),
+				},
+				o: 0,
+			};
+		}
+		throw new Error(`serverFnEnvelope: unsupported value ${typeof value}`);
+	};
+	return JSON.stringify(
+		serialize({
+			result: { kind: "json", status: 200, envelope: { message, data } },
+		}),
+	);
+}
 
 test("SePay QR fits inside its dialog at 320", async ({ page }) => {
 	// NOTE (task-11 deviation): the brief intercepts `**/api/v1/...`, but the
@@ -320,104 +359,15 @@ test("SePay QR fits inside its dialog at 320", async ({ page }) => {
 	// reply (mutation error toast, no dialog).
 	const qrUrl =
 		"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'/%3E";
-	const checkoutBody = JSON.stringify({
-		t: 10,
-		i: 0,
-		p: {
-			k: ["result"],
-			v: [
-				{
-					t: 10,
-					i: 1,
-					p: {
-						k: ["kind", "status", "envelope"],
-						v: [
-							{ t: 1, s: "json" },
-							{ t: 0, s: 200 },
-							{
-								t: 10,
-								i: 2,
-								p: {
-									k: ["message", "data"],
-									v: [
-										{ t: 1, s: "created" },
-										{
-											t: 10,
-											i: 3,
-											p: {
-												k: [
-													"qrUrl",
-													"reference",
-													"amount",
-													"bankAccountNumber",
-													"bankShortName",
-													"accountHolderName",
-												],
-												v: [
-													{ t: 1, s: qrUrl },
-													{ t: 1, s: "SEPAY-1234567890" },
-													{ t: 0, s: 199000 },
-													{ t: 1, s: "0123456789" },
-													{ t: 1, s: "VCB" },
-													{ t: 1, s: "NGUYEN VAN A" },
-												],
-											},
-											o: 0,
-										},
-									],
-								},
-								o: 0,
-							},
-						],
-					},
-					o: 0,
-				},
-			],
-		},
-		o: 0,
+	const checkoutBody = serverFnEnvelope("created", {
+		qrUrl: qrUrl,
+		reference: "SEPAY-1234567890",
+		amount: 199000,
+		bankAccountNumber: "0123456789",
+		bankShortName: "VCB",
+		accountHolderName: "NGUYEN VAN A",
 	});
-	const statusBody = JSON.stringify({
-		t: 10,
-		i: 0,
-		p: {
-			k: ["result"],
-			v: [
-				{
-					t: 10,
-					i: 1,
-					p: {
-						k: ["kind", "status", "envelope"],
-						v: [
-							{ t: 1, s: "json" },
-							{ t: 0, s: 200 },
-							{
-								t: 10,
-								i: 2,
-								p: {
-									k: ["message", "data"],
-									v: [
-										{ t: 1, s: "ok" },
-										{
-											t: 10,
-											i: 3,
-											p: {
-												k: ["status"],
-												v: [{ t: 1, s: "pending" }],
-											},
-											o: 0,
-										},
-									],
-								},
-								o: 0,
-							},
-						],
-					},
-					o: 0,
-				},
-			],
-		},
-		o: 0,
-	});
+	const statusBody = serverFnEnvelope("ok", { status: "pending" });
 	await page.route("**/_serverFn/**", (route) => {
 		const postData = route.request().postData() ?? "";
 		if (postData.includes("/payments/sepay/checkout")) {
@@ -482,4 +432,35 @@ test.describe("admin sweep", () => {
 			await expectNoHorizontalOverflow(page);
 		});
 	}
+
+	test("premium TabsList scrolls live and the last tab selects", async ({
+		page,
+	}) => {
+		await page.goto("/admin/premium", { waitUntil: "domcontentloaded" });
+		const tabsList = page.locator('[data-slot="tabs-list"]');
+		// Hydration-aware readiness: the tab strip must exist and hold its
+		// tabs before measuring scrollability (no fixed sleep).
+		await expect(async () => {
+			await expect(tabsList).toBeVisible({ timeout: 5000 });
+			expect(await tabsList.locator('[data-slot="tabs-trigger"]').count())
+				.toBeGreaterThan(1);
+		}).toPass({ timeout: 15000 });
+		const scrollable = await tabsList.evaluate((el) => ({
+			clientWidth: el.clientWidth,
+			scrollWidth: el.scrollWidth,
+		}));
+		expect(scrollable.scrollWidth).toBeGreaterThan(scrollable.clientWidth);
+		const lastTab = tabsList.locator('[data-slot="tabs-trigger"]').last();
+		// Touch-tap aware activation: a tap that lands while the horizontal
+		// scroller is still settling can miss, so retry the scroll + tap
+		// together until selection sticks (same toPass shape as the
+		// story-reader settings retry above).
+		await expect(async () => {
+			if ((await lastTab.getAttribute("aria-selected")) !== "true") {
+				await lastTab.scrollIntoViewIfNeeded();
+				await lastTab.click();
+			}
+			await expect(lastTab).toHaveAttribute("aria-selected", "true");
+		}).toPass({ timeout: 10000 });
+	});
 });
