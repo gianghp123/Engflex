@@ -12,6 +12,7 @@
     "room": {
       "sessionEnded": "This session has ended.",
       "backToScenarios": "Back to scenarios",
+      "backToModes": "Back to modes",
       "chooseMode": "Pick another mode",
       "controls": {
         "spaceHint": "Press Space to toggle the microphone",
