@@ -30,7 +30,7 @@ func landingService(t *testing.T) *services.LandingService {
 		Return([]*models.LessonSection{{CEFRBand: enums.CEFRA1, Units: []*models.Lesson{{Slug: "a1", Title: "A1"}}}}, nil).Once()
 	activities.EXPECT().CountCheckableQuestions(mock.Anything).Return(int64(42), nil).Once()
 	topics.EXPECT().ListWithCounts(mock.Anything).
-		Return([]*models.ScenarioTopic{{Slug: "food", Name: "Food", ShortName: "Food", ScenarioCount: 2}}, nil).Once()
+		Return([]*models.ScenarioTopicCatalog{{ScenarioTopic: models.ScenarioTopic{Slug: "food", Name: "Food", ShortName: "Food"}, ScenarioCount: 2}}, nil).Once()
 	scenarios.EXPECT().ListPublishedLevels(mock.Anything).
 		Return([]enums.ScenarioDifficulty{enums.ScenarioDifficultyA1}, nil).Once()
 

@@ -116,9 +116,7 @@ func (r *videoExerciseRepository) GetDetail(ctx context.Context, id string) (*mo
 		return nil, err
 	}
 	var lesson models.VideoExercise
-	// VideoCount is computed by ListWithPreview and has no table column.
-	category := r.db.Omit("VideoCount")
-	if err := r.db.WithContext(ctx).Joins("Category", category).First(&lesson, "video_exercises.id = ?", id).Error; err != nil {
+	if err := r.db.WithContext(ctx).Joins("Category").First(&lesson, "video_exercises.id = ?", id).Error; err != nil {
 		return nil, err
 	}
 	transcripts := make([]*models.VideoTranscript, 0)
@@ -134,8 +132,7 @@ func (r *videoExerciseRepository) GetDetail(ctx context.Context, id string) (*mo
 
 func (r *videoExerciseRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.VideoExercise, error) {
 	var lesson models.VideoExercise
-	category := r.db.Omit("VideoCount")
-	if err := r.db.WithContext(ctx).Joins("Category", category).First(&lesson, "video_exercises.slug = ?", slug).Error; err != nil {
+	if err := r.db.WithContext(ctx).Joins("Category").First(&lesson, "video_exercises.slug = ?", slug).Error; err != nil {
 		return nil, err
 	}
 	transcripts := make([]*models.VideoTranscript, 0)

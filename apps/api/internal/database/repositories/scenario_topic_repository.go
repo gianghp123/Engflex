@@ -24,7 +24,7 @@ type ScenarioTopicRepository interface {
 	// ListWithCounts returns every topic in position order with its published
 	// scenario total. Zero-count topics are kept here; the marketing service
 	// omits them.
-	ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error)
+	ListWithCounts(ctx context.Context) ([]*models.ScenarioTopicCatalog, error)
 	Create(ctx context.Context, t *models.ScenarioTopic) error
 	Update(ctx context.Context, t *models.ScenarioTopic) error
 	Delete(ctx context.Context, id string) error
@@ -131,8 +131,8 @@ func (r *scenarioTopicRepository) ListWithPreview(ctx context.Context, previewK 
 	return topics, nil
 }
 
-func (r *scenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error) {
-	topics := make([]*models.ScenarioTopic, 0)
+func (r *scenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopicCatalog, error) {
+	topics := make([]*models.ScenarioTopicCatalog, 0)
 	err := r.db.WithContext(ctx).
 		Model(&models.ScenarioTopic{}).
 		Select(`scenario_topics.*, (

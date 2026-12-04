@@ -81,7 +81,7 @@ func TestVideoCategoryService_Create(t *testing.T) {
 }
 
 func TestVideoCategoryService_ListWithPreview(t *testing.T) {
-	categories := []*models.VideoCategory{{ID: "55555555-0000-4000-8000-000000000001", Slug: "movie-short-clip", Name: "Movie short clip", VideoCount: 10}}
+	categories := []*models.VideoCategoryCatalog{{VideoCategory: models.VideoCategory{ID: "55555555-0000-4000-8000-000000000001", Slug: "movie-short-clip", Name: "Movie short clip"}, VideoCount: 10}}
 
 	tests := []struct {
 		name       string
