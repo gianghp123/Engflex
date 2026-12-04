@@ -3,8 +3,8 @@
   "payments": {
     "pricing": {
       "crumb": "Premium",
-      "title": "Nâng cấp lên Premium",
-      "subtitle": "Chọn gói phù hợp để mở khoá toàn bộ tính năng luyện nói.",
+      "title": "Nâng cấp để có thêm AI",
+      "subtitle": "Mọi nội dung đều có sẵn trên mọi gói. Gói trả phí thêm credit AI mỗi tháng.",
       "loading": "Đang tải các gói...",
       "error": "Không thể tải các gói. Vui lòng thử lại.",
       "plan": {
@@ -12,10 +12,28 @@
         "3m": "3 tháng",
         "12m": "12 tháng"
       },
+      "planMonths": "{months} tháng",
+      "planMonthsOne": "1 tháng",
       "perMonth": "{amount}/tháng",
-      "cta": "Thanh toán với VNPay",
-      "redirecting": "Đang chuyển đến VNPay...",
-      "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại."
+      "cta": "Nâng cấp ngay",
+      "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại.",
+      "costs": {
+        "title": "Chi phí credit",
+        "item": "{action}: {credits} credit",
+        "freeItem": "{action}: miễn phí"
+      },
+      "sepay": {
+        "title": "Quét mã để thanh toán",
+        "body": "Quét mã QR bằng app ngân hàng, hoặc chuyển khoản thủ công theo thông tin bên dưới.",
+        "succeeded": "Đã nhận thanh toán — tài khoản của bạn đã là Premium.",
+        "waiting": "Đang chờ thanh toán...",
+        "done": "Xong",
+        "bank": "Ngân hàng",
+        "account": "Số tài khoản",
+        "holder": "Chủ tài khoản",
+        "amount": "Số tiền",
+        "content": "Nội dung chuyển khoản (bắt buộc)"
+      }
     },
     "return": {
       "crumb": "Kết quả thanh toán",
@@ -27,6 +45,95 @@
       "pendingBody": "Chúng tôi đang xác nhận giao dịch của bạn.",
       "backHome": "Về trang chủ",
       "tryAgain": "Thử lại"
+    },
+    "entitlements": {
+      "pill": "✦ {remaining} credit AI",
+      "modal": {
+        "title": "Bạn đã hết credit AI",
+        "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",
+        "upgrade": "Xem Premium",
+        "later": "Để sau",
+        "noReset": "đầu tháng sau"
+      }
+    },
+    "creditGuide": {
+      "eyebrow": "Credit AI",
+      "title": "Credit AI hoạt động thế nào",
+      "subtitle": "Credit dùng cho các tính năng AI. Bài học, từ vựng và câu hỏi bài thi vẫn miễn phí.",
+      "cta": "Đã hiểu",
+      "reopen": "Credit AI hoạt động thế nào",
+      "step1": {
+        "title": "Credit dành cho AI, không phải nội dung tĩnh",
+        "body": "Chỉ dùng %icon% khi bạn muốn phản hồi AI. Đọc, nghe, từ vựng và đáp án bài thi không tốn credit.",
+        "action": "tính năng AI",
+        "footer": "Nội dung tĩnh luôn miễn phí."
+      },
+      "step2": {
+        "title": "Buổi luyện nói · {freeTalk} credit luyện tự do · {scenario} credit tình huống",
+        "body": "Bắt đầu %icon%; luyện tự do dùng {freeTalk} credit; tình huống dùng {scenario}. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
+        "action": "phòng luyện nói",
+        "footer": "Mỗi lượt bắt đầu chỉ bị trừ một lần."
+      },
+      "step3": {
+        "title": "AI bài thi · chấm {review} · lộ trình {plan} credit",
+        "body": "Một %icon% có chi phí {review} credit; lộ trình học có chi phí {plan} credit. Mở lại kết quả đã tạo luôn miễn phí.",
+        "action": "lượt chấm AI",
+        "footer": "Mở lại luôn miễn phí."
+      },
+      "step4": {
+        "title": "Đặt lại, không cộng dồn",
+        "body": "Số dư và ngày đặt lại được hiển thị trên trang này. Credit hàng tháng được đặt lại theo kỳ gói; không có nạp thêm.",
+        "action": "số dư",
+        "footer": "Credit chưa dùng không cộng dồn."
+      }
+    },
+    "usage": {
+      "crumb": "Mức sử dụng",
+      "back": "Premium",
+      "title": "Mức sử dụng",
+      "subtitle": "Credit AI và hoạt động gần đây của bạn.",
+      "error": "Không thể tải dữ liệu sử dụng. Vui lòng thử lại.",
+      "retry": "Thử lại",
+      "balance": {
+        "creditsTitle": "Credit AI",
+        "creditsValue": "Còn {remaining}/{limit}",
+        "resetOn": "Làm mới vào {date}",
+        "noReset": "Không bao giờ đặt lại"
+      },
+      "costs": {
+        "title": "Chi phí credit",
+        "action": "Hành động",
+        "credits": "Credit"
+      },
+      "actions": {
+        "free_talk_start": "Luyện nói tự do",
+        "scenario_start": "Tình huống",
+        "exam_ai_review": "Chấm bài thi AI",
+        "study_plan": "Lộ trình học",
+        "writing_score": "Chấm bài viết",
+        "other": "Khác"
+      },
+      "filters": {
+        "allActions": "Tất cả hành động",
+        "allStatuses": "Tất cả trạng thái",
+        "committed": "Đã trừ",
+        "reserved": "Đang giữ",
+        "rangeAll": "Mọi lúc",
+        "range7d": "7 ngày qua",
+        "range30d": "30 ngày qua",
+        "range90d": "90 ngày qua"
+      },
+      "history": {
+        "title": "Hoạt động gần đây",
+        "action": "Hoạt động",
+        "credits": "Credit",
+        "date": "Ngày",
+        "inProgress": "Đang giữ",
+        "emptyTitle": "Chưa có hoạt động nào",
+        "emptyBody": "Các buổi luyện nói và lượt chấm AI sẽ hiển thị ở đây sau khi bạn sử dụng.",
+        "range": "Hiển thị {from}–{to} / {total}",
+        "all": "{count} mục"
+      }
     }
   }
 }

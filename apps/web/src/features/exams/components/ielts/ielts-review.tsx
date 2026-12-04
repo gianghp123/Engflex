@@ -8,6 +8,7 @@ import { CardShell } from "#/components/common/card-shell";
 import { PageLayout } from "#/components/common/page-layout";
 import { StatCard } from "#/components/common/stat-card";
 import { Button } from "#/components/ui/button";
+import { AiReviewPanel } from "#/features/exams/components/result/ai-review-panel";
 import { answerValue, isCorrectAnswer } from "#/features/exams/ielts/review";
 import { m } from "#/paraglide/messages";
 import { IeltsAudio } from "./ielts-audio";
@@ -70,6 +71,11 @@ export function IeltsReview({ attempt }: { attempt: ExamReviewAttempt }) {
 						aside={<Clock className="size-7 text-purple-500" />}
 					/>
 				</div>
+				<AiReviewPanel
+					attemptId={attempt.id}
+					examReviewCost={attempt.aiReviewCreditCost}
+					studyPlanCost={attempt.studyPlanCreditCost}
+				/>
 				<div className="flex flex-wrap gap-2">
 					<Button
 						variant={filter === "all" ? "default" : "outline"}
@@ -228,13 +234,13 @@ export function IeltsReview({ attempt }: { attempt: ExamReviewAttempt }) {
 						})}
 					</CardShell>
 				))}
-				{attempt.examTest && (
+				{attempt.examTest?.category && (
 					<Button asChild>
 						<Link
 							to={APP_ROUTES.EXAMS.IELTS.TEST}
 							params={{
-								categoryId: attempt.examTest.categoryId,
-								testId: attempt.examTest.id,
+								categorySlug: attempt.examTest.category.slug,
+								testSlug: attempt.examTest.slug,
 							}}
 						>
 							{m["exams.ielts.result.retakeButton"]()}

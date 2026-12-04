@@ -1,5 +1,6 @@
 import type {
 	Conversation,
+	ConversationMode,
 	ListScenarios,
 	StartConversation,
 } from "@engflex/contracts";
@@ -15,18 +16,27 @@ import {
 	endConversation,
 	getConversation,
 	getScenarioById,
+	getScenarioBySlug,
 	listConversations,
 	listScenarios,
 	listTopicsWithPreview,
+	summarizeConversation,
 } from "#/features/voice/service";
 
 export const conversationKeys = {
 	byId: (id: string) => ["conversation", id] as const,
 };
 
+export interface ConversationHistoryFilters {
+	scenarioId?: string;
+	mode?: ConversationMode;
+	from?: string;
+	to?: string;
+}
+
 export const conversationListKeys = {
-	infinite: (scenarioId?: string) =>
-		["conversations", "list", scenarioId ?? "all"] as const,
+	infinite: (filters: ConversationHistoryFilters) =>
+		["conversations", "list", filters] as const,
 	recent: (limit: number) => ["conversations", "recent", limit] as const,
 	recentForScenario: (scenarioId: string, limit: number) =>
 		["conversations", "recent", scenarioId, limit] as const,
@@ -67,6 +77,34 @@ export function useEndConversation(id: string) {
 			queryClient.invalidateQueries({ queryKey: conversationKeys.byId(id) }),
 	});
 }
+
+/** The post-session summary: a summarize-then-read query. Fires only on an
+ *  ended session with no stored summary yet; on success it invalidates the
+ *  conversation so the extended detail (with `summary`) flows into the card
+ *  and the transcript. Three retries at 3s cover the turn-batch window after
+ *  `POST /:id/end` returns before the engine's turns land. */
+export function useSessionSummary(
+	conversationId: string,
+	opts?: { enabled?: boolean },
+) {
+	const queryClient = useQueryClient();
+	return useQuery({
+		queryKey: ["conversation", conversationId, "summary"],
+		queryFn: () => summarizeConversation(conversationId),
+		enabled: conversationId.length > 0 && (opts?.enabled ?? true),
+		retry: 3,
+		retryDelay: 3000,
+		select: (summary) => {
+			queryClient.setQueryData<Conversation>(
+				conversationKeys.byId(conversationId),
+				(prev) => (prev ? { ...prev, summary } : prev),
+			);
+			return summary;
+		},
+	});
+}
+
+export { summarizeConversation };
 
 export function useAnalyzeTurn(conversationId: string) {
 	const queryClient = useQueryClient();
@@ -138,13 +176,27 @@ export function useScenario(id: string | undefined) {
 	});
 }
 
+export function scenarioBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: ["scenario", "slug", slug] as const,
+		queryFn: () => getScenarioBySlug(slug),
+	};
+}
+
+export function useScenarioBySlug(slug: string | undefined) {
+	return useQuery({
+		...scenarioBySlugQueryOptions(slug ?? "none"),
+		enabled: !!slug,
+	});
+}
+
 /** Pages the caller's finished conversations, newest first. */
-export function useConversationHistory(scenarioId?: string) {
+export function useConversationHistory(filters: ConversationHistoryFilters) {
 	return useInfiniteQuery({
-		queryKey: conversationListKeys.infinite(scenarioId),
+		queryKey: conversationListKeys.infinite(filters),
 		queryFn: ({ pageParam }) =>
 			listConversations({
-				scenarioId,
+				...filters,
 				page: pageParam,
 				pageSize: HISTORY_PAGE_SIZE,
 			}),

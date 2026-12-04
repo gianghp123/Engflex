@@ -11,12 +11,18 @@ export const API_ROUTES = {
 		ME: "/profiles/me",
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
 	},
+	PRONUNCIATION: {
+		RESPEAK: "/pronunciation/respeak",
+	},
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		BY_ID: (id: ApiId) => `/vocabulary/${id}`,
 	},
 	VOCABULARY_ITEMS: {
 		LIST: "/vocabulary-items",
+		LOOKUP: "/vocabulary-items/lookup",
+		IPA: "/vocabulary-items/ipa",
+		GENERATE: "/vocabulary-items/generate",
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
 	},
 	VOCABULARY_DECKS: {
@@ -33,6 +39,7 @@ export const API_ROUTES = {
 	},
 	USER_VOCABULARY: {
 		LIST: "/user-vocabulary",
+		WORDS: "/user-vocabulary/words",
 		BY_ITEM_ID: (itemId: ApiId) => `/user-vocabulary/${itemId}`,
 		NOTE: (itemId: ApiId) => `/user-vocabulary/${itemId}/note`,
 	},
@@ -64,11 +71,25 @@ export const API_ROUTES = {
 		PREMIUM_FEATURES: "/admin/premium/features",
 		PREMIUM_FEATURE: (id: ApiId) => `/admin/premium/features/${id}`,
 		PREMIUM_SUBSCRIPTIONS: "/admin/premium/subscriptions",
+		PREMIUM_LIMITS: "/admin/premium/limits",
+		PREMIUM_LIMIT: (plan: ApiId) => `/admin/premium/limits/${plan}`,
+		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
+		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
+		VOICE_SETTINGS: "/admin/voice-settings",
 	},
 	PAYMENTS: {
 		PLANS: "/payments/vnpay/plans",
 		CHECKOUT: "/payments/vnpay/checkout",
 		ME: "/premium/me",
+		USAGE: "/premium/usage",
+		SEPAY_CHECKOUT: "/payments/sepay/checkout",
+		SEPAY_STATUS: (reference: string) => `/payments/sepay/status/${reference}`,
+	},
+	PRICING: {
+		CATALOG: "/pricing",
+	},
+	MARKETING: {
+		LANDING: "/marketing/landing",
 	},
 	PERSONAS: {
 		LIST: "/personas",
@@ -77,6 +98,7 @@ export const API_ROUTES = {
 	SCENARIOS: {
 		LIST: "/scenarios",
 		BY_ID: (id: ApiId) => `/scenarios/${id}`,
+		BY_SLUG: (slug: string) => `/scenarios/by-slug/${slug}`,
 		TOPICS: "/scenario-topics",
 	},
 	CONVERSATIONS: {
@@ -92,6 +114,7 @@ export const API_ROUTES = {
 		// to the live engine session.
 		TRANSCRIPT: (id: ApiId) => `/conversations/${id}/transcript`,
 		TRANSCRIBE: (id: ApiId) => `/conversations/${id}/transcribe`,
+		SUMMARIZE: (id: ApiId) => `/conversations/${id}/summarize`,
 	},
 	LESSONS: {
 		LIST: "/lessons",
@@ -104,13 +127,18 @@ export const API_ROUTES = {
 		SCORE: (activityId: ApiId) => `/lesson-activities/${activityId}/score`,
 		PRONOUNCE: (activityId: ApiId) =>
 			`/lesson-activities/${activityId}/pronounce`,
+		REDACT_WRITING: (attemptId: ApiId) =>
+			`/lesson-activities/attempts/${attemptId}/writing`,
 	},
 	PROGRESS: {
 		SUMMARY: "/progress",
+		ERRORS: "/progress/errors",
+		MISTAKES: "/progress/mistakes",
 	},
 	VIDEOS: {
 		LIST: "/video-exercises",
 		BY_ID: (id: ApiId) => `/video-exercises/${id}`,
+		BY_SLUG: (slug: string) => `/video-exercises/by-slug/${slug}`,
 		CATEGORIES_PREVIEW: "/video-categories/preview",
 		ATTEMPTS: {
 			START: (id: ApiId) => `/video-exercises/${id}/attempts`,
@@ -119,6 +147,8 @@ export const API_ROUTES = {
 				`/video-exercises/${id}/attempts/${attemptId}/progress`,
 			COMPLETE: (id: ApiId, attemptId: ApiId) =>
 				`/video-exercises/${id}/attempts/${attemptId}/complete`,
+			PRONOUNCE: (id: ApiId, attemptId: ApiId) =>
+				`/video-exercises/${id}/attempts/${attemptId}/pronounce`,
 		},
 	},
 	STORIES: {
@@ -126,30 +156,68 @@ export const API_ROUTES = {
 		BY_ID: (id: ApiId) => `/stories/${id}`,
 		BY_SLUG: (slug: string) => `/stories/by-slug/${slug}`,
 		TOPICS: "/stories/topics",
+		UPLOAD: "/stories/upload",
 	},
 	BOOKMARKS: {
 		LIST: "/bookmarks",
 		LIBRARY: "/bookmarks/library",
 		CREATE: "/bookmarks",
-		DELETE: (contentType: string, contentId: ApiId) =>
-			`/bookmarks/${contentType}/${contentId}`,
-		NOTE: (contentType: string, contentId: ApiId) =>
-			`/bookmarks/${contentType}/${contentId}/note`,
+		LESSON: {
+			DELETE: (id: ApiId) => `/bookmarks/lessons/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/lessons/${id}/note`,
+		},
+		VIDEO: {
+			DELETE: (id: ApiId) => `/bookmarks/videos/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/videos/${id}/note`,
+		},
+		STORY: {
+			DELETE: (id: ApiId) => `/bookmarks/stories/${id}`,
+			NOTE: (id: ApiId) => `/bookmarks/stories/${id}/note`,
+		},
+	},
+	COMMENTS: {
+		LIST: "/comments",
+		CREATE: "/comments",
+		UPDATE: (id: ApiId) => `/comments/${id}`,
+		DELETE: (id: ApiId) => `/comments/${id}`,
+	},
+	CHAT: {
+		// STREAM is reached through the same-origin proxy route, not the
+		// serverFn client: EventSource cannot send an Authorization header
+		// and the RPC transport buffers the whole body.
+		STREAM: "/chat/stream",
+		MESSAGES: "/chat/messages",
+		SEND: "/chat/messages",
+	},
+	ASSIST: {
+		TRANSLATE: "/assist/translate",
 	},
 	EXAMS: {
 		CATEGORIES: {
 			LIST: "/exam-categories",
+			CREATE: "/exam-categories",
 			TESTS: (categoryId: ApiId) => `/exam-categories/${categoryId}/tests`,
 		},
 		TESTS: {
 			BY_ID: (id: ApiId) => `/exam-tests/${id}`,
+			BY_SLUG: (slug: string) => `/exam-tests/by-slug/${slug}`,
 			START_ATTEMPT: (id: ApiId) => `/exam-tests/${id}/attempts`,
+			CREATE: "/exam-tests",
+			UPDATE: (id: ApiId) => `/exam-tests/${id}`,
+			DELETE: (id: ApiId) => `/exam-tests/${id}`,
+			PUBLISH: (id: ApiId) => `/exam-tests/${id}/publish`,
+			UNPUBLISH: (id: ApiId) => `/exam-tests/${id}/unpublish`,
+			// Separate from BY_ID: that one strips answer keys for
+			// learners, authoring needs the whole document.
+			AUTHORING: (id: ApiId) => `/admin/exam-tests/${id}`,
 		},
 		ATTEMPTS: {
 			LIST: "/exam-attempts",
 			STATISTICS: "/exam-attempts/statistics",
 			CANCEL: (id: ApiId) => `/exam-attempts/${id}/cancel`,
 			BY_ID: (id: ApiId) => `/exam-attempts/${id}`,
+			AI_REVIEW: (id: ApiId) => `/exam-attempts/${id}/ai-review`,
+			STUDY_PLAN: (id: ApiId) => `/exam-attempts/${id}/study-plan`,
 		},
 	},
 } as const;

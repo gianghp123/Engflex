@@ -12,6 +12,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/services"
@@ -22,7 +23,7 @@ func TestVocabularyDeckService_Update_Forbidden(t *testing.T) {
 	other := "user_2"
 	mockRepo := mocks.NewMockVocabularyDeckRepository(t)
 	mockRepo.On("GetByID", mock.Anything, deckID).Return(&models.VocabularyDeck{ID: deckID, UserID: owner, Name: "Core"}, nil)
-	svc := services.NewVocabularyDeckService(mockRepo, fakePremiumChecker{})
+	svc := services.NewVocabularyDeckService(mockRepo)
 
 	res, err := svc.Update(context.Background(), other, deckID, false, requests.UpdateVocabularyDeck{})
 
@@ -37,16 +38,40 @@ func TestVocabularyDeckService_Update_Forbidden(t *testing.T) {
 func TestVocabularyDeckService_ListByUser_ForwardsIsAdmin(t *testing.T) {
 	admin := "admin_1"
 	mockRepo := mocks.NewMockVocabularyDeckRepository(t)
-	mockRepo.On("ListByUser", mock.Anything, admin, true, 20, 0).
+	f := repositories.VocabularyDeckFilter{Limit: 20, Offset: 0}
+	mockRepo.On("ListByUser", mock.Anything, admin, true, f).
 		Return([]*models.VocabularyDeck{}, nil)
-	mockRepo.On("CountByUser", mock.Anything, admin, true).Return(int64(0), nil)
-	svc := services.NewVocabularyDeckService(mockRepo, fakePremiumChecker{})
+	mockRepo.On("CountByUser", mock.Anything, admin, true, f).Return(int64(0), nil)
+	svc := services.NewVocabularyDeckService(mockRepo)
 
-	res, total, err := svc.ListByUser(context.Background(), admin, true, 20, 0)
+	res, total, err := svc.ListByUser(context.Background(), admin, true, requests.ListVocabularyDecks{
+		ListParams: common.ListParams{Page: 1, PageSize: 20},
+	})
 
 	require.NoError(t, err)
 	assert.Empty(t, res)
 	assert.Zero(t, total)
+}
+
+func TestVocabularyDeckService_ListByUser_ForwardsFilters(t *testing.T) {
+	admin := "admin_1"
+	isDefault := true
+	categoryID := "22222222-2222-4222-8222-222222222222"
+	mockRepo := mocks.NewMockVocabularyDeckRepository(t)
+	want := repositories.VocabularyDeckFilter{
+		Search: "travel", CategoryID: categoryID,
+		Status: enums.PublishStatusDraft, IsDefault: &isDefault, Limit: 5, Offset: 5,
+	}
+	mockRepo.On("ListByUser", mock.Anything, admin, true, want).Return([]*models.VocabularyDeck{}, nil).Once()
+	mockRepo.On("CountByUser", mock.Anything, admin, true, want).Return(int64(0), nil).Once()
+	svc := services.NewVocabularyDeckService(mockRepo)
+
+	_, _, err := svc.ListByUser(context.Background(), admin, true, requests.ListVocabularyDecks{
+		ListParams:    common.ListParams{Search: " travel ", Page: 2, PageSize: 5},
+		CategoryID:    &categoryID,
+		PublishStatus: enums.PublishStatusDraft, Scope: "system",
+	})
+	require.NoError(t, err)
 }
 
 func TestVocabularyDeckItemService_ListByDeck_EmptyReturns200(t *testing.T) {

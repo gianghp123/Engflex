@@ -118,8 +118,8 @@ func (_c *MockAttemptRepository_CountCompleted_Call) RunAndReturn(run func(ctx c
 }
 
 // CountExamAttempts provides a mock function for the type MockAttemptRepository
-func (_mock *MockAttemptRepository) CountExamAttempts(ctx context.Context, userID string, examType enums.ExamType) (int64, error) {
-	ret := _mock.Called(ctx, userID, examType)
+func (_mock *MockAttemptRepository) CountExamAttempts(ctx context.Context, userID string, f repositories.ExamAttemptFilter) (int64, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CountExamAttempts")
@@ -127,16 +127,16 @@ func (_mock *MockAttemptRepository) CountExamAttempts(ctx context.Context, userI
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ExamType) (int64, error)); ok {
-		return returnFunc(ctx, userID, examType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamAttemptFilter) (int64, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ExamType) int64); ok {
-		r0 = returnFunc(ctx, userID, examType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamAttemptFilter) int64); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.ExamType) error); ok {
-		r1 = returnFunc(ctx, userID, examType)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ExamAttemptFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -151,12 +151,12 @@ type MockAttemptRepository_CountExamAttempts_Call struct {
 // CountExamAttempts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - examType enums.ExamType
-func (_e *MockAttemptRepository_Expecter) CountExamAttempts(ctx any, userID any, examType any) *MockAttemptRepository_CountExamAttempts_Call {
-	return &MockAttemptRepository_CountExamAttempts_Call{Call: _e.mock.On("CountExamAttempts", ctx, userID, examType)}
+//   - f repositories.ExamAttemptFilter
+func (_e *MockAttemptRepository_Expecter) CountExamAttempts(ctx any, userID any, f any) *MockAttemptRepository_CountExamAttempts_Call {
+	return &MockAttemptRepository_CountExamAttempts_Call{Call: _e.mock.On("CountExamAttempts", ctx, userID, f)}
 }
 
-func (_c *MockAttemptRepository_CountExamAttempts_Call) Run(run func(ctx context.Context, userID string, examType enums.ExamType)) *MockAttemptRepository_CountExamAttempts_Call {
+func (_c *MockAttemptRepository_CountExamAttempts_Call) Run(run func(ctx context.Context, userID string, f repositories.ExamAttemptFilter)) *MockAttemptRepository_CountExamAttempts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -166,9 +166,9 @@ func (_c *MockAttemptRepository_CountExamAttempts_Call) Run(run func(ctx context
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 enums.ExamType
+		var arg2 repositories.ExamAttemptFilter
 		if args[2] != nil {
-			arg2 = args[2].(enums.ExamType)
+			arg2 = args[2].(repositories.ExamAttemptFilter)
 		}
 		run(
 			arg0,
@@ -184,7 +184,7 @@ func (_c *MockAttemptRepository_CountExamAttempts_Call) Return(n int64, err erro
 	return _c
 }
 
-func (_c *MockAttemptRepository_CountExamAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string, examType enums.ExamType) (int64, error)) *MockAttemptRepository_CountExamAttempts_Call {
+func (_c *MockAttemptRepository_CountExamAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.ExamAttemptFilter) (int64, error)) *MockAttemptRepository_CountExamAttempts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -913,8 +913,8 @@ func (_c *MockAttemptRepository_ListCompletedVideo_Call) RunAndReturn(run func(c
 }
 
 // ListExamAttempts provides a mock function for the type MockAttemptRepository
-func (_mock *MockAttemptRepository) ListExamAttempts(ctx context.Context, userID string, examType enums.ExamType, limit int, offset int) ([]*models.Attempt, error) {
-	ret := _mock.Called(ctx, userID, examType, limit, offset)
+func (_mock *MockAttemptRepository) ListExamAttempts(ctx context.Context, userID string, f repositories.ExamAttemptFilter) ([]*models.Attempt, error) {
+	ret := _mock.Called(ctx, userID, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListExamAttempts")
@@ -922,18 +922,18 @@ func (_mock *MockAttemptRepository) ListExamAttempts(ctx context.Context, userID
 
 	var r0 []*models.Attempt
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ExamType, int, int) ([]*models.Attempt, error)); ok {
-		return returnFunc(ctx, userID, examType, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamAttemptFilter) ([]*models.Attempt, error)); ok {
+		return returnFunc(ctx, userID, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ExamType, int, int) []*models.Attempt); ok {
-		r0 = returnFunc(ctx, userID, examType, limit, offset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.ExamAttemptFilter) []*models.Attempt); ok {
+		r0 = returnFunc(ctx, userID, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Attempt)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.ExamType, int, int) error); ok {
-		r1 = returnFunc(ctx, userID, examType, limit, offset)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.ExamAttemptFilter) error); ok {
+		r1 = returnFunc(ctx, userID, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -948,14 +948,12 @@ type MockAttemptRepository_ListExamAttempts_Call struct {
 // ListExamAttempts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - examType enums.ExamType
-//   - limit int
-//   - offset int
-func (_e *MockAttemptRepository_Expecter) ListExamAttempts(ctx any, userID any, examType any, limit any, offset any) *MockAttemptRepository_ListExamAttempts_Call {
-	return &MockAttemptRepository_ListExamAttempts_Call{Call: _e.mock.On("ListExamAttempts", ctx, userID, examType, limit, offset)}
+//   - f repositories.ExamAttemptFilter
+func (_e *MockAttemptRepository_Expecter) ListExamAttempts(ctx any, userID any, f any) *MockAttemptRepository_ListExamAttempts_Call {
+	return &MockAttemptRepository_ListExamAttempts_Call{Call: _e.mock.On("ListExamAttempts", ctx, userID, f)}
 }
 
-func (_c *MockAttemptRepository_ListExamAttempts_Call) Run(run func(ctx context.Context, userID string, examType enums.ExamType, limit int, offset int)) *MockAttemptRepository_ListExamAttempts_Call {
+func (_c *MockAttemptRepository_ListExamAttempts_Call) Run(run func(ctx context.Context, userID string, f repositories.ExamAttemptFilter)) *MockAttemptRepository_ListExamAttempts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -965,24 +963,14 @@ func (_c *MockAttemptRepository_ListExamAttempts_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 enums.ExamType
+		var arg2 repositories.ExamAttemptFilter
 		if args[2] != nil {
-			arg2 = args[2].(enums.ExamType)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 int
-		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg2 = args[2].(repositories.ExamAttemptFilter)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -993,7 +981,7 @@ func (_c *MockAttemptRepository_ListExamAttempts_Call) Return(attempts []*models
 	return _c
 }
 
-func (_c *MockAttemptRepository_ListExamAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string, examType enums.ExamType, limit int, offset int) ([]*models.Attempt, error)) *MockAttemptRepository_ListExamAttempts_Call {
+func (_c *MockAttemptRepository_ListExamAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.ExamAttemptFilter) ([]*models.Attempt, error)) *MockAttemptRepository_ListExamAttempts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1062,6 +1050,80 @@ func (_c *MockAttemptRepository_ListLessonAttempts_Call) Return(attempts []*mode
 }
 
 func (_c *MockAttemptRepository_ListLessonAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string) ([]*models.Attempt, error)) *MockAttemptRepository_ListLessonAttempts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListRecentByUser provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) ListRecentByUser(ctx context.Context, userID string, limit int) ([]*models.Attempt, error) {
+	ret := _mock.Called(ctx, userID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRecentByUser")
+	}
+
+	var r0 []*models.Attempt
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*models.Attempt, error)); ok {
+		return returnFunc(ctx, userID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*models.Attempt); ok {
+		r0 = returnFunc(ctx, userID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Attempt)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, userID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_ListRecentByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRecentByUser'
+type MockAttemptRepository_ListRecentByUser_Call struct {
+	*mock.Call
+}
+
+// ListRecentByUser is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - limit int
+func (_e *MockAttemptRepository_Expecter) ListRecentByUser(ctx any, userID any, limit any) *MockAttemptRepository_ListRecentByUser_Call {
+	return &MockAttemptRepository_ListRecentByUser_Call{Call: _e.mock.On("ListRecentByUser", ctx, userID, limit)}
+}
+
+func (_c *MockAttemptRepository_ListRecentByUser_Call) Run(run func(ctx context.Context, userID string, limit int)) *MockAttemptRepository_ListRecentByUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_ListRecentByUser_Call) Return(attempts []*models.Attempt, err error) *MockAttemptRepository_ListRecentByUser_Call {
+	_c.Call.Return(attempts, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_ListRecentByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int) ([]*models.Attempt, error)) *MockAttemptRepository_ListRecentByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

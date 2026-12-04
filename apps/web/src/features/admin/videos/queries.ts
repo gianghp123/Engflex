@@ -7,6 +7,7 @@ import type {
 	UpdateVideoExercise,
 	UpdateVideoTranscript,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createVideoCategory,
@@ -21,9 +22,11 @@ import {
 	updateVideoCategory,
 	updateVideoExercise,
 	updateVideoTranscript,
+	type VideoExerciseFilters,
 } from "#/features/admin/videos/service";
 import { videoKeys } from "#/features/videos/queries";
 import { ApiError } from "#/lib/api";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 export function useAdminVideoTranscripts(videoId: string) {
 	const { isLoaded } = useAuth();
@@ -77,8 +80,8 @@ export function useDeleteVideoTranscript(videoId: string) {
 }
 
 const keys = {
-	exercises: (page: number, pageSize: number) =>
-		["admin", "video-exercises", page, pageSize] as const,
+	exercises: (page: number, pageSize: number, filters: VideoExerciseFilters) =>
+		["admin", "video-exercises", page, pageSize, filters] as const,
 	categories: (page: number, pageSize: number) =>
 		["admin", "video-categories", page, pageSize] as const,
 };
@@ -88,10 +91,14 @@ function useInvalidate(key: readonly unknown[]) {
 	return () => queryClient.invalidateQueries({ queryKey: key });
 }
 
-export function useAdminVideoExercises(page: number, pageSize: number) {
+export function useAdminVideoExercises(
+	page: number,
+	pageSize: number,
+	filters: VideoExerciseFilters = {},
+) {
 	return useQuery({
-		queryKey: keys.exercises(page, pageSize),
-		queryFn: () => listVideoExercises(page, pageSize),
+		queryKey: keys.exercises(page, pageSize, filters),
+		queryFn: () => listVideoExercises(page, pageSize, filters),
 	});
 }
 
@@ -130,6 +137,14 @@ export function useAdminVideoCategories(page: number, pageSize: number) {
 		queryKey: keys.categories(page, pageSize),
 		queryFn: () => listVideoCategories(page, pageSize),
 	});
+}
+
+/** Every video category, page by page against the server, for the form
+ *  picker (see useAllPages). */
+export function useAllVideoCategoryOptions() {
+	return useAllPages(["admin", "video-categories", "all"], (page) =>
+		listVideoCategories(page, DefaultPageSize),
+	);
 }
 
 export function useCreateVideoCategory() {

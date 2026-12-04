@@ -1,4 +1,4 @@
-import { TitleMaxLength } from "@engflex/contracts";
+import { type SavedItem, TitleMaxLength } from "@engflex/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
@@ -27,6 +27,28 @@ export const Route = createFileRoute("/_app/notes/")({
 	}),
 	component: NotesPage,
 });
+
+function savedKind(item: SavedItem) {
+	if (item.lesson ?? item.lessonId) return "lesson";
+	if (item.videoExercise ?? item.videoExerciseId) return "video";
+	if (item.story ?? item.storyId) return "story";
+	if (item.vocabularyItem ?? item.vocabularyItemId) return "vocab";
+	return null;
+}
+
+function savedId(item: SavedItem) {
+	return (
+		item.lesson?.id ??
+		item.lessonId ??
+		item.videoExercise?.id ??
+		item.videoExerciseId ??
+		item.story?.id ??
+		item.storyId ??
+		item.vocabularyItem?.id ??
+		item.vocabularyItemId ??
+		""
+	);
+}
 
 function NotesPage() {
 	useBreadcrumbs([{ label: m["notes.hub.title"]() }]);
@@ -109,13 +131,16 @@ function NotesPage() {
 					<>
 						<div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 							{stats?.items.map((item) => {
-								const kind = parseEnumParam(NOTE_KINDS, item.contentType);
+								const kind = savedKind(item);
+								const id = savedId(item);
 								return (
-									kind && (
+									kind &&
+									id && (
 										<NoteCard3D
-											key={`${kind}:${item.contentId}`}
+											key={`${kind}:${id}`}
 											item={item}
 											kind={kind}
+											id={id}
 										/>
 									)
 								);

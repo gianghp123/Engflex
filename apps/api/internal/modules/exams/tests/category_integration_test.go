@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"engflex-api/config"
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/repositories"
@@ -75,7 +76,7 @@ func TestCreateCategoryPostgres(t *testing.T) {
 	// Check the production route actually applies authentication before writes.
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	exams.RegisterRoutes(r.Group("/api/v1"), tx)
+	exams.RegisterRoutes(r.Group("/api/v1"), tx, config.LLMConfig{}, nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/exam-categories", nil))
 	require.Equal(t, http.StatusUnauthorized, rec.Code)

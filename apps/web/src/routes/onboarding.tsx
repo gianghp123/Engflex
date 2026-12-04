@@ -243,9 +243,6 @@ function OnboardingPage() {
 			{
 				onSuccess: (profile) => {
 					window.localStorage.removeItem(ONBOARDING_PROGRESS_KEY);
-					// MUST precede the navigation: `_app`'s guard reads this
-					// entry for the onboarding flag, so writing it after
-					// navigating would bounce the user back here.
 					queryClient.setQueryData(profileKeys.me, profile);
 					navigate({ to: APP_ROUTES.HOME });
 				},

@@ -30,6 +30,7 @@ export interface WordForm {
  * word-detail screen renders beyond the core columns.
  */
 export interface VocabularyDetails {
+  ipa: string;
   audioUs: string;
   audioUk: string;
   syllables: string;
@@ -46,6 +47,11 @@ export interface VocabularyDetails {
  * shared item (needed to correlate, display, and DELETE the row).
  */
 export interface UserVocabularyState {
+  /**
+   * Item is the shared dictionary entry behind ItemID, joined server-side so
+   * the hub does not refetch the catalog and re-join by id.
+   */
+  item?: VocabularyItem;
   itemId: string;
   sourceType: VocabularySource;
   sourceId?: string;
@@ -60,15 +66,28 @@ export interface UserVocabularyState {
 export interface VocabularyItem {
   id: string;
   term: string;
-  ipa: string;
-  partOfSpeech: string;
+  partOfSpeech?: VocabularyPartOfSpeech;
   cefr: CEFR;
-  domain?: VocabularyDomain;
   definition: string;
   status: PublishStatus;
-  isPremium: boolean;
   details?: VocabularyDetails;
   userState?: UserVocabularyState;
+}
+/**
+ * VocabularyLookup is the dock's dictionary answer. Item is omitted when the
+ * term is not in the dictionary; Personal labels the caller's own entry.
+ */
+export interface VocabularyLookup {
+  item?: VocabularyItem;
+  personal: boolean;
+  saved: boolean;
+}
+/**
+ * VocabularyIPA is the dictionary provider's answer for a term. An empty IPA
+ * is a normal answer (a phrase or a sparse entry), not an error.
+ */
+export interface VocabularyIPA {
+  ipa: string;
 }
 /**
  * VocabularyStats aggregates the hub's four stat cards (computed by
@@ -110,7 +129,6 @@ export interface VocabularyDeckDetail {
   level: string;
   isDefault: boolean;
   status: PublishStatus;
-  isPremium: boolean;
   category?: VocabularyCategoryResponse;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
@@ -128,4 +146,19 @@ export interface VocabularyDeckItemResponse {
   meaning: string;
   exampleSentence: string;
   note: string;
+}
+
+//////////
+// source: vocabulary_word_draft.go
+
+/**
+ * WordDraft is the generated draft the add-word dialog fills itself with.
+ * Details is the same wire shape as a saved item's details, minus audio — an
+ * LLM cannot produce audio, so those fields stay empty.
+ */
+export interface WordDraft {
+  definition: string;
+  cefr: string;
+  partOfSpeech: string;
+  details: VocabularyDetails;
 }

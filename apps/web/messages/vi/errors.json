@@ -14,13 +14,21 @@
       "badge": "Đã xảy ra lỗi · Lỗi 500",
       "caption": "Mo đang xử lý"
     },
-    "premiumRequired": {
-      "title": "Nội dung dành cho Premium",
-      "body": "Nội dung này yêu cầu tài khoản Premium. Nâng cấp để mở khoá ngay.",
-      "badge": "Yêu cầu Premium",
+    "sessionRequired": {
+      "title": "Bắt đầu một buổi luyện nói trước",
+      "body": "Cuộc trò chuyện này chưa có buổi luyện nói nào đang hoạt động để phân tích. Hãy bắt đầu một buổi luyện nói mới để tiếp tục.",
+      "badge": "Cần buổi luyện nói",
       "caption": "Mo giữ chỗ cho bạn",
-      "primary": "Nâng cấp Premium"
+      "primary": "Bắt đầu luyện nói"
     },
-    "quote": "Tiến bộ đều đặn mỗi ngày đáng giá hơn tốc độ."
+    "quote": "Tiến bộ đều đặn mỗi ngày đáng giá hơn tốc độ.",
+    "quota": {
+      "badge": "Hết credit",
+      "caption": "Mo đang đếm credit",
+      "title": "Tính năng này cần credit AI",
+      "body": "Credit AI của bạn sẽ được cộng lại vào {reset}. Gói trả phí gồm credit mới mỗi tháng.",
+      "bodyNoDate": "Credit AI của bạn sẽ được cộng lại vào đầu tháng sau.",
+      "upgrade": "Xem Premium"
+    }
   }
 }

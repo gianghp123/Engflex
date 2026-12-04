@@ -2,14 +2,13 @@ package responses
 
 import (
 	"time"
-
-	"engflex-api/internal/common/enums"
 )
 
 type Bookmark struct {
-	ContentType enums.ContentType `json:"contentType"`
-	ContentID   string            `json:"contentId"`
-	CreatedAt   time.Time         `json:"createdAt"`
+	LessonID        *string   `json:"lessonId,omitempty"`
+	VideoExerciseID *string   `json:"videoExerciseId,omitempty"`
+	StoryID         *string   `json:"storyId,omitempty"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 
 type SavedLibrary struct {
@@ -23,33 +22,40 @@ type SavedLibrary struct {
 }
 
 type SavedItem struct {
-	ContentType    string               `json:"contentType"`
-	ContentID      string               `json:"contentId"`
-	Note           *string              `json:"note,omitempty"`
-	CreatedAt      time.Time            `json:"createdAt"`
-	Lesson         *SavedLesson         `json:"lesson,omitempty"`
-	VideoExercise  *SavedVideo          `json:"videoExercise,omitempty"`
-	Story          *SavedStory          `json:"story,omitempty"`
-	VocabularyItem *SavedVocabularyItem `json:"vocabularyItem,omitempty"`
+	LessonID         *string              `json:"lessonId,omitempty"`
+	VideoExerciseID  *string              `json:"videoExerciseId,omitempty"`
+	StoryID          *string              `json:"storyId,omitempty"`
+	VocabularyItemID *string              `json:"vocabularyItemId,omitempty"`
+	Note             *string              `json:"note,omitempty"`
+	CreatedAt        time.Time            `json:"createdAt"`
+	Lesson           *SavedLesson         `json:"lesson,omitempty"`
+	VideoExercise    *SavedVideo          `json:"videoExercise,omitempty"`
+	Story            *SavedStory          `json:"story,omitempty"`
+	VocabularyItem   *SavedVocabularyItem `json:"vocabularyItem,omitempty"`
 }
 
 type SavedLesson struct {
+	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
 }
 
 type SavedVideo struct {
+	ID          string `json:"id"`
+	Slug        string `json:"slug"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 }
 
 type SavedStory struct {
+	ID    string `json:"id"`
 	Title string `json:"title"`
 	Slug  string `json:"slug"`
 }
 
 type SavedVocabularyItem struct {
+	ID         string `json:"id"`
 	Term       string `json:"term"`
 	Definition string `json:"definition"`
 }

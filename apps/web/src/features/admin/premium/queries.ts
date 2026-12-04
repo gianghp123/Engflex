@@ -1,5 +1,6 @@
 import type {
 	CreatePremiumFeature,
+	PlanKey,
 	SubscriptionPlan,
 	SubscriptionStatus,
 	UpdatePlan,
@@ -9,15 +10,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createPremiumFeature,
 	deletePremiumFeature,
+	listActionCosts,
+	listAdminLimits,
 	listAdminPlans,
 	listAdminSubscriptions,
 	listPremiumFeatures,
+	type UpdateActionCosts,
+	type UpdatePlanLimits,
+	updateActionCosts,
 	updatePlan,
+	updatePlanLimits,
 	updatePremiumFeature,
 } from "#/features/admin/premium/service";
 
 const keys = {
 	plans: ["admin", "premium-plans"] as const,
+	limits: ["admin", "premium-limits"] as const,
+	actionCosts: ["admin", "action-costs"] as const,
 	features: (page: number, pageSize: number) =>
 		["admin", "premium-features", page, pageSize] as const,
 	subscriptions: (
@@ -25,8 +34,17 @@ const keys = {
 		pageSize: number,
 		status: string,
 		plan: string,
+		search: string,
 	) =>
-		["admin", "premium-subscriptions", page, pageSize, status, plan] as const,
+		[
+			"admin",
+			"premium-subscriptions",
+			page,
+			pageSize,
+			status,
+			plan,
+			search,
+		] as const,
 };
 
 function useInvalidate(key: readonly unknown[]) {
@@ -38,6 +56,27 @@ export function useAdminPlans() {
 	return useQuery({
 		queryKey: keys.plans,
 		queryFn: listAdminPlans,
+	});
+}
+
+export function useAdminLimits() {
+	return useQuery({
+		queryKey: keys.limits,
+		queryFn: listAdminLimits,
+	});
+}
+
+export function useUpdatePlanLimits() {
+	const invalidate = useInvalidate(["admin", "premium-limits"]);
+	return useMutation({
+		mutationFn: ({
+			plan,
+			payload,
+		}: {
+			plan: PlanKey;
+			payload: UpdatePlanLimits;
+		}) => updatePlanLimits(plan, payload),
+		onSuccess: invalidate,
 	});
 }
 
@@ -98,9 +137,27 @@ export function useAdminSubscriptions(
 	pageSize: number,
 	status: SubscriptionStatus | "",
 	plan: SubscriptionPlan | "",
+	search = "",
 ) {
 	return useQuery({
-		queryKey: keys.subscriptions(page, pageSize, status, plan),
-		queryFn: () => listAdminSubscriptions(page, pageSize, status, plan),
+		queryKey: keys.subscriptions(page, pageSize, status, plan, search),
+		queryFn: () => listAdminSubscriptions(page, pageSize, status, plan, search),
+	});
+}
+
+export function useAdminActionCosts() {
+	return useQuery({ queryKey: keys.actionCosts, queryFn: listActionCosts });
+}
+
+export function useUpdateActionCosts() {
+	const invalidate = useInvalidate(keys.actionCosts);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (payload: UpdateActionCosts) => updateActionCosts(payload),
+		onSuccess: () => {
+			invalidate();
+			// The pricing pages read the public catalog; refresh it in-session too.
+			void queryClient.invalidateQueries({ queryKey: ["pricing", "catalog"] });
+		},
 	});
 }

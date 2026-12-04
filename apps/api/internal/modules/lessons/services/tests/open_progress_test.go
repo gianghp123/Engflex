@@ -49,15 +49,16 @@ func TestGetOpenProgress(t *testing.T) {
 	}
 	twoOutcomes := `{"` + readID + `":{"type":"reading","score":50,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":1,"key":"A","correct":false}]}}}`
 	newSvc := func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) services.LessonActivityService {
-		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts)
+		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
 	}
 
 	tests := []struct {
-		name       string
-		lessonID   string
-		setup      func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository)
-		wantStatus int
-		want       *responses.AttemptProgress
+		name          string
+		lessonID      string
+		setup         func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository)
+		wantStatus    int
+		want          *responses.AttemptProgress
+		wantCompleted []string
 	}{
 		{
 			name:       "invalid lesson id",
@@ -97,9 +98,10 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
+			wantCompleted: []string{readID},
 		},
 		{
-			name:     "non-checkable entry omitted",
+			name:     "non-checkable entry omitted from checks but listed in completed parts",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
 				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+writeID+`":{"type":"writing","score":80,"detail":{}}}`), nil).Once()
@@ -109,6 +111,7 @@ func TestGetOpenProgress(t *testing.T) {
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
 				Checks:  map[string][]responses.CheckedQuestion{},
 			},
+			wantCompleted: []string{writeID},
 		},
 		{
 			name:     "stale index skipped",
@@ -125,6 +128,7 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
+			wantCompleted: []string{readID},
 		},
 		{
 			name:     "missing activity skipped",
@@ -142,6 +146,7 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
+			wantCompleted: []string{readID, goneID},
 		},
 	}
 
@@ -161,6 +166,7 @@ func TestGetOpenProgress(t *testing.T) {
 			assert.Equal(t, tt.want.Attempt.ID, got.Attempt.ID)
 			assert.Equal(t, tt.want.Attempt.Status, got.Attempt.Status)
 			assert.Equal(t, tt.want.Checks, got.Checks)
+			assert.Equal(t, tt.wantCompleted, got.CompletedParts)
 		})
 	}
 }

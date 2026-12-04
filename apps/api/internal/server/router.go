@@ -17,11 +17,22 @@ import (
 
 	"engflex-api/config"
 	_ "engflex-api/docs"
+	chatbroker "engflex-api/internal/chat"
+	"engflex-api/internal/database/repositories"
+	"engflex-api/internal/dictionary"
+	"engflex-api/internal/directory"
+	"engflex-api/internal/metrics"
+	"engflex-api/internal/modules/access"
+	"engflex-api/internal/modules/assist"
 	"engflex-api/internal/modules/attempts"
 	"engflex-api/internal/modules/bookmarks"
+	"engflex-api/internal/modules/chat"
+	"engflex-api/internal/modules/comments"
 	"engflex-api/internal/modules/conversations"
+	conversationservices "engflex-api/internal/modules/conversations/services"
 	"engflex-api/internal/modules/exams"
 	"engflex-api/internal/modules/lessons"
+	"engflex-api/internal/modules/marketing"
 	"engflex-api/internal/modules/payments"
 	"engflex-api/internal/modules/profiles"
 	"engflex-api/internal/modules/scenarios"
@@ -32,10 +43,32 @@ import (
 	"engflex-api/internal/server/middleware"
 )
 
+// Lifecycle carries the pieces of the server that outlive a single request
+// and therefore cannot be owned by the Gin engine. Only main uses it; tests
+// build the engine alone through NewRouter.
+type Lifecycle struct {
+	// Drain releases every open SSE stream. It must run *before*
+	// http.Server.Shutdown, which waits for connections to fall idle — an
+	// SSE stream never does, so without this the shutdown blocks for its
+	// whole timeout and then kills streams mid-frame.
+	Drain func()
+	// Warm loads the chat backlog into memory. Separate from route wiring
+	// because the router is also built with a nil *gorm.DB in tests.
+	Warm func(context.Context) error
+}
+
 // NewRouter builds the Gin engine with shared middleware and module routes.
-// Add domain modules here as they are implemented:
-// profiles.RegisterRoutes(v1, db), contents.RegisterRoutes(v1, db), ...
-func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
+//
+// Deprecated: use New, which also returns the Lifecycle. This wrapper stays
+// for the route tests, which only exercise routing and pass a nil DB.
+func NewRouter(db *gorm.DB, cfg config.Config, m *metrics.Metrics) *gin.Engine {
+	engine, _ := New(db, cfg, m)
+	return engine
+}
+
+// New builds the engine and the lifecycle hooks main needs for a clean
+// shutdown. Add domain modules here as they are implemented.
+func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engine, *Lifecycle) {
 	r := gin.New()
 	// Recovery mounts outermost (gin.Default semantics): sentrygin captures
 	// the panic first and repanics into Recovery, which writes the
@@ -46,6 +79,9 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 		sentrygin.New(sentrygin.Options{Repanic: true, WaitForDelivery: false}),
 		middleware.RequestID(), middleware.RequestLogger(),
 	)
+	if appMetrics != nil {
+		r.Use(appMetrics.GinMiddleware())
+	}
 	// Trust X-Forwarded-For only from configured proxies so the IP-keyed
 	// limiter buckets by real client IP (sona parity). Empty
 	// RATE_LIMIT_TRUSTED_PROXIES trusts none: spoofed headers are ignored.
@@ -107,44 +143,50 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 	})
 
 	v1 := r.Group("/api/v1")
+
+	// One client for every limiter scope. Built here rather than inside
+	// buildLimiter, which used to call redis.NewClient per scope and so
+	// opened a fresh connection pool for each one. nil means "no Redis":
+	// every scope then uses the in-memory store.
+	var redisClient *redis.Client
+	if cfg.Redis.URL != "" {
+		if opt, err := redis.ParseURL(cfg.Redis.URL); err != nil {
+			slog.Warn("rate limiting degraded to memory store", "reason", "bad REDIS_URL", "error", err)
+		} else {
+			client := redis.NewClient(opt)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			if err := client.Ping(ctx).Err(); err != nil {
+				slog.Warn("rate limiting degraded to memory store", "reason", "redis unreachable", "error", err)
+				_ = client.Close()
+			} else {
+				redisClient = client
+			}
+			cancel()
+		}
+	}
+
 	// buildLimiter declares a limiter only when the scope has a rate: an
 	// unset or empty RATE_LIMIT_* means "no limiter", never a hidden default.
-	// When a rate is set it selects the Redis store if REDIS_URL is present
+	// When a rate is set it uses the shared Redis store if one connected
 	// (shared buckets across replicas) and falls back to the in-memory store
 	// otherwise. Any failure degrades loudly but never blocks boot.
-	buildLimiter := func(kind, rate, prefix string) gin.HandlerFunc {
+	buildLimiter := func(kind, rate, prefix string, keyGetter ...func(*gin.Context) string) gin.HandlerFunc {
 		if strings.TrimSpace(rate) == "" {
 			return nil
 		}
-		if cfg.Redis.URL == "" {
-			h, err := middleware.NewInMemoryRateLimitMiddleware(rate)
+		inMemory := func() gin.HandlerFunc {
+			h, err := middleware.NewInMemoryRateLimitMiddleware(rate, keyGetter...)
 			if err != nil {
 				slog.Error("rate limiting disabled: invalid rate", "kind", kind, "rate", rate, "error", err)
 				return nil
 			}
 			return h
 		}
-		memoryFallback := func(reason string, err error) gin.HandlerFunc {
-			slog.Warn("rate limiting degraded to memory store", "kind", kind, "reason", reason, "error", err)
-			h, rerr := middleware.NewInMemoryRateLimitMiddleware(rate)
-			if rerr != nil {
-				slog.Error("rate limiting disabled: invalid rate", "kind", kind, "rate", rate, "error", rerr)
-				return nil
-			}
-			return h
-		}
-		opt, err := redis.ParseURL(cfg.Redis.URL)
-		if err != nil {
-			return memoryFallback("bad REDIS_URL", err)
-		}
-		client := redis.NewClient(opt)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		if err := client.Ping(ctx).Err(); err != nil {
-			return memoryFallback("redis unreachable", err)
+		if redisClient == nil {
+			return inMemory()
 		}
 		h, err := middleware.NewRedisRateLimitMiddleware(
-			client, cfg.Redis.KeyPrefix+":rl:"+prefix, rate)
+			redisClient, cfg.Redis.KeyPrefix+":rl:"+prefix, rate, keyGetter...)
 		if err != nil {
 			slog.Error("rate limiting disabled", "kind", kind, "error", err)
 			return nil
@@ -153,22 +195,47 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 	}
 	if global := buildLimiter("global", cfg.RateLimit.GlobalRate, "global"); global != nil {
 		// Machine-to-machine engine callbacks must never 429: they share
-		// the v1 group (and its per-IP bucket) with user traffic.
-		v1.Use(middleware.BypassRateLimitForPrefix("/api/v1/internal/", global))
+		// the v1 group (and its per-IP bucket) with user traffic. The chat
+		// stream is exempt for a different reason: it is one long-lived
+		// connection that the browser reopens on every network blip, and
+		// counting those reconnects against a per-minute budget would lock
+		// a reader out of the room they just dropped from.
+		limited := middleware.BypassRateLimitForPrefix("/api/v1/internal/", global)
+		v1.Use(middleware.BypassRateLimitForPrefix("/api/v1/chat/stream", limited))
 	}
 	sessionLimiter := buildLimiter("session", cfg.RateLimit.SessionRate, "session")
-	conversations.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
+	chatLimiter := buildLimiter("chat", cfg.RateLimit.ChatRate, "chat", middleware.UserRateLimitKey)
+	translateLimiter := buildLimiter("translate", cfg.RateLimit.TranslateRate, "translate", middleware.UserRateLimitKey)
+	generateLimiter := buildLimiter("generate", cfg.RateLimit.GenerateRate, "generate", middleware.UserRateLimitKey)
+	ipaLimiter := buildLimiter("ipa", cfg.RateLimit.IPARate, "ipa", middleware.UserRateLimitKey)
+	accessSvc := access.NewServices(db, cfg)
+	access.RegisterRoutes(v1, accessSvc)
+	marketing.RegisterRoutes(v1, db)
+	assist.RegisterRoutes(v1, cfg.LLM, translateLimiter)
+	conversations.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, sessionLimiter, &conversationservices.AccessDependencies{
+		Policy: accessSvc.Policy,
+		Usage:  accessSvc.Usage,
+		Loc:    cfg.Access.Location(),
+		Tx:     repositories.NewTransactionManager(db),
+	}, appMetrics)
 	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)
-	exams.RegisterRoutes(v1, db)
-	scenarios.RegisterRoutes(v1, db)
-	videos.RegisterRoutes(v1, db)
-	vocabulary.RegisterRoutes(v1, db)
+	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
+	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)
+	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
+	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter, dictionary.NewFreeClient(cfg.Dictionary), ipaLimiter)
 	users.RegisterRoutes(v1, db)
-	payments.RegisterRoutes(v1, db, cfg.Payment)
+	payments.RegisterRoutes(v1, db, cfg.Payment, accessSvc.Policy, cfg.Sepay)
 	profiles.RegisterRoutes(v1, db)
 	bookmarks.RegisterRoutes(v1, db)
-	stories.RegisterRoutes(v1, db)
+	// One resolver shared by comments and chat so their author lookups
+	// share a cache — the same handful of people are usually in both.
+	authors := directory.New()
+	comments.RegisterRoutes(v1, db, authors)
+	stories.RegisterRoutes(v1, db, cfg.Minio)
 
-	return r
+	broker := chatbroker.NewHub()
+	warmChat := chat.RegisterRoutes(v1, db, broker, authors, chatLimiter)
+
+	return r, &Lifecycle{Drain: broker.Drain, Warm: warmChat}
 }

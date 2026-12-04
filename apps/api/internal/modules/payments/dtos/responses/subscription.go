@@ -16,8 +16,11 @@ type Subscription struct {
 	Currency  string                   `json:"currency"`
 	StartedAt *time.Time               `json:"startedAt"`
 	ExpiresAt *time.Time               `json:"expiresAt"`
-	CreatedAt time.Time                `json:"createdAt"`
-	UpdatedAt time.Time                `json:"updatedAt"`
+	// Note is the admin's reason for granting this by hand; absent on
+	// subscriptions that came from a payment.
+	Note      *string   `json:"note,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // Plan is one fixed-duration package's current price, admin-editable.
@@ -28,6 +31,9 @@ type Plan struct {
 	Currency  string                 `json:"currency"`
 	IsActive  bool                   `json:"isActive"`
 	UpdatedAt time.Time              `json:"updatedAt"`
+	// Entitlement summary for the pricing table (spec §10): filled from the
+	// plan_feature_limits catalog, not hardcoded, so admin edits flow through.
+	Credits int `json:"credits"`
 }
 
 // CheckoutSession is the VNPay hand-off: the learner's browser is
@@ -39,12 +45,26 @@ type CheckoutSession struct {
 	TxnRef     string `json:"txnRef"`
 }
 
-// MyPremiumStatus is the caller's own premium status — the one piece of
-// subscription data exposed to a learner about themselves (everything else
-// under /admin/premium/* is admin-only). The frontend uses this to decide
-// whether a premium-gated card's action should proceed or redirect to
-// pricing, instead of always navigating in and finding out via a 403.
-type MyPremiumStatus struct {
-	IsPremium bool       `json:"isPremium"`
+// SepayCheckoutSession is the SePay hand-off: no redirect — the frontend
+// renders QRUrl inline and the learner pays by scanning it in their own
+// banking app, then the frontend polls GetStatus(Reference) until it
+// settles. Named distinctly from CheckoutSession so the two don't collide
+// in the shared contracts barrel.
+type SepayCheckoutSession struct {
+	QRUrl             string `json:"qrUrl"`
+	Reference         string `json:"reference"`
+	Amount            int64  `json:"amount"`
+	BankAccountNumber string `json:"bankAccountNumber"`
+	BankShortName     string `json:"bankShortName"`
+	AccountHolderName string `json:"accountHolderName"`
+}
+
+// SepayStatus is one poll result for a reference returned by
+// SepayCheckoutSession. Status mirrors enums.PaymentTransactionStatus
+// ("pending"/"succeeded"/"failed") as a plain string rather than the typed
+// enum — the frontend only branches on the three literal values, not on
+// package-level semantics.
+type SepayStatus struct {
+	Status    string     `json:"status"`
 	ExpiresAt *time.Time `json:"expiresAt"`
 }

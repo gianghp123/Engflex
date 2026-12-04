@@ -1,6 +1,7 @@
 import type { Pagination } from "@engflex/contracts";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import {
 	Table,
@@ -29,6 +30,9 @@ export function DataTable<T>({
 	rows,
 	rowKey,
 	isLoading = false,
+	isError = false,
+	isRetrying = false,
+	onRetry,
 	pagination,
 	onPageChange,
 }: {
@@ -36,12 +40,17 @@ export function DataTable<T>({
 	rows: T[];
 	rowKey: (row: T) => string;
 	isLoading?: boolean;
+	isError?: boolean;
+	isRetrying?: boolean;
+	onRetry?: () => void;
 	pagination?: Pagination;
 	onPageChange?: (page: number) => void;
 }) {
+	const totalPages = pagination ? Math.max(pagination.totalPages, 1) : 1;
+
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="rounded-md border">
+			<div className="rounded-md border bg-card text-card-foreground">
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -60,6 +69,33 @@ export function DataTable<T>({
 									className="py-8 text-center text-muted-foreground"
 								>
 									{m["admin.table.loading"]()}
+								</TableCell>
+							</TableRow>
+						) : isError ? (
+							<TableRow>
+								<TableCell
+									colSpan={columns.length}
+									className="py-8 text-center"
+								>
+									<div
+										role="alert"
+										className="flex flex-col items-center gap-3"
+									>
+										<p className="text-sm text-destructive">
+											{m["admin.table.error"]()}
+										</p>
+										{onRetry ? (
+											<SubmitButton
+												type="button"
+												size="sm"
+												variant="outline"
+												pending={isRetrying}
+												onClick={onRetry}
+											>
+												{m["admin.table.retry"]()}
+											</SubmitButton>
+										) : null}
+									</div>
 								</TableCell>
 							</TableRow>
 						) : rows.length === 0 ? (
@@ -85,10 +121,10 @@ export function DataTable<T>({
 					</TableBody>
 				</Table>
 			</div>
-			{pagination && onPageChange && pagination.totalPages > 1 ? (
+			{pagination && onPageChange ? (
 				<div className="flex items-center justify-end gap-2">
 					<span className="text-sm text-muted-foreground">
-						{pagination.page}/{pagination.totalPages}
+						{pagination.page}/{totalPages}
 					</span>
 					<Button
 						type="button"
@@ -103,7 +139,7 @@ export function DataTable<T>({
 						type="button"
 						variant="outline"
 						size="icon-sm"
-						disabled={pagination.page >= pagination.totalPages}
+						disabled={pagination.page >= totalPages}
 						onClick={() => onPageChange(pagination.page + 1)}
 					>
 						<ChevronRight />

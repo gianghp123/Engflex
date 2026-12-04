@@ -1,12 +1,11 @@
-import type {
-	CEFR,
-	VocabularyDomain,
-	VocabularyItem,
+import type { CEFR, PublishStatus, VocabularyItem } from "@engflex/contracts";
+import {
+	DefaultPageSize,
+	VOCABULARY_PART_OF_SPEECH_VALUES,
 } from "@engflex/contracts";
-import { Plus } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -17,8 +16,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "#/features/admin/components/confirm-delete-dialog";
 import {
 	DataTable,
@@ -32,43 +35,41 @@ import {
 	useDeleteVocabularyItem,
 	useUpdateVocabularyItem,
 } from "#/features/admin/vocabulary/queries";
+import { enumOptions } from "#/lib/enum-options";
 import { m } from "#/paraglide/messages";
 
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const DOMAIN_OPTIONS: VocabularyDomain[] = [
-	"backend_db",
-	"distributed_systems",
-	"devops_cloud",
-	"frontend_ui",
-	"ai_ml",
-];
-
-function domainLabel(domain: string): string {
-	return domain.replace(/_/g, " ");
-}
+const POS_OPTIONS = enumOptions(VOCABULARY_PART_OF_SPEECH_VALUES);
 
 interface ItemFormState {
 	term: string;
 	definition: string;
+	ipa: string;
 	cefr: CEFR;
-	domain: VocabularyDomain | "";
+	partOfSpeech: (typeof VOCABULARY_PART_OF_SPEECH_VALUES)[number] | "";
 	status: "draft" | "published";
-	isPremium: boolean;
 }
 
 const EMPTY_FORM: ItemFormState = {
 	term: "",
 	definition: "",
+	ipa: "",
 	cefr: "B1",
-	domain: "",
+	partOfSpeech: "",
 	status: "draft",
-	isPremium: false,
 };
 
 export function DictionaryItemsPanel() {
 	const [page, setPage] = useState(1);
-	const pageSize = 20;
-	const query = useAdminVocabularyItems(page, pageSize);
+	const [search, setSearch] = useState("");
+	const [cefr, setCefr] = useState<CEFR | "">("");
+	const [status, setStatus] = useState<PublishStatus | "">("");
+	const pageSize = DefaultPageSize;
+	const query = useAdminVocabularyItems(page, pageSize, {
+		search,
+		cefr: cefr || undefined,
+		publishStatus: status || undefined,
+	});
 	const createMutation = useCreateVocabularyItem();
 	const updateMutation = useUpdateVocabularyItem();
 	const deleteMutation = useDeleteVocabularyItem();
@@ -91,10 +92,10 @@ export function DictionaryItemsPanel() {
 		setForm({
 			term: item.term,
 			definition: item.definition,
+			ipa: item.details?.ipa ?? "",
 			cefr: item.cefr,
-			domain: item.domain ?? "",
+			partOfSpeech: item.partOfSpeech ?? "",
 			status: item.status === "published" ? "published" : "draft",
-			isPremium: item.isPremium,
 		});
 		setError(null);
 		setDialogOpen(true);
@@ -112,10 +113,10 @@ export function DictionaryItemsPanel() {
 					payload: {
 						term: form.term.trim(),
 						definition: form.definition.trim(),
+						ipa: form.ipa.trim(),
 						cefr: form.cefr,
-						domain: form.domain || undefined,
+						partOfSpeech: form.partOfSpeech || undefined,
 						status: form.status,
-						isPremium: form.isPremium,
 					},
 				},
 				{
@@ -131,9 +132,9 @@ export function DictionaryItemsPanel() {
 				{
 					term: form.term.trim(),
 					definition: form.definition.trim(),
+					ipa: form.ipa.trim(),
 					cefr: form.cefr,
-					domain: form.domain || undefined,
-					isPremium: form.isPremium,
+					partOfSpeech: form.partOfSpeech || undefined,
 				},
 				{
 					onSuccess: () => {
@@ -175,57 +176,84 @@ export function DictionaryItemsPanel() {
 
 	const columns: DataTableColumn<VocabularyItem>[] = [
 		{ id: "term", header: "Term", cell: (row) => row.term },
-		{ id: "cefr", header: "CEFR", cell: (row) => row.cefr },
 		{
-			id: "domain",
-			header: "Domain",
-			cell: (row) => (row.domain ? domainLabel(row.domain) : "—"),
+			id: "cefr",
+			header: "CEFR",
+			className: "w-20",
+			cell: (row) => row.cefr,
+		},
+		{
+			id: "partOfSpeech",
+			header: "Part of speech",
+			className: "w-32",
+			cell: (row) => row.partOfSpeech ?? "—",
 		},
 		{
 			id: "status",
 			header: m["admin.table.status"](),
+			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
 			id: "actions",
 			header: m["admin.table.actions"](),
+			className: "w-36",
 			cell: (row) => (
-				<div className="flex items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => openEdit(row)}
-					>
-						{m["admin.actions.edit"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => togglePublish(row)}
-					>
-						{row.status === "published"
-							? m["admin.actions.unpublish"]()
-							: m["admin.actions.publish"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setDeleteTarget(row)}
-					>
-						{m["admin.actions.delete"]()}
-					</Button>
+				<div className="flex items-center gap-1">
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={m["admin.actions.edit"]()}
+								onClick={() => openEdit(row)}
+							>
+								<Pencil />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.edit"]()}</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={
+									row.status === "published"
+										? m["admin.actions.unpublish"]()
+										: m["admin.actions.publish"]()
+								}
+								onClick={() => togglePublish(row)}
+							>
+								{row.status === "published" ? <EyeOff /> : <Eye />}
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{row.status === "published"
+								? m["admin.actions.unpublish"]()
+								: m["admin.actions.publish"]()}
+						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={m["admin.actions.delete"]()}
+								onClick={() => setDeleteTarget(row)}
+							>
+								<Trash2 />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.delete"]()}</TooltipContent>
+					</Tooltip>
 				</div>
 			),
 		},
@@ -233,8 +261,54 @@ export function DictionaryItemsPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search term or definition"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={cefr || "all"}
+					onValueChange={(value) => {
+						setCefr(value === "all" ? "" : (value as CEFR));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-32">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All levels</SelectItem>
+						{CEFR_OPTIONS.map((option) => (
+							<SelectItem key={option} value={option}>
+								{option}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={status || "all"}
+					onValueChange={(value) => {
+						setStatus(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>
@@ -244,6 +318,9 @@ export function DictionaryItemsPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>
@@ -264,6 +341,17 @@ export function DictionaryItemsPanel() {
 						onChange={(event) =>
 							setForm((current) => ({ ...current, term: event.target.value }))
 						}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="item-ipa">IPA</FieldLabel>
+					<Input
+						id="item-ipa"
+						value={form.ipa}
+						onChange={(event) =>
+							setForm((current) => ({ ...current, ipa: event.target.value }))
+						}
+						className="font-mono"
 					/>
 				</Field>
 				<div className="grid gap-3 sm:grid-cols-2">
@@ -288,13 +376,16 @@ export function DictionaryItemsPanel() {
 						</Select>
 					</Field>
 					<Field>
-						<FieldLabel>Domain</FieldLabel>
+						<FieldLabel>Part of speech</FieldLabel>
 						<Select
-							value={form.domain || "none"}
+							value={form.partOfSpeech || "none"}
 							onValueChange={(value) =>
 								setForm((current) => ({
 									...current,
-									domain: value === "none" ? "" : (value as VocabularyDomain),
+									partOfSpeech:
+										value === "none"
+											? ""
+											: (value as ItemFormState["partOfSpeech"]),
 								}))
 							}
 						>
@@ -303,9 +394,9 @@ export function DictionaryItemsPanel() {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="none">—</SelectItem>
-								{DOMAIN_OPTIONS.map((option) => (
-									<SelectItem key={option} value={option}>
-										{domainLabel(option)}
+								{POS_OPTIONS.map((option) => (
+									<SelectItem key={option.value} value={option.value}>
+										{option.label()}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -323,18 +414,6 @@ export function DictionaryItemsPanel() {
 								...current,
 								definition: event.target.value,
 							}))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="item-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="item-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

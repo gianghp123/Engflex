@@ -23,28 +23,59 @@ export function RouteNotFound() {
 }
 
 /** Route error boundary fallback (unexpected render/query failures). A 403
- *  from the API is never a crash — it's a learner hitting premium-gated
- *  content — so it gets its own upgrade-prompt copy instead of the generic
- *  retry page, and is never reported to Sentry as an exception. */
+ *  from the API is never a crash — it's a learner hitting a conversation
+ *  with no active session — so it gets its own start-a-session copy instead
+ *  of the generic retry page, and is never reported to Sentry as an
+ *  exception. Quota denials (429 with an insufficient_credits code) get
+ *  their own reset-date copy for the same reason. */
 export function RouteErrorFallback({ error }: { error: unknown }) {
-	const isPremiumRequired = error instanceof ApiError && error.status === 403;
+	const sessionRequired =
+		error instanceof ApiError &&
+		error.status === 403 &&
+		error.code === "session_required";
+	const quotaReached =
+		error instanceof ApiError && error.code === "insufficient_credits";
 
 	useEffect(() => {
-		if (!isPremiumRequired) {
+		if (!sessionRequired && !quotaReached) {
 			Sentry.captureException(error);
 		}
-	}, [error, isPremiumRequired]);
+	}, [error, sessionRequired, quotaReached]);
 
-	if (isPremiumRequired) {
+	if (quotaReached) {
+		const raw = error instanceof ApiError ? error.data?.resetAt : undefined;
+		const reset =
+			typeof raw === "string" && !Number.isNaN(new Date(raw).getTime())
+				? new Date(raw).toLocaleDateString()
+				: null;
 		return (
 			<ErrorComponent
-				badge={m["errors.premiumRequired.badge"]()}
-				mascot="heart"
-				caption={m["errors.premiumRequired.caption"]()}
-				title={m["errors.premiumRequired.title"]()}
-				body={m["errors.premiumRequired.body"]()}
-				primaryLabel={m["errors.premiumRequired.primary"]()}
+				badge={m["errors.quota.badge"]()}
+				mascot="cry"
+				caption={m["errors.quota.caption"]()}
+				title={m["errors.quota.title"]()}
+				body={
+					reset
+						? m["errors.quota.body"]({ reset })
+						: m["errors.quota.bodyNoDate"]()
+				}
+				primaryLabel={m["errors.quota.upgrade"]()}
 				primaryTo={APP_ROUTES.PAYMENTS.PRICING}
+				extraAction={<RetryButton />}
+			/>
+		);
+	}
+
+	if (sessionRequired) {
+		return (
+			<ErrorComponent
+				badge={m["errors.sessionRequired.badge"]()}
+				mascot="heart"
+				caption={m["errors.sessionRequired.caption"]()}
+				title={m["errors.sessionRequired.title"]()}
+				body={m["errors.sessionRequired.body"]()}
+				primaryLabel={m["errors.sessionRequired.primary"]()}
+				primaryTo={APP_ROUTES.VOICE.LIST}
 				extraAction={
 					<Button asChild type="button" variant="outline">
 						<Link to={APP_ROUTES.HOME}>{m["common.actions.backHome"]()}</Link>

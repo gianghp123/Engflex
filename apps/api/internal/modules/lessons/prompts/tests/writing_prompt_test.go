@@ -25,7 +25,7 @@ func seededWritingConfig() activityconfig.WritingConfig {
 func TestBuildWritingScorePrompt(t *testing.T) {
 	cfg := seededWritingConfig()
 	text := "Hello everyone, my name is Kenji Sato and I is a sales assistant."
-	got := prompts.BuildWritingScorePrompt(cfg, text, 55)
+	got := prompts.BuildWritingScorePrompt(cfg, text, 55, "")
 
 	tests := []struct {
 		name   string
@@ -67,4 +67,33 @@ func TestBuildWritingScorePrompt(t *testing.T) {
 	}
 	require.Contains(t, got, text)
 	assert.NotContains(t, got, `"corrected"`)
+}
+
+func TestBuildWritingScorePromptLanguage(t *testing.T) {
+	cfg := seededWritingConfig()
+	text := "Hello everyone, my name is Kenji Sato and I is a sales assistant."
+
+	tests := []struct {
+		name      string
+		language  string
+		wantBrief bool
+	}{
+		{name: "empty selects the default brief", language: "", wantBrief: false},
+		{name: "english selects the default brief", language: "English", wantBrief: false},
+		{name: "vietnamese localizes the commentary", language: "Vietnamese", wantBrief: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := prompts.BuildWritingScorePrompt(cfg, text, 55, tt.language)
+
+			if tt.wantBrief {
+				assert.Contains(t, got, "in Vietnamese only")
+				assert.Contains(t, got, "task.answersNote")
+				assert.Contains(t, got, "Keep suggested, expressions")
+			} else {
+				assert.NotContains(t, got, "in Vietnamese only")
+			}
+		})
+	}
 }

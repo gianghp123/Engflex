@@ -55,29 +55,17 @@ func TestVocabularyDeckService_GetDetail(t *testing.T) {
 	}
 }
 
-// A published, premium system deck stays visible as far as existence
-// goes, but is blocked (403) for a non-premium, non-admin caller. Personal
-// decks never carry IsPremium, so they're untouched by this test.
-func TestVocabularyDeckService_GetDetail_PremiumGating(t *testing.T) {
-	premiumDeck := &models.VocabularyDeck{ID: deckID, Name: "Curated", UserID: "admin_1", IsDefault: true, Status: enums.PublishStatusPublished, IsPremium: true}
+// A published system deck is visible to every caller — content gating is
+// removed, so there is no premium 403 on the detail path.
+func TestVocabularyDeckService_GetDetail_NoPremiumGating(t *testing.T) {
+	publishedSystem := &models.VocabularyDeck{ID: deckID, Name: "Curated", UserID: "admin_1", IsDefault: true, Status: enums.PublishStatusPublished}
 
-	t.Run("blocked for non-premium caller", func(t *testing.T) {
-		svc, mockRepo := setupDeckWithPremium(t, false)
-		mockRepo.On("GetDetail", mock.Anything, deckID).Return(premiumDeck, nil)
+	svc, mockRepo := setupDeck(t)
+	mockRepo.On("GetDetail", mock.Anything, deckID).Return(publishedSystem, nil)
 
-		res, err := svc.GetDetail(context.Background(), "user_1", deckID, false)
-		requireAppError(t, err, http.StatusForbidden)
-		assert.Nil(t, res)
-	})
-
-	t.Run("allowed for premium caller", func(t *testing.T) {
-		svc, mockRepo := setupDeckWithPremium(t, true)
-		mockRepo.On("GetDetail", mock.Anything, deckID).Return(premiumDeck, nil)
-
-		res, err := svc.GetDetail(context.Background(), "user_1", deckID, false)
-		require.NoError(t, err)
-		require.NotNil(t, res)
-	})
+	res, err := svc.GetDetail(context.Background(), "user_1", deckID, false)
+	require.NoError(t, err)
+	require.NotNil(t, res)
 }
 
 func TestVocabularyDeckService_GetDetail_NotFound(t *testing.T) {

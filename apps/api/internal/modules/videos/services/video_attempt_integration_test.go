@@ -31,7 +31,7 @@ func TestDictationAttemptPostgres(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
 
-	video := models.VideoExercise{Title: "Dictation attempt fixture", VideoURL: "fixture"}
+	video := models.VideoExercise{Slug: "dictation-attempt-fixture", Title: "Dictation attempt fixture", VideoURL: "fixture"}
 	require.NoError(t, db.Create(&video).Error)
 	t.Cleanup(func() { require.NoError(t, db.Delete(&video).Error) })
 	lines := []models.VideoTranscript{
@@ -45,6 +45,7 @@ func TestDictationAttemptPostgres(t *testing.T) {
 		repositories.NewVideoExerciseRepository(db),
 		repositories.NewVideoTranscriptRepository(db),
 		repositories.NewTransactionManager(db),
+		nil,
 	)
 	ctx := t.Context()
 	user := "dictation-test-" + uuid.NewString()
@@ -54,7 +55,7 @@ func TestDictationAttemptPostgres(t *testing.T) {
 	var starts sync.WaitGroup
 	for i := range attempts {
 		starts.Go(func() {
-			attempts[i], startErrors[i] = svc.StartAttempt(ctx, user, video.ID, start.Type, start)
+			attempts[i], startErrors[i] = svc.StartAttempt(ctx, user, video.ID, start.Type, start, false)
 		})
 	}
 	starts.Wait()
@@ -129,7 +130,7 @@ func TestDictationAttemptPostgres(t *testing.T) {
 	requireStatus(err, http.StatusNotFound)
 
 	level := "normal"
-	scored, err := svc.StartAttempt(ctx, user, video.ID, start.Type, requests.StartVideoAttempt{Type: start.Type, Level: &level})
+	scored, err := svc.StartAttempt(ctx, user, video.ID, start.Type, requests.StartVideoAttempt{Type: start.Type, Level: &level}, false)
 	require.NoError(t, err)
 	require.NotEqual(t, id, scored.ID)
 	easy := "easy"

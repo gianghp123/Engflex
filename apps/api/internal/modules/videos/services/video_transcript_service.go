@@ -14,8 +14,8 @@ import (
 
 type VideoTranscriptService interface {
 	List(ctx context.Context, limit, offset int) ([]*models.VideoTranscript, int64, error)
-	GetByID(ctx context.Context, id string) (*models.VideoTranscript, error)
-	GetByVideoExerciseID(ctx context.Context, videoExerciseID string) ([]*models.VideoTranscript, error)
+	GetByID(ctx context.Context, id, userID string) (*models.VideoTranscript, error)
+	GetByVideoExerciseID(ctx context.Context, videoExerciseID, userID string) ([]*models.VideoTranscript, error)
 	Create(ctx context.Context, req requests.CreateVideoTranscript) (*models.VideoTranscript, error)
 	Update(ctx context.Context, id string, req requests.UpdateVideoTranscript) (*models.VideoTranscript, error)
 	Delete(ctx context.Context, id string) error
@@ -23,11 +23,12 @@ type VideoTranscriptService interface {
 }
 
 type videoTranscriptService struct {
-	repo repositories.VideoTranscriptRepository
+	repo      repositories.VideoTranscriptRepository
+	exercises repositories.VideoExerciseRepository
 }
 
-func NewVideoTranscriptService(repo repositories.VideoTranscriptRepository) VideoTranscriptService {
-	return &videoTranscriptService{repo: repo}
+func NewVideoTranscriptService(repo repositories.VideoTranscriptRepository, exercises repositories.VideoExerciseRepository) VideoTranscriptService {
+	return &videoTranscriptService{repo: repo, exercises: exercises}
 }
 
 func (s *videoTranscriptService) Create(ctx context.Context, req requests.CreateVideoTranscript) (*models.VideoTranscript, error) {
@@ -79,7 +80,7 @@ func (s *videoTranscriptService) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *videoTranscriptService) GetByID(ctx context.Context, id string) (*models.VideoTranscript, error) {
+func (s *videoTranscriptService) GetByID(ctx context.Context, id, userID string) (*models.VideoTranscript, error) {
 	transcript, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		appErr := common.FromDBError(err, "video transcript")
@@ -107,7 +108,7 @@ func (s *videoTranscriptService) List(ctx context.Context, limit, offset int) ([
 	return transcripts, total, nil
 }
 
-func (s *videoTranscriptService) GetByVideoExerciseID(ctx context.Context, videoExerciseID string) ([]*models.VideoTranscript, error) {
+func (s *videoTranscriptService) GetByVideoExerciseID(ctx context.Context, videoExerciseID, userID string) ([]*models.VideoTranscript, error) {
 	transcripts, err := s.repo.GetByVideoExerciseID(ctx, videoExerciseID)
 	if err != nil {
 		appErr := common.FromDBError(err, "video transcript")

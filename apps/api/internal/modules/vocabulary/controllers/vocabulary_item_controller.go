@@ -27,11 +27,22 @@ func NewVocabularyItemController(items services.VocabularyItemService) *Vocabula
 // @Tags         vocabulary-items
 // @Security     BearerAuth
 // @Produce      json
+// @Param        search query string false "term or definition search"
+// @Param        cefr query string false "CEFR level"
+// @Param        publishStatus query string false "draft or published (admin only)"
+// @Param        page query int false "page number"
+// @Param        pageSize query int false "page size"
 // @Success      200 {object} common.ApiResponse{data=[]responses.VocabularyItem}
 // @Router       /vocabulary-items [get]
 func (h *VocabularyItemController) List(c *gin.Context) {
+	var req requests.ListVocabulary
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.items.List(c.Request.Context(), pageSize, utils.Offset(page, pageSize), middleware.Role(c) == enums.UserRoleAdmin)
+	req.Page, req.PageSize = page, pageSize
+	items, total, err := h.items.List(c.Request.Context(), req, middleware.Role(c) == enums.UserRoleAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -108,6 +119,35 @@ func (h *VocabularyItemController) CreateSystemEntry(c *gin.Context) {
 	var dto responses.VocabularyItem
 	_ = utils.Map(&dto, m)
 	common.Created(c, "vocabulary item created", dto)
+}
+
+// Lookup godoc
+// @Summary      Look up one term in the dictionary
+// @Description  Exact normalized match: the caller's own entry first, else the published curated one. A miss returns 200 with no item.
+// @Tags         vocabulary-items
+// @Security     BearerAuth
+// @Produce      json
+// @Param        term query string true "term to look up"
+// @Success      200 {object} common.ApiResponse{data=responses.VocabularyLookup}
+// @Router       /vocabulary-items/lookup [get]
+func (h *VocabularyItemController) Lookup(c *gin.Context) {
+	item, saved, err := h.items.Lookup(c.Request.Context(), middleware.UserID(c), c.Query("term"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	dto := responses.VocabularyLookup{
+		Personal: item != nil && item.CreatedByUserID != nil,
+		Saved:    saved,
+	}
+	if item != nil {
+		dto.Item = &responses.VocabularyItem{}
+		if mErr := utils.Map(dto.Item, item); mErr != nil {
+			common.Fail(c, common.Internal())
+			return
+		}
+	}
+	common.OK(c, "vocabulary lookup", dto)
 }
 
 // Update godoc

@@ -1,8 +1,8 @@
-import type { VocabularyDeckDetail } from "@engflex/contracts";
-import { Plus } from "lucide-react";
+import type { PublishStatus, VocabularyDeckDetail } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
+import { Eye, EyeOff, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -13,8 +13,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "#/features/admin/components/confirm-delete-dialog";
 import {
 	DataTable,
@@ -24,8 +28,8 @@ import { ResourceFormDialog } from "#/features/admin/components/resource-form-di
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import { DeckItemsDialog } from "#/features/admin/vocabulary/components/deck-items-dialog";
 import {
-	useAdminVocabularyCategories,
 	useAdminVocabularyDecks,
+	useAllVocabularyCategoryOptions,
 	useCreateVocabularyDeck,
 	useDeleteVocabularyDeck,
 	useUpdateVocabularyDeck,
@@ -39,7 +43,6 @@ interface DeckFormState {
 	thumbnailUrl: string;
 	level: string;
 	status: "draft" | "published";
-	isPremium: boolean;
 }
 
 const EMPTY_FORM: DeckFormState = {
@@ -49,14 +52,24 @@ const EMPTY_FORM: DeckFormState = {
 	thumbnailUrl: "",
 	level: "",
 	status: "draft",
-	isPremium: false,
 };
 
 export function DecksPanel() {
 	const [page, setPage] = useState(1);
-	const pageSize = 20;
-	const query = useAdminVocabularyDecks(page, pageSize);
-	const categoriesQuery = useAdminVocabularyCategories(1, 100);
+	const [search, setSearch] = useState("");
+	const [categoryFilter, setCategoryFilter] = useState("all");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
+	const [scopeFilter, setScopeFilter] = useState<"all" | "system" | "mine">(
+		"all",
+	);
+	const pageSize = DefaultPageSize;
+	const query = useAdminVocabularyDecks(page, pageSize, {
+		search,
+		categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+		publishStatus: statusFilter || undefined,
+		scope: scopeFilter,
+	});
+	const categoriesQuery = useAllVocabularyCategoryOptions();
 	const createMutation = useCreateVocabularyDeck();
 	const updateMutation = useUpdateVocabularyDeck();
 	const deleteMutation = useDeleteVocabularyDeck();
@@ -70,7 +83,7 @@ export function DecksPanel() {
 	);
 	const [itemsDeck, setItemsDeck] = useState<VocabularyDeckDetail | null>(null);
 
-	const categories = categoriesQuery.data?.items ?? [];
+	const categories = categoriesQuery.data ?? [];
 
 	function openCreate() {
 		setEditing(null);
@@ -88,7 +101,6 @@ export function DecksPanel() {
 			thumbnailUrl: deck.thumbnailUrl,
 			level: deck.level,
 			status: deck.status === "published" ? "published" : "draft",
-			isPremium: deck.isPremium,
 		});
 		setError(null);
 		setDialogOpen(true);
@@ -110,7 +122,6 @@ export function DecksPanel() {
 						thumbnailUrl: form.thumbnailUrl,
 						level: form.level,
 						status: form.status,
-						isPremium: form.isPremium,
 					},
 				},
 				{
@@ -129,7 +140,6 @@ export function DecksPanel() {
 					description: form.description,
 					thumbnailUrl: form.thumbnailUrl,
 					level: form.level,
-					isPremium: form.isPremium,
 				},
 				{
 					onSuccess: () => {
@@ -171,65 +181,98 @@ export function DecksPanel() {
 
 	const columns: DataTableColumn<VocabularyDeckDetail>[] = [
 		{ id: "name", header: "Name", cell: (row) => row.name },
-		{ id: "level", header: "Level", cell: (row) => row.level || "—" },
+		{
+			id: "level",
+			header: "Level",
+			className: "w-24",
+			cell: (row) => row.level || "—",
+		},
 		{
 			id: "category",
 			header: "Category",
+			className: "w-36",
 			cell: (row) => row.category?.name ?? "—",
 		},
 		{
 			id: "status",
 			header: m["admin.table.status"](),
+			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
 			id: "actions",
 			header: m["admin.table.actions"](),
+			className: "w-44",
 			cell: (row) => (
-				<div className="flex items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => setItemsDeck(row)}
-					>
-						Cards
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => openEdit(row)}
-					>
-						{m["admin.actions.edit"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => togglePublish(row)}
-					>
-						{row.status === "published"
-							? m["admin.actions.unpublish"]()
-							: m["admin.actions.publish"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setDeleteTarget(row)}
-					>
-						{m["admin.actions.delete"]()}
-					</Button>
+				<div className="flex items-center gap-1">
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label="Cards"
+								onClick={() => setItemsDeck(row)}
+							>
+								<Layers />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Cards</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={m["admin.actions.edit"]()}
+								onClick={() => openEdit(row)}
+							>
+								<Pencil />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.edit"]()}</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={
+									row.status === "published"
+										? m["admin.actions.unpublish"]()
+										: m["admin.actions.publish"]()
+								}
+								onClick={() => togglePublish(row)}
+							>
+								{row.status === "published" ? <EyeOff /> : <Eye />}
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{row.status === "published"
+								? m["admin.actions.unpublish"]()
+								: m["admin.actions.publish"]()}
+						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={m["admin.actions.delete"]()}
+								onClick={() => setDeleteTarget(row)}
+							>
+								<Trash2 />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.delete"]()}</TooltipContent>
+					</Tooltip>
 				</div>
 			),
 		},
@@ -237,8 +280,70 @@ export function DecksPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search by name or description"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={categoryFilter}
+					onValueChange={(value) => {
+						setCategoryFilter(value);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-44">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All categories</SelectItem>
+						{categories.map((category) => (
+							<SelectItem key={category.id} value={category.id}>
+								{category.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					value={scopeFilter}
+					onValueChange={(value) => {
+						setScopeFilter(value as "all" | "system" | "mine");
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-36">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All decks</SelectItem>
+						<SelectItem value="system">System</SelectItem>
+						<SelectItem value="mine">Mine</SelectItem>
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>
@@ -248,6 +353,9 @@ export function DecksPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>
@@ -273,6 +381,22 @@ export function DecksPanel() {
 				<div className="grid gap-3 sm:grid-cols-2">
 					<Field>
 						<FieldLabel>Category</FieldLabel>
+						{categoriesQuery.isError ? (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-xs text-destructive"
+							>
+								<span>{m["admin.table.error"]()}</span>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									onClick={() => void categoriesQuery.refetch()}
+								>
+									{m["admin.table.retry"]()}
+								</Button>
+							</div>
+						) : null}
 						<Select
 							value={form.categoryId || "none"}
 							onValueChange={(value) =>
@@ -333,18 +457,6 @@ export function DecksPanel() {
 								...current,
 								thumbnailUrl: event.target.value,
 							}))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="deck-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="deck-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

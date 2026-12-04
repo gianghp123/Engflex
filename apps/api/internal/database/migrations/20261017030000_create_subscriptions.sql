@@ -14,6 +14,10 @@ CREATE TABLE subscriptions (
 );
 CREATE INDEX idx_subscriptions_user_created ON subscriptions (user_id, created_at DESC);
 CREATE INDEX idx_subscriptions_user_status ON subscriptions (user_id, status);
+CREATE INDEX idx_subscriptions_status_created
+    ON subscriptions (status, created_at DESC);
+CREATE INDEX idx_subscriptions_plan_created
+    ON subscriptions (plan, created_at DESC);
 
 CREATE TABLE payment_transactions (
     id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),

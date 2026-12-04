@@ -4,13 +4,19 @@
 // source: bookmark.go
 
 export interface ListBookmarks {
-  type: ContentType;
+  LessonID?: string;
+  VideoExerciseID?: string;
+  StoryID?: string;
+  Kind: string;
 }
 export interface SaveBookmark {
-  contentType: ContentType;
-  contentId: string;
+  lessonId?: string;
+  videoExerciseId?: string;
+  storyId?: string;
 }
 export interface ListSavedLibrary {
-  ContentType: string;
+  Kind: string;
   Search: string;
+  Page: number /* int */;
+  PageSize: number /* int */;
 }

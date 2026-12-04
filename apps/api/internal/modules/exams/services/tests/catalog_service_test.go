@@ -15,9 +15,37 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/services"
 )
+
+func TestCatalogService_ListTests_ForwardsFilters(t *testing.T) {
+	categories := repomocks.NewMockExamCategoryRepository(t)
+	tests := repomocks.NewMockExamTestRepository(t)
+	svc := services.NewCatalogService(categories, tests)
+	categories.On("GetByID", mock.Anything, "cat_1").
+		Return(&models.ExamCategory{ID: "cat_1", Type: enums.ExamTypeTOEIC}, nil).
+		Once()
+	want := repositories.ExamTestFilter{
+		Search: "listening", Status: enums.PublishStatusDraft,
+		Skill: enums.ExamSkillListening, SubType: enums.ExamSubTypeAcademic,
+		OnlyPublished: false, Limit: 5, Offset: 5,
+	}
+	tests.On("ListByCategory", mock.Anything, "cat_1", want).
+		Return([]*models.ExamTestCatalog{}, nil).Once()
+	tests.On("CountByCategory", mock.Anything, "cat_1", want).
+		Return(int64(0), nil).Once()
+
+	_, _, err := svc.ListTests(context.Background(), "cat_1", requests.ListExamTests{
+		ListParams:    common.ListParams{Search: " listening ", Page: 2, PageSize: 5},
+		PublishStatus: enums.PublishStatusDraft,
+		Skill:         enums.ExamSkillListening,
+		SubType:       enums.ExamSubTypeAcademic,
+	}, true)
+	require.NoError(t, err)
+}
 
 func TestGetCatalogTest(t *testing.T) {
 	raw, err := os.ReadFile("../../toeic/tests/testdata/synthetic.json")
@@ -44,9 +72,9 @@ func TestGetCatalogTest(t *testing.T) {
 			if tt.test != nil {
 				catalog = &models.ExamTestCatalog{ExamTest: *tt.test}
 			}
-			repo.On("GetByID", mock.Anything, "test").Return(catalog, tt.err)
+			repo.On("GetByID", mock.Anything, "test", mock.Anything).Return(catalog, tt.err)
 			svc := services.NewCatalogService(categories, repo)
-			got, err := svc.GetTest(context.Background(), "test")
+			got, err := svc.GetTest(context.Background(), "test", true)
 			if tt.status != http.StatusOK {
 				var appErr *common.AppError
 				require.ErrorAs(t, err, &appErr)
@@ -91,13 +119,57 @@ func TestGetCatalogIeltsTest(t *testing.T) {
 	categories := repomocks.NewMockExamCategoryRepository(t)
 	repo := repomocks.NewMockExamTestRepository(t)
 	catalog := &models.ExamTestCatalog{ExamTest: *ieltsTest}
-	repo.On("GetByID", mock.Anything, "ielts-test-id").Return(catalog, nil)
+	repo.On("GetByID", mock.Anything, "ielts-test-id", mock.Anything).Return(catalog, nil)
 
 	svc := services.NewCatalogService(categories, repo)
-	got, err := svc.GetTest(context.Background(), "ielts-test-id")
+	got, err := svc.GetTest(context.Background(), "ielts-test-id", true)
 	require.NoError(t, err)
 	require.NotNil(t, got.ParsedIeltsContent)
 	require.Len(t, got.ParsedIeltsContent.Sections, 3)
 	require.Equal(t, enums.ExamSkillReading, got.ParsedIeltsContent.Skill)
 	require.Equal(t, enums.ExamSubTypeAcademic, got.ParsedIeltsContent.SubType)
+}
+
+func TestGetCatalogTestBySlug(t *testing.T) {
+	raw, err := os.ReadFile("../../toeic/tests/testdata/synthetic.json")
+	require.NoError(t, err)
+	valid := &models.ExamTestCatalog{ExamTest: models.ExamTest{
+		ID:       "11111111-1111-1111-1111-111111111111",
+		Slug:     "ets-2024-test-01",
+		Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC},
+		Content:  datatypes.JSON(raw),
+	}}
+
+	tests := []struct {
+		name   string
+		test   *models.ExamTestCatalog
+		err    error
+		status int
+	}{
+		{"metadata counts", valid, nil, http.StatusOK},
+		{"missing test", nil, gorm.ErrRecordNotFound, http.StatusNotFound},
+		{"database failure", nil, errors.New("database unavailable"), http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			categories := repomocks.NewMockExamCategoryRepository(t)
+			repo := repomocks.NewMockExamTestRepository(t)
+			repo.On("GetBySlug", mock.Anything, "ets-2024-test-01", mock.Anything).Return(tt.test, tt.err)
+
+			svc := services.NewCatalogService(categories, repo)
+			got, err := svc.GetTestBySlug(context.Background(), "ets-2024-test-01", true)
+
+			if tt.status != http.StatusOK {
+				var appErr *common.AppError
+				require.ErrorAs(t, err, &appErr)
+				require.Equal(t, tt.status, appErr.Status)
+				require.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got.ParsedContent)
+			require.Equal(t, "ets-2024-test-01", got.Slug)
+		})
+	}
 }

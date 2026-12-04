@@ -1,14 +1,21 @@
 import type {
+	AttemptStatus,
+	ExamSkill,
+	ExamSubType,
 	ExamType,
 	PatchExamAttempt,
+	PublishStatus,
 	StartExamAttempt,
 } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	cancelExamAttempt,
+	getAiReview,
 	getExamAttempt,
 	getExamStatistics,
 	getExamTest,
+	getExamTestBySlug,
+	getStudyPlan,
 	listExamAttempts,
 	listExamCategories,
 	listExamTests,
@@ -21,12 +28,29 @@ export const examKeys = {
 	statistics: () => [...examKeys.all, "statistics"] as const,
 	categories: (params?: { type?: ExamType }) =>
 		[...examKeys.all, "categories", params?.type ?? "all"] as const,
-	tests: (categoryId: string, params?: { page?: number; pageSize?: number }) =>
-		[...examKeys.all, "categories", categoryId, "tests", params] as const,
-	attempts: (params?: { page?: number; pageSize?: number; type?: ExamType }) =>
-		[...examKeys.all, "attempts", params] as const,
+	tests: (
+		categoryId: string,
+		params?: {
+			page?: number;
+			pageSize?: number;
+			search?: string;
+			publishStatus?: PublishStatus;
+			skill?: ExamSkill;
+			subType?: ExamSubType;
+		},
+	) => [...examKeys.all, "categories", categoryId, "tests", params] as const,
+	attempts: (params?: {
+		page?: number;
+		pageSize?: number;
+		type?: ExamType;
+		status?: AttemptStatus;
+		from?: string;
+		to?: string;
+	}) => [...examKeys.all, "attempts", params] as const,
 	attempt: (id: string) => [...examKeys.all, "attempt", id] as const,
 	test: (id: string) => [...examKeys.all, "test", id] as const,
+	testBySlug: (slug: string) =>
+		[...examKeys.all, "test-by-slug", slug] as const,
 };
 
 export function useCancelExamAttempt() {
@@ -63,6 +87,13 @@ export function examTestQueryOptions(id: string) {
 	};
 }
 
+export function examTestBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: examKeys.testBySlug(slug),
+		queryFn: () => getExamTestBySlug(slug),
+	};
+}
+
 export function examCategoriesQueryOptions(params?: { type?: ExamType }) {
 	return {
 		queryKey: examKeys.categories(params),
@@ -72,7 +103,14 @@ export function examCategoriesQueryOptions(params?: { type?: ExamType }) {
 
 export function examTestsQueryOptions(
 	categoryId: string,
-	params?: { page?: number; pageSize?: number },
+	params?: {
+		page?: number;
+		pageSize?: number;
+		search?: string;
+		publishStatus?: PublishStatus;
+		skill?: ExamSkill;
+		subType?: ExamSubType;
+	},
 ) {
 	return {
 		queryKey: examKeys.tests(categoryId, params),
@@ -84,6 +122,9 @@ export function examAttemptsQueryOptions(params?: {
 	page?: number;
 	pageSize?: number;
 	type?: ExamType;
+	status?: AttemptStatus;
+	from?: string;
+	to?: string;
 }) {
 	return {
 		queryKey: examKeys.attempts(params),
@@ -95,6 +136,23 @@ export function examAttemptQueryOptions(id: string) {
 	return {
 		queryKey: examKeys.attempt(id),
 		queryFn: () => getExamAttempt(id),
+	};
+}
+
+/** Free cached read of a previously generated AI review (no credit spent).
+ *  A 404 means nothing was generated yet — the caller renders its CTA. */
+export function aiReviewQueryOptions(id: string) {
+	return {
+		queryKey: [...examKeys.attempt(id), "ai-review"] as const,
+		queryFn: () => getAiReview(id),
+	};
+}
+
+/** Free cached read of a previously generated study plan. */
+export function studyPlanQueryOptions(id: string) {
+	return {
+		queryKey: [...examKeys.attempt(id), "study-plan"] as const,
+		queryFn: () => getStudyPlan(id),
 	};
 }
 

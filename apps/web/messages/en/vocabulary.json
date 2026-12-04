@@ -28,11 +28,13 @@
       "mastered": "Mastered",
       "markAsMastered": "Mark as mastered",
       "share": "Share",
+      "ipaSource": "IPA from Wiktionary",
       "fullDefinition": "Full definition"
     },
     "hub": {
       "title": "Vocabulary studio",
       "subtitle": "Review technical terminology, manage custom engineering phrases, and track active recall retention.",
+      "loadError": "Could not load your saved vocabulary.",
       "emptyTitle": "No term matches current filters",
       "showing": "Showing {shown} of {total} terminology cards",
       "reviewNow": "Review now",
@@ -52,15 +54,6 @@
         "lesson": "From lessons",
         "conversation": "From AI sparring",
         "manual": "Custom"
-      },
-      "domainLabel": "Domain:",
-      "domainAll": "All domains",
-      "domain": {
-        "backendDb": "Backend & DB",
-        "distributedSystems": "Distributed systems",
-        "devopsCloud": "DevOps & Cloud",
-        "frontendUi": "Frontend & UI",
-        "aiMl": "AI & Machine learning"
       },
       "cefrLabel": "CEFR:",
       "cefrAll": "All",
@@ -87,15 +80,34 @@
       "title": "Add custom engineering phrase",
       "description": "Saved to your personal list with a Custom source.",
       "termLabel": "Term or phrase",
+      "ipaLabel": "IPA",
       "cefrLabel": "CEFR tier",
-      "cefrOptions": {
-        "b1": "B1 (Operational)",
-        "b2": "B2 (Technical)",
-        "c1": "C1 (Architectural)"
-      },
       "definitionLabel": "Definition",
       "save": "Save to vocabulary",
-      "required": "Term and definition are required."
+      "required": "Term and definition are required.",
+      "cefrPlaceholder": "Select level",
+      "posLabel": "Part of speech",
+      "generate": "Generate details",
+      "generateFailed": "Couldn’t generate details. Please try again.",
+      "detailsTitle": "Word details",
+      "addToVocabulary": "Add to my words",
+      "saved": "Already in your words",
+      "limitReached": "Your word list is full ({max} words) — delete a word to save another.",
+      "failed": "Couldn’t save that word. Please try again."
+    },
+    "pos": {
+      "noun": "Noun",
+      "verb": "Verb",
+      "adjective": "Adjective",
+      "adverb": "Adverb",
+      "pronoun": "Pronoun",
+      "preposition": "Preposition",
+      "conjunction": "Conjunction",
+      "interjection": "Interjection",
+      "determiner": "Determiner",
+      "phrase": "Phrase",
+      "idiom": "Idiom",
+      "phrasalVerb": "Phrasal verb"
     }
   }
 }

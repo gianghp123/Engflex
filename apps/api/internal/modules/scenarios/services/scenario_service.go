@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -17,13 +19,11 @@ import (
 type ScenarioService struct {
 	scenarios repositories.ScenarioRepository
 	topics    repositories.ScenarioTopicRepository
-	premium   common.PremiumChecker
 }
 
-// NewScenarioService builds the service over the repository interfaces and
-// the premium checker.
-func NewScenarioService(scenarios repositories.ScenarioRepository, topics repositories.ScenarioTopicRepository, premium common.PremiumChecker) *ScenarioService {
-	return &ScenarioService{scenarios: scenarios, topics: topics, premium: premium}
+// NewScenarioService builds the service over the repository interfaces.
+func NewScenarioService(scenarios repositories.ScenarioRepository, topics repositories.ScenarioTopicRepository) *ScenarioService {
+	return &ScenarioService{scenarios: scenarios, topics: topics}
 }
 
 // List pages catalog scenarios, optionally topic-filtered. isAdmin widens
@@ -37,15 +37,31 @@ func (s *ScenarioService) List(ctx context.Context, req requests.ListScenarios, 
 	if pageSize < 1 {
 		pageSize = common.DefaultPageSize
 	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
 	offset := utils.Offset(page, pageSize)
 
-	items, err := s.scenarios.List(ctx, req.TopicID, !isAdmin, pageSize, offset)
+	status := req.PublishStatus
+	if !isAdmin {
+		status = ""
+	}
+	f := repositories.ScenarioFilter{
+		TopicID:       req.TopicID,
+		Search:        strings.TrimSpace(req.Search),
+		CEFR:          req.CEFRLevel,
+		Status:        status,
+		OnlyPublished: !isAdmin,
+		Limit:         pageSize,
+		Offset:        offset,
+	}
+	items, err := s.scenarios.List(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "scenario")
 		logger.Report(ctx, "list scenarios failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.scenarios.Count(ctx, req.TopicID, !isAdmin)
+	total, err := s.scenarios.Count(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "scenario")
 		logger.Report(ctx, "count scenarios failed", appErr)
@@ -90,10 +106,23 @@ func (s *ScenarioService) GetDetail(ctx context.Context, id, userID string, isAd
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("scenario not found")
 	}
-	if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-		return nil, err
-	}
 	slog.InfoContext(ctx, "scenario detail found", "scenarioID", m.ID)
+	return m, nil
+}
+
+// GetDetailBySlug mirrors GetDetail for the slug-keyed route: a draft
+// scenario is invisible to non-admins (404).
+func (s *ScenarioService) GetDetailBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.Scenario, error) {
+	m, err := s.scenarios.GetDetailBySlug(ctx, slug)
+	if err != nil {
+		appErr := common.FromDBError(err, "scenario")
+		logger.Report(ctx, "get scenario detail by slug failed", appErr, "slug", slug)
+		return nil, appErr
+	}
+	if m.Status != enums.PublishStatusPublished && !isAdmin {
+		return nil, common.NotFound("scenario not found")
+	}
+	slog.InfoContext(ctx, "scenario detail found by slug", "scenarioID", m.ID, "slug", slug)
 	return m, nil
 }
 
@@ -108,6 +137,20 @@ func (s *ScenarioService) GetByID(ctx context.Context, id string) (*models.Scena
 	}
 	slog.InfoContext(ctx, "scenario found", "scenarioID", m.ID)
 	return m, nil
+}
+
+// encodeObjectives assigns id = index+1 (1-based, local to the scenario)
+// and marshals the objectives for the jsonb column. Empty input writes '[]'.
+func encodeObjectives(in []requests.ScenarioObjectiveInput) []byte {
+	objs := make([]models.ScenarioObjective, 0, len(in))
+	for i, o := range in {
+		objs = append(objs, models.ScenarioObjective{ID: i + 1, Label: o.Label, Hint: o.Hint})
+	}
+	if objs == nil {
+		return []byte("[]")
+	}
+	raw, _ := json.Marshal(objs)
+	return raw
 }
 
 // toScenarioDetail hand-maps the wire input into the model's jsonb-backed
@@ -136,7 +179,12 @@ func (s *ScenarioService) Create(ctx context.Context, req requests.CreateScenari
 		return nil, common.Internal()
 	}
 	m.Details = toScenarioDetail(req.Details)
+	m.Slug = strings.TrimSpace(m.Slug)
+	if m.Slug == "" {
+		m.Slug = utils.NewSuffixedSlug(m.Title)
+	}
 	m.Status = enums.PublishStatusDraft
+	m.Objectives = encodeObjectives(req.Objectives)
 	if err := s.scenarios.Create(ctx, m); err != nil {
 		appErr := common.FromDBError(err, "scenario")
 		logger.Report(ctx, "create scenario failed", appErr)
@@ -156,12 +204,20 @@ func (s *ScenarioService) Update(ctx context.Context, id string, req requests.Up
 		logger.Report(ctx, "get scenario for update failed", appErr, "id", id)
 		return nil, appErr
 	}
+	oldSlug := m.Slug
 	if err := utils.Map(m, req); err != nil {
 		logger.Report(ctx, "map update scenario failed", err, "id", id)
 		return nil, common.Internal()
 	}
+	m.Slug = strings.TrimSpace(m.Slug)
+	if m.Slug == "" {
+		m.Slug = oldSlug
+	}
 	if req.Details != nil {
 		m.Details = toScenarioDetail(*req.Details)
+	}
+	if req.Objectives != nil {
+		m.Objectives = encodeObjectives(req.Objectives)
 	}
 	if req.Status != nil {
 		m.Status = *req.Status
@@ -177,7 +233,7 @@ func (s *ScenarioService) Update(ctx context.Context, id string, req requests.Up
 
 func (s *ScenarioService) Delete(ctx context.Context, id string) error {
 	if err := s.scenarios.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "scenario")
+		appErr := common.FromDeleteDBError(err, "scenario")
 		logger.Report(ctx, "delete scenario failed", appErr, "id", id)
 		return appErr
 	}

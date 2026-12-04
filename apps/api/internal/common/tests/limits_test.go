@@ -11,6 +11,13 @@ import (
 	"engflex-api/internal/common"
 )
 
+func TestVocabularyHubFitsOneServerPage(t *testing.T) {
+	if common.MaxUserWords > common.MaxPageSize {
+		t.Fatalf("MaxUserWords (%d) exceeds MaxPageSize (%d): the vocabulary hub fetches one unfiltered page, so saved words would silently disappear; move the hub to server-side filters before raising the cap",
+			common.MaxUserWords, common.MaxPageSize)
+	}
+}
+
 func TestSavedNoteBindingLimit(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -36,6 +43,24 @@ func TestSavedNoteBindingLimit(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, tt.wantNote, req.Normalized() != nil)
+		})
+	}
+}
+
+// The web hub fetches the saved list once (no pager). That only holds while a
+// single page can carry every word a user may save; if MaxUserWords grows past
+// MaxPageSize, older saved words silently disappear from the hub again.
+func TestUserVocabularyFitsOnePage(t *testing.T) {
+	tests := []struct {
+		name     string
+		words    int
+		pageSize int
+	}{
+		{name: "word cap fits the maximum page", words: common.MaxUserWords, pageSize: common.MaxPageSize},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.LessOrEqual(t, tt.words, tt.pageSize)
 		})
 	}
 }

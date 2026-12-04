@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/clerk/clerk-sdk-go/v2"
@@ -13,6 +18,7 @@ import (
 
 	"engflex-api/config"
 	"engflex-api/internal/logger"
+	"engflex-api/internal/metrics"
 	"engflex-api/internal/observability"
 	"engflex-api/internal/server"
 )
@@ -71,12 +77,55 @@ func main() {
 		os.Exit(1)
 	}
 
-	router := server.NewRouter(db, cfg)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	appMetrics := metrics.New()
+	appMetrics.Start(cfg.Metrics.Addr)
+	router, lifecycle := server.New(db, cfg, appMetrics)
+	if err := lifecycle.Warm(ctx); err != nil {
+		slog.Warn("chat history warm failed, starting with empty replay", "error", err)
+	}
 
 	slog.Info("swagger docs available", "url", "http://localhost:"+cfg.Server.Port+"/swagger/index.html")
 
-	if err := router.Run(cfg.Server.Addr()); err != nil {
+	srv := &http.Server{
+		Addr:              cfg.Server.Addr(),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// WriteTimeout is deliberately left at zero. It is absolute from
+		// the start of the response, so any value at all would sever every
+		// SSE stream on a fixed schedule. Individual frame writes are
+		// bounded by a per-write deadline in the stream handler instead.
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	select {
+	case err := <-errCh:
 		slog.Error("server exited unexpectedly", "error", err)
 		os.Exit(1)
+	case <-ctx.Done():
+		// Restore default signal handling so a second Ctrl-C kills at once
+		// rather than waiting out the drain.
+		stop()
+		slog.Info("shutdown signal received, releasing sse clients")
+		// Drain must run before Shutdown, which waits for connections to
+		// fall idle. An SSE stream never does, so without this the server
+		// would block for the whole timeout and then cut streams mid-frame.
+		lifecycle.Drain()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			slog.Error("graceful shutdown timed out, forcing close", "error", err)
+			_ = srv.Close()
+		}
+		slog.Info("server stopped")
 	}
 }

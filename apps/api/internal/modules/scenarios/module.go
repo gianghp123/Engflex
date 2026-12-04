@@ -6,7 +6,7 @@ import (
 	"gorm.io/gorm"
 
 	"engflex-api/internal/database/repositories"
-	paymentservices "engflex-api/internal/modules/payments/services"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/scenarios/controllers"
 	"engflex-api/internal/modules/scenarios/services"
 	"engflex-api/internal/server/middleware"
@@ -14,15 +14,19 @@ import (
 
 // RegisterRoutes mounts the catalog endpoints under /api/v1: scenarios,
 // scenario topics, and personas (one feature, three route groups).
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, costs accessservices.CreditCostReader) {
 	svc := services.NewScenarioService(
-		repositories.NewScenarioRepository(db), repositories.NewScenarioTopicRepository(db), premiumSvc)
-	ctl := controllers.NewScenarioController(svc)
+		repositories.NewScenarioRepository(db), repositories.NewScenarioTopicRepository(db))
+	if costs == nil {
+		costs = accessservices.DefaultCreditCostReader{}
+	}
+	ctl := controllers.NewScenarioController(svc, costs)
 
 	personaSvc := services.NewPersonaService(repositories.NewPersonaRepository(db))
 	personaCtl := controllers.NewPersonaController(personaSvc)
+
+	voiceSettingsSvc := services.NewVoiceSettingsService(repositories.NewVoiceSettingRepository(db))
+	voiceSettingsCtl := controllers.NewVoiceSettingsController(voiceSettingsSvc)
 
 	// All three resources are 100% admin-curated, so mutations are
 	// admin-gated outright; reads stay open to any authenticated user, with
@@ -31,6 +35,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	g := rg.Group("/scenarios")
 	g.GET("", middleware.RequireAuth(), ctl.List)
 	g.GET("/:id", middleware.RequireAuth(), ctl.GetByID)
+	g.GET("/by-slug/:slug", middleware.RequireAuth(), ctl.GetBySlug)
 	g.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Create)
 	g.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Update)
 	g.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Delete)
@@ -46,4 +51,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	p.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Create)
 	p.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Update)
 	p.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), personaCtl.Delete)
+
+	rg.GET("/admin/voice-settings", middleware.RequireAuth(), middleware.RequireAdmin(), voiceSettingsCtl.Get)
+	rg.PUT("/admin/voice-settings", middleware.RequireAuth(), middleware.RequireAdmin(), voiceSettingsCtl.Update)
 }

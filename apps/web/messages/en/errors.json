@@ -14,13 +14,21 @@
       "badge": "Something went wrong · Error 500",
       "caption": "Mo is on it"
     },
-    "premiumRequired": {
-      "title": "Premium content",
-      "body": "This content requires a Premium subscription. Upgrade to unlock it now.",
-      "badge": "Premium required",
+    "sessionRequired": {
+      "title": "Start a session first",
+      "body": "This conversation has no active session to analyze. Start a new voice session to continue.",
+      "badge": "Session required",
       "caption": "Mo is holding your spot",
-      "primary": "Upgrade to Premium"
+      "primary": "Start a voice session"
     },
-    "quote": "Steady progress beats speed every single day."
+    "quote": "Steady progress beats speed every single day.",
+    "quota": {
+      "badge": "Out of credits",
+      "caption": "Mo is counting credits",
+      "title": "That feature needs AI credits",
+      "body": "Your AI credits reset on {reset}. Paid plans include credits every month.",
+      "bodyNoDate": "Your AI credits will reset at the start of next month.",
+      "upgrade": "See Premium"
+    }
   }
 }

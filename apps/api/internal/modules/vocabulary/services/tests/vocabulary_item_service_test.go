@@ -9,8 +9,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/services"
@@ -20,14 +22,11 @@ const itemID = "33333333-3333-3333-3333-333333333333"
 
 func setupItem(t *testing.T) (services.VocabularyItemService, *mocks.MockVocabularyItemRepository) {
 	t.Helper()
-	return setupItemWithPremium(t, false)
-}
-
-func setupItemWithPremium(t *testing.T, isPremium bool) (services.VocabularyItemService, *mocks.MockVocabularyItemRepository) {
-	t.Helper()
 	mockRepo := mocks.NewMockVocabularyItemRepository(t)
-	svc := services.NewVocabularyItemService(mockRepo, fakePremiumChecker{isPremium: isPremium})
-	return svc, mockRepo
+	// The legacy tests never touch per-user state; the mock satisfies the
+	// constructor and fails loudly if a path unexpectedly reads it.
+	userRepo := mocks.NewMockUserVocabularyRepository(t)
+	return services.NewVocabularyItemService(mockRepo, userRepo), mockRepo
 }
 
 func TestVocabularyItemService_List_FiltersDraftForNonAdmin(t *testing.T) {
@@ -41,10 +40,13 @@ func TestVocabularyItemService_List_FiltersDraftForNonAdmin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, mockRepo := setupItem(t)
-			mockRepo.On("List", mock.Anything, 20, 0, !tt.isAdmin).Return([]*models.VocabularyItem{}, nil)
-			mockRepo.On("Count", mock.Anything, !tt.isAdmin).Return(int64(0), nil)
+			f := repositories.VocabularyItemFilter{OnlyPublished: !tt.isAdmin, Limit: 20, Offset: 0}
+			mockRepo.On("List", mock.Anything, f).Return([]*models.VocabularyItem{}, nil)
+			mockRepo.On("Count", mock.Anything, f).Return(int64(0), nil)
 
-			_, _, err := svc.List(context.Background(), 20, 0, tt.isAdmin)
+			_, _, err := svc.List(context.Background(), requests.ListVocabulary{
+				ListParams: common.ListParams{Page: 1, PageSize: 20},
+			}, tt.isAdmin)
 			require.NoError(t, err)
 		})
 	}
@@ -83,40 +85,15 @@ func TestVocabularyItemService_GetByID(t *testing.T) {
 	}
 }
 
-// A published premium entry stays visible as far as existence goes, but is
-// blocked (403) for a non-premium, non-admin caller.
-func TestVocabularyItemService_GetByID_PremiumGating(t *testing.T) {
-	premium := &models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished, IsPremium: true}
-
-	t.Run("blocked for non-premium caller", func(t *testing.T) {
-		svc, mockRepo := setupItemWithPremium(t, false)
-		mockRepo.On("GetByID", mock.Anything, itemID).Return(premium, nil)
-
-		res, err := svc.GetByID(context.Background(), itemID, "user_1", false)
-		requireAppError(t, err, http.StatusForbidden)
-		assert.Nil(t, res)
-	})
-
-	t.Run("allowed for premium caller", func(t *testing.T) {
-		svc, mockRepo := setupItemWithPremium(t, true)
-		mockRepo.On("GetByID", mock.Anything, itemID).Return(premium, nil)
-
-		res, err := svc.GetByID(context.Background(), itemID, "user_1", false)
-		require.NoError(t, err)
-		require.NotNil(t, res)
-	})
-}
-
-// A personal custom word is never premium-gated, even if the request body
-// somehow carried isPremium=true — the service forces it to false.
-func TestVocabularyItemService_Create_NeverPremium(t *testing.T) {
+// A published entry is visible to every caller — content gating is removed,
+// so there is no premium 403 on the detail path.
+func TestVocabularyItemService_GetByID_NoPremiumGating(t *testing.T) {
 	svc, mockRepo := setupItem(t)
-	mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(i *models.VocabularyItem) bool {
-		return !i.IsPremium
-	})).Return(nil)
+	mockRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)
 
-	_, err := svc.Create(context.Background(), "user_1", requests.CreateVocabularyItem{Term: "x", CEFR: "C1", IsPremium: true})
+	res, err := svc.GetByID(context.Background(), itemID, "user_1", false)
 	require.NoError(t, err)
+	require.NotNil(t, res)
 }
 
 func TestVocabularyItemService_Create_CustomWordAlwaysPublished(t *testing.T) {

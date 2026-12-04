@@ -116,6 +116,19 @@
         "minutes": "phút",
         "corrections": "chỗ cần sửa"
       },
+      "objectives": {
+        "title": "Nhiệm vụ buổi này",
+        "hint": "{hint}",
+        "done": "Đạt",
+        "partial": "Một phần",
+        "missed": "Chưa đạt"
+      },
+      "summary": {
+        "title": "Tổng kết buổi luyện",
+        "takeaways": "Điểm cần nhớ",
+        "evidence": "Bạn đã nói: “{quote}”",
+        "empty": "Mo đang tổng kết buổi này — quay lại sau một lát nhé."
+      },
       "scene": {
         "label": "Vừa mới luyện",
         "freeTitle": "Nói tự do",
@@ -189,6 +202,8 @@
       "loading": "Đang tải tình huống…",
       "upTo": "Tối đa {max} phút",
       "start": "Bắt đầu luyện với Mo",
+      "creditCost": "{credits} credit AI",
+      "startWithCost": "Bắt đầu hội thoại · {credits} credit",
       "context": {
         "title": "Bối cảnh & tình huống",
         "role": "Vai của bạn",
@@ -210,7 +225,8 @@
     },
     "card": {
       "maxSession": "Tối đa {max} phút",
-      "start": "Bắt đầu luyện"
+      "start": "Bắt đầu luyện",
+      "creditCost": "{credits} credit AI"
     },
     "history": {
       "title": "Lịch sử luyện nói",
@@ -232,7 +248,14 @@
       "error": "Không tải được lịch sử. Vui lòng thử lại sau.",
       "filter": {
         "scenario": "Tình huống: {title}",
-        "clear": "Bỏ lọc"
+        "clear": "Bỏ lọc",
+        "allModes": "Tất cả chế độ",
+        "freeTalk": "Nói tự do",
+        "roleplay": "Nhập vai",
+        "rangeAll": "Mọi lúc",
+        "range7d": "7 ngày qua",
+        "range30d": "30 ngày qua",
+        "range90d": "90 ngày qua"
       }
     },
     "tip": {

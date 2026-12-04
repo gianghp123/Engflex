@@ -20,6 +20,7 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/services"
@@ -77,8 +78,8 @@ func TestExamCatalogStatisticsPostgres(t *testing.T) {
 			emptyCategory := &models.ExamCategory{Slug: uuid.NewString(), Title: "Empty fixture", Type: enums.ExamTypeTOEIC}
 			require.NoError(t, tx.Create(category).Error)
 			require.NoError(t, tx.Create(emptyCategory).Error)
-			exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "A", Content: datatypes.JSON(raw)}
-			emptyTest := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "B", Content: datatypes.JSON(raw)}
+			exam := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "A", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
+			emptyTest := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "B", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
 			require.NoError(t, tx.Create(exam).Error)
 			require.NoError(t, tx.Create(emptyTest).Error)
 			now := time.Now().UTC().Add(-time.Hour)
@@ -96,7 +97,7 @@ func TestExamCatalogStatisticsPostgres(t *testing.T) {
 			categories := repositories.NewExamCategoryRepository(tx)
 			tests := repositories.NewExamTestRepository(tx)
 			attempts := repositories.NewAttemptRepository(tx)
-			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)))
+			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
 			gin.SetMode(gin.TestMode)
 			router := gin.New()
 			router.Use(func(c *gin.Context) { c.Set("userID", userID) })

@@ -1,4 +1,6 @@
 import type { SubscriptionPlan, User } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
+import { Crown, ShieldMinus, ShieldPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -24,6 +26,11 @@ import {
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
+import {
 	DataTable,
 	type DataTableColumn,
 } from "#/features/admin/components/data-table";
@@ -47,7 +54,7 @@ function planLabel(plan: GrantPlanChoice): string {
 		case "12m":
 			return m["payments.pricing.plan.12m"]();
 		case "none":
-			return m["admin.users.premium.planNone"]();
+			return m["admin.users.plan.planNone"]();
 	}
 }
 
@@ -59,7 +66,7 @@ function formatDate(iso: string | undefined): string {
 export function UsersPanel() {
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState("");
-	const pageSize = 20;
+	const pageSize = DefaultPageSize;
 	const query = useAdminUsers(page, pageSize, search);
 	const updateRoleMutation = useUpdateUserRole();
 	const grantMutation = useGrantSubscription();
@@ -129,12 +136,14 @@ export function UsersPanel() {
 		{
 			id: "name",
 			header: "Name",
+			className: "w-36",
 			cell: (row) =>
 				[row.firstName, row.lastName].filter(Boolean).join(" ") || "—",
 		},
 		{
 			id: "role",
 			header: "Role",
+			className: "w-24",
 			cell: (row) => (
 				<Badge variant={row.role === "admin" ? "default" : "secondary"}>
 					{row.role}
@@ -144,59 +153,79 @@ export function UsersPanel() {
 		{
 			id: "created",
 			header: "Created",
+			className: "w-28",
 			cell: (row) => formatDate(row.createdAt),
 		},
 		{
 			id: "lastActive",
 			header: "Last active",
+			className: "w-28",
 			cell: (row) => formatDate(row.lastActiveAt),
 		},
 		{
-			id: "premium",
-			header: m["admin.users.premium.column"](),
+			id: "plan",
+			header: m["admin.users.plan.column"](),
+			className: "w-36",
 			cell: (row) => (
 				<div className="flex flex-col gap-1">
-					<Badge variant={row.premium ? "default" : "secondary"}>
-						{row.premium
-							? m["admin.users.premium.badgeActive"]()
-							: m["admin.users.premium.badgeNone"]()}
+					<Badge variant={row.plan ? "default" : "secondary"}>
+						{row.plan ? planLabel(row.plan) : m["admin.users.plan.badgeNone"]()}
 					</Badge>
-					{row.premium && row.premiumExpiresAt && (
+					{row.plan && row.planExpiresAt ? (
 						<span className="text-xs text-muted-foreground">
-							{m["admin.users.premium.expiresOn"]({
-								date: formatDate(row.premiumExpiresAt),
+							{m["admin.users.plan.expiresOn"]({
+								date: formatDate(row.planExpiresAt),
 							})}
 						</span>
-					)}
+					) : null}
 				</div>
 			),
 		},
 		{
 			id: "actions",
 			header: m["admin.table.actions"](),
+			className: "w-28",
 			cell: (row) => (
-				<div className="flex gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() =>
-							setRoleTarget({
-								user: row,
-								nextRole: row.role === "admin" ? "user" : "admin",
-							})
-						}
-					>
-						{row.role === "admin" ? "Remove admin" : "Make admin"}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => openGrantDialog(row)}
-					>
-						{m["admin.users.premium.grantAction"]()}
-					</Button>
+				<div className="flex gap-1">
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={
+									row.role === "admin" ? "Remove admin" : "Make admin"
+								}
+								onClick={() =>
+									setRoleTarget({
+										user: row,
+										nextRole: row.role === "admin" ? "user" : "admin",
+									})
+								}
+							>
+								{row.role === "admin" ? <ShieldMinus /> : <ShieldPlus />}
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{row.role === "admin" ? "Remove admin" : "Make admin"}
+						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={m["admin.users.plan.grantAction"]()}
+								onClick={() => openGrantDialog(row)}
+							>
+								<Crown />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{m["admin.users.plan.grantAction"]()}
+						</TooltipContent>
+					</Tooltip>
 				</div>
 			),
 		},
@@ -218,6 +247,9 @@ export function UsersPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>
@@ -252,23 +284,23 @@ export function UsersPanel() {
 				onOpenChange={(open) => !open && setGrantTarget(null)}
 				title={
 					grantPlan === "none"
-						? m["admin.users.premium.revokeTitle"]({
+						? m["admin.users.plan.revokeTitle"]({
 								email: grantTarget?.email ?? "",
 							})
-						: m["admin.users.premium.grantTitle"]({
+						: m["admin.users.plan.grantTitle"]({
 								email: grantTarget?.email ?? "",
 							})
 				}
 				description={
 					grantPlan === "none"
-						? m["admin.users.premium.revokeDescription"]()
-						: m["admin.users.premium.grantDescription"]()
+						? m["admin.users.plan.revokeDescription"]()
+						: m["admin.users.plan.grantDescription"]()
 				}
 				onSubmit={confirmGrant}
 				pending={grantMutation.isPending || revokeMutation.isPending}
 			>
 				<Field>
-					<FieldLabel>{m["admin.users.premium.planLabel"]()}</FieldLabel>
+					<FieldLabel>{m["admin.users.plan.planLabel"]()}</FieldLabel>
 					<Select
 						value={grantPlan}
 						onValueChange={(value) => setGrantPlan(value as GrantPlanChoice)}
@@ -288,7 +320,7 @@ export function UsersPanel() {
 				{grantPlan === "none" ? null : (
 					<Field>
 						<FieldLabel htmlFor="grant-note">
-							{m["admin.users.premium.noteLabel"]()}
+							{m["admin.users.plan.noteLabel"]()}
 						</FieldLabel>
 						<Textarea
 							id="grant-note"

@@ -4,15 +4,13 @@
 // source: vocabulary.go
 
 /**
- * ListVocabulary sorts and filters the vocabulary studio. Pagination/search
- * come from the embedded common.ListParams (tstype:",extends" -> `interface
- * ListVocabulary extends ListParams`); json tags mirror the query keys so
- * the generated TS field names match the wire.
+ * ListVocabulary filters the shared dictionary. The learner hub lives on
+ * /user-vocabulary and keeps its client-side filter/sort (capped at
+ * MaxUserWords); this DTO is the admin dictionary surface only.
  */
 export interface ListVocabulary extends ListParams {
-  sort: VocabularySort;
   cefr: CEFR;
-  source: VocabularySource;
+  publishStatus: PublishStatus;
 }
 
 //////////
@@ -28,13 +26,25 @@ export interface UpdateVocabularyCategory {
 }
 
 //////////
+// source: vocabulary_deck_list.go
+
+/**
+ * ListVocabularyDecks filters the deck list. Scope maps to the is_default
+ * column: "system" = curated decks, "mine" = the caller's own decks.
+ */
+export interface ListVocabularyDecks extends ListParams {
+  categoryId?: string;
+  publishStatus: PublishStatus;
+  scope: string;
+}
+
+//////////
 // source: vocabulary_mutations.go
 
 /**
  * CreateVocabularyDeck creates a flashcard deck (personal via
  * /vocabulary-decks, or system-curated via the admin endpoint — the service
- * method called decides which). IsPremium is only ever honored on the
- * system-deck path (service-enforced); a personal deck ignores it.
+ * method called decides which).
  */
 export interface CreateVocabularyDeck {
   categoryId?: string;
@@ -42,12 +52,9 @@ export interface CreateVocabularyDeck {
   description: string;
   thumbnailUrl: string;
   level: string;
-  isPremium: boolean;
 }
 /**
- * UpdateVocabularyDeck renames or re-categorises a deck. Status and
- * IsPremium only take effect for a system deck updated by an admin
- * (service-enforced).
+ * UpdateVocabularyDeck renames or re-categorises a deck.
  */
 export interface UpdateVocabularyDeck {
   categoryId?: string;
@@ -56,7 +63,6 @@ export interface UpdateVocabularyDeck {
   thumbnailUrl?: string;
   level?: string;
   status?: PublishStatus;
-  isPremium?: boolean;
 }
 /**
  * CreateVocabularyDeckItem adds one flashcard row to a deck.
@@ -81,15 +87,13 @@ export interface UpdateVocabularyDeckItem {
 }
 /**
  * CreateVocabularyItem adds a shared dictionary entry or a custom word.
- * IsPremium is only ever honored on the admin system-entry path
- * (service-enforced); a personal custom word ignores it.
  */
 export interface CreateVocabularyItem {
   term: string;
   definition: string;
   cefr: string;
-  domain?: string;
-  isPremium: boolean;
+  partOfSpeech?: VocabularyPartOfSpeech;
+  ipa: string;
 }
 /**
  * UpdateVocabularyItem edits a shared dictionary entry (admin-only, and
@@ -100,9 +104,9 @@ export interface UpdateVocabularyItem {
   term?: string;
   definition?: string;
   cefr?: string;
-  domain?: string;
+  partOfSpeech?: VocabularyPartOfSpeech;
   status?: PublishStatus;
-  isPremium?: boolean;
+  ipa?: string;
 }
 /**
  * SaveUserVocabulary saves per-user state over a shared item (idempotent).
@@ -113,4 +117,61 @@ export interface SaveUserVocabulary {
   sourceId?: string;
   note?: string;
   mastered?: boolean;
+}
+/**
+ * AddUserVocabularyWord adds a word by content: find-or-create the visible
+ * entry (the caller's own first, then the published curated one), then enrol
+ * it. Idempotent — re-adding a saved word never rewrites note, source,
+ * mastery, or the SRS schedule.
+ */
+export interface AddUserVocabularyWord {
+  term: string;
+  definition: string;
+  cefr: string;
+  partOfSpeech?: string;
+  context: string;
+  details?: VocabularyDetails;
+  sourceType: string;
+  sourceId?: string;
+}
+/**
+ * VocabularyDetails is the request-side wire copy of the response shape — tygo
+ * cannot resolve cross-package types, so the fields are repeated verbatim.
+ * The barrel resolves the duplicate TS name in favour of the response copy;
+ * structural typing keeps them assignable.
+ */
+export interface VocabularyDetails {
+  ipa: string;
+  audioUs: string;
+  audioUk: string;
+  syllables: string;
+  stressTip: string;
+  commonSlip: string;
+  longDefinition: string;
+  etymology: string;
+  contexts: VocabularyContext[];
+  collocations: Collocation[];
+  wordForms: WordForm[];
+}
+export interface VocabularyContext {
+  label: string;
+  quote: string;
+}
+export interface Collocation {
+  phrase: string;
+  pattern: string;
+  example: string;
+}
+export interface WordForm {
+  formType: string;
+  forms: string[];
+}
+/**
+ * GenerateWordDraft asks for an LLM-authored word draft for the add-word
+ * dialog. Read-only: nothing is stored; the reviewed result rides
+ * POST /user-vocabulary/words.
+ */
+export interface GenerateWordDraft extends LanguageParam {
+  term: string;
+  context: string;
 }

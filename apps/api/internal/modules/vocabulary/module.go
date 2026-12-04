@@ -8,33 +8,39 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
-	paymentservices "engflex-api/internal/modules/payments/services"
+	"engflex-api/internal/dictionary"
+	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/vocabulary/controllers"
 	"engflex-api/internal/modules/vocabulary/services"
 	"engflex-api/internal/server/middleware"
 )
 
 // RegisterRoutes mounts the vocabulary endpoints under /api/v1.
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
-
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, generateLimiter gin.HandlerFunc, dictClient dictionary.Client, ipaLimiter gin.HandlerFunc) {
 	categorySvc := services.NewVocabularyCategoryService(repositories.NewVocabularyCategoryRepository(db))
 	categoryCtl := controllers.NewVocabularyCategoryController(categorySvc)
 
-	deckSvc := services.NewVocabularyDeckService(repositories.NewVocabularyDeckRepository(db), premiumSvc)
+	deckSvc := services.NewVocabularyDeckService(repositories.NewVocabularyDeckRepository(db))
 	deckCtl := controllers.NewVocabularyDeckController(deckSvc)
 
 	itemSvc := services.NewVocabularyDeckItemService(repositories.NewVocabularyDeckItemRepository(db), repositories.NewVocabularyDeckRepository(db))
 	itemCtl := controllers.NewVocabularyDeckItemController(itemSvc)
 
 	itemRepo := repositories.NewVocabularyItemRepository(db)
-	dictSvc := services.NewVocabularyItemService(itemRepo, premiumSvc)
+	userRepo := repositories.NewUserVocabularyRepository(db)
+	dictSvc := services.NewVocabularyItemService(itemRepo, userRepo)
 	dictCtl := controllers.NewVocabularyItemController(dictSvc)
 
-	stateSvc := services.NewUserVocabularyService(repositories.NewUserVocabularyRepository(db), itemRepo)
-	stateCtl := controllers.NewUserVocabularyController(stateSvc)
+	ipaSvc := services.NewVocabularyIPAService(itemRepo, dictClient)
+	ipaCtl := controllers.NewVocabularyIPAController(ipaSvc)
+
+	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg))
+	draftCtl := controllers.NewVocabularyWordDraftController(draftSvc)
+
+	stateSvc := services.NewUserVocabularyService(userRepo, itemRepo)
+	stateCtl := controllers.NewUserVocabularyController(stateSvc, dictSvc)
 
 	c := rg.Group("/vocabulary-categories")
 	c.GET("", middleware.RequireAuth(), categoryCtl.List)
@@ -63,8 +69,20 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 
 	v := rg.Group("/vocabulary-items")
 	v.GET("", middleware.RequireAuth(), dictCtl.List)
+	v.GET("/lookup", middleware.RequireAuth(), dictCtl.Lookup)
+	ipaHandlers := []gin.HandlerFunc{middleware.RequireAuth()}
+	if ipaLimiter != nil {
+		ipaHandlers = append(ipaHandlers, ipaLimiter)
+	}
+	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
+	v.GET("/ipa", ipaHandlers...)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)
 	v.POST("", middleware.RequireAuth(), dictCtl.Create)
+	generate := []gin.HandlerFunc{middleware.RequireAuth()}
+	if generateLimiter != nil {
+		generate = append(generate, generateLimiter)
+	}
+	v.POST("/generate", append(generate, draftCtl.GenerateWordDraft)...)
 	// Update/Delete only ever touch admin-curated entries (service-enforced:
 	// CreatedByUserID must be nil), so these are admin-gated outright.
 	v.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), dictCtl.Update)
@@ -73,6 +91,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	u := rg.Group("/user-vocabulary")
 	u.GET("", middleware.RequireAuth(), stateCtl.List)
 	u.POST("", middleware.RequireAuth(), stateCtl.Save)
+	u.POST("/words", middleware.RequireAuth(), stateCtl.AddWord)
 	u.PATCH("/:itemId/note", middleware.RequireAuth(), stateCtl.UpdateNote)
 	u.DELETE("/:itemId", middleware.RequireAuth(), stateCtl.Unsave)
 

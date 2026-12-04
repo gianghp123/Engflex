@@ -11,32 +11,36 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/videos/dtos/requests"
 	"engflex-api/internal/modules/videos/services"
 )
 
-// fakePremiumChecker defaults to "not premium" — most tests exercise
-// free-content behavior and don't care about the subscription lookup.
-type fakePremiumChecker struct {
-	isPremium bool
-}
-
-func (f fakePremiumChecker) IsPremium(ctx context.Context, userID string) (bool, error) {
-	return f.isPremium, nil
-}
-
 func setupExercise(t *testing.T) (services.VideoExerciseService, *mocks.MockVideoExerciseRepository) {
 	t.Helper()
-	return setupExerciseWithPremium(t, false)
+	mockRepo := mocks.NewMockVideoExerciseRepository(t)
+	svc := services.NewVideoExerciseService(mockRepo)
+	return svc, mockRepo
 }
 
-func setupExerciseWithPremium(t *testing.T, isPremium bool) (services.VideoExerciseService, *mocks.MockVideoExerciseRepository) {
-	t.Helper()
-	mockRepo := mocks.NewMockVideoExerciseRepository(t)
-	svc := services.NewVideoExerciseService(mockRepo, fakePremiumChecker{isPremium: isPremium})
-	return svc, mockRepo
+func TestVideoExerciseService_List_ForwardsPublishStatus(t *testing.T) {
+	svc, repo := setupExercise(t)
+	want := repositories.VideoExerciseFilter{
+		Search: "trailer", Status: enums.PublishStatusDraft,
+		OnlyPublished: false, Limit: 20, Offset: 0,
+	}
+	repo.On("List", mock.Anything, want).Return([]*models.VideoExercise{}, nil).Once()
+	repo.On("Count", mock.Anything, want).Return(int64(0), nil).Once()
+
+	_, _, err := svc.List(context.Background(), requests.ListVideoExercises{
+		ListParams:    common.ListParams{Search: " trailer "},
+		PublishStatus: enums.PublishStatusDraft,
+	}, 20, 0, true)
+	require.NoError(t, err)
 }
 
 func TestVideoExerciseService_GetByID(t *testing.T) {
@@ -139,29 +143,108 @@ func TestVideoExerciseService_GetByID_DraftVisibleToAdmin(t *testing.T) {
 	require.NotNil(t, res)
 }
 
-// A published premium exercise stays visible as far as existence goes, but
-// is blocked (403) for a non-premium, non-admin caller.
-func TestVideoExerciseService_GetByID_PremiumGating(t *testing.T) {
-	exerciseID := "11111111-1111-1111-1111-111111111111"
-	premium := &models.VideoExercise{ID: exerciseID, Status: enums.PublishStatusPublished, IsPremium: true}
+func strPtr(s string) *string { return &s }
 
-	t.Run("blocked for non-premium caller", func(t *testing.T) {
-		svc, mockRepo := setupExerciseWithPremium(t, false)
-		mockRepo.On("GetDetail", mock.Anything, exerciseID).Return(premium, nil)
+// List must translate ListVideoExercises into the repository filter
+// verbatim (search, categoryId, cefrLevel) — a prior gap left these bound
+// but silently ignored server-side.
+func TestVideoExerciseService_List_FiltersPassthrough(t *testing.T) {
+	svc, mockRepo := setupExercise(t)
+	categoryID := "22222222-2222-2222-2222-222222222222"
+	cefr := enums.CEFRB1
+	req := requests.ListVideoExercises{
+		CategoryID: &categoryID,
+		CEFRLevel:  &cefr,
+	}
+	req.Search = "trailer"
 
-		res, err := svc.GetByID(context.Background(), exerciseID, "user_1", false)
-		requireAppError(t, err, http.StatusForbidden)
-		assert.Nil(t, res)
-	})
+	expected := repositories.VideoExerciseFilter{
+		Search:        "trailer",
+		CategoryID:    categoryID,
+		CEFRLevel:     "B1",
+		OnlyPublished: true,
+		Limit:         20,
+		Offset:        0,
+	}
+	mockRepo.On("List", mock.Anything, expected).Return([]*models.VideoExercise{}, nil)
+	mockRepo.On("Count", mock.Anything, expected).Return(int64(0), nil)
 
-	t.Run("allowed for premium caller", func(t *testing.T) {
-		svc, mockRepo := setupExerciseWithPremium(t, true)
-		mockRepo.On("GetDetail", mock.Anything, exerciseID).Return(premium, nil)
-
-		res, err := svc.GetByID(context.Background(), exerciseID, "user_1", false)
-		require.NoError(t, err)
-		require.NotNil(t, res)
-	})
+	_, total, err := svc.List(context.Background(), req, 20, 0, false)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), total)
 }
 
-func strPtr(s string) *string { return &s }
+func TestVideoExerciseService_GetBySlug(t *testing.T) {
+	free := &models.VideoExercise{
+		ID:     "11111111-1111-1111-1111-111111111111",
+		Slug:   "hexed-official-trailer",
+		Title:  "Hexed | Official Trailer",
+		Status: enums.PublishStatusPublished,
+	}
+	draft := &models.VideoExercise{
+		ID:     "22222222-2222-2222-2222-222222222222",
+		Slug:   "draft-video",
+		Status: enums.PublishStatusDraft,
+	}
+
+	tests := []struct {
+		name      string
+		slug      string
+		isAdmin   bool
+		setupMock func(*mocks.MockVideoExerciseRepository)
+		wantErr   int
+		wantSlug  string
+	}{
+		{
+			name: "found: returns the published exercise",
+			slug: "hexed-official-trailer",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "hexed-official-trailer").Return(free, nil).Once()
+			},
+			wantSlug: "hexed-official-trailer",
+		},
+		{
+			name: "unknown slug returns 404",
+			slug: "no-such-video",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "no-such-video").Return(nil, gorm.ErrRecordNotFound).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name: "draft hidden from non-admin",
+			slug: "draft-video",
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "draft-video").Return(draft, nil).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name:    "draft visible to admin",
+			slug:    "draft-video",
+			isAdmin: true,
+			setupMock: func(m *mocks.MockVideoExerciseRepository) {
+				m.On("GetDetailBySlug", mock.Anything, "draft-video").Return(draft, nil).Once()
+			},
+			wantSlug: "draft-video",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, mockRepo := setupExercise(t)
+			tt.setupMock(mockRepo)
+
+			got, err := svc.GetBySlug(context.Background(), tt.slug, "user_1", tt.isAdmin)
+
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, tt.wantSlug, got.Slug)
+		})
+	}
+}

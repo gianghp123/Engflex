@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
 	ArrowLeft,
+	BookMarked,
 	BookmarkCheck,
 	GraduationCap,
 	LayoutDashboard,
@@ -27,54 +28,84 @@ import {
 } from "#/components/ui/sidebar";
 import { m } from "#/paraglide/messages";
 
-const NAV_ITEMS = [
+const NAV_GROUPS = [
 	{
-		title: () => m["admin.nav.exams"](),
-		to: APP_ROUTES.ADMIN.EXAMS,
-		icon: GraduationCap,
-		tile: "bg-violet-600",
+		id: "overview",
+		label: null,
+		items: [
+			{
+				title: () => m["admin.nav.overview"](),
+				to: APP_ROUTES.ADMIN.OVERVIEW,
+				icon: LayoutDashboard,
+				tile: "bg-[#6c4df0]",
+			},
+		],
 	},
 	{
-		title: () => m["admin.nav.overview"](),
-		to: APP_ROUTES.ADMIN.OVERVIEW,
-		icon: LayoutDashboard,
-		tile: "bg-[#6c4df0]",
+		id: "learning",
+		label: () => m["admin.nav.group.learning"](),
+		items: [
+			{
+				title: () => m["admin.nav.lessons"](),
+				to: APP_ROUTES.ADMIN.LESSONS,
+				icon: GraduationCap,
+				tile: "bg-[#dc2626]",
+			},
+			{
+				title: () => m["admin.nav.videos"](),
+				to: APP_ROUTES.ADMIN.VIDEOS,
+				icon: Video,
+				tile: "bg-[#2563eb]",
+			},
+			{
+				title: () => m["admin.nav.stories"](),
+				to: APP_ROUTES.ADMIN.STORIES,
+				icon: BookMarked,
+				tile: "bg-[#7c3aed]",
+			},
+			{
+				title: () => m["admin.nav.exams"](),
+				to: APP_ROUTES.ADMIN.EXAMS,
+				icon: GraduationCap,
+				tile: "bg-violet-600",
+			},
+		],
 	},
 	{
-		title: () => m["admin.nav.vocabulary"](),
-		to: APP_ROUTES.ADMIN.VOCABULARY,
-		icon: BookmarkCheck,
-		tile: "bg-[#059669]",
+		id: "practice",
+		label: () => m["admin.nav.group.practice"](),
+		items: [
+			{
+				title: () => m["admin.nav.vocabulary"](),
+				to: APP_ROUTES.ADMIN.VOCABULARY,
+				icon: BookmarkCheck,
+				tile: "bg-[#059669]",
+			},
+			{
+				title: () => m["admin.nav.scenarios"](),
+				to: APP_ROUTES.ADMIN.SCENARIOS,
+				icon: MessageSquare,
+				tile: "bg-[#ea580c]",
+			},
+		],
 	},
 	{
-		title: () => m["admin.nav.videos"](),
-		to: APP_ROUTES.ADMIN.VIDEOS,
-		icon: Video,
-		tile: "bg-[#2563eb]",
-	},
-	{
-		title: () => m["admin.nav.scenarios"](),
-		to: APP_ROUTES.ADMIN.SCENARIOS,
-		icon: MessageSquare,
-		tile: "bg-[#ea580c]",
-	},
-	{
-		title: () => m["admin.nav.lessons"](),
-		to: APP_ROUTES.ADMIN.LESSONS,
-		icon: GraduationCap,
-		tile: "bg-[#dc2626]",
-	},
-	{
-		title: () => m["admin.nav.users"](),
-		to: APP_ROUTES.ADMIN.USERS,
-		icon: Users,
-		tile: "bg-[#0891b2]",
-	},
-	{
-		title: () => m["admin.nav.premium"](),
-		to: APP_ROUTES.ADMIN.PREMIUM,
-		icon: Sparkles,
-		tile: "bg-[#c026d3]",
+		id: "billing",
+		label: () => m["admin.nav.group.billing"](),
+		items: [
+			{
+				title: () => m["admin.nav.users"](),
+				to: APP_ROUTES.ADMIN.USERS,
+				icon: Users,
+				tile: "bg-[#0891b2]",
+			},
+			{
+				title: () => m["admin.nav.premium"](),
+				to: APP_ROUTES.ADMIN.PREMIUM,
+				icon: Sparkles,
+				tile: "bg-[#c026d3]",
+			},
+		],
 	},
 ] as const;
 
@@ -97,43 +128,50 @@ export function AdminSidebar() {
 				</Link>
 			</SidebarHeader>
 			<SidebarContent className="group-data-[collapsible=icon]:gap-1">
-				<SidebarGroup className="group-data-[collapsible=icon]:p-0">
-					<SidebarGroupLabel>{m["admin.overview.title"]()}</SidebarGroupLabel>
-					<SidebarMenu>
-						{NAV_ITEMS.map((item) => {
-							const isActive =
-								item.to === APP_ROUTES.ADMIN.OVERVIEW
-									? pathname === APP_ROUTES.ADMIN.OVERVIEW
-									: pathname.startsWith(item.to);
-							return (
-								<SidebarMenuItem key={item.title()}>
-									<SidebarMenuButton
-										asChild
-										isActive={isActive}
-										tooltip={item.title()}
-									>
-										<Link to={item.to} className="font-medium">
-											<span
-												className={cn(
-													"flex size-6 shrink-0 items-center justify-center rounded-[7px] text-white",
-													item.tile,
-												)}
-											>
-												<item.icon className="size-3.5" />
-											</span>
-											<span className="text-sidebar-foreground">
-												{item.title()}
-											</span>
-											{isActive ? (
-												<span className="ml-auto size-1.5 rounded-full bg-sidebar-primary group-data-[collapsible=icon]:hidden" />
-											) : null}
-										</Link>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							);
-						})}
-					</SidebarMenu>
-				</SidebarGroup>
+				{NAV_GROUPS.map((group) => (
+					<SidebarGroup
+						key={group.id}
+						className="group-data-[collapsible=icon]:p-0"
+					>
+						{group.label ? (
+							<SidebarGroupLabel>{group.label()}</SidebarGroupLabel>
+						) : null}
+						<SidebarMenu>
+							{group.items.map((item) => {
+								const isActive =
+									item.to === APP_ROUTES.ADMIN.OVERVIEW
+										? pathname === APP_ROUTES.ADMIN.OVERVIEW
+										: pathname.startsWith(item.to);
+								return (
+									<SidebarMenuItem key={item.title()}>
+										<SidebarMenuButton
+											asChild
+											isActive={isActive}
+											tooltip={item.title()}
+										>
+											<Link to={item.to} className="font-medium">
+												<span
+													className={cn(
+														"flex size-6 shrink-0 items-center justify-center rounded-[7px] text-white",
+														item.tile,
+													)}
+												>
+													<item.icon className="size-3.5" />
+												</span>
+												<span className="text-sidebar-foreground">
+													{item.title()}
+												</span>
+												{isActive ? (
+													<span className="ml-auto size-1.5 rounded-full bg-sidebar-primary group-data-[collapsible=icon]:hidden" />
+												) : null}
+											</Link>
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								);
+							})}
+						</SidebarMenu>
+					</SidebarGroup>
+				))}
 			</SidebarContent>
 			<SidebarFooter>
 				<SidebarMenu>

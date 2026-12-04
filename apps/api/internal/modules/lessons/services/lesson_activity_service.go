@@ -2,13 +2,17 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
@@ -36,10 +40,13 @@ type LessonActivityService interface {
 	GetByID(ctx context.Context, id string) (*models.LessonActivity, error)
 	CheckAnswer(ctx context.Context, userID, id, attemptID string, questionIndex int, key string) (*responses.CheckResult, error)
 	Pronounce(ctx context.Context, userID, id, attemptID string, itemIndex int, audio []byte, mime string) (*responses.PronunciationResult, error)
+	Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error)
 	StartAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
+	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
 	AttachPartResult(ctx context.Context, userID, attemptID, activityID string, entry PartEntry) (*models.Attempt, error)
-	ScoreWriting(ctx context.Context, userID, id, attemptID, text string) (*responses.WritingScoreResponse, error)
+	ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error)
+	RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
 	Create(ctx context.Context, req requests.CreateLessonActivity) (*models.LessonActivity, error)
 	Update(ctx context.Context, id string, req requests.UpdateLessonActivity) (*models.LessonActivity, error)
 	Delete(ctx context.Context, id string) error
@@ -50,12 +57,18 @@ type lessonActivityService struct {
 	scorer   pronunciation.Scorer
 	llm      llm.LLMClient
 	attempts repositories.AttemptRepository
+	lessons  repositories.LessonRepository
+	writing  *userRateLimiter
+	inflight *inflightGuard
 }
 
 // NewLessonActivityService builds the service over repository and client
 // interfaces (never concretes, never nil).
-func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository) LessonActivityService {
-	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts}
+func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, lessons repositories.LessonRepository) LessonActivityService {
+	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, lessons: lessons,
+		writing:  newUserRateLimiter(writingRequestsPerMinute, time.Minute),
+		inflight: newInflightGuard(1),
+	}
 }
 
 func (s *lessonActivityService) ListByLesson(ctx context.Context, lessonID string) ([]*models.LessonActivity, error) {
@@ -124,8 +137,9 @@ func (s *lessonActivityService) StartAttempt(ctx context.Context, userID, lesson
 
 // GetOpenProgress returns the open run with graded questions rehydrated so
 // the client can resume mid-lesson. 404 when no run is open (the caller then
-// starts one). Non-checkable entries are omitted; outcomes pointing past the
-// current config are skipped as stale.
+// starts one). Non-checkable entries are omitted from checks (their ids still
+// ride in completedParts); outcomes pointing past the current config are
+// skipped as stale.
 func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error) {
 	if _, err := uuid.Parse(lessonID); err != nil {
 		return nil, common.BadRequest("invalid lesson id")
@@ -138,8 +152,9 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 		}
 		return nil, appErr
 	}
+	parts := decodePartMap(m)
 	checks := map[string][]responses.CheckedQuestion{}
-	for activityID, entry := range decodePartMap(m) {
+	for activityID, entry := range parts {
 		am, err := s.repo.GetByID(ctx, activityID)
 		if err != nil {
 			logger.Report(ctx, "progress activity missing", common.FromDBError(err, "lesson activity"), "activityID", activityID)
@@ -174,8 +189,64 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 		logger.Report(ctx, "progress map failed", common.Internal(), "attemptID", m.ID)
 		return nil, common.Internal()
 	}
-	slog.InfoContext(ctx, "attempt progress loaded", "attemptID", m.ID, "activities", len(checks))
-	return &responses.AttemptProgress{Attempt: summary, Checks: checks}, nil
+	completed := make([]string, 0, len(parts))
+	for activityID := range parts {
+		completed = append(completed, activityID)
+	}
+	sort.Strings(completed)
+	slog.InfoContext(ctx, "attempt progress loaded", "attemptID", m.ID, "activities", len(checks), "completed", len(completed))
+	return &responses.AttemptProgress{Attempt: summary, Checks: checks, CompletedParts: completed}, nil
+}
+
+// ListProgress derives one summary per lesson from the caller's lesson
+// attempts. A completed run beats any open run (newest first within each
+// status); lessons with only abandoned runs are absent — the hub renders
+// them as not started.
+func (s *lessonActivityService) ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error) {
+	rows, err := s.attempts.ListLessonAttempts(ctx, userID)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "list lesson attempts failed", appErr, "userID", userID)
+		return nil, appErr
+	}
+	best := bestLessonAttempts(rows)
+	out := make([]*responses.LessonProgressSummary, 0, len(best))
+	for lessonID, m := range best {
+		ids := make([]string, 0, 4)
+		for activityID := range decodePartMap(m) {
+			ids = append(ids, activityID)
+		}
+		sort.Strings(ids)
+		out = append(out, &responses.LessonProgressSummary{
+			LessonID:             lessonID,
+			Status:               m.Status,
+			CompletedActivityIDs: ids,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].LessonID < out[j].LessonID })
+	slog.InfoContext(ctx, "lesson progress listed", "userID", userID, "lessons", len(out))
+	return out, nil
+}
+
+// bestLessonAttempts picks one representative attempt per lesson from a
+// user's attempt rows: a completed run beats any open run, newest first
+// within each status (rows arrive newest-first from the repository).
+// Shared by ListProgress and the hub's status filter (ListSections) so both
+// agree on what "completed"/"in_progress" means for a lesson.
+func bestLessonAttempts(rows []*models.Attempt) map[string]*models.Attempt {
+	best := make(map[string]*models.Attempt, len(rows))
+	for _, m := range rows {
+		if m.LessonID == nil {
+			continue
+		}
+		lessonID := *m.LessonID
+		current, ok := best[lessonID]
+		if ok && !(m.Status == enums.AttemptStatusCompleted && current.Status != enums.AttemptStatusCompleted) {
+			continue
+		}
+		best[lessonID] = m
+	}
+	return best
 }
 
 // loadOwnedAttempt fetches one attempt and proves ownership: foreign ids
@@ -196,6 +267,27 @@ func (s *lessonActivityService) loadOwnedAttempt(ctx context.Context, userID, at
 	}
 	if m.Status != enums.AttemptStatusInProgress {
 		return nil, common.Conflict("attempt is closed")
+	}
+	return m, nil
+}
+
+// loadRetryableAttempt fetches one attempt and proves ownership without
+// requiring open status. Completion-critical AI (spec §3.3) stays retryable
+// after a fallback part finalizes the run: a retry overwrites the same part
+// instead of meeting a closed-attempt conflict. Manual attaches
+// (CheckAnswer, AttachPartResult) keep the closed guard in loadOwnedAttempt.
+func (s *lessonActivityService) loadRetryableAttempt(ctx context.Context, userID, attemptID string) (*models.Attempt, error) {
+	if _, err := uuid.Parse(attemptID); err != nil {
+		return nil, common.BadRequest("invalid attempt id")
+	}
+	m, err := s.attempts.GetByID(ctx, attemptID)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "load retryable attempt failed", appErr, "attemptID", attemptID)
+		return nil, appErr
+	}
+	if m.UserID != userID {
+		return nil, common.NotFound("attempt not found")
 	}
 	return m, nil
 }
@@ -268,6 +360,15 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 	return m, nil
 }
 
+// mergeWritingUnavailable merges an ai_unavailable marker into an
+// already-loaded attempt so the lesson can still finalize; a later retry
+// overwrites the same part.
+func (s *lessonActivityService) mergeWritingUnavailable(ctx context.Context, m *models.Attempt, activityID string) (*models.Attempt, error) {
+	parts := decodePartMap(m)
+	parts[activityID] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusAIUnavailable, Score: 0, Detail: nil}
+	return s.attachWithMap(ctx, m, parts)
+}
+
 // CheckAnswer grades one question of a reading/listening activity. Answer keys
 // live only in the config blob; nothing is returned until the caller commits.
 func (s *lessonActivityService) CheckAnswer(ctx context.Context, userID, id, attemptID string, questionIndex int, key string) (*responses.CheckResult, error) {
@@ -330,39 +431,73 @@ func (s *lessonActivityService) AttachCheckOutcome(ctx context.Context, userID, 
 	if len(detail.Outcomes) > 0 {
 		score = float64(correct) / float64(len(detail.Outcomes)) * 100
 	}
-	parts[activityID] = PartEntry{Type: partType, Score: score, Detail: detail}
+	parts[activityID] = PartEntry{Type: partType, Status: PartStatusScored, Score: score, Detail: detail}
 	return s.attachWithMap(ctx, m, parts)
 }
 
-// AttachPronounceItem merges one item score (latest wins) into the part entry.
-func (s *lessonActivityService) AttachPronounceItem(ctx context.Context, userID, attemptID, activityID string, itemIndex int, score float64) (*models.Attempt, error) {
+// AttachPronounceItem merges one scored item (latest wins) into the part entry.
+func (s *lessonActivityService) AttachPronounceItem(ctx context.Context, userID, attemptID, activityID string, itemIndex int, detail PronounceItemDetail) (*models.Attempt, error) {
 	m, err := s.loadOwnedAttempt(ctx, userID, attemptID)
 	if err != nil {
 		return nil, err
 	}
+	return s.mergePronounceItem(ctx, m, activityID, itemIndex, detail)
+}
+
+// mergePronounceItem merges one item into an already-loaded attempt.
+func (s *lessonActivityService) mergePronounceItem(ctx context.Context, m *models.Attempt, activityID string, itemIndex int, detail PronounceItemDetail) (*models.Attempt, error) {
+	parts := decodePartMap(m)
+	entry := parts[activityID]
+	var part PronouncePartDetail
+	if entry.Detail != nil {
+		if raw, merr := json.Marshal(entry.Detail); merr == nil {
+			part = ParsePronounceDetail(raw)
+		}
+	}
+	if part.Items == nil {
+		part.Items = map[string]PronounceItemDetail{}
+	}
+	part.Items[strconv.Itoa(itemIndex)] = detail
+	sum := 0.0
+	for _, v := range part.Items {
+		sum += v.Score
+	}
+	mean := sum / float64(len(part.Items))
+	parts[activityID] = PartEntry{Type: enums.AttemptTypeSpeaking, Status: PartStatusScored, Score: mean, Detail: part}
+	return s.attachWithMap(ctx, m, parts)
+}
+
+// AttachPronounceItemUnavailable records that the scorer failed for this
+// activity: the part exists (so the attempt can finalize), carries any
+// previously scored items, and is marked for the UI's retry hint. It proves
+// ownership without requiring open status so a retry after a fallback
+// finalize can overwrite the part.
+func (s *lessonActivityService) AttachPronounceItemUnavailable(ctx context.Context, userID, attemptID, activityID string) (*models.Attempt, error) {
+	m, err := s.loadRetryableAttempt(ctx, userID, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	return s.mergePronounceUnavailable(ctx, m, activityID)
+}
+
+// mergePronounceUnavailable merges an ai_unavailable marker into an
+// already-loaded attempt, preserving previously scored items for the retry.
+func (s *lessonActivityService) mergePronounceUnavailable(ctx context.Context, m *models.Attempt, activityID string) (*models.Attempt, error) {
 	parts := decodePartMap(m)
 	entry := parts[activityID]
 	var detail PronouncePartDetail
 	if entry.Detail != nil {
 		if raw, merr := json.Marshal(entry.Detail); merr == nil {
-			_ = json.Unmarshal(raw, &detail)
+			detail = ParsePronounceDetail(raw)
 		}
 	}
-	if detail.Items == nil {
-		detail.Items = map[string]float64{}
-	}
-	detail.Items[strconv.Itoa(itemIndex)] = score
-	sum := 0.0
-	for _, v := range detail.Items {
-		sum += v
-	}
-	mean := sum / float64(len(detail.Items))
-	parts[activityID] = PartEntry{Type: enums.AttemptTypeSpeaking, Score: mean, Detail: detail}
+	parts[activityID] = PartEntry{Type: enums.AttemptTypeSpeaking, Status: PartStatusAIUnavailable, Score: 0, Detail: detail}
 	return s.attachWithMap(ctx, m, parts)
 }
 
 // Pronounce scores one read-aloud attempt. It resolves the reference text
-// from the speaking config and delegates scoring to the shared scorer.
+// from the speaking config and delegates scoring to the shared scorer. Errors
+// are gated once here, before both the response and the persisted detail.
 func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attemptID string, itemIndex int, audio []byte, mime string) (*responses.PronunciationResult, error) {
 	m, err := s.loadActivity(ctx, id)
 	if err != nil {
@@ -379,29 +514,78 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 	if itemIndex < 0 || itemIndex >= len(cfg.Items) {
 		return nil, common.BadRequest("item index out of range")
 	}
-	if _, err := s.loadOwnedAttempt(ctx, userID, attemptID); err != nil {
-		return nil, err
-	}
-	out, err := s.scorer.Score(ctx, cfg.Items[itemIndex].Text, audio, mime)
+	am, err := s.loadRetryableAttempt(ctx, userID, attemptID)
 	if err != nil {
 		return nil, err
 	}
+	if !s.inflight.acquire(userID) {
+		return nil, common.TooManyRequests("pronunciation scoring is busy").WithCode(common.CodeRateLimited)
+	}
+	defer s.inflight.release(userID)
+	reference := cfg.Items[itemIndex].Text
+	out, err := s.scorer.Score(ctx, reference, audio, mime)
+	if err != nil {
+		// Completion-critical AI (spec §3.3): attach a fallback part so the
+		// lesson can still finalize, and return a retryable 503. The part
+		// carries the previously scored items so a retry merges over it.
+		// The attempt is already loaded, so the merge reuses it (no reload).
+		if _, aerr := s.mergePronounceUnavailable(ctx, am, id); aerr != nil {
+			return nil, aerr
+		}
+		logger.Report(ctx, "pronounce scorer failed", common.ServiceUnavailable("pronunciation unavailable").WithCode(common.CodeAIUnavailable),
+			"activityID", id, "reason", err.Error())
+		return nil, common.ServiceUnavailable("pronunciation unavailable").WithCode(common.CodeAIUnavailable)
+	}
+	total := len(out.Errors)
+	out.Errors = pronunciation.GateErrors(out.Errors)
 	var dto responses.PronunciationResult
 	if utils.Map(&dto, out) != nil {
 		logger.Report(ctx, "pronounce map failed", common.Internal(), "id", id)
 		return nil, common.Internal()
 	}
-	if _, err := s.AttachPronounceItem(ctx, userID, attemptID, id, itemIndex, dto.Score); err != nil {
+	dto.TotalErrors = total
+	detail := newPronounceItemDetail(out, reference, total)
+	if _, err := s.mergePronounceItem(ctx, am, id, itemIndex, detail); err != nil {
 		return nil, err
 	}
-	slog.InfoContext(ctx, "pronunciation scored", "activityID", id, "score", dto.Score)
+	slog.InfoContext(ctx, "pronunciation scored", "activityID", id, "score", dto.Score, "errors", len(dto.Errors), "totalErrors", total)
+	return &dto, nil
+}
+
+// Respeak scores one targeted repeat against a caller-supplied reference.
+// Practice only: nothing is persisted and no attempt row is created.
+func (s *lessonActivityService) Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error) {
+	trimmed := strings.TrimSpace(expectedText)
+	if trimmed == "" {
+		return nil, common.BadRequest("expectedText is required")
+	}
+	if len([]rune(trimmed)) > 120 {
+		return nil, common.BadRequest("expectedText is too long")
+	}
+	out, err := s.scorer.Score(ctx, trimmed, audio, mime)
+	if err != nil {
+		return nil, err
+	}
+	total := len(out.Errors)
+	out.Errors = pronunciation.GateErrors(out.Errors)
+	var dto responses.RespeakResponse
+	if utils.Map(&dto, out) != nil {
+		logger.Report(ctx, "respeak map failed", common.Internal())
+		return nil, common.Internal()
+	}
+	dto.TotalErrors = total
+	if len(out.Errors) > 0 {
+		dto.Tip = pronunciation.CoachingTip(out.Errors[0].Expected, out.Errors[0].Heard)
+	}
+	slog.InfoContext(ctx, "respeak scored", "score", dto.Score, "errors", len(dto.Errors), "totalErrors", total)
 	return &dto, nil
 }
 
 // ScoreWriting grades one writing part with a stateless LLM call and attaches
-// the result to the open lesson attempt. Any LLM or shape failure returns an
-// error and writes nothing.
-func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, attemptID, text string) (*responses.WritingScoreResponse, error) {
+// the result to the lesson attempt. Completion-critical AI (spec §3.3): an
+// LLM or shape failure still attaches an ai_unavailable part (so the lesson
+// finalizes) and returns a retryable 503; a later retry overwrites the part.
+func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
 		return nil, common.BadRequest("text is required")
@@ -409,6 +593,10 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	words := countWords(trimmed)
 	if words > maxWritingWords {
 		return nil, common.New(http.StatusRequestEntityTooLarge, "text too long")
+	}
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
 	}
 	m, err := s.loadActivity(ctx, id)
 	if err != nil {
@@ -422,41 +610,129 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 		logger.Report(ctx, "writing config failed", common.Internal(), "id", id)
 		return nil, common.Internal()
 	}
-	if _, err := s.loadOwnedAttempt(ctx, userID, attemptID); err != nil {
-		return nil, err
-	}
-	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words)
-	var out schemas.WritingFeedback
-	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
-		logger.Report(ctx, "writing score engine call failed", common.ServiceUnavailable("scoring unavailable"), "activityID", id)
-		return nil, common.ServiceUnavailable("scoring unavailable")
-	}
-	scored, verr := schemas.NormalizeWritingFeedback(out, trimmed, len(cfg.Checklist))
-	if verr != nil {
-		logger.Report(ctx, "writing score rejected", common.ServiceUnavailable("scoring unavailable"), "activityID", id, "reason", verr.Error())
-		return nil, common.ServiceUnavailable("scoring unavailable")
-	}
-	score := coverageScore(scored.Task.Verdicts)
-	attached, err := s.AttachPartResult(ctx, userID, attemptID, id, PartEntry{Type: enums.AttemptTypeWriting, Score: score, Detail: scored})
+	am, err := s.loadRetryableAttempt(ctx, userID, attemptID)
 	if err != nil {
 		return nil, err
 	}
+	rawHash := sha256.Sum256([]byte(trimmed))
+	hash := hex.EncodeToString(rawHash[:])
+	parts := decodePartMap(am)
+	if entry, ok := parts[id]; ok && entry.Status == PartStatusScored {
+		if raw, merr := json.Marshal(entry.Detail); merr == nil {
+			var stored WritingPartDetail
+			if json.Unmarshal(raw, &stored) == nil && stored.RawHash == hash && stored.Language == llm.LanguageKey(languageName) {
+				slog.InfoContext(ctx, "writing score cache hit", "activityID", id, "attemptID", attemptID)
+				return s.writingResponse(ctx, stored, am, coverageScore(stored.Feedback.Task.Verdicts), cfg, id)
+			}
+		}
+	}
+	if !s.writing.allow(userID, time.Now()) {
+		return nil, common.TooManyRequests("too many writing scores, retry shortly").WithCode(common.CodeRateLimited)
+	}
+	prompt := prompts.BuildWritingScorePrompt(cfg, trimmed, words, languageName)
+	var out schemas.WritingFeedback
+	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
+		if _, aerr := s.mergeWritingUnavailable(ctx, am, id); aerr != nil {
+			return nil, aerr
+		}
+		logger.Report(ctx, "writing score engine call failed",
+			common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable), "activityID", id)
+		return nil, common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable)
+	}
+	scored, verr := schemas.NormalizeWritingFeedback(out, trimmed, len(cfg.Checklist))
+	if verr != nil {
+		if _, aerr := s.mergeWritingUnavailable(ctx, am, id); aerr != nil {
+			return nil, aerr
+		}
+		logger.Report(ctx, "writing score rejected",
+			common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable), "activityID", id, "reason", verr.Error())
+		return nil, common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable)
+	}
+	score := coverageScore(scored.Task.Verdicts)
+	detail := WritingPartDetail{Feedback: scored, RawHash: hash, WordCount: words, RawText: trimmed, Language: llm.LanguageKey(languageName)}
+	parts[id] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusScored, Score: score, Detail: detail}
+	attached, err := s.attachWithMap(ctx, am, parts)
+	if err != nil {
+		return nil, err
+	}
+	return s.writingResponse(ctx, detail, attached, score, cfg, id)
+}
+
+// writingResponse assembles the wire DTO from a stored or freshly scored
+// detail. Both paths share it so the shapes cannot drift.
+func (s *lessonActivityService) writingResponse(ctx context.Context, detail WritingPartDetail, am *models.Attempt, score float64, cfg activityconfig.WritingConfig, id string) (*responses.WritingScoreResponse, error) {
 	var dto responses.WritingScoreResponse
-	if err := utils.Map(&dto, scored); err != nil {
+	if err := utils.Map(&dto, detail.Feedback); err != nil {
 		logger.Report(ctx, "writing map failed", common.Internal(), "id", id)
 		return nil, common.Internal()
 	}
 	dto.Summary = responses.ScoreSummary{
-		PointsCovered: countCovered(scored.Task.Verdicts),
-		PointsTotal:   len(scored.Task.Verdicts),
+		PointsCovered: countCovered(detail.Feedback.Task.Verdicts),
+		PointsTotal:   len(detail.Feedback.Task.Verdicts),
 		Score:         score,
-		WordCount:     words,
+		WordCount:     detail.WordCount,
 		MinWords:      cfg.MinWords,
 		MaxWords:      cfg.MaxWords,
 	}
-	dto.Attempt = responses.AttemptSummary{ID: attached.ID, Status: string(attached.Status), Score: attached.Score}
-	slog.InfoContext(ctx, "writing scored", "activityID", id, "score", score)
+	dto.Attempt = responses.AttemptSummary{ID: am.ID, Status: string(am.Status), Score: am.Score}
+	slog.InfoContext(ctx, "writing score resolved", "activityID", id, "score", score)
 	return &dto, nil
+}
+
+// RedactWriting clears stored learner prose from every writing part on the
+// attempt, keeping the feedback and hash so aggregates still work. The
+// attempt must be owned by the caller; closed attempts redact too (a delete
+// is a delete, whatever the run state).
+func (s *lessonActivityService) RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error) {
+	if _, err := uuid.Parse(attemptID); err != nil {
+		return nil, common.BadRequest("invalid attempt id")
+	}
+	m, err := s.attempts.GetByID(ctx, attemptID)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "redact writing load failed", appErr, "attemptID", attemptID)
+		return nil, appErr
+	}
+	if m.UserID != userID {
+		return nil, common.NotFound("attempt not found")
+	}
+	parts := decodePartMap(m)
+	redacted := false
+	for activityID, entry := range parts {
+		if entry.Type != enums.AttemptTypeWriting {
+			continue
+		}
+		raw, merr := json.Marshal(entry.Detail)
+		if merr != nil {
+			continue
+		}
+		var detail WritingPartDetail
+		if uerr := json.Unmarshal(raw, &detail); uerr != nil {
+			continue
+		}
+		if detail.RawText == "" {
+			continue
+		}
+		detail.RawText = ""
+		parts[activityID] = PartEntry{Type: entry.Type, Score: entry.Score, Detail: detail}
+		redacted = true
+	}
+	if !redacted {
+		return m, nil
+	}
+	encoded, err := encodePartMap(parts)
+	if err != nil {
+		logger.Report(ctx, "redact encode failed", common.Internal(), "attemptID", attemptID)
+		return nil, common.Internal()
+	}
+	m.Result = encoded
+	if err := s.attempts.Update(ctx, m); err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "redact save failed", appErr, "attemptID", attemptID)
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "writing redacted", "attemptID", attemptID)
+	return m, nil
 }
 
 // validateActivityConfig parses the raw config against the shape its type

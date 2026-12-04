@@ -7,9 +7,15 @@
       "videos": "Video",
       "scenarios": "Tình huống",
       "lessons": "Bài học",
+      "stories": "Truyện",
       "users": "Người dùng",
       "premium": "Premium",
-      "exams": "Đề thi"
+      "exams": "Đề thi",
+      "group": {
+        "learning": "Nội dung học",
+        "practice": "Nội dung luyện tập",
+        "billing": "Người dùng & thanh toán"
+      }
     },
     "overview": {
       "title": "Bảng quản trị",
@@ -51,36 +57,35 @@
     "table": {
       "empty": "Chưa có dữ liệu",
       "loading": "Đang tải...",
+      "error": "Không tải được danh sách. Vui lòng thử lại.",
+      "retry": "Thử lại",
       "status": "Trạng thái",
       "actions": "Hành động"
     },
-    "content": {
-      "isPremium": "Yêu cầu Premium",
-      "premiumBadge": "Premium"
-    },
     "users": {
-      "premium": {
-        "column": "Premium",
-        "badgeActive": "Premium",
+      "plan": {
+        "column": "Gói",
         "badgeNone": "Miễn phí",
         "expiresOn": "Hết hạn {date}",
-        "grantAction": "Cấp Premium",
-        "grantTitle": "Cấp Premium cho {email}",
+        "grantAction": "Cấp subscription",
+        "grantTitle": "Cấp subscription cho {email}",
         "grantDescription": "Kích hoạt ngay, không qua thanh toán.",
-        "revokeTitle": "Xoá Premium của {email}",
-        "revokeDescription": "Xoá Premium ngay — hủy mọi subscription đang hoạt động.",
+        "revokeTitle": "Xoá subscription của {email}",
+        "revokeDescription": "Xoá subscription ngay — hủy mọi subscription đang hoạt động.",
         "planLabel": "Gói",
-        "planNone": "Không (xoá Premium)",
+        "planNone": "Không (xoá subscription)",
         "noteLabel": "Ghi chú (không bắt buộc)"
       }
     },
     "premium": {
       "title": "Quản trị Premium",
-      "description": "Quản lý giá các gói, tính năng yêu cầu premium và danh sách subscription.",
+      "description": "Quản lý giá các gói, hạn mức quota và chi phí AI.",
+      "loadError": "Không tải được cài đặt giá.",
       "tabs": {
         "plans": "Giá gói",
         "features": "Tính năng",
-        "subscriptions": "Subscription"
+        "subscriptions": "Subscription",
+        "pricing": "Chi phí"
       },
       "plans": {
         "plan": "Gói",
@@ -103,7 +108,58 @@
         "expires": "Hết hạn",
         "created": "Ngày tạo",
         "allStatuses": "Tất cả trạng thái",
-        "allPlans": "Tất cả gói"
+        "allPlans": "Tất cả gói",
+        "note": "Ghi chú"
+      },
+      "limits": {
+        "tab": "Hạn mức",
+        "plan": "Gói {plan}",
+        "counter": "Bộ đếm",
+        "limit": "Hạn mức",
+        "period": "Chu kỳ",
+        "enabled": "Đang bật",
+        "disabled": "Đã tắt",
+        "saved": "Đã cập nhật hạn mức",
+        "aiCredit": "Credit AI",
+        "periodDay": "Ngày",
+        "periodMonth": "Tháng",
+        "periodTotal": "Tổng"
+      },
+      "costs": {
+        "title": "Chi phí AI theo hành động",
+        "hint": "Số credit thu cho mỗi hành động. Đặt 0 để tạm thời miễn phí.",
+        "action": "Hành động",
+        "credits": "Credit",
+        "updated": "Cập nhật lần cuối",
+        "freeTalk": "Luyện nói tự do",
+        "scenario": "Tình huống",
+        "examReview": "Chấm bài thi bằng AI",
+        "studyPlan": "Lộ trình học",
+        "save": "Lưu chi phí",
+        "saved": "Đã cập nhật chi phí hành động"
+      }
+    },
+    "scenarios": {
+      "form": {
+        "maxDurationHelp": "Thời lượng tối đa của phiên; voice engine nhận giá trị này.",
+        "detailsHelp": "Cuộc hội thoại AI sử dụng các thông tin này."
+      },
+      "objectives": {
+        "title": "Mục tiêu (tối đa 3)",
+        "help": "Mỗi mục tiêu trở thành một mục trong danh sách kiểm tra của phòng nhập vai.",
+        "add": "Thêm mục tiêu",
+        "labelPlaceholder": "Tên mục tiêu",
+        "hintPlaceholder": "Gợi ý (không bắt buộc)",
+        "remove": "Xóa mục tiêu"
+      },
+      "settings": {
+        "title": "Cài đặt giọng nói",
+        "description": "Giới hạn chung cho các phiên luyện nói tự do.",
+        "freeTalkDuration": "Thời lượng tối đa luyện nói tự do (phút)",
+        "freeTalkDurationHelp": "Áp dụng cho các phiên luyện nói tự do mới. Engine giới hạn mọi phiên theo mức tối đa đã cấu hình.",
+        "save": "Lưu cài đặt",
+        "saved": "Đã cập nhật cài đặt giọng nói",
+        "loadError": "Không thể tải cài đặt giọng nói."
       }
     },
     "videos": {
@@ -122,14 +178,11 @@
     "exams": {
       "page": {
         "title": "Đề thi TOEIC",
-        "catalog": "Danh mục đề thi",
-        "authoring": "Soạn đề",
         "categories": "Bộ đề",
         "tests": "Đề thi",
-        "reset": "Đặt lại không gian soạn đề",
-        "open": "Mở",
         "select": "Chọn một bộ đề để xem các đề thi.",
-        "invalidCategory": "Cần có tiêu đề và slug; slug không được trùng."
+        "invalidCategory": "Cần có tiêu đề và slug; slug không được trùng.",
+        "noTests": "Chưa có đề nào trong bộ này."
       },
       "editor": {
         "title": "Soạn đề thi",
@@ -150,12 +203,12 @@
         "addOption": "Thêm lựa chọn",
         "addInline": "Thêm thành phần trong dòng",
         "addBlock": "Thêm khối",
-        "invalid": "Kiểm tra các trường bắt buộc, ID và số thứ tự không trùng, đáp án, mã băm tài nguyên, khoảng audio và tham chiếu nội dung."
+        "invalid": "Kiểm tra các trường bắt buộc, ID và số thứ tự không trùng, đáp án, mã băm tài nguyên, khoảng audio và tham chiếu nội dung.",
+        "loading": "Đang tải đề thi..."
       },
       "fields": {
         "title": "Tiêu đề",
         "slug": "Slug",
-        "sourceKey": "Mã nguồn",
         "collection": "Mã bộ đề",
         "testNumber": "Số đề",
         "audioAsset": "Mã audio chính",

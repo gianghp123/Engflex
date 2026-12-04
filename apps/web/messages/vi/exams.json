@@ -1,6 +1,16 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "exams": {
+    "historyFilters": {
+      "allStatuses": "Tất cả trạng thái",
+      "statusInProgress": "Đang làm",
+      "statusCompleted": "Hoàn thành",
+      "statusAbandoned": "Đã hủy",
+      "rangeAll": "Mọi lúc",
+      "range7d": "7 ngày qua",
+      "range30d": "30 ngày qua",
+      "range90d": "90 ngày qua"
+    },
     "toeic": {
       "hub": {
         "title": "Luyện thi TOEIC",
@@ -316,6 +326,31 @@
         "hours": "{count} giờ",
         "minutes": "{count} phút",
         "seconds": "{count} giây"
+      }
+    },
+    "result": {
+      "aiReview": {
+        "title": "AI chữa lỗi sai",
+        "hint": "Chi phí AI: {credits} credit. Mở lại bài chữa luôn miễn phí.",
+        "cta": "Nhờ AI chữa lỗi sai ({credits} credit)",
+        "generating": "Đang chữa lỗi sai…",
+        "failed": "Chữa bài thất bại. Bạn không bị trừ credit — hãy thử lại.",
+        "summary": "Nhận xét chung",
+        "mistakesTitle": "Các lỗi cần sửa",
+        "empty": "Không có chi tiết từng câu — nhận xét chung ở trên vẫn đúng.",
+        "yourAnswer": "Bạn đã chọn: {answer}",
+        "correctAnswer": "Đáp án đúng: {answer}"
+      },
+      "studyPlan": {
+        "title": "Lộ trình học AI",
+        "hint": "Chi phí AI: {credits} credit. Mở lại lộ trình luôn miễn phí.",
+        "cta": "Nhờ AI lập lộ trình học ({credits} credit)",
+        "generating": "Đang lập lộ trình học…",
+        "failed": "Lập lộ trình thất bại. Bạn không bị trừ credit — hãy thử lại.",
+        "summary": "Nhận xét chung",
+        "focusTitle": "Điểm cần cải thiện",
+        "stepsTitle": "Các bước tiếp theo",
+        "empty": "Chưa xác định điểm yếu cụ thể — hãy giữ nhịp học đều các kỹ năng."
       }
     }
   }

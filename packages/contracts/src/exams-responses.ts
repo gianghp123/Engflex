@@ -70,6 +70,8 @@ export interface ExamAttempt {
   examTest: TakingTest | null;
   result: Result | null;
   ieltsResult: Result | null;
+  aiReviewCreditCost: number /* int */;
+  studyPlanCreditCost: number /* int */;
 }
 export interface TakingTest {
   id: string;
@@ -96,6 +98,8 @@ export interface ReviewAttempt {
   examTest: ReviewTest | null;
   result: Result | null;
   ieltsResult: Result | null;
+  aiReviewCreditCost: number /* int */;
+  studyPlanCreditCost: number /* int */;
 }
 export interface ReviewTest {
   id: string;
@@ -107,6 +111,45 @@ export interface ReviewTest {
   category: CategoryReference | null;
   content: ReviewContent | null;
   ieltsContent: IeltsReviewContent | null;
+}
+
+//////////
+// source: authoring.go
+
+/**
+ * AuthoringTest is the admin view of a test: the raw content document,
+ * answer keys and explanations included.
+ * Separate from TestDetail on purpose — that one deliberately strips
+ * correctKey, explanation and vietnameseText down to part counts so a
+ * learner cannot read the answers out of the catalogue response. Widening
+ * it would leak the exam.
+ */
+export interface AuthoringTest {
+  id: string;
+  categoryId: string;
+  sourceKey: string;
+  slug: string;
+  title: string;
+  skill: ExamSkill | null;
+  subType: ExamSubType | null;
+  status: PublishStatus;
+  origin: ExamOrigin;
+  /**
+   * swaggertype is required: swag cannot resolve json.RawMessage and
+   * fails the whole doc generation without it. The document is an
+   * opaque blob to both generators — its shape is owned by
+   * toeic.Content / ielts.Content, which the validator checks.
+   */
+  content: unknown;
+  /**
+   * ValidationError is what the content validator currently objects to,
+   * empty when the document is publishable. Advisory while drafting:
+   * the validator accepts nothing short of a complete exam, so a test
+   * being written is expected to fail it.
+   */
+  validationError: string | null;
+  createdAt: string /* RFC3339 */;
+  updatedAt: string /* RFC3339 */;
 }
 
 //////////
@@ -243,6 +286,11 @@ export interface TestMetadata {
   title: string;
   skill: ExamSkill | null;
   subType: ExamSubType | null;
+  /**
+   * Status is always "published" for a learner, who cannot see anything
+   * else; it is here for the admin listing, which asks for drafts too.
+   */
+  status: PublishStatus;
   content: ContentMetadata | null;
   ieltsContent: IeltsContentMetadata | null;
 }

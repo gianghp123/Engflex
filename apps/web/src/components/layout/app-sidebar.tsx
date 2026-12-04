@@ -12,6 +12,7 @@ import {
 	GraduationCap,
 	House,
 	Info,
+	MessagesSquare,
 	NotebookPen,
 	ShieldCheck,
 	Sparkles,
@@ -41,6 +42,7 @@ import {
 	SidebarMenuSubItem,
 	useSidebar,
 } from "#/components/ui/sidebar";
+import { useEntitlements } from "#/features/payments/entitlements";
 import { useProfile } from "#/features/profiles/queries";
 import { AccountButton } from "#/integrations/clerk/account-button";
 import { isAdminClaims } from "#/lib/roles";
@@ -132,6 +134,12 @@ const NAV_GROUPS = [
 				icon: NotebookPen,
 				tile: "bg-[#7c3aed]",
 			},
+			{
+				title: () => m["nav.item.chat"](),
+				to: APP_ROUTES.CHAT.ROOM,
+				icon: MessagesSquare,
+				tile: "bg-[#0d9488]",
+			},
 		],
 	},
 ] as const;
@@ -148,6 +156,11 @@ export function AppSidebar() {
 	});
 	const { sessionClaims } = useAuth();
 	const isAdmin = isAdminClaims(sessionClaims);
+	// The pricing entry is a quota upsell, not a content unlock: all content
+	// is free, so it retires once the caller is on a paid plan (or is an
+	// admin, who never needs it).
+	const { data: entitlements } = useEntitlements();
+	const isFree = entitlements?.plan === "free";
 
 	return (
 		<Sidebar collapsible="icon">
@@ -203,14 +216,19 @@ export function AppSidebar() {
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					) : null}
-					<SidebarMenuItem>
-						<SidebarMenuButton asChild tooltip={m["payments.pricing.crumb"]()}>
-							<Link to={APP_ROUTES.PAYMENTS.PRICING} className="font-medium">
-								<Sparkles data-icon="inline-start" />
-								<span>{m["payments.pricing.crumb"]()}</span>
-							</Link>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
+					{!isAdmin && isFree ? (
+						<SidebarMenuItem>
+							<SidebarMenuButton
+								asChild
+								tooltip={m["payments.pricing.crumb"]()}
+							>
+								<Link to={APP_ROUTES.PAYMENTS.PRICING} className="font-medium">
+									<Sparkles data-icon="inline-start" />
+									<span>{m["payments.pricing.crumb"]()}</span>
+								</Link>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					) : null}
 					<SidebarMenuItem>
 						<SidebarMenuButton asChild tooltip={m["about.crumb"]()}>
 							<Link to={APP_ROUTES.ABOUT} className="font-medium">

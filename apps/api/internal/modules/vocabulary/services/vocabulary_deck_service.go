@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -16,7 +17,7 @@ import (
 // VocabularyDeckService owns flashcard decks: personal (owner-managed) and
 // system-curated (admin-managed, gated by Status for everyone else).
 type VocabularyDeckService interface {
-	ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, int64, error)
+	ListByUser(ctx context.Context, userID string, isAdmin bool, req requests.ListVocabularyDecks) ([]*models.VocabularyDeck, int64, error)
 	GetDetail(ctx context.Context, userID, id string, isAdmin bool) (*models.VocabularyDeck, error)
 	Create(ctx context.Context, userID string, req requests.CreateVocabularyDeck) (*models.VocabularyDeck, error)
 	CreateSystemDeck(ctx context.Context, adminUserID string, req requests.CreateVocabularyDeck) (*models.VocabularyDeck, error)
@@ -34,23 +35,52 @@ func canManageDeck(d *models.VocabularyDeck, userID string, isAdmin bool) bool {
 }
 
 type vocabularyDeckService struct {
-	repo    repositories.VocabularyDeckRepository
-	premium common.PremiumChecker
+	repo repositories.VocabularyDeckRepository
 }
 
 // NewVocabularyDeckService builds the service over the repository interface.
-func NewVocabularyDeckService(repo repositories.VocabularyDeckRepository, premium common.PremiumChecker) VocabularyDeckService {
-	return &vocabularyDeckService{repo: repo, premium: premium}
+func NewVocabularyDeckService(repo repositories.VocabularyDeckRepository) VocabularyDeckService {
+	return &vocabularyDeckService{repo: repo}
 }
 
-func (s *vocabularyDeckService) ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, int64, error) {
-	items, err := s.repo.ListByUser(ctx, userID, isAdmin, limit, offset)
+func (s *vocabularyDeckService) ListByUser(ctx context.Context, userID string, isAdmin bool, req requests.ListVocabularyDecks) ([]*models.VocabularyDeck, int64, error) {
+	page, pageSize := req.Page, req.PageSize
+	if page < 1 {
+		page = common.DefaultPage
+	}
+	if pageSize < 1 {
+		pageSize = common.DefaultPageSize
+	}
+	if pageSize > common.MaxPageSize {
+		pageSize = common.MaxPageSize
+	}
+	f := repositories.VocabularyDeckFilter{
+		Search: strings.TrimSpace(req.Search),
+		Status: req.PublishStatus,
+		Limit:  pageSize,
+		Offset: utils.Offset(page, pageSize),
+	}
+	if req.CategoryID != nil {
+		f.CategoryID = *req.CategoryID
+	}
+	switch req.Scope {
+	case "system":
+		v := true
+		f.IsDefault = &v
+	case "mine":
+		v := false
+		f.IsDefault = &v
+	}
+	if !isAdmin {
+		f.Status = ""
+	}
+	items, err := s.repo.ListByUser(ctx, userID, isAdmin, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")
 		logger.Report(ctx, "list vocabulary decks failed", appErr)
 		return nil, 0, appErr
 	}
-	total, err := s.repo.CountByUser(ctx, userID, isAdmin)
+	total, err := s.repo.CountByUser(ctx, userID, isAdmin, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")
 		logger.Report(ctx, "count vocabulary decks failed", appErr)
@@ -74,9 +104,6 @@ func (s *vocabularyDeckService) GetDetail(ctx context.Context, userID, id string
 		if m.Status != enums.PublishStatusPublished && !isAdmin {
 			return nil, common.NotFound("vocabulary deck not found")
 		}
-		if err := common.RequirePremiumAccess(ctx, s.premium, userID, isAdmin, m.IsPremium); err != nil {
-			return nil, err
-		}
 	} else if m.UserID != userID {
 		return nil, common.Forbidden("not your deck")
 	}
@@ -94,9 +121,6 @@ func (s *vocabularyDeckService) Create(ctx context.Context, userID string, req r
 	}
 	d.UserID = userID
 	d.Status = enums.PublishStatusPublished
-	// Personal decks are never premium-gated, regardless of what the
-	// shared DTO carried — IsPremium is an admin-only concept.
-	d.IsPremium = false
 	if err := s.repo.Create(ctx, d); err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")
 		logger.Report(ctx, "create vocabulary deck failed", appErr)
@@ -155,14 +179,11 @@ func (s *vocabularyDeckService) Update(ctx context.Context, userID, id string, i
 	if req.Level != nil {
 		d.Level = *req.Level
 	}
-	// Status and IsPremium only mean anything for a system deck, and only
-	// an admin can touch either — canManageDeck above already guarantees
+	// Status only means anything for a system deck, and only
+	// an admin can touch it — canManageDeck above already guarantees
 	// that.
 	if req.Status != nil && d.IsDefault {
 		d.Status = *req.Status
-	}
-	if req.IsPremium != nil && d.IsDefault {
-		d.IsPremium = *req.IsPremium
 	}
 	if err := s.repo.Update(ctx, d); err != nil {
 		appErr := common.FromDBError(err, "vocabulary deck")

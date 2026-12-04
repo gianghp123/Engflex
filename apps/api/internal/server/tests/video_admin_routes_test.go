@@ -45,7 +45,7 @@ func TestVideoAdminRoutesRequireAuth(t *testing.T) {
 			// panics on an empty allowlist, so pass one origin; these routes
 			// carry no CORS assertions (401 is decided before CORS matters).
 			cfg := config.Config{Cors: config.CorsConfig{AllowedOrigins: []string{"http://localhost:3000"}}}
-			r := server.NewRouter(nil, cfg)
+			r := server.NewRouter(nil, cfg, nil)
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, httptest.NewRequest(tt.method, tt.path, nil))
 			assert.Equal(t, http.StatusUnauthorized, w.Code)

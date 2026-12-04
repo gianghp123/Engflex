@@ -7,6 +7,7 @@
       "about": "About",
       "signIn": "Sign in",
       "getStarted": "Get started",
+      "goToApp": "Go to app",
       "pending": "Coming soon"
     },
     "hero": {
@@ -25,21 +26,22 @@
       "say": "Slow and steady. Start anywhere.",
       "title": "Start where you are",
       "body": "A1 to C2. Every lesson runs the same four steps: read it, hear it, write it, say it.",
-      "lessonsPerLevel": "3 lessons"
+      "lessonsPerLevel": "{count} lessons",
+      "lessonsPerLevelOne": "1 lesson"
     },
     "practice": {
       "title": "You can work through a lesson — or just talk.",
-      "body": "18 lessons from A1 to C2, four skills in every one. Or skip straight to 15 everyday roleplays with a partner who stays in character.",
+      "body": "{lessons} lessons from A1 to C2, four skills in every one. Or skip straight to {scenarios} everyday roleplays with a partner who stays in character.",
       "roleplayLabel": "Roleplay",
-      "roleplayMeta": "15 scenarios · seven topics · A1 to B1",
+      "roleplayMeta": "{scenarios} scenarios · {topics} topics · {levels}",
       "roleplayCount": "{count} roleplays",
       "lessonLabel": "In every lesson",
-      "lessonMeta": "18 lessons · four skills each · A1 to C2",
+      "lessonMeta": "{lessons} lessons · four skills each · {levels}",
       "moreComing": "More coming",
       "skillsTitle": "Four skills in every lesson.",
-      "skillsBody": "18 lessons from A1 to C2, three at every level. Each one runs the same loop: read it, hear it, write it, say it.",
+      "skillsBody": "{lessons} lessons from A1 to C2. Each one runs the same loop: read it, hear it, write it, say it.",
       "gradingTitle": "Answers get checked.",
-      "gradingBody": "108 questions marked against answer keys, each with an explanation, plus writing scored against a model email.",
+      "gradingBody": "{questions} questions marked against answer keys, each with an explanation, plus writing scored against a model email.",
       "pronunciationTitle": "Pronunciation, word by word.",
       "pronunciationBody": "Read a sentence into the mic. An acoustic model marks each word and shows which sounds slipped.",
       "roleplayCountOne": "1 roleplay"
@@ -87,7 +89,8 @@
     },
     "meta": {
       "title": "Engflex — English practice for every level",
-      "description": "18 lessons from A1 to C2 with reading, listening, writing and speaking, 108 explained questions, and 15 everyday roleplays with a partner who answers."
+      "description": "{lessons} lessons from A1 to C2 with reading, listening, writing and speaking, {questions} explained questions, and {scenarios} everyday roleplays with a partner who answers.",
+      "descriptionFallback": "English practice from A1 to C2 with reading, listening, writing and speaking, explained questions, and everyday roleplays with a partner who answers."
     }
   }
 }

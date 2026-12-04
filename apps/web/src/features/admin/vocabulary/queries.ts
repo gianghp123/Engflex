@@ -8,6 +8,7 @@ import type {
 	UpdateVocabularyDeckItem,
 	UpdateVocabularyItem,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createVocabularyCategory,
@@ -26,23 +27,30 @@ import {
 	updateVocabularyDeck,
 	updateVocabularyDeckItem,
 	updateVocabularyItem,
+	type VocabularyDeckFilters,
+	type VocabularyItemFilters,
 } from "#/features/admin/vocabulary/service";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 const keys = {
-	items: (page: number, pageSize: number) =>
-		["admin", "vocabulary-items", page, pageSize] as const,
-	decks: (page: number, pageSize: number) =>
-		["admin", "vocabulary-decks", page, pageSize] as const,
+	items: (page: number, pageSize: number, filters: VocabularyItemFilters) =>
+		["admin", "vocabulary-items", page, pageSize, filters] as const,
+	decks: (page: number, pageSize: number, filters: VocabularyDeckFilters) =>
+		["admin", "vocabulary-decks", page, pageSize, filters] as const,
 	deckItems: (deckId: string) =>
 		["admin", "vocabulary-deck-items", deckId] as const,
 	categories: (page: number, pageSize: number) =>
 		["admin", "vocabulary-categories", page, pageSize] as const,
 };
 
-export function useAdminVocabularyItems(page: number, pageSize: number) {
+export function useAdminVocabularyItems(
+	page: number,
+	pageSize: number,
+	filters: VocabularyItemFilters = {},
+) {
 	return useQuery({
-		queryKey: keys.items(page, pageSize),
-		queryFn: () => listVocabularyItems(page, pageSize),
+		queryKey: keys.items(page, pageSize, filters),
+		queryFn: () => listVocabularyItems(page, pageSize, filters),
 	});
 }
 
@@ -82,10 +90,14 @@ export function useDeleteVocabularyItem() {
 	});
 }
 
-export function useAdminVocabularyDecks(page: number, pageSize: number) {
+export function useAdminVocabularyDecks(
+	page: number,
+	pageSize: number,
+	filters: VocabularyDeckFilters = {},
+) {
 	return useQuery({
-		queryKey: keys.decks(page, pageSize),
-		queryFn: () => listVocabularyDecks(page, pageSize),
+		queryKey: keys.decks(page, pageSize, filters),
+		queryFn: () => listVocabularyDecks(page, pageSize, filters),
 	});
 }
 
@@ -164,6 +176,14 @@ export function useAdminVocabularyCategories(page: number, pageSize: number) {
 		queryKey: keys.categories(page, pageSize),
 		queryFn: () => listVocabularyCategories(page, pageSize),
 	});
+}
+
+/** Every category, page by page against the server; for the deck form
+ *  picker, which must not stop at an arbitrary "big enough" page. */
+export function useAllVocabularyCategoryOptions() {
+	return useAllPages(["admin", "vocabulary-categories", "all"], (page) =>
+		listVocabularyCategories(page, DefaultPageSize),
+	);
 }
 
 export function useCreateVocabularyCategory() {

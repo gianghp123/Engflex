@@ -60,6 +60,26 @@ func TestFromDBError_CauseIsUnwrappable(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, target.Status)
 }
 
+// TestFromDeleteDBErrorMapsFKToConflict pins the delete path: a 23503 from
+// a RESTRICT parent is a 409 "in use", not a 404 — the row exists, it is
+// referenced. Every other input delegates to FromDBError unchanged.
+func TestFromDeleteDBErrorMapsFKToConflict(t *testing.T) {
+	t.Run("fk violation maps to 409 in use", func(t *testing.T) {
+		appErr := common.FromDeleteDBError(&pgconn.PgError{Code: "23503"}, "lesson")
+		require.NotNil(t, appErr)
+		assert.Equal(t, http.StatusConflict, appErr.Status)
+		assert.Equal(t, "lesson is in use; unpublish it instead", appErr.Message)
+	})
+	t.Run("nil stays nil", func(t *testing.T) {
+		assert.Nil(t, common.FromDeleteDBError(nil, "lesson"))
+	})
+	t.Run("other errors delegate", func(t *testing.T) {
+		appErr := common.FromDeleteDBError(gorm.ErrRecordNotFound, "lesson")
+		require.NotNil(t, appErr)
+		assert.Equal(t, http.StatusNotFound, appErr.Status)
+	})
+}
+
 // TestAppError_NoCauseKeepsMessageAlone guards the constructors that attach no
 // cause: Error() stays exactly Message, so nothing changes for them.
 func TestAppError_NoCauseKeepsMessageAlone(t *testing.T) {

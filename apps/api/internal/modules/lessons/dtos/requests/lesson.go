@@ -12,9 +12,10 @@ import (
 // mirror the query keys so the generated TS field names match the wire.
 type ListLessons struct {
 	common.ListParams `tstype:",extends"`
-	Level             enums.CEFR         `form:"level" json:"level" binding:"omitempty,oneof=A1 A2 B1 B2 C1 C2"`
-	Skill             enums.ActivityType `form:"skill" json:"skill" binding:"omitempty,oneof=reading listening writing speaking"`
-	Status            enums.LessonStatus `form:"status" json:"status" binding:"omitempty,oneof=unstarted in_progress completed"`
+	Level             enums.CEFR          `form:"level" json:"level" binding:"omitempty,oneof=A1 A2 B1 B2 C1 C2"`
+	Skill             enums.ActivityType  `form:"skill" json:"skill" binding:"omitempty,oneof=reading listening writing speaking"`
+	Status            enums.LessonStatus  `form:"status" json:"status" binding:"omitempty,oneof=unstarted in_progress completed"`
+	PublishStatus     enums.PublishStatus `form:"publishStatus" json:"publishStatus" binding:"omitempty,oneof=draft published"`
 }
 
 // ListActivities filters GET /lesson-activities (?lessonId= required).

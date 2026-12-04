@@ -20,7 +20,8 @@ export const Route = createFileRoute("/_app/exams/ielts/session/$id/result")({
 				...examAttemptQueryOptions(id),
 				retry: (count: number, error: unknown) =>
 					!(
-						error instanceof ApiError && [401, 404, 409].includes(error.status)
+						error instanceof ApiError &&
+						[401, 403, 404, 409, 429].includes(error.status)
 					) && count < 3,
 			});
 			if (attempt.status !== "completed")

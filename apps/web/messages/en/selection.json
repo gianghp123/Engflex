@@ -1,0 +1,17 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "selection": {
+    "translate": "Translate",
+    "translating": "Translating…",
+    "translateFailed": "Couldn’t translate that. Please try again.",
+    "resultTitle": "Translation",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn’t copy that.",
+    "close": "Close",
+    "saveWord": "Save word",
+    "inDictionary": "Already in the dictionary",
+    "yourWord": "Your word",
+    "lookupFailed": "Couldn’t check the dictionary."
+  }
+}

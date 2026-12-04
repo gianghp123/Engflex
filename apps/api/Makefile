@@ -11,7 +11,9 @@ ifneq (,$(wildcard .env))
 	DATABASE_URL ?= $(strip $(firstword $(PARSED_DB_URL)))
 endif
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio pronounce-image pronounce-warm run
+SEED_LOCAL_DEPS := --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests --with minio --with pillow --with mutagen
+
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-local seed-local-dry pronounce-image pronounce-warm run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -38,9 +40,17 @@ contracts:
 	@tygo generate
 	@node ../../packages/contracts/scripts/gen-enum-values.mjs
 
+eval:
+	go test ./internal/eval/... -count=1 -v
+
 # regenerate swagger docs in docs/ (served at /swagger/*any)
 swagger:
 	@swag init -g cmd/server/main.go
+
+# Backfill IPA for curated vocabulary (needs migrated DB; keyless provider).
+# Usage: make seed-ipa [DRY=1] [LIMIT=5]
+seed-ipa:
+	@go run ./cmd/seed-ipa $(if $(DRY),-dry-run,) $(if $(LIMIT),-limit $(LIMIT),)
 
 # Generate + upload lesson audio (needs db migrated and minio up).
 seed-audio:
@@ -49,6 +59,15 @@ seed-audio:
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:
 	@uv run --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests scripts/seed_stories.py
+
+# Local all-in-one content seed: exams (TOEIC + IELTS) and stories, idempotent.
+# Prerequisites: `make migration-up` and `docker compose up -d minio minio-init`.
+seed-local:
+	@uv run $(SEED_LOCAL_DEPS) scripts/seed_local.py --apply
+
+# Validate and print the local content seed plan without writing anything.
+seed-local-dry:
+	@uv run $(SEED_LOCAL_DEPS) scripts/seed_local.py
 
 # Crawl a story from StoryWeaver by URL/slug and optionally ingest directly: make crawl-story url=... [ingest=1]
 crawl-story:

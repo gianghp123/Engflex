@@ -7,4 +7,7 @@ const (
 	ContentTypeLesson ContentType = "lesson"
 	ContentTypeVideo  ContentType = "video"
 	ContentTypeStory  ContentType = "story"
+	// ContentTypeExam is commentable but not bookmarkable — the bookmarks
+	// table's CHECK constraint deliberately still omits it.
+	ContentTypeExam ContentType = "exam"
 )

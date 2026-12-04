@@ -1,0 +1,17 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "selection": {
+    "translate": "Dịch",
+    "translating": "Đang dịch…",
+    "translateFailed": "Không dịch được. Vui lòng thử lại.",
+    "resultTitle": "Bản dịch",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "copyFailed": "Không sao chép được.",
+    "close": "Đóng",
+    "saveWord": "Lưu từ",
+    "inDictionary": "Đã có trong từ điển",
+    "yourWord": "Từ của bạn",
+    "lookupFailed": "Không tra được từ điển."
+  }
+}

@@ -1,31 +1,23 @@
+"""Voice pipeline entrypoint used by the production dispatcher."""
+
+import asyncio
 import os
 import time
-
-# NOTE (import order is load-bearing, and now ENFORCED rather than lucky).
-# `settings` must be constructed before anything pulls in pipecat.runner.run,
-# because that module calls load_dotenv(override=True) at import time, which
-# overwrites process-supplied env (e.g. Playwright's API_URL) with .env values.
-# This used to rely on isort: `from config import ...` sorted before the other
-# from-imports. Renaming the routes module to `app` broke that silently — `app`
-# sorts before `config`, so the side-effect import ran first and the live e2e
-# silently talked to .env's API_URL instead of the test's. Hence the isort: off
-# region below, and the regression test in tests/test_bot_routes.py.
-# isort: off
-from config import settings  # must precede every pipecat import, see above
-# isort: on
 
 from loguru import logger
 from pipecat.runner.types import RunnerArguments, SmallWebRTCRunnerArguments
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 
-from app.routes import analyze  # noqa: F401 -- side effect: registers /analyze
 from app.schemas import RunnerBody
+from config import settings
 from events import register_event_handlers
+from metrics import Metrics, default_metrics
 from observability import bind_session, init_sentry
 from pipeline.services import build_context
 from pipeline.tasks import create_voice_bot_worker
 from prompts import resolve_level
+from session import SessionRegistry
 from transcript.capture import TurnCollector
 from transcript.sessions import SessionControl, register, unregister
 
@@ -33,8 +25,7 @@ init_sentry()
 
 # Non-secret effective config, one line at boot. Values are interpolated into
 # the message (not kwargs) because the log format does not render extras.
-# The env-vs-settings pair catches env poisoning (see the import-order note
-# above) directly in the run log.
+# The env-vs-settings pair makes a poisoned API_URL visible in the run log.
 logger.info(
     f"engine config api_url={settings.api_url} "
     f"llm={settings.llm_model} sentry={bool(settings.sentry_dsn)} "
@@ -42,7 +33,7 @@ logger.info(
 )
 
 
-async def bot(runner_args: RunnerArguments):
+async def bot(runner_args: RunnerArguments, *, metrics: Metrics | None = None):
     if not isinstance(runner_args, SmallWebRTCRunnerArguments):
         logger.error("unsupported runner args", kind=type(runner_args).__name__)
         return
@@ -50,6 +41,7 @@ async def bot(runner_args: RunnerArguments):
         raise ValueError("runner body is required")
 
     body = RunnerBody.model_validate(runner_args.body)
+    metrics = metrics or default_metrics(settings.voice_version)
     log = bind_session(body.userId, body.conversationId)
     log.info("session starting", max_duration=body.maxDuration)
 
@@ -65,6 +57,7 @@ async def bot(runner_args: RunnerArguments):
         body.learner.level if body.learner else None,
         body.scenario.cefrLevel if body.scenario else None,
     )
+    goals = body.learner.goals if body.learner else None
     worker, user_aggregator, assistant_aggregator = await create_voice_bot_worker(
         transport,
         context,
@@ -74,6 +67,8 @@ async def bot(runner_args: RunnerArguments):
         persona=body.persona,
         scenario=body.scenario,
         level=level,
+        goals=goals,
+        metrics=metrics,
     )
     register(
         body.conversationId,
@@ -106,7 +101,35 @@ async def bot(runner_args: RunnerArguments):
         unregister(body.conversationId)
 
 
-if __name__ == "__main__":
-    from pipecat.runner.run import main
+async def run_session(
+    runner_args: RunnerArguments,
+    *,
+    registry: SessionRegistry,
+    metrics: Metrics | None = None,
+) -> None:
+    """Run one dispatcher session: the pipeline, then guaranteed cleanup.
 
-    main()
+    server.py's offer callback starts this as a task. Whatever bot() does —
+    clean finish, crash, cancellation — the connection is closed, the lease
+    released, and the live entry removed before the task ends.
+    """
+    connection = getattr(runner_args, "webrtc_connection", None)
+    reason = "finished"
+    try:
+        await bot(runner_args, metrics=metrics)
+    except asyncio.CancelledError:
+        reason = "cancelled"
+        raise
+    except Exception:  # noqa: BLE001 - logged here so the task never dies silent
+        reason = "error"
+        logger.exception("session crashed", session_id=runner_args.session_id)
+    finally:
+        if connection is not None:
+            try:
+                if connection.pc.connectionState != "closed":
+                    await connection.disconnect()
+            except Exception:  # noqa: BLE001 - cleanup must never mask the reason
+                logger.warning("connection close failed", session_id=runner_args.session_id)
+        live = registry.end_live(runner_args.session_id, reason)
+        if metrics is not None and live is not None:
+            metrics.observe_session_duration(time.time() - live.started_at)

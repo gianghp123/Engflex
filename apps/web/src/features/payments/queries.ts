@@ -1,22 +1,28 @@
-import { useAuth } from "@clerk/tanstack-react-start";
 import type { Checkout } from "@engflex/contracts";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntitlements } from "#/features/payments/entitlements";
 import {
-	getMyPremiumStatus,
-	listPlans,
+	getPricingCatalog,
+	getSepayStatus,
 	startCheckout,
+	startSepayCheckout,
 } from "#/features/payments/service";
-import { isAdminClaims } from "#/lib/roles";
 
-const keys = {
-	plans: ["payments", "plans"] as const,
-	me: ["payments", "me"] as const,
+/** Payment-flow cache keys. Entitlement invalidation lives in
+ *  `entitlements.ts` (`invalidateEntitlements`) so every access view moves
+ *  under one prefix. */
+export const PAYMENT_QUERY_KEYS = {
+	pricingCatalog: ["pricing", "catalog"] as const,
+	sepayStatus: (reference: string) =>
+		["payments", "sepay", "status", reference] as const,
 };
 
-export function usePlans() {
+const keys = PAYMENT_QUERY_KEYS;
+
+export function usePricingCatalog() {
 	return useQuery({
-		queryKey: keys.plans,
-		queryFn: listPlans,
+		queryKey: keys.pricingCatalog,
+		queryFn: getPricingCatalog,
 	});
 }
 
@@ -26,23 +32,33 @@ export function useStartCheckout() {
 	});
 }
 
-/** The caller's own premium status, used to decide whether a premium-
- *  gated card's action should proceed or redirect to pricing. isPending
- *  defaults the card to "treat as not premium" (safer default than
- *  letting a slow fetch allow a flash of premium content). */
-export function useMyPremiumStatus() {
-	return useQuery({
-		queryKey: keys.me,
-		queryFn: getMyPremiumStatus,
+export function useStartSepayCheckout() {
+	return useMutation({
+		mutationFn: (body: Checkout) => startSepayCheckout(body),
 	});
 }
 
-/** Whether the caller may open a premium-gated card's normal action
- *  (vs. being redirected to pricing instead). Admins always pass — same
- *  preview bypass the backend applies — and the status fetch defaults to
- *  blocked while loading. */
-export function useCanAccessPremium(): boolean {
-	const { sessionClaims } = useAuth();
-	const { data } = useMyPremiumStatus();
-	return isAdminClaims(sessionClaims) || Boolean(data?.isPremium);
+/** Polls a SePay checkout's status every 3s while pending — there's no
+ *  redirect to land on once paid (see SepayCheckoutSession), so the
+ *  frontend is the one watching for the webhook's result to land.
+ *  `enabled` lets the caller stop polling once the dialog closes.
+ *
+ *  A succeeded poll is the client's only signal that the webhook granted the
+ *  plan, so it also refreshes the entitlement views here — the hook owns the
+ *  key and the cache, while `service.ts` stays plain transport. */
+export function useSepayStatus(reference: string | null, enabled: boolean) {
+	const queryClient = useQueryClient();
+	return useQuery({
+		queryKey: keys.sepayStatus(reference ?? "none"),
+		queryFn: async () => {
+			const status = await getSepayStatus(reference ?? "");
+			if (status.status === "succeeded") {
+				void invalidateEntitlements(queryClient);
+			}
+			return status;
+		},
+		enabled: enabled && Boolean(reference),
+		refetchInterval: (query) =>
+			query.state.data?.status === "pending" ? 3000 : false,
+	});
 }

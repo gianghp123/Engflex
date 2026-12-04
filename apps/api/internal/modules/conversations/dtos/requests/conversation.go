@@ -21,11 +21,21 @@ type AnalyzeBody struct {
 	llm.LanguageParam `tstype:",extends"`
 }
 
+// SummarizeBody is the optional POST /conversations/{id}/summarize body. The
+// language only steers the language the recap prose is written in ("" = the
+// default brief); a stored summary keeps the language it was generated in.
+type SummarizeBody struct {
+	llm.LanguageParam `tstype:",extends"`
+}
+
 // ListConversations pages the caller's finished conversations, optionally
 // scoped to one scenario.
 type ListConversations struct {
 	common.ListParams `tstype:",extends"`
-	ScenarioID        *string `form:"scenarioId" json:"scenarioId" binding:"omitempty,uuid"`
+	ScenarioID        *string                `form:"scenarioId" json:"scenarioId" binding:"omitempty,uuid"`
+	Mode              enums.ConversationMode `form:"mode" json:"mode" binding:"omitempty,oneof=free_talk roleplay"`
+	From              string                 `form:"from" json:"from"`
+	To                string                 `form:"to" json:"to"`
 }
 
 // AnalysisSpanInput is one problematic span in an ingested analysis.
@@ -33,6 +43,7 @@ type AnalysisSpanInput struct {
 	Text       string           `json:"text"`
 	Occurrence int              `json:"occurrence"`
 	Status     enums.SpanStatus `json:"status"`
+	ErrorType  enums.ErrorType  `json:"errorType"`
 	Correction string           `json:"correction"`
 	Reason     string           `json:"reason"`
 }

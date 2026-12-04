@@ -3,8 +3,8 @@
   "payments": {
     "pricing": {
       "crumb": "Premium",
-      "title": "Upgrade to Premium",
-      "subtitle": "Pick a plan to unlock the full speaking practice.",
+      "title": "Upgrade for more AI",
+      "subtitle": "All content is included on every plan. Paid plans add more AI credits each month.",
       "loading": "Loading plans...",
       "error": "Couldn't load plans. Please try again.",
       "plan": {
@@ -12,10 +12,28 @@
         "3m": "3 months",
         "12m": "12 months"
       },
+      "planMonths": "{months} months",
+      "planMonthsOne": "1 month",
       "perMonth": "{amount}/month",
-      "cta": "Pay with VNPay",
-      "redirecting": "Redirecting to VNPay...",
-      "checkoutError": "Couldn't start checkout. Please try again."
+      "cta": "Upgrade now",
+      "checkoutError": "Couldn't start checkout. Please try again.",
+      "costs": {
+        "title": "Credit costs",
+        "item": "{action}: {credits} credits",
+        "freeItem": "{action}: free"
+      },
+      "sepay": {
+        "title": "Scan to pay",
+        "body": "Scan this QR code with your banking app, or transfer manually using the details below.",
+        "succeeded": "Payment received — your account is now Premium.",
+        "waiting": "Waiting for payment...",
+        "done": "Done",
+        "bank": "Bank",
+        "account": "Account number",
+        "holder": "Account holder",
+        "amount": "Amount",
+        "content": "Transfer content (required)"
+      }
     },
     "return": {
       "crumb": "Payment result",
@@ -27,6 +45,95 @@
       "pendingBody": "We're confirming your transaction.",
       "backHome": "Back to home",
       "tryAgain": "Try again"
+    },
+    "entitlements": {
+      "pill": "✦ {remaining} AI credits",
+      "modal": {
+        "title": "You're out of AI credits",
+        "body": "Paid plans include monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",
+        "upgrade": "See Premium",
+        "later": "Maybe later",
+        "noReset": "the start of next month"
+      }
+    },
+    "creditGuide": {
+      "eyebrow": "AI credits",
+      "title": "How AI credits work",
+      "subtitle": "Credits power the AI features. Lessons, vocabulary and exam questions stay free.",
+      "cta": "Got it",
+      "reopen": "How AI credits work",
+      "step1": {
+        "title": "Credits power AI, not static learning",
+        "body": "Use %icon% only when you want AI feedback. Reading, listening, vocabulary and exam answers never spend a credit.",
+        "action": "AI features",
+        "footer": "Static content stays free."
+      },
+      "step2": {
+        "title": "Voice sessions · {freeTalk} credits free talk · {scenario} credits scenario",
+        "body": "Start a %icon%; free talk uses {freeTalk} credits; a scenario uses {scenario}. Refreshing or retrying the same start does not charge again.",
+        "action": "voice room",
+        "footer": "Each started session is charged once."
+      },
+      "step3": {
+        "title": "Exam AI · review {review} · plan {plan} credit cost",
+        "body": "An %icon% has a {review} credit cost; a study plan has a {plan} credit cost. Reopening a generated result is always free.",
+        "action": "AI review",
+        "footer": "Reopening is free."
+      },
+      "step4": {
+        "title": "Resets, not rollover",
+        "body": "Your balance and reset date are shown on this page. Monthly credits reset with your plan period; there are no top-ups.",
+        "action": "balance",
+        "footer": "Unused credits do not roll over."
+      }
+    },
+    "usage": {
+      "crumb": "Usage",
+      "back": "Premium",
+      "title": "Usage",
+      "subtitle": "Your AI credits and recent activity.",
+      "error": "Couldn't load your usage. Please try again.",
+      "retry": "Try again",
+      "balance": {
+        "creditsTitle": "AI credits",
+        "creditsValue": "{remaining} of {limit} left",
+        "resetOn": "Resets {date}",
+        "noReset": "Never resets"
+      },
+      "costs": {
+        "title": "Credit costs",
+        "action": "Action",
+        "credits": "Credits"
+      },
+      "actions": {
+        "free_talk_start": "Free talk",
+        "scenario_start": "Scenario",
+        "exam_ai_review": "Exam AI review",
+        "study_plan": "Study plan",
+        "writing_score": "Writing score",
+        "other": "Other"
+      },
+      "filters": {
+        "allActions": "All actions",
+        "allStatuses": "All statuses",
+        "committed": "Committed",
+        "reserved": "Reserved",
+        "rangeAll": "All time",
+        "range7d": "Last 7 days",
+        "range30d": "Last 30 days",
+        "range90d": "Last 90 days"
+      },
+      "history": {
+        "title": "Recent activity",
+        "action": "Activity",
+        "credits": "Credits",
+        "date": "Date",
+        "inProgress": "In progress",
+        "emptyTitle": "No activity yet",
+        "emptyBody": "Voice sessions and AI reviews will show up here once you use them.",
+        "range": "Showing {from}–{to} of {total}",
+        "all": "{count} items"
+      }
     }
   }
 }

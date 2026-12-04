@@ -15,6 +15,7 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	llmmocks "engflex-api/internal/llm/mocks"
 	"engflex-api/internal/modules/conversations/dtos/requests"
 	"engflex-api/internal/modules/conversations/dtos/responses"
 	"engflex-api/internal/modules/conversations/services"
@@ -37,11 +38,20 @@ func requireAppError(t *testing.T, err error, status int) {
 func newService(t *testing.T) (*services.ConversationService, *repomocks.MockConversationRepository, *repomocks.MockConversationTurnRepository, *voicemocks.MockVoiceClient, *repomocks.MockScenarioRepository) {
 	t.Helper()
 	repo := repomocks.NewMockConversationRepository(t)
+	// Metered starts settle SetSpeechStart and the charge in one transaction;
+	// tests that never start a session skip this stub (Maybe).
+	repo.On("WithTx", mock.Anything).Return(repo).Maybe()
 	turns := repomocks.NewMockConversationTurnRepository(t)
 	engine := voicemocks.NewMockVoiceClient(t)
 	pronounce := voicemocks.NewMockPronounceEngine(t)
 	scenarios := repomocks.NewMockScenarioRepository(t)
-	return services.NewConversationService(repo, turns, engine, pronounce, 300, repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t)), repo, turns, engine, scenarios
+	profiles := repomocks.NewMockUserProfileRepository(t)
+	profiles.EXPECT().GetByUserID(mock.Anything, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Maybe()
+	settings := repomocks.NewMockVoiceSettingRepository(t)
+	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
+	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
+		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), meteredAccessBundle(t)), repo, turns, engine, scenarios
 }
 
 func pendingConv() *models.Conversation {
@@ -54,19 +64,25 @@ func TestCreate(t *testing.T) {
 	tests := []struct {
 		name       string
 		req        requests.StartConversation
-		setup      func(*repomocks.MockConversationRepository)
+		setup      func(*repomocks.MockConversationRepository, *repomocks.MockScenarioRepository)
 		wantStatus int
 	}{
 		{
 			name:       "roleplay without scenario",
 			req:        requests.StartConversation{Mode: enums.ConversationModeRoleplay},
-			setup:      func(*repomocks.MockConversationRepository) {},
+			setup:      func(*repomocks.MockConversationRepository, *repomocks.MockScenarioRepository) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "free talk with scenario",
+			req:        requests.StartConversation{Mode: enums.ConversationModeFreeTalk, ScenarioID: &scenarioID},
+			setup:      func(*repomocks.MockConversationRepository, *repomocks.MockScenarioRepository) {},
 			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name: "free talk atomically closes active rows and creates",
 			req:  requests.StartConversation{Mode: enums.ConversationModeFreeTalk},
-			setup: func(repo *repomocks.MockConversationRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, _ *repomocks.MockScenarioRepository) {
 				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.UserID == userID && m.Status == enums.ConversationStatusPending
 				})).Return(nil).Once()
@@ -76,9 +92,23 @@ func TestCreate(t *testing.T) {
 		{
 			name: "roleplay with scenario succeeds",
 			req:  requests.StartConversation{Mode: enums.ConversationModeRoleplay, ScenarioID: &scenarioID},
-			setup: func(repo *repomocks.MockConversationRepository) {
+			setup: func(repo *repomocks.MockConversationRepository, scenarios *repomocks.MockScenarioRepository) {
+				scenarios.On("GetByID", mock.Anything, scenarioID).
+					Return(&models.Scenario{ID: scenarioID}, nil).Once()
 				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.ScenarioID != nil && *m.ScenarioID == scenarioID
+				})).Return(nil).Once()
+			},
+			wantStatus: 0,
+		},
+		{
+			name: "roleplay snapshots scenario objectives at create",
+			req:  requests.StartConversation{Mode: enums.ConversationModeRoleplay, ScenarioID: &scenarioID},
+			setup: func(repo *repomocks.MockConversationRepository, scenarios *repomocks.MockScenarioRepository) {
+				scenarios.On("GetByID", mock.Anything, scenarioID).
+					Return(&models.Scenario{ID: scenarioID, Objectives: []byte(`[{"id":1,"label":"Greet","hint":"Say hello"}]`)}, nil).Once()
+				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+					return string(m.Objectives) == `[{"id":1,"label":"Greet","hint":"Say hello"}]`
 				})).Return(nil).Once()
 			},
 			wantStatus: 0,
@@ -87,8 +117,8 @@ func TestCreate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, repo, _, _, _ := newService(t)
-			tt.setup(repo)
+			svc, repo, _, _, scenarios := newService(t)
+			tt.setup(repo, scenarios)
 
 			m, err := svc.Create(context.Background(), userID, tt.req)
 			if tt.wantStatus != 0 {
@@ -154,7 +184,7 @@ func TestStart(t *testing.T) {
 				repo.On("GetByID", mock.Anything, convID).Return(pendingConv(), nil).Once()
 				engine.On("Start", mock.Anything, mock.AnythingOfType("voice.StartRequest")).
 					Return(&voice.StartResponse{SessionID: "eng-2"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-2", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-2", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 		{
@@ -162,14 +192,14 @@ func TestStart(t *testing.T) {
 			setup: func(repo *repomocks.MockConversationRepository, engine *voicemocks.MockVoiceClient, scenarios *repomocks.MockScenarioRepository) {
 				scenarioID := "22222222-2222-2222-2222-222222222222"
 				repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{
-					ID: convID, UserID: userID, Status: enums.ConversationStatusPending,
+					ID: convID, UserID: userID, Mode: enums.ConversationModeRoleplay, Status: enums.ConversationStatusPending,
 					ScenarioID: &scenarioID,
 				}, nil).Once()
 				scenarios.On("GetByID", mock.Anything, scenarioID).Return(nil, gorm.ErrRecordNotFound).Once()
 				engine.On("Start", mock.Anything, mock.MatchedBy(func(req voice.StartRequest) bool {
 					return req.Body.Persona == nil && req.Body.Scenario == nil
 				})).Return(&voice.StartResponse{SessionID: "eng-3"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-3", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-3", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 		{
@@ -199,7 +229,7 @@ func TestStart(t *testing.T) {
 				}, nil).Once()
 				engine.On("Start", mock.Anything, mock.AnythingOfType("voice.StartRequest")).
 					Return(&voice.StartResponse{SessionID: "eng-9"}, nil).Once()
-				repo.On("SetSpeechStart", mock.Anything, convID, "eng-9", mock.Anything).Return(int64(1), nil).Once()
+				repo.On("SetSpeechStart", mock.Anything, convID, "eng-9", mock.Anything, mock.Anything).Return(int64(1), nil).Once()
 			},
 		},
 	}
@@ -209,7 +239,7 @@ func TestStart(t *testing.T) {
 			svc, repo, _, engine, scenarios := newService(t)
 			tt.setup(repo, engine, scenarios)
 
-			_, _, err := svc.Start(context.Background(), userID, convID)
+			_, _, err := svc.Start(context.Background(), userID, convID, false)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)
 				return
@@ -387,3 +417,56 @@ func TestFinalize(t *testing.T) {
 
 func errNotFound() error { return gorm.ErrRecordNotFound }
 func errBoom() error     { return errors.New("boom") }
+
+func TestOfferEngine404ClearsPoisonedStart(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		setupRepo  func(*repomocks.MockConversationRepository)
+		wantStatus int
+	}{
+		{
+			name:   "post 404 clears the cached start and conflicts",
+			method: http.MethodPost,
+			setupRepo: func(repo *repomocks.MockConversationRepository) {
+				repo.On("ClearSpeechStart", mock.Anything, convID).Return(int64(1), nil).Once()
+			},
+			wantStatus: http.StatusConflict,
+		},
+		{
+			name:   "patch 404 clears the cached start and conflicts",
+			method: http.MethodPatch,
+			setupRepo: func(repo *repomocks.MockConversationRepository) {
+				repo.On("ClearSpeechStart", mock.Anything, convID).Return(int64(1), nil).Once()
+			},
+			wantStatus: http.StatusConflict,
+		},
+		{
+			name:   "clear failure surfaces the db error",
+			method: http.MethodPost,
+			setupRepo: func(repo *repomocks.MockConversationRepository) {
+				repo.On("ClearSpeechStart", mock.Anything, convID).Return(int64(0), errBoom()).Once()
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, repo, _, engine, _ := newService(t)
+			repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{
+				ID: convID, UserID: userID, Status: enums.ConversationStatusPending,
+				SpeechSessionID: "eng-dead",
+			}, nil).Once()
+			tt.setupRepo(repo)
+			engine.On("Offer", mock.Anything, "eng-dead", tt.method, mock.Anything).
+				Return([]byte(`{"detail":"unknown or expired session"}`), http.StatusNotFound, nil).Once()
+
+			_, _, err := svc.Offer(context.Background(), userID, convID, tt.method, []byte(`{}`))
+			requireAppError(t, err, tt.wantStatus)
+			// The status transition must NOT have run: the row stays pending,
+			// so the client's retry goes through Start against a live engine.
+			repo.AssertNotCalled(t, "SetStatus", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		})
+	}
+}

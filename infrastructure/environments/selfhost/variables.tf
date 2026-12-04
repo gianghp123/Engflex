@@ -51,6 +51,24 @@ variable "redis_password" {
   sensitive = true
 }
 
+variable "grafana_admin_user" {
+  description = "Grafana admin login for the monitoring stack"
+  type        = string
+  default     = "admin"
+}
+
+variable "grafana_admin_password" {
+  description = "Grafana admin password (required by the monitoring compose)"
+  type        = string
+  sensitive   = true
+}
+
+variable "grafana_root_url" {
+  description = "Public Grafana URL override; defaults to http://engflex-grafana.<server-ip-dashed>.sslip.io"
+  type        = string
+  default     = ""
+}
+
 variable "minio_root_user" {
   type    = string
   default = "engflex"

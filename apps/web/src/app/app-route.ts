@@ -3,11 +3,19 @@ export const APP_ROUTES = {
 	/** Public landing page — the front door for signed-out visitors. */
 	LANDING: "/",
 	HOME: "/home",
+	MISTAKES: "/mistakes",
 	ABOUT: "/about",
 	PRICING: "/pricing",
 	ONBOARDING: "/onboarding",
 	NOTES: {
 		LIST: "/notes",
+	},
+	CHAT: {
+		ROOM: "/chat",
+		/** Same-origin SSE proxy, not a backend path: EventSource cannot
+		 *  send an Authorization header, so the stream goes through our own
+		 *  server route (routes/api/chat/stream.ts) which mints the Bearer. */
+		STREAM: "/api/chat/stream",
 	},
 	LESSONS: {
 		LIST: "/lessons",
@@ -21,7 +29,7 @@ export const APP_ROUTES = {
 	VOICE: {
 		LIST: "/voice",
 		SCENARIOS: "/voice/scenarios",
-		SCENARIO: "/voice/scenarios/$scenarioId",
+		SCENARIO: "/voice/scenarios/$slug",
 		ROOM: "/voice/room/$conversationId",
 		/** Past sessions: the list and one session's review. */
 		HISTORY: {
@@ -33,8 +41,8 @@ export const APP_ROUTES = {
 	},
 	VIDEOS: {
 		LIST: "/videos",
-		DICTATION: "/videos/$videoId/dictation",
-		SHADOWING: "/videos/$videoId/shadowing",
+		DICTATION: "/videos/$slug/dictation",
+		SHADOWING: "/videos/$slug/shadowing",
 		CATEGORY: "/videos/categories/$categorySlug",
 	},
 	STORIES: {
@@ -47,16 +55,16 @@ export const APP_ROUTES = {
 	EXAMS: {
 		TOEIC: {
 			LIST: "/exams/toeic",
-			CATEGORY: "/exams/toeic/$categoryId",
-			TEST: "/exams/toeic/$categoryId/$testId",
+			CATEGORY: "/exams/toeic/$categorySlug",
+			TEST: "/exams/toeic/$categorySlug/$testSlug",
 			SESSION: "/exams/toeic/session/$id",
 			RESULT: "/exams/toeic/session/$id/result",
 			HISTORY: "/exams/toeic/history",
 		},
 		IELTS: {
 			LIST: "/exams/ielts",
-			CATEGORY: "/exams/ielts/$categoryId",
-			TEST: "/exams/ielts/$categoryId/$testId",
+			CATEGORY: "/exams/ielts/$categorySlug",
+			TEST: "/exams/ielts/$categorySlug/$testSlug",
 			SESSION: "/exams/ielts/session/$id",
 			RESULT: "/exams/ielts/session/$id/result",
 			HISTORY: "/exams/ielts/history",
@@ -84,11 +92,13 @@ export const APP_ROUTES = {
 		VIDEOS: "/admin/videos",
 		SCENARIOS: "/admin/scenarios",
 		LESSONS: "/admin/lessons",
+		STORIES: "/admin/stories",
 		USERS: "/admin/users",
 		PREMIUM: "/admin/premium",
 	},
 	PAYMENTS: {
 		PRICING: "/payments/pricing",
+		USAGE: "/payments/usage",
 		RETURN: "/payments/vnpay/return",
 	},
 } as const;

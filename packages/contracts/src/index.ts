@@ -28,6 +28,7 @@ declare global {
   type Goal = Enums.Goal;
   type Gender = Enums.Gender;
   type InterestTopic = Enums.InterestTopic;
+  type ExamOrigin = Enums.ExamOrigin;
   type LessonStatus = Enums.LessonStatus;
   type Level = Enums.Level;
   type ListParams = Common.ListParams;
@@ -36,16 +37,28 @@ declare global {
   type ScenarioDifficulty = Enums.ScenarioDifficulty;
   type TurnRole = Enums.TurnRole;
   type SpanStatus = Enums.SpanStatus;
+  type ErrorType = Enums.ErrorType;
   type RelevanceStatus = Enums.RelevanceStatus;
   type VocabularySort = Enums.VocabularySort;
   type VocabularySource = Enums.VocabularySource;
-  type VocabularyDomain = Enums.VocabularyDomain;
   type SubscriptionStatus = Enums.SubscriptionStatus;
   type SubscriptionPlan = Enums.SubscriptionPlan;
   type PaymentTransactionStatus = Enums.PaymentTransactionStatus;
+  type PlanKey = Enums.PlanKey;
+  type CounterKind = Enums.CounterKind;
+  type UsagePeriod = Enums.UsagePeriod;
+  type UsageEventStatus = Enums.UsageEventStatus;
+  type AIOutputKind = Enums.AIOutputKind;
+  type UsageRefType = Enums.UsageRefType;
+  type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;
   type ContentType = Enums.ContentType;
 }
+
+// tygo collapses a one-member union to `string`, so gen-enum-values.mjs
+// cannot emit this array. Keep the closed list here; the admin binding's
+// `oneof=ai_credit` is the server guard.
+export const COUNTER_KIND_VALUES = ['ai_credit'] as const satisfies readonly Enums.CounterKind[];
 
 export * from './common.ts';
 export * from './llm.ts';
@@ -61,8 +74,12 @@ export * from './conversations-requests.ts';
 export * from './conversations-responses.ts';
 export * from './vocabulary-requests.ts';
 export * from './vocabulary-responses.ts';
+export * from './assist-requests.ts';
+export * from './assist-responses.ts';
 export type {
   CreateCategory as CreateExamCategory,
+  CreateExamTest,
+  UpdateExamTest,
   PatchAttempt as PatchExamAttempt,
   StartAttempt as StartExamAttempt,
   Answer as ExamAnswer,
@@ -72,6 +89,7 @@ export type {
   Category as ExamCategory,
   TestMetadata as ExamTestMetadata,
   TestDetail as ExamTestDetail,
+  AuthoringTest as ExamAuthoringTest,
   ExamAttempt,
   ExamAttemptSummary,
   ExamStatistics,
@@ -103,8 +121,14 @@ export * from './payments-requests.ts';
 export * from './payments-responses.ts';
 export * from './bookmarks-requests.ts';
 export * from './bookmarks-responses.ts';
+export * from './chat-requests.ts';
+export * from './chat-responses.ts';
+export * from './comments-requests.ts';
+export * from './comments-responses.ts';
 export * from './stories-requests.ts';
 export * from './stories-responses.ts';
+export * from './access-responses.ts';
+export * from './marketing-responses.ts';
 // Both conversations and lessons responses declare structurally identical
 // MispronouncedWord/PhoneDetail/Prosody/ReferencePhone copies; an explicit
 // re-export resolves the star-export ambiguity (TS2308). Structural typing

@@ -28,6 +28,7 @@ type WordForm struct {
 // VocabularyDetails mirrors vocabulary_items.details (jsonb): everything the
 // word-detail screen renders beyond the core columns.
 type VocabularyDetails struct {
+	IPA            string              `json:"ipa"`
 	AudioUS        string              `json:"audioUs"`
 	AudioUK        string              `json:"audioUk"`
 	Syllables      string              `json:"syllables"`
@@ -43,6 +44,9 @@ type VocabularyDetails struct {
 // UserVocabularyState is the user's row over a shared item. ItemID is the
 // shared item (needed to correlate, display, and DELETE the row).
 type UserVocabularyState struct {
+	// Item is the shared dictionary entry behind ItemID, joined server-side so
+	// the hub does not refetch the catalog and re-join by id.
+	Item       *VocabularyItem        `json:"item,omitempty"`
 	ItemID     string                 `json:"itemId"`
 	SourceType enums.VocabularySource `json:"sourceType"`
 	SourceID   *string                `json:"sourceId"`
@@ -54,17 +58,28 @@ type UserVocabularyState struct {
 
 // VocabularyItem is a vocabulary hub card / word detail payload.
 type VocabularyItem struct {
-	ID           string                  `json:"id"`
-	Term         string                  `json:"term"`
-	IPA          string                  `json:"ipa"`
-	PartOfSpeech string                  `json:"partOfSpeech"`
-	CEFR         enums.CEFR              `json:"cefr"`
-	Domain       *enums.VocabularyDomain `json:"domain"`
-	Definition   string                  `json:"definition"`
-	Status       enums.PublishStatus     `json:"status"`
-	IsPremium    bool                    `json:"isPremium"`
-	Details      *VocabularyDetails      `json:"details"`
-	UserState    *UserVocabularyState    `json:"userState"`
+	ID           string                        `json:"id"`
+	Term         string                        `json:"term"`
+	PartOfSpeech *enums.VocabularyPartOfSpeech `json:"partOfSpeech"`
+	CEFR         enums.CEFR                    `json:"cefr"`
+	Definition   string                        `json:"definition"`
+	Status       enums.PublishStatus           `json:"status"`
+	Details      *VocabularyDetails            `json:"details"`
+	UserState    *UserVocabularyState          `json:"userState"`
+}
+
+// VocabularyLookup is the dock's dictionary answer. Item is omitted when the
+// term is not in the dictionary; Personal labels the caller's own entry.
+type VocabularyLookup struct {
+	Item     *VocabularyItem `json:"item,omitempty"`
+	Personal bool            `json:"personal"`
+	Saved    bool            `json:"saved"`
+}
+
+// VocabularyIPA is the dictionary provider's answer for a term. An empty IPA
+// is a normal answer (a phrase or a sparse entry), not an error.
+type VocabularyIPA struct {
+	IPA string `json:"ipa"`
 }
 
 // VocabularyStats aggregates the hub's four stat cards (computed by

@@ -19,9 +19,12 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"engflex-api/config"
+
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
@@ -44,9 +47,9 @@ func TestExamPhase2HTTP(t *testing.T) {
 	require.NoError(t, err)
 	category := &models.ExamCategory{Slug: uuid.NewString(), Title: "Synthetic", Type: enums.ExamTypeTOEIC}
 	require.NoError(t, tx.Create(category).Error)
-	test := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Content: datatypes.JSON(raw)}
+	test := &models.ExamTest{CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Synthetic", Status: enums.PublishStatusPublished, Content: datatypes.JSON(raw)}
 	require.NoError(t, tx.Create(test).Error)
-	lesson := &models.Attempt{UserID: "user-a", Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusInProgress, Result: datatypes.JSON(`{}`)}
+	lesson := &models.Attempt{UserID: "user-a", Type: enums.AttemptTypeReading, Status: enums.AttemptStatusInProgress, Result: datatypes.JSON(`{}`)}
 	require.NoError(t, tx.Create(lesson).Error)
 
 	categories := repositories.NewExamCategoryRepository(tx)
@@ -54,7 +57,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 	queryLogger := logger.New(log.New(&queryLog, "", 0), logger.Config{LogLevel: logger.Info})
 	tests := repositories.NewExamTestRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
 	attempts := repositories.NewAttemptRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)))
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) { c.Set("userID", c.GetHeader("X-Test-User")); c.Next() })
@@ -131,7 +134,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 			require.NotContains(t, body, "PRIVATE")
 		}},
 		{"other owner history", "GET", "/exam-attempts", "", "user-b", http.StatusOK, func(t *testing.T, v map[string]any, body string) { require.Empty(t, v["data"]) }},
-		{"lesson attempt is hidden", "GET", "/exam-attempts/" + lesson.ID, "", "user-a", http.StatusNotFound, nil},
+		{"non-exam attempt is hidden", "GET", "/exam-attempts/" + lesson.ID, "", "user-a", http.StatusNotFound, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -272,7 +275,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 		require.NoError(t, tx.Create(category).Error)
 		exam := &models.ExamTest{
 			CategoryID: category.ID, SourceKey: uuid.NewString(), Slug: uuid.NewString(), Title: "Reading fixture",
-			Skill: &skill, SubType: &subType,
+			Status: enums.PublishStatusPublished, Skill: &skill, SubType: &subType,
 			Content: datatypes.JSON(`{"schemaVersion":"1","testId":"fixture","title":"Reading fixture","skill":"reading","subType":"academic","sections":[
 				{"sectionNumber":1,"questionGroups":[{"id":"g1","type":"choice","questions":[{"id":"q1","questionNumber":1,"options":[{"key":"YES","text":"Yes"}],"correctKey":"YES"}]}]},
 				{"sectionNumber":2},{"sectionNumber":3}]}`),
@@ -311,7 +314,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 	})
 	t.Run("routes require authentication", func(t *testing.T) {
 		real := gin.New()
-		exams.RegisterRoutes(real.Group("/api/v1"), tx)
+		exams.RegisterRoutes(real.Group("/api/v1"), tx, config.LLMConfig{}, nil)
 		for _, endpoint := range []struct{ method, path string }{
 			{"GET", "/api/v1/exam-categories"},
 			{"POST", "/api/v1/exam-attempts/" + attemptID + "/cancel"},
@@ -322,6 +325,10 @@ func TestExamPhase2HTTP(t *testing.T) {
 			{"GET", "/api/v1/exam-attempts/statistics"},
 			{"GET", "/api/v1/exam-attempts/" + attemptID},
 			{"PATCH", "/api/v1/exam-attempts/" + attemptID},
+			{"POST", "/api/v1/exam-attempts/" + attemptID + "/ai-review"},
+			{"GET", "/api/v1/exam-attempts/" + attemptID + "/ai-review"},
+			{"POST", "/api/v1/exam-attempts/" + attemptID + "/study-plan"},
+			{"GET", "/api/v1/exam-attempts/" + attemptID + "/study-plan"},
 		} {
 			w := httptest.NewRecorder()
 			real.ServeHTTP(w, httptest.NewRequest(endpoint.method, endpoint.path, nil))

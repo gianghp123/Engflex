@@ -7,6 +7,7 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/dtos/responses"
 	"engflex-api/internal/modules/exams/services"
@@ -17,6 +18,7 @@ import (
 type ExamController struct {
 	catalog  *services.CatalogService
 	attempts *services.AttemptService
+	costs    accessservices.CreditCostReader
 }
 
 // Statistics godoc
@@ -39,8 +41,8 @@ func (h *ExamController) Statistics(c *gin.Context) {
 	common.OK(c, "exam statistics", dto)
 }
 
-func NewExamController(catalog *services.CatalogService, attempts *services.AttemptService) *ExamController {
-	return &ExamController{catalog: catalog, attempts: attempts}
+func NewExamController(catalog *services.CatalogService, attempts *services.AttemptService, costs accessservices.CreditCostReader) *ExamController {
+	return &ExamController{catalog: catalog, attempts: attempts, costs: costs}
 }
 
 // ListCategories godoc
@@ -71,13 +73,26 @@ func (h *ExamController) ListCategories(c *gin.Context) {
 // @Security BearerAuth
 // @Produce json
 // @Param categoryId path string true "category ID"
+// @Param search query string false "title search"
+// @Param publishStatus query string false "draft or published (admin only)"
+// @Param skill query string false "exam skill"
+// @Param subType query string false "academic or general_training"
 // @Param page query int false "page"
 // @Param pageSize query int false "page size"
 // @Success 200 {object} common.ApiResponse{data=[]responses.TestMetadata}
 // @Router /exam-categories/{categoryId}/tests [get]
 func (h *ExamController) ListTests(c *gin.Context) {
+	var req requests.ListExamTests
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), page, pageSize)
+	req.Page, req.PageSize = page, pageSize
+	// Learners see published tests only; admins get drafts too so they
+	// can preview what they are authoring.
+	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
+	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), req, isAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -103,7 +118,32 @@ func (h *ExamController) ListTests(c *gin.Context) {
 // @Failure 404 {object} common.ApiResponse
 // @Router /exam-tests/{id} [get]
 func (h *ExamController) GetTest(c *gin.Context) {
-	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"))
+	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
+	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"), onlyPublished)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.TestDetail
+	if err := utils.Map(&dto, test); err != nil {
+		common.Fail(c, common.Internal())
+		return
+	}
+	common.OK(c, "exam test", dto)
+}
+
+// GetTestBySlug godoc
+// @Summary      Get one exam test by slug
+// @Tags         exams
+// @Security     BearerAuth
+// @Produce      json
+// @Param        slug path string true "test slug"
+// @Success      200 {object} common.ApiResponse{data=responses.TestDetail}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /exam-tests/by-slug/{slug} [get]
+func (h *ExamController) GetTestBySlug(c *gin.Context) {
+	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
+	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"), onlyPublished)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -144,6 +184,7 @@ func (h *ExamController) Start(c *gin.Context) {
 		common.Fail(c, common.Internal())
 		return
 	}
+	h.decorateAttempt(&dto)
 	common.Created(c, "exam attempt started", dto)
 }
 
@@ -155,12 +196,21 @@ func (h *ExamController) Start(c *gin.Context) {
 // @Param page query int false "page"
 // @Param pageSize query int false "page size"
 // @Param type query string false "exam type (toeic, ielts)"
+// @Param status query string false "in_progress, completed, or abandoned"
+// @Param from query string false "created-at lower bound (RFC3339)"
+// @Param to query string false "created-at upper bound (RFC3339)"
 // @Success 200 {object} common.ApiResponse{data=[]responses.ExamAttemptSummary}
 // @Router /exam-attempts [get]
 func (h *ExamController) ListAttempts(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
+	var req requests.ListExamAttempts
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.attempts.List(c.Request.Context(), middleware.UserID(c), page, pageSize, enums.ExamType(c.Query("type")))
+	req.Page, req.PageSize = page, pageSize
+	items, total, err := h.attempts.List(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -224,6 +274,7 @@ func (h *ExamController) GetAttempt(c *gin.Context) {
 			common.Fail(c, common.Internal())
 			return
 		}
+		h.decorateReview(&dto)
 		common.OK(c, "exam attempt", dto)
 		return
 	}
@@ -232,6 +283,7 @@ func (h *ExamController) GetAttempt(c *gin.Context) {
 		common.Fail(c, common.Internal())
 		return
 	}
+	h.decorateAttempt(&dto)
 	common.OK(c, "exam attempt", dto)
 }
 
@@ -271,10 +323,33 @@ func (h *ExamController) PatchAttempt(c *gin.Context) {
 	if m.Status == enums.AttemptStatusCompleted {
 		var dto responses.ReviewAttempt
 		_ = utils.Map(&dto, m)
+		h.decorateReview(&dto)
 		common.OK(c, "exam attempt", dto)
 		return
 	}
 	var dto responses.ExamAttempt
 	_ = utils.Map(&dto, m)
+	h.decorateAttempt(&dto)
 	common.OK(c, "exam attempt", dto)
+}
+
+// decorateAttempt stamps the paid-AI badge costs on an in-progress attempt
+// view; decorateReview does the same for a completed review view. Both read
+// the injected reader (the access snapshot in production), set after the
+// blanket Map.
+func (h *ExamController) decorateAttempt(dto *responses.ExamAttempt) {
+	if dto == nil {
+		return
+	}
+	dto.AIReviewCreditCost = h.costs.CreditCost(accessservices.ActionExamReview)
+	dto.StudyPlanCreditCost = h.costs.CreditCost(accessservices.ActionStudyPlan)
+}
+
+// decorateReview stamps the paid-AI badge costs on a completed review view.
+func (h *ExamController) decorateReview(dto *responses.ReviewAttempt) {
+	if dto == nil {
+		return
+	}
+	dto.AIReviewCreditCost = h.costs.CreditCost(accessservices.ActionExamReview)
+	dto.StudyPlanCreditCost = h.costs.CreditCost(accessservices.ActionStudyPlan)
 }

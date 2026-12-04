@@ -7,6 +7,7 @@ import { EmptyList } from "#/components/common/empty-list";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { ProgressBar } from "#/components/common/progress-bar";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
@@ -29,7 +30,8 @@ export const Route = createFileRoute("/_app/vocabulary/")({
 function VocabularyPage() {
 	useBreadcrumbs([{ label: m["nav.item.vocabulary"]() }]);
 	const [filters, setFilters] = useState<VocabFilters>(DEFAULT_VOCAB_FILTERS);
-	const { items, isPending } = useMyVocabularyItems();
+	const { items, isPending, isError, isFetching, refetch } =
+		useMyVocabularyItems();
 	const saveState = useSaveUserVocabulary();
 
 	function toggleMastered(itemId: string) {
@@ -64,8 +66,6 @@ function VocabularyPage() {
 			if (!haystack.includes(filters.search.trim().toLowerCase())) return false;
 		}
 		if (item.cefr !== filters.cefr && filters.cefr !== "all") return false;
-		if (item.domain !== filters.domain && filters.domain !== "all")
-			return false;
 		if (
 			item.userState?.sourceType !== filters.source &&
 			filters.source !== "all"
@@ -99,65 +99,73 @@ function VocabularyPage() {
 				description: m["vocabulary.hub.subtitle"](),
 			}}
 		>
-			<div className="grid gap-4 md:grid-cols-3">
-				<div className="surface-card flex flex-col gap-2 p-5">
-					<span className="text-[11px] font-bold text-muted-foreground">
-						{m["vocabulary.stats.mastered"]()}
-					</span>
-					<span className="stat-display">{masteryPct}%</span>
-					<ProgressBar value={masteryPct} tone="accuracy" />
-					<span className="text-xs font-medium text-muted-foreground">
-						{m["vocabulary.hub.masteredOf"]({
-							done: masteredCount,
-							total: totalSaved,
-						})}
-					</span>
-				</div>
-				<div className="surface-card flex flex-col gap-2 p-5">
-					<span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-						{m["vocabulary.stats.needsReview"]()}
-						<span className="size-1.5 rounded-full bg-secondary" />
-					</span>
-					<span className="text-2xl font-bold text-foreground">
-						{dueToday}{" "}
-						<span className="text-sm font-medium text-muted-foreground">
-							{m["vocabulary.stats.needsReviewSub"]({ count: dueToday })}
+			{isError ? null : (
+				<div className="grid gap-4 md:grid-cols-3">
+					<div className="surface-card flex flex-col gap-2 p-5">
+						<span className="text-[11px] font-bold text-muted-foreground">
+							{m["vocabulary.stats.mastered"]()}
 						</span>
-					</span>
-					<div className="mt-auto">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							className="btn btn-outline"
-							onClick={() =>
-								setFilters((current) => ({ ...current, sort: "interval" }))
-							}
-						>
-							{m["vocabulary.hub.reviewNow"]()}
-						</Button>
+						<span className="stat-display">{masteryPct}%</span>
+						<ProgressBar value={masteryPct} tone="accuracy" />
+						<span className="text-xs font-medium text-muted-foreground">
+							{m["vocabulary.hub.masteredOf"]({
+								done: masteredCount,
+								total: totalSaved,
+							})}
+						</span>
+					</div>
+					<div className="surface-card flex flex-col gap-2 p-5">
+						<span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+							{m["vocabulary.stats.needsReview"]()}
+							<span className="size-1.5 rounded-full bg-secondary" />
+						</span>
+						<span className="text-2xl font-bold text-foreground">
+							{dueToday}{" "}
+							<span className="text-sm font-medium text-muted-foreground">
+								{m["vocabulary.stats.needsReviewSub"]({ count: dueToday })}
+							</span>
+						</span>
+						<div className="mt-auto">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="btn btn-outline"
+								onClick={() =>
+									setFilters((current) => ({ ...current, sort: "interval" }))
+								}
+							>
+								{m["vocabulary.hub.reviewNow"]()}
+							</Button>
+						</div>
+					</div>
+					<div className="surface-card flex flex-col gap-2 p-5">
+						<span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+							<LibraryBig className="size-3.5" />
+							{m["vocabulary.stats.custom"]()}
+						</span>
+						<span className="text-2xl font-bold text-foreground">
+							{customAdditions}
+						</span>
+						<span className="text-xs font-medium text-muted-foreground">
+							{m["vocabulary.stats.customSub"]()}
+						</span>
+						<span className="tile mt-auto bg-secondary text-secondary-foreground">
+							<Pencil className="size-5" />
+						</span>
 					</div>
 				</div>
-				<div className="surface-card flex flex-col gap-2 p-5">
-					<span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-						<LibraryBig className="size-3.5" />
-						{m["vocabulary.stats.custom"]()}
-					</span>
-					<span className="text-2xl font-bold text-foreground">
-						{customAdditions}
-					</span>
-					<span className="text-xs font-medium text-muted-foreground">
-						{m["vocabulary.stats.customSub"]()}
-					</span>
-					<span className="tile mt-auto bg-secondary text-secondary-foreground">
-						<Pencil className="size-5" />
-					</span>
-				</div>
-			</div>
+			)}
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
 
-			{!isPending && sorted.length === 0 ? (
+			{isError ? (
+				<QueryErrorCard
+					title={m["vocabulary.hub.loadError"]()}
+					onRetry={() => void refetch()}
+					pending={isFetching}
+				/>
+			) : !isPending && sorted.length === 0 ? (
 				<EmptyList
 					title={m["vocabulary.hub.emptyTitle"]()}
 					onReset={() => setFilters(DEFAULT_VOCAB_FILTERS)}
@@ -174,12 +182,14 @@ function VocabularyPage() {
 				</div>
 			)}
 
-			<p className="text-xs font-medium text-muted-foreground">
-				{m["vocabulary.hub.showing"]({
-					shown: sorted.length,
-					total: totalSaved,
-				})}
-			</p>
+			{isError ? null : (
+				<p className="text-xs font-medium text-muted-foreground">
+					{m["vocabulary.hub.showing"]({
+						shown: sorted.length,
+						total: totalSaved,
+					})}
+				</p>
+			)}
 
 			<section className="surface-card flex flex-col gap-4 p-5 md:flex-row md:items-center">
 				<span

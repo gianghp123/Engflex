@@ -3,8 +3,10 @@ import type {
 	SubscriptionPlan,
 	SubscriptionStatus,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useState } from "react";
 import { Badge } from "#/components/ui/badge";
+import { Input } from "#/components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -44,8 +46,9 @@ export function SubscriptionsPanel() {
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState<SubscriptionStatus | "">("");
 	const [plan, setPlan] = useState<SubscriptionPlan | "">("");
-	const pageSize = 20;
-	const query = useAdminSubscriptions(page, pageSize, status, plan);
+	const [search, setSearch] = useState("");
+	const pageSize = DefaultPageSize;
+	const query = useAdminSubscriptions(page, pageSize, status, plan, search);
 
 	const columns: DataTableColumn<Subscription>[] = [
 		{
@@ -75,11 +78,32 @@ export function SubscriptionsPanel() {
 			header: m["admin.premium.subscriptions.created"](),
 			cell: (row) => formatDate(row.createdAt),
 		},
+		{
+			id: "note",
+			header: m["admin.premium.subscriptions.note"](),
+			// Only hand-granted rows carry one; a subscription that came
+			// from a payment has nothing to explain.
+			cell: (row) =>
+				row.note ? (
+					<span title={row.note}>{row.note}</span>
+				) : (
+					<span className="text-muted-foreground">—</span>
+				),
+		},
 	];
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
+				<Input
+					placeholder="Search by user ID"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
 				<Select
 					value={status || "all"}
 					onValueChange={(value) => {
@@ -128,6 +152,9 @@ export function SubscriptionsPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>

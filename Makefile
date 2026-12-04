@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: plan deploy deploy-seed destroy pronounce-artifact
+.PHONY: plan deploy deploy-seed destroy pronounce-artifact seed-local seed-local-dry
 
 plan:
 	terraform -chdir=infrastructure/environments/selfhost plan
@@ -10,13 +10,20 @@ deploy:
 deploy-seed:
 	bash infrastructure/scripts/seed.sh
 
+# Local dev content seed: exams + stories into Postgres/MinIO.
+seed-local:
+	$(MAKE) -C apps/api seed-local
+
+seed-local-dry:
+	$(MAKE) -C apps/api seed-local-dry
+
 # Destructive teardown of everything Terraform manages. Requires typing
 # 'destroy'; terraform then runs with -auto-approve. Preview with
 # `terraform -chdir=infrastructure/environments/selfhost plan -destroy`.
 destroy:
 	@echo "This destroys EVERYTHING managed by Terraform:"
 	@echo "  Coolify project + Postgres (ALL DATA) + Redis + api/web/voice/pronounce apps"
-	@echo "  + MinIO service (ALL MEDIA) + cloudflared agent + Cloudflare Tunnel/DNS/Access"
+	@echo "  + monitoring stack (ALL METRICS) + MinIO service (ALL MEDIA) + cloudflared agent + Cloudflare Tunnel/DNS/Access"
 	@echo "  + Sentry team and engflex-*-production projects."
 	@echo "Survives: git mirror, local registry, mkcert certs, Coolify itself."
 	@read -r -p "Type 'destroy' to proceed: " confirm; \

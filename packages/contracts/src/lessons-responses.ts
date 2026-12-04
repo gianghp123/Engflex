@@ -96,6 +96,7 @@ export interface MispronouncedWord {
   heard: string;
   confidence: number /* float64 */;
   phones: PhoneDetail[];
+  tip: string;
 }
 /**
  * Prosody carries the learner's pitch and energy contours, downsampled by
@@ -115,10 +116,12 @@ export interface PronunciationResult {
   wordErrorRate: number /* float64 */;
   acousticDistance: number /* float64 */;
   errors: MispronouncedWord[];
+  totalErrors: number /* int */;
   prosody: Prosody;
   modelCurve: number /* float64 */[];
   learnerCurve: number /* float64 */[];
   referencePhones: ReferencePhone[];
+  feedback: string;
 }
 /**
  * Activity is one ordered lesson part. Exactly one payload pointer is set,
@@ -152,6 +155,7 @@ export interface TaskVerdict {
 export interface Span {
   text: string;
   occurrence: number /* int */;
+  errorType: ErrorType;
   correction: string;
   reason: string;
 }
@@ -236,7 +240,6 @@ export interface Lesson {
   description: string;
   details: LessonDetails;
   status: PublishStatus;
-  isPremium: boolean;
 }
 /**
  * UnitSection mirrors models.LessonSection field for field, with Units
@@ -264,7 +267,6 @@ export interface LessonDetail {
   description: string;
   details: LessonDetails;
   status: PublishStatus;
-  isPremium: boolean;
   activities: Activity[];
 }
 
@@ -308,4 +310,20 @@ export interface LessonProgressSummary {
   lessonId: string;
   status: AttemptStatus;
   completedActivityIds: string[];
+}
+
+//////////
+// source: respeak.go
+
+/**
+ * RespeakResponse is one targeted re-speak score. Nothing is persisted: the
+ * panel shows the gated list plus the pre-gate count, and the top error's
+ * coaching tip travels at the response level because the card does not render
+ * a full word-by-word panel.
+ */
+export interface RespeakResponse {
+  score: number /* float64 */;
+  errors: MispronouncedWord[];
+  totalErrors: number /* int */;
+  tip: string;
 }

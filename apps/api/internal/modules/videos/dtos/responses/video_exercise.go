@@ -13,6 +13,7 @@ type VideoPracticeStatus struct {
 
 type VideoExerciseResponse struct {
 	ID           string              `json:"id"`
+	Slug         string              `json:"slug"`
 	CategoryID   *string             `json:"categoryId"`
 	Title        string              `json:"title"`
 	Description  string              `json:"description"`
@@ -21,7 +22,6 @@ type VideoExerciseResponse struct {
 	CEFRLevel    *enums.CEFR         `json:"cefrLevel"`
 	Duration     float64             `json:"duration"`
 	Status       enums.PublishStatus `json:"status"`
-	IsPremium    bool                `json:"isPremium"`
 	CreatedAt    time.Time           `json:"createdAt"`
 	UpdatedAt    time.Time           `json:"updatedAt"`
 

@@ -21,9 +21,14 @@ import { ApiError } from "../api/api";
  * sign-in page bounces an active session straight back with fresh
  * credentials, which heals both cases with no error page.
  *
+ * A 403 is a normal error, not an upgrade signal: no content requires a
+ *  paid subscription, so a 403 (e.g. a quota denial or an admin-only write
+ *  surfaced through this loader) goes to the route’s errorComponent like
+ *  any other failure instead of redirecting to pricing.
+ *
  * Retries exclude control flow: 404 settles instantly to notFound, 401 to
- * the redirect; real failures (timeouts, 500s, down API) retry with the
- * default backoff (~7s worst case for 3) before the retryable error page.
+ *  its redirect; real failures (timeouts, 500s, down API) retry with
+ * the default backoff (~7s worst case for 3) before the retryable error page.
  */
 export async function loadOr404<T, TKey extends readonly unknown[]>(
 	queryClient: QueryClient,

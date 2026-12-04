@@ -5,7 +5,9 @@ import type {
 	UpdatePersona,
 	UpdateScenario,
 	UpdateScenarioTopic,
+	UpdateVoiceSettings,
 } from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createPersona,
@@ -14,20 +16,25 @@ import {
 	deletePersona,
 	deleteScenario,
 	deleteScenarioTopic,
+	getVoiceSettings,
 	listPersonas,
 	listScenarios,
 	listScenarioTopics,
+	type ScenarioFilters,
 	updatePersona,
 	updateScenario,
 	updateScenarioTopic,
+	updateVoiceSettings,
 } from "#/features/admin/scenarios/service";
+import { useAllPages } from "#/lib/query/use-all-pages";
 
 const keys = {
-	scenarios: (page: number, pageSize: number) =>
-		["admin", "scenarios", page, pageSize] as const,
+	scenarios: (page: number, pageSize: number, filters: ScenarioFilters) =>
+		["admin", "scenarios", page, pageSize, filters] as const,
 	topics: ["admin", "scenario-topics"] as const,
 	personas: (page: number, pageSize: number) =>
 		["admin", "personas", page, pageSize] as const,
+	voiceSettings: ["admin", "voice-settings"] as const,
 };
 
 function useInvalidate(key: readonly unknown[]) {
@@ -35,10 +42,14 @@ function useInvalidate(key: readonly unknown[]) {
 	return () => queryClient.invalidateQueries({ queryKey: key });
 }
 
-export function useAdminScenarios(page: number, pageSize: number) {
+export function useAdminScenarios(
+	page: number,
+	pageSize: number,
+	filters: ScenarioFilters = {},
+) {
 	return useQuery({
-		queryKey: keys.scenarios(page, pageSize),
-		queryFn: () => listScenarios(page, pageSize),
+		queryKey: keys.scenarios(page, pageSize, filters),
+		queryFn: () => listScenarios(page, pageSize, filters),
 	});
 }
 
@@ -111,6 +122,14 @@ export function useAdminPersonas(page: number, pageSize: number) {
 	});
 }
 
+/** Every persona, page by page against the server, for the scenario form
+ *  picker (see useAllPages). */
+export function useAllPersonaOptions() {
+	return useAllPages(["admin", "personas", "all"], (page) =>
+		listPersonas(page, DefaultPageSize),
+	);
+}
+
 export function useCreatePersona() {
 	const invalidate = useInvalidate(["admin", "personas"]);
 	return useMutation({
@@ -132,6 +151,21 @@ export function useDeletePersona() {
 	const invalidate = useInvalidate(["admin", "personas"]);
 	return useMutation({
 		mutationFn: (id: string) => deletePersona(id),
+		onSuccess: invalidate,
+	});
+}
+
+export function useAdminVoiceSettings() {
+	return useQuery({
+		queryKey: keys.voiceSettings,
+		queryFn: getVoiceSettings,
+	});
+}
+
+export function useUpdateVoiceSettings() {
+	const invalidate = useInvalidate(keys.voiceSettings);
+	return useMutation({
+		mutationFn: (payload: UpdateVoiceSettings) => updateVoiceSettings(payload),
 		onSuccess: invalidate,
 	});
 }

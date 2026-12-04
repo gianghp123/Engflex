@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/database/models"
 	"engflex-api/internal/modules/conversations/dtos/requests"
 	"engflex-api/internal/modules/conversations/dtos/responses"
 	"engflex-api/internal/modules/conversations/services"
@@ -18,13 +20,12 @@ import (
 
 // ConversationController exposes the conversation lifecycle over HTTP.
 type ConversationController struct {
-	service     *services.ConversationService
-	maxDuration int
+	service *services.ConversationService
 }
 
 // NewConversationController wires the controller to the service.
-func NewConversationController(service *services.ConversationService, maxDuration int) *ConversationController {
-	return &ConversationController{service: service, maxDuration: maxDuration}
+func NewConversationController(service *services.ConversationService) *ConversationController {
+	return &ConversationController{service: service}
 }
 
 // Create godoc
@@ -53,6 +54,7 @@ func (h *ConversationController) Create(c *gin.Context) {
 	var dto responses.Conversation
 	_ = utils.Map(&dto, m)
 	dto.Turns = []responses.Turn{}
+	decodeConversationJSON(m, &dto)
 	common.Created(c, "conversation created", dto)
 }
 
@@ -77,6 +79,7 @@ func (h *ConversationController) Get(c *gin.Context) {
 	var turnDtos []responses.Turn
 	_ = utils.MapSlice(&turnDtos, turns)
 	dto.Turns = turnDtos
+	decodeConversationJSON(m, &dto)
 	common.OK(c, "conversation", dto)
 }
 
@@ -100,7 +103,8 @@ func (h *ConversationController) List(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	rows, total, err := h.service.List(c.Request.Context(), middleware.UserID(c), req.ScenarioID, pageSize, utils.Offset(page, pageSize))
+	req.Page, req.PageSize = page, pageSize
+	rows, total, err := h.service.List(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -122,7 +126,7 @@ func (h *ConversationController) List(c *gin.Context) {
 // @Router       /conversations/{id}/start [post]
 func (h *ConversationController) Start(c *gin.Context) {
 	userID := middleware.UserID(c)
-	conv, ice, err := h.service.Start(c.Request.Context(), userID, c.Param("id"))
+	conv, ice, err := h.service.Start(c.Request.Context(), userID, c.Param("id"), middleware.IsAdmin(c))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -130,7 +134,7 @@ func (h *ConversationController) Start(c *gin.Context) {
 	common.OK(c, "session ready", responses.ConversationSession{
 		SessionID:   conv.ID,
 		IceConfig:   ice,
-		MaxDuration: h.maxDuration,
+		MaxDuration: conv.MaxDurationSec,
 	})
 }
 
@@ -178,6 +182,7 @@ func (h *ConversationController) End(c *gin.Context) {
 	var dto responses.Conversation
 	_ = utils.Map(&dto, m)
 	dto.Turns = []responses.Turn{}
+	decodeConversationJSON(m, &dto)
 	common.OK(c, "conversation ended", dto)
 }
 
@@ -355,4 +360,52 @@ func (h *ConversationController) Pronounce(c *gin.Context) {
 		return
 	}
 	common.OK(c, "attempt scored", result)
+}
+
+// Summarize godoc
+// @Summary      Generate the post-session summary once
+// @Description  Idempotent: returns the stored summary when present, else computes from turns and stores it. The optional body only steers the recap language.
+// @Tags         conversations
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Conversation ID"
+// @Param        body body requests.SummarizeBody false "explanation language"
+// @Success      200 {object} common.ApiResponse{data=responses.ConversationSummaryDTO}
+// @Router       /conversations/{id}/summarize [post]
+func (h *ConversationController) Summarize(c *gin.Context) {
+	// The body is optional: a stored summary is returned regardless of
+	// language, and an omitted body keeps the default brief for a new one.
+	var req requests.SummarizeBody
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		common.Fail(c, common.BadRequest("invalid body"))
+		return
+	}
+	out, err := h.service.Summarize(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.ConversationSummaryDTO
+	_ = utils.Map(&dto, out)
+	common.OK(c, "session summary", dto)
+}
+
+// decodeConversationJSON fills the Objectives snapshot and Summary from the
+// model's jsonb columns. copier cannot cross the datatypes.JSON boundary
+// (different types, same names), so this is two explicit decodes per read.
+func decodeConversationJSON(m *models.Conversation, dto *responses.Conversation) {
+	dto.Objectives = []responses.ConversationObjective{}
+	if len(m.Objectives) > 0 {
+		var objs []responses.ConversationObjective
+		if err := json.Unmarshal(m.Objectives, &objs); err == nil {
+			dto.Objectives = objs
+		}
+	}
+	if len(m.Summary) > 0 {
+		var s responses.ConversationSummaryDTO
+		if err := json.Unmarshal(m.Summary, &s); err == nil {
+			dto.Summary = &s
+		}
+	}
 }

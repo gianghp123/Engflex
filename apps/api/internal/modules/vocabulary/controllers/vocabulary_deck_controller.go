@@ -27,11 +27,23 @@ func NewVocabularyDeckController(decks services.VocabularyDeckService) *Vocabula
 // @Tags         vocabulary-decks
 // @Security     BearerAuth
 // @Produce      json
+// @Param        search query string false "name or description search"
+// @Param        categoryId query string false "category id"
+// @Param        publishStatus query string false "draft or published (admin only)"
+// @Param        scope query string false "all, system, or mine"
+// @Param        page query int false "page number"
+// @Param        pageSize query int false "page size"
 // @Success      200 {object} common.ApiResponse{data=[]responses.VocabularyDeckDetail}
 // @Router       /vocabulary-decks [get]
 func (h *VocabularyDeckController) List(c *gin.Context) {
+	var req requests.ListVocabularyDecks
+	if err := c.ShouldBindQuery(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
 	page, pageSize := utils.ParsePagination(c)
-	items, total, err := h.decks.ListByUser(c.Request.Context(), middleware.UserID(c), middleware.Role(c) == enums.UserRoleAdmin, pageSize, utils.Offset(page, pageSize))
+	req.Page, req.PageSize = page, pageSize
+	items, total, err := h.decks.ListByUser(c.Request.Context(), middleware.UserID(c), middleware.Role(c) == enums.UserRoleAdmin, req)
 	if err != nil {
 		common.Fail(c, err)
 		return

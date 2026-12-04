@@ -9,11 +9,11 @@ const MEDIA_BUCKET = process.env.MEDIA_BUCKET?.trim() || "lesson-audio";
 /**
  * Same-origin media forward for every lesson-media object (audio today,
  * any content-type tomorrow — nothing here is audio-specific). Lesson media
- * uses MEDIA_BUCKET. Story objects use the stories bucket. The fixed toeic bucket exposes only its image/audio
- * folders; full exam JSON stays private. Range requests
- * are forwarded and 206s passed through verbatim (`<audio>`/`<video>`
- * seeking breaks otherwise). No auth: posture identical to today's
- * anonymous media reads; pages stay gated.
+ * uses MEDIA_BUCKET. Story objects use the stories bucket. The fixed
+ * toeic/ielts buckets expose only their image/audio folders; full exam JSON
+ * stays private. Range requests are forwarded and 206s passed through
+ * verbatim (`<audio>`/`<video>` seeking breaks otherwise). No auth: posture
+ * identical to today's anonymous media reads; pages stay gated.
  */
 export const Route = createFileRoute("/api/media/$")({
 	server: {

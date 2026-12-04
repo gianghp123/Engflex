@@ -40,13 +40,41 @@ type VoicePersonaBody struct {
 
 // VoiceScenarioBody mirrors the engine's ScenarioBody.
 type VoiceScenarioBody struct {
-	Title     string `json:"title"`
-	Objective string `json:"objective,omitempty"`
-	CEFRLevel string `json:"cefrLevel,omitempty"`
+	Title      string                `json:"title"`
+	Objective  string                `json:"objective,omitempty"`
+	CEFRLevel  string                `json:"cefrLevel,omitempty"`
+	Objectives []VoiceObjectiveBody  `json:"objectives,omitempty"`
+	Details    *VoiceScenarioDetails `json:"details,omitempty"`
 }
 
-// VoiceLearnerBody mirrors the engine's LearnerBody. Nil selects the engine
-// default (B1).
+// VoiceScenarioDetails mirrors models.ScenarioDetail (the admin-authored
+// context/opening/vocab/roles) as the engine consumes it.
+type VoiceScenarioDetails struct {
+	Role             string           `json:"role,omitempty"`
+	InterlocutorRole string           `json:"interlocutorRole,omitempty"`
+	GoalFormat       string           `json:"goalFormat,omitempty"`
+	Context          []string         `json:"context,omitempty"`
+	Opening          VoiceOpeningBody `json:"opening,omitempty"`
+	Vocab            []string         `json:"vocab,omitempty"`
+}
+
+// VoiceOpeningBody is the scenario's authored first line. Label is display-only;
+// Text is what the engine is instructed to say.
+type VoiceOpeningBody struct {
+	Label string `json:"label"`
+	Text  string `json:"text"`
+}
+
+// VoiceObjectiveBody mirrors the engine's ObjectiveBody: one roleplay task.
+// ID is the 1-based position, local to the scenario.
+type VoiceObjectiveBody struct {
+	ID    int    `json:"id"`
+	Label string `json:"label"`
+	Hint  string `json:"hint"`
+}
+
+// VoiceLearnerBody mirrors the engine's LearnerBody. Level is a CEFR code
+// (the onboarding bucket is mapped in Go); Nil selects the engine default.
 type VoiceLearnerBody struct {
 	Level string   `json:"level"`
 	Goals []string `json:"goals,omitempty"`
@@ -104,6 +132,12 @@ type VoiceClient interface {
 	Transcribe(ctx context.Context, conversationID string, audio []byte, mime string) (*responses.TranscribeResult, error)
 }
 
+// internalSecretHeader authenticates Go -> engine requests. It mirrors the
+// value the engine already sends on its callbacks (see Go's
+// middleware.InternalSecretHeader; duplicated here so the client package
+// does not depend on the server package).
+const internalSecretHeader = "X-Internal-Secret"
+
 // TranscriptStatusError carries a non-2xx engine reply. The engine owns the
 // window and the live transcript, so its refusals are meaningful to the
 // learner: "no live session" (close the modal), "illegal for the current state",
@@ -122,6 +156,7 @@ func (e *TranscriptStatusError) Error() string {
 
 type httpVoiceClient struct {
 	baseURL        string
+	internalSecret string
 	http           *http.Client
 	startTimeout   time.Duration
 	offerTimeout   time.Duration
@@ -131,11 +166,18 @@ type httpVoiceClient struct {
 func NewHTTPVoiceClient(cfg config.VoiceConfig) VoiceClient {
 	return &httpVoiceClient{
 		baseURL:        cfg.ServiceURL,
+		internalSecret: cfg.InternalSecret,
 		http:           &http.Client{},
 		startTimeout:   cfg.StartTimeout,
 		offerTimeout:   cfg.OfferTimeout,
 		analyzeTimeout: cfg.AnalyzeTimeout,
 	}
+}
+
+// authorize stamps the shared secret every engine request must carry. The
+// dispatcher rejects requests without it.
+func (c *httpVoiceClient) authorize(req *http.Request) {
+	req.Header.Set(internalSecretHeader, c.internalSecret)
 }
 
 func (c *httpVoiceClient) AnalyzeTurn(ctx context.Context, req AnalyzeTurnRequest) (*AnalyzeTurnResponse, error) {
@@ -156,6 +198,7 @@ func (c *httpVoiceClient) AnalyzeTurn(ctx context.Context, req AnalyzeTurnReques
 	if err != nil {
 		return nil, err
 	}
+	c.authorize(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(httpReq)
@@ -190,6 +233,7 @@ func (c *httpVoiceClient) Start(ctx context.Context, req StartRequest) (*StartRe
 	if err != nil {
 		return nil, err
 	}
+	c.authorize(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(httpReq)
@@ -224,6 +268,7 @@ func (c *httpVoiceClient) Offer(ctx context.Context, engineSessionID, method str
 	if err != nil {
 		return nil, 0, err
 	}
+	c.authorize(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(httpReq)
@@ -254,6 +299,7 @@ func (c *httpVoiceClient) Transcript(ctx context.Context, conversationID, action
 	if err != nil {
 		return nil, err
 	}
+	c.authorize(req)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -301,6 +347,7 @@ func (c *httpVoiceClient) Transcribe(ctx context.Context, conversationID string,
 	if err != nil {
 		return nil, err
 	}
+	c.authorize(req)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	resp, err := c.http.Do(req)
 	if err != nil {

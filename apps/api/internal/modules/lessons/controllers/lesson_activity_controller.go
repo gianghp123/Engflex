@@ -250,6 +250,54 @@ func (h *LessonActivityController) Pronounce(c *gin.Context) {
 	common.OK(c, "pronunciation scored", res)
 }
 
+// Respeak godoc
+// @Summary      Score one targeted repeat (minimal pairs)
+// @Tags         pronunciation
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        expectedText formData string true "reference word or phrase"
+// @Param        audio formData file true "recorded audio"
+// @Success      200 {object} common.ApiResponse{data=responses.RespeakResponse}
+// @Router       /pronunciation/respeak [post]
+func (h *LessonActivityController) Respeak(c *gin.Context) {
+	file, err := c.FormFile("audio")
+	if err != nil {
+		common.Fail(c, common.BadRequest("audio is required"))
+		return
+	}
+	if file.Size > int64(pronunciation.MaxAudioBytes) {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "audio too large"))
+		return
+	}
+	expected := strings.TrimSpace(c.PostForm("expectedText"))
+	if expected == "" {
+		common.Fail(c, common.BadRequest("expectedText is required"))
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		common.Fail(c, common.BadRequest("audio is required"))
+		return
+	}
+	defer f.Close()
+	audio, err := io.ReadAll(io.LimitReader(f, int64(pronunciation.MaxAudioBytes)+1))
+	if err != nil {
+		common.Fail(c, common.BadRequest("audio is required"))
+		return
+	}
+	if len(audio) > pronunciation.MaxAudioBytes {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "audio too large"))
+		return
+	}
+	res, err := h.activities.Respeak(c.Request.Context(), expected, audio, file.Header.Get("Content-Type"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "respeak scored", res)
+}
+
 // StartAttempt godoc
 // @Summary      Open one lesson attempt
 // @Tags         lesson-attempts
@@ -291,6 +339,22 @@ func (h *LessonActivityController) GetOpenAttempt(c *gin.Context) {
 	common.OK(c, "open attempt", res)
 }
 
+// ListProgress godoc
+// @Summary      Per-lesson attempt progress for the hub
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} common.ApiResponse{data=[]responses.LessonProgressSummary}
+// @Router       /lessons/progress [get]
+func (h *LessonActivityController) ListProgress(c *gin.Context) {
+	out, err := h.activities.ListProgress(c.Request.Context(), middleware.UserID(c))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "lesson progress", out)
+}
+
 // ScoreWriting godoc
 // @Summary      Score one writing part into the open attempt
 // @Tags         lesson-activities
@@ -307,10 +371,26 @@ func (h *LessonActivityController) ScoreWriting(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	res, err := h.activities.ScoreWriting(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.AttemptID, req.Text)
+	res, err := h.activities.ScoreWriting(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.AttemptID, req.Text, req.Language)
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
 	common.OK(c, "writing scored", res)
+}
+
+// RedactWriting godoc
+// @Summary      Delete stored writing text on one attempt
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Produce      json
+// @Param        attemptId path string true "attempt id"
+// @Success      200 {object} common.ApiResponse
+// @Router       /lesson-activities/attempts/{attemptId}/writing [delete]
+func (h *LessonActivityController) RedactWriting(c *gin.Context) {
+	if _, err := h.activities.RedactWriting(c.Request.Context(), middleware.UserID(c), c.Param("attemptId")); err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "writing redacted", nil)
 }

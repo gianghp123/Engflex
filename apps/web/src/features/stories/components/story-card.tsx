@@ -41,11 +41,11 @@ export function StoryCard({ story }: { story: StoryCardItem }) {
 
 				<div className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-black/10" />
 
-				{story.cefrLevel ? (
-					<div className="absolute top-2 left-2">
+				<div className="absolute top-2 left-2 flex items-center gap-1.5">
+					{story.cefrLevel ? (
 						<CefrBadge value={story.cefrLevel} className="shadow-xs" />
-					</div>
-				) : null}
+					) : null}
+				</div>
 
 				{hasAudio ? (
 					<div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs backdrop-blur-xs">

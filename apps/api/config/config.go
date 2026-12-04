@@ -6,18 +6,23 @@ import (
 
 // Config aggregates every configuration section of the API.
 type Config struct {
-	Server    ServerConfig
-	Database  DatabaseConfig
-	Auth      AuthConfig
-	Cors      CorsConfig
-	Log       LogConfig
-	Voice     VoiceConfig
-	LLM       LLMConfig
-	Sentry    SentryConfig
-	Redis     RedisConfig
-	RateLimit RateLimitConfig
-	Media     MediaConfig
-	Payment   PaymentConfig
+	Server     ServerConfig
+	Metrics    MetricsConfig
+	Database   DatabaseConfig
+	Dictionary DictionaryConfig
+	Auth       AuthConfig
+	Cors       CorsConfig
+	Log        LogConfig
+	Voice      VoiceConfig
+	LLM        LLMConfig
+	Sentry     SentryConfig
+	Redis      RedisConfig
+	RateLimit  RateLimitConfig
+	Media      MediaConfig
+	Payment    PaymentConfig
+	Access     AccessConfig
+	Minio      MinioConfig
+	Sepay      SepayConfig
 }
 
 // Load reads .env files (if present) and then resolves every config section
@@ -31,18 +36,24 @@ func Load(dotEnvPaths ...string) (Config, error) {
 	}
 
 	server := LoadServerConfig()
+	metrics := LoadMetricsConfig()
 	return Config{
-		Server:    server,
-		Database:  LoadDatabaseConfig(),
-		Auth:      LoadAuthConfig(),
-		Cors:      LoadCorsConfig(),
-		Log:       LoadLogConfig(server.Env),
-		Voice:     LoadVoiceConfig(),
-		LLM:       LoadLLMConfig(),
-		Sentry:    LoadSentryConfig(server.Env),
-		Redis:     LoadRedisConfig(),
-		RateLimit: LoadRateLimitConfig(),
-		Media:     LoadMediaConfig(),
-		Payment:   LoadPaymentConfig(),
+		Server:     server,
+		Metrics:    metrics,
+		Database:   LoadDatabaseConfig(),
+		Dictionary: LoadDictionaryConfig(),
+		Auth:       LoadAuthConfig(),
+		Cors:       LoadCorsConfig(),
+		Log:        LoadLogConfig(server.Env),
+		Voice:      LoadVoiceConfig(),
+		LLM:        LoadLLMConfig(),
+		Sentry:     LoadSentryConfig(server.Env),
+		Redis:      LoadRedisConfig(),
+		RateLimit:  LoadRateLimitConfig(),
+		Media:      LoadMediaConfig(),
+		Payment:    LoadPaymentConfig(),
+		Access:     LoadAccessConfig(),
+		Minio:      LoadMinioConfig(),
+		Sepay:      LoadSepayConfig(),
 	}, nil
 }

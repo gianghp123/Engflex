@@ -8,18 +8,19 @@ behaviour is asserted through what it was handed.
 from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pipecat.frames.frames import (
     LLMMessagesTransformFrame,
 )
 
-# Named for what it is: the runner's FastAPI singleton, not our app package.
-from pipecat.runner.run import app as runner_app
-
-import app.routes  # noqa: F401 -- side effect: registers the transcript route
+from app.routes import router
 from transcript import sessions
 from transcript.capture import TurnCollector
 from transcript.sessions import SessionControl
+
+route_app = FastAPI()
+route_app.include_router(router)
 
 CONV = "conv-1"
 
@@ -76,7 +77,7 @@ def _install(*, records=(), session=True) -> _Harness:
 
 
 def _post(action: str, **body):
-    return TestClient(runner_app).post(
+    return TestClient(route_app).post(
         "/transcript", json={"conversationId": CONV, "action": action, **body}
     )
 
@@ -271,3 +272,27 @@ def test_dismiss_from_reviewing_records_nothing():
     _post("review")
     assert _post("dismiss").json()["state"] == "idle"
     assert h.texts() == ["i go yesterday", "so you went"]
+
+
+# --- correction cap ----------------------------------------------------------
+
+
+def test_correction_cap_refuses_after_ten():
+    _install(records=RECORDS)
+    for i in range(10):
+        assert _post("review").status_code == 200
+        resp = _post("send", text=f"corrected line {i}")
+        assert resp.status_code == 200, resp.text
+    assert _post("review").status_code == 200
+    resp = _post("send", text="one too many")
+    assert resp.status_code == 429
+    assert "correction" in resp.json()["detail"].lower()
+
+
+def test_review_and_dismiss_do_not_consume_the_correction_budget():
+    _install(records=RECORDS)
+    for _ in range(10):
+        assert _post("review").status_code == 200
+        assert _post("dismiss").status_code == 200
+    assert _post("review").status_code == 200
+    assert _post("send", text="still allowed").status_code == 200

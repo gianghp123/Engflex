@@ -2,6 +2,7 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/scenarios/dtos/requests"
 	"engflex-api/internal/modules/scenarios/services"
@@ -22,14 +24,26 @@ type boomErr struct{}
 
 func (boomErr) Error() string { return "boom" }
 
-// fakePremiumChecker defaults to "not premium" — most tests exercise
-// free-content behavior and don't care about the subscription lookup.
-type fakePremiumChecker struct {
-	isPremium bool
-}
+func TestScenarioService_List_ForwardsFilters(t *testing.T) {
+	scenarios := repomocks.NewMockScenarioRepository(t)
+	topics := repomocks.NewMockScenarioTopicRepository(t)
+	svc := services.NewScenarioService(scenarios, topics)
+	topicID := "topic_1"
+	want := repositories.ScenarioFilter{
+		TopicID: &topicID, Search: "hotel",
+		CEFR: enums.ScenarioDifficultyB2, Status: enums.PublishStatusDraft,
+		OnlyPublished: false, Limit: 5, Offset: 5,
+	}
+	scenarios.On("List", mock.Anything, want).Return([]*models.Scenario{}, nil).Once()
+	scenarios.On("Count", mock.Anything, want).Return(int64(0), nil).Once()
 
-func (f fakePremiumChecker) IsPremium(ctx context.Context, userID string) (bool, error) {
-	return f.isPremium, nil
+	_, _, err := svc.List(context.Background(), requests.ListScenarios{
+		ListParams:    common.ListParams{Search: " hotel ", Page: 2, PageSize: 5},
+		TopicID:       &topicID,
+		PublishStatus: enums.PublishStatusDraft,
+		CEFRLevel:     enums.ScenarioDifficultyB2,
+	}, true)
+	require.NoError(t, err)
 }
 
 func requireAppError(t *testing.T, err error, status int) {
@@ -53,8 +67,9 @@ func TestScenarioList(t *testing.T) {
 			name: "returns built-in scenarios",
 			req:  requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, (*string)(nil), true, 20, 0).Return([]*models.Scenario{{ID: "a"}}, nil).Once()
-				repo.On("Count", mock.Anything, (*string)(nil), true).Return(int64(1), nil).Once()
+				f := repositories.ScenarioFilter{OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return([]*models.Scenario{{ID: "a"}}, nil).Once()
+				repo.On("Count", mock.Anything, f).Return(int64(1), nil).Once()
 			},
 			wantItems: 1,
 			wantTotal: 1,
@@ -66,8 +81,9 @@ func TestScenarioList(t *testing.T) {
 				TopicID:    &topicID,
 			},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, &topicID, true, 20, 0).Return([]*models.Scenario{}, nil).Once()
-				repo.On("Count", mock.Anything, &topicID, true).Return(int64(0), nil).Once()
+				f := repositories.ScenarioFilter{TopicID: &topicID, OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return([]*models.Scenario{}, nil).Once()
+				repo.On("Count", mock.Anything, f).Return(int64(0), nil).Once()
 			},
 			wantTotal: 0,
 		},
@@ -75,7 +91,8 @@ func TestScenarioList(t *testing.T) {
 			name: "list failure maps to 500",
 			req:  requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}},
 			setup: func(repo *repomocks.MockScenarioRepository) {
-				repo.On("List", mock.Anything, (*string)(nil), true, 20, 0).Return(nil, boomErr{}).Once()
+				f := repositories.ScenarioFilter{OnlyPublished: true, Limit: 20, Offset: 0}
+				repo.On("List", mock.Anything, f).Return(nil, boomErr{}).Once()
 			},
 			wantErr: http.StatusInternalServerError,
 		},
@@ -85,7 +102,7 @@ func TestScenarioList(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := repomocks.NewMockScenarioRepository(t)
 			tt.setup(repo)
-			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 			items, total, err := svc.List(context.Background(), tt.req, false)
 
@@ -105,10 +122,11 @@ func TestScenarioList(t *testing.T) {
 // the service drops or hardcodes the flag along the way.
 func TestScenarioList_AdminSeesDrafts(t *testing.T) {
 	repo := repomocks.NewMockScenarioRepository(t)
-	repo.On("List", mock.Anything, (*string)(nil), false, 20, 0).
+	f := repositories.ScenarioFilter{OnlyPublished: false, Limit: 20, Offset: 0}
+	repo.On("List", mock.Anything, f).
 		Return([]*models.Scenario{{ID: "a"}}, nil).Once()
-	repo.On("Count", mock.Anything, (*string)(nil), false).Return(int64(1), nil).Once()
-	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+	repo.On("Count", mock.Anything, f).Return(int64(1), nil).Once()
+	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 	items, total, err := svc.List(context.Background(), requests.ListScenarios{ListParams: common.ListParams{Page: 1, PageSize: 20}}, true)
 
@@ -180,7 +198,7 @@ func TestScenarioTopicsPreview(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			topics := repomocks.NewMockScenarioTopicRepository(t)
 			tt.setup(topics)
-			svc := services.NewScenarioService(repomocks.NewMockScenarioRepository(t), topics, fakePremiumChecker{})
+			svc := services.NewScenarioService(repomocks.NewMockScenarioRepository(t), topics)
 
 			got, err := svc.ListTopicsWithPreview(context.Background(), tt.previewK, tt.difficulty, tt.search)
 
@@ -230,7 +248,7 @@ func TestScenarioGetByID(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := repomocks.NewMockScenarioRepository(t)
 			tt.setup(repo)
-			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 			got, err := svc.GetByID(context.Background(), tt.id)
 
@@ -293,7 +311,7 @@ func TestScenarioGetDetail(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := repomocks.NewMockScenarioRepository(t)
 			tt.setup(repo)
-			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+			svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 			got, err := svc.GetDetail(context.Background(), tt.id, "user_1", false)
 
@@ -324,7 +342,7 @@ func TestScenarioGetDetail_DraftVisibility(t *testing.T) {
 	t.Run("hidden from non-admin", func(t *testing.T) {
 		repo := repomocks.NewMockScenarioRepository(t)
 		repo.On("GetDetail", mock.Anything, scenarioID).Return(draft, nil).Once()
-		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 		got, err := svc.GetDetail(context.Background(), scenarioID, "user_1", false)
 		requireAppError(t, err, http.StatusNotFound)
@@ -334,7 +352,7 @@ func TestScenarioGetDetail_DraftVisibility(t *testing.T) {
 	t.Run("visible to admin", func(t *testing.T) {
 		repo := repomocks.NewMockScenarioRepository(t)
 		repo.On("GetDetail", mock.Anything, scenarioID).Return(draft, nil).Once()
-		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 		got, err := svc.GetDetail(context.Background(), scenarioID, "admin_1", true)
 		require.NoError(t, err)
@@ -342,31 +360,19 @@ func TestScenarioGetDetail_DraftVisibility(t *testing.T) {
 	})
 }
 
-// A published premium scenario stays visible as far as existence goes, but
-// is blocked (403) for a non-premium, non-admin caller.
-func TestScenarioGetDetail_PremiumGating(t *testing.T) {
+// A published scenario is visible to every caller — content gating is
+// removed, so there is no premium 403 on the detail path.
+func TestScenarioGetDetail_NoPremiumGating(t *testing.T) {
 	scenarioID := "3a8b3191-c8a3-5855-8e05-0a268cedac3e"
-	premiumScenario := &models.Scenario{ID: scenarioID, Status: enums.PublishStatusPublished, IsPremium: true}
+	scenario := &models.Scenario{ID: scenarioID, Status: enums.PublishStatusPublished}
 
-	t.Run("blocked for non-premium caller", func(t *testing.T) {
-		repo := repomocks.NewMockScenarioRepository(t)
-		repo.On("GetDetail", mock.Anything, scenarioID).Return(premiumScenario, nil).Once()
-		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{isPremium: false})
+	repo := repomocks.NewMockScenarioRepository(t)
+	repo.On("GetDetail", mock.Anything, scenarioID).Return(scenario, nil).Once()
+	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
-		got, err := svc.GetDetail(context.Background(), scenarioID, "user_1", false)
-		requireAppError(t, err, http.StatusForbidden)
-		assert.Nil(t, got)
-	})
-
-	t.Run("allowed for premium caller", func(t *testing.T) {
-		repo := repomocks.NewMockScenarioRepository(t)
-		repo.On("GetDetail", mock.Anything, scenarioID).Return(premiumScenario, nil).Once()
-		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{isPremium: true})
-
-		got, err := svc.GetDetail(context.Background(), scenarioID, "user_1", false)
-		require.NoError(t, err)
-		require.NotNil(t, got)
-	})
+	got, err := svc.GetDetail(context.Background(), scenarioID, "user_1", false)
+	require.NoError(t, err)
+	require.NotNil(t, got)
 }
 
 // Create maps the nested Details document (ScenarioDetailInput ->
@@ -386,7 +392,7 @@ func TestScenarioCreate_MapsDetailsAndStartsDraft(t *testing.T) {
 			m.Details.Opening.Text == "Hello there" &&
 			assert.ObjectsAreEqual([]string{"x", "y"}, m.Details.Vocab)
 	})).Return(nil).Once()
-	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 	_, err := svc.Create(context.Background(), requests.CreateScenario{
 		TopicID:     "11111111-1111-1111-1111-111111111111",
@@ -415,10 +421,160 @@ func TestScenarioUpdate_PublishesOnExplicitStatus(t *testing.T) {
 	repo.On("Update", mock.Anything, mock.MatchedBy(func(m *models.Scenario) bool {
 		return m.Status == enums.PublishStatusPublished
 	})).Return(nil).Once()
-	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t), fakePremiumChecker{})
+	svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
 
 	published := enums.PublishStatusPublished
 	_, err := svc.Update(context.Background(), scenarioID, requests.UpdateScenario{Status: &published})
 
 	require.NoError(t, err)
+}
+
+// Objectives are a full replace when present, server-assigning 1-based ids,
+// and untouched when the request omits them (publish/unpublish sends only
+// status).
+func TestScenarioUpdate_Objectives(t *testing.T) {
+	scenarioID := "3a8b3191-c8a3-5855-8e05-0a268cedac3e"
+	existing := `[{"id":1,"label":"Keep me","hint":""}]`
+
+	t.Run("replace assigns ids", func(t *testing.T) {
+		repo := repomocks.NewMockScenarioRepository(t)
+		repo.On("GetByID", mock.Anything, scenarioID).
+			Return(&models.Scenario{ID: scenarioID, Objectives: []byte(existing)}, nil).Once()
+		repo.On("Update", mock.Anything, mock.MatchedBy(func(m *models.Scenario) bool {
+			var objs []models.ScenarioObjective
+			if err := json.Unmarshal(m.Objectives, &objs); err != nil {
+				return false
+			}
+			return len(objs) == 2 &&
+				objs[0].ID == 1 && objs[0].Label == "Greet" &&
+				objs[1].ID == 2 && objs[1].Label == "Order" && objs[1].Hint == "Ask for one drink"
+		})).Return(nil).Once()
+		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
+
+		_, err := svc.Update(context.Background(), scenarioID, requests.UpdateScenario{
+			Objectives: []requests.ScenarioObjectiveInput{
+				{Label: "Greet"},
+				{Label: "Order", Hint: "Ask for one drink"},
+			},
+		})
+
+		require.NoError(t, err)
+	})
+
+	t.Run("omitted objectives keep the stored value", func(t *testing.T) {
+		repo := repomocks.NewMockScenarioRepository(t)
+		repo.On("GetByID", mock.Anything, scenarioID).
+			Return(&models.Scenario{ID: scenarioID, Objectives: []byte(existing)}, nil).Once()
+		repo.On("Update", mock.Anything, mock.MatchedBy(func(m *models.Scenario) bool {
+			return string(m.Objectives) == existing
+		})).Return(nil).Once()
+		svc := services.NewScenarioService(repo, repomocks.NewMockScenarioTopicRepository(t))
+
+		published := enums.PublishStatusPublished
+		_, err := svc.Update(context.Background(), scenarioID, requests.UpdateScenario{Status: &published})
+
+		require.NoError(t, err)
+	})
+}
+
+func TestScenarioGetDetailBySlug(t *testing.T) {
+	full := &models.Scenario{
+		ID:     "3a8b3191-c8a3-5855-8e05-0a268cedac3e",
+		Slug:   "ordering-coffee-to-go",
+		Title:  "Ordering coffee to go",
+		Status: enums.PublishStatusPublished,
+		Persona: &models.Persona{
+			ID:   "473d21cd-6a87-5e3a-b4eb-b9638b9d2bb2",
+			Name: "Maya",
+		},
+		Topic: &models.ScenarioTopic{
+			ID:        "9735face-d870-5b51-ae3a-e18768a282fc",
+			ShortName: "Food & drink",
+		},
+	}
+	draft := &models.Scenario{
+		ID:     "4b9c42a2-d9b4-6966-9f16-1b379dfebd4f",
+		Slug:   "draft-scenario",
+		Status: enums.PublishStatusDraft,
+	}
+	free := &models.Scenario{
+		ID:     "5c0d53b3-eac5-7077-a027-2c48ae0fce50",
+		Slug:   "free-scenario",
+		Status: enums.PublishStatusPublished,
+	}
+
+	tests := []struct {
+		name      string
+		slug      string
+		isAdmin   bool
+		setup     func(*repomocks.MockScenarioRepository)
+		wantErr   int
+		wantTopic bool
+	}{
+		{
+			name: "found: returns topic and persona",
+			slug: "ordering-coffee-to-go",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "ordering-coffee-to-go").Return(full, nil).Once()
+			},
+			wantTopic: true,
+		},
+		{
+			name: "unknown slug returns 404",
+			slug: "no-such-scenario",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "no-such-scenario").Return(nil, gorm.ErrRecordNotFound).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name: "draft hidden from non-admin",
+			slug: "draft-scenario",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "draft-scenario").Return(draft, nil).Once()
+			},
+			wantErr: http.StatusNotFound,
+		},
+		{
+			name:    "draft visible to admin",
+			slug:    "draft-scenario",
+			isAdmin: true,
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "draft-scenario").Return(draft, nil).Once()
+			},
+		},
+		{
+			name: "published scenario visible to every caller",
+			slug: "free-scenario",
+			setup: func(repo *repomocks.MockScenarioRepository) {
+				repo.On("GetDetailBySlug", mock.Anything, "free-scenario").Return(free, nil).Once()
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := repomocks.NewMockScenarioRepository(t)
+			tt.setup(repo)
+			svc := services.NewScenarioService(
+				repo,
+				repomocks.NewMockScenarioTopicRepository(t),
+			)
+
+			got, err := svc.GetDetailBySlug(context.Background(), tt.slug, "user_1", tt.isAdmin)
+
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, tt.slug, got.Slug)
+			if tt.wantTopic {
+				require.NotNil(t, got.Topic)
+				require.NotNil(t, got.Persona)
+			}
+		})
+	}
 }

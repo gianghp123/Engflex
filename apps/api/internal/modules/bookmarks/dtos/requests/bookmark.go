@@ -1,17 +1,21 @@
 package requests
 
-import "engflex-api/internal/common/enums"
-
 type ListBookmarks struct {
-	ContentType enums.ContentType `form:"type" json:"type" binding:"omitempty,oneof=lesson video story"`
+	LessonID        *string `form:"lessonId" binding:"omitempty,uuid"`
+	VideoExerciseID *string `form:"videoExerciseId" binding:"omitempty,uuid"`
+	StoryID         *string `form:"storyId" binding:"omitempty,uuid"`
+	Kind            string  `form:"kind" binding:"omitempty,oneof=lesson video story"`
 }
 
 type SaveBookmark struct {
-	ContentType enums.ContentType `json:"contentType" binding:"required,oneof=lesson video story"`
-	ContentID   string            `json:"contentId" binding:"required,uuid"`
+	LessonID        *string `json:"lessonId" binding:"omitempty,uuid"`
+	VideoExerciseID *string `json:"videoExerciseId" binding:"omitempty,uuid"`
+	StoryID         *string `json:"storyId" binding:"omitempty,uuid"`
 }
 
 type ListSavedLibrary struct {
-	ContentType string `form:"type" binding:"omitempty,oneof=vocab lesson video story"`
-	Search      string `form:"q" binding:"omitempty,max=255"`
+	Kind     string `form:"kind" binding:"omitempty,oneof=lesson video story vocab"`
+	Search   string `form:"q"`
+	Page     int    `form:"page"`
+	PageSize int    `form:"pageSize"`
 }

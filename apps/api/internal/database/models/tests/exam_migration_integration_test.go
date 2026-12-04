@@ -100,8 +100,9 @@ func TestExamMigrationConstraints(t *testing.T) {
 		{"parts multidimensional", "attempts", "selected_parts = '{{1,2},{3,4}}'::smallint[]", ""},
 		{"parts lower bound", "attempts", "selected_parts = '[0:1]={1,3}'::smallint[]", "23514"},
 		{"practice too many parts", "attempts", "selected_parts = '{1,1,1,1,1,1,1,1}'::smallint[]", "23514"},
-		{"exam missing parts", "attempts", "mode = 'exam'", "23514"},
-		{"exam duplicate replaces part", "attempts", "mode = 'exam', selected_parts = '{1,2,3,4,5,6,6}'::smallint[]", "23514"},
+		// Per-exam part counts (full-length vs replacing-part selections) are
+		// service-enforced since 20261106020500 relaxed the DB check; covered
+		// by exam_integration_test.go instead of asserting a DB state here.
 		{"completed without submitted", "attempts", "status = 'completed'", "23514"},
 		{"submitted before start", "attempts", "submitted_at = started_at - interval '1 second'", "23514"},
 		{"deadline before start", "attempts", "deadline_at = started_at - interval '1 second'", "23514"},
@@ -217,9 +218,9 @@ func TestExamMigrationRoundTrip(t *testing.T) {
 		{UserID: attempt.UserID, Type: enums.AttemptTypeLesson, LessonID: &lesson.ID, Status: enums.AttemptStatusCompleted},
 		{UserID: attempt.UserID, Type: enums.AttemptTypeDictation, VideoExerciseID: &video.ID, Status: enums.AttemptStatusCompleted},
 		{UserID: attempt.UserID, Type: enums.AttemptTypeReading, Status: enums.AttemptStatusCompleted},
-		{UserID: attempt.UserID, Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusInProgress},
-		{UserID: attempt.UserID, Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusAbandoned},
-		{UserID: "other-user", Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusCompleted},
+		{UserID: attempt.UserID, Type: enums.AttemptTypeLesson, LessonID: &lesson.ID, Status: enums.AttemptStatusInProgress},
+		{UserID: attempt.UserID, Type: enums.AttemptTypeLesson, LessonID: &lesson.ID, Status: enums.AttemptStatusAbandoned},
+		{UserID: "other-user", Type: enums.AttemptTypeLesson, LessonID: &lesson.ID, Status: enums.AttemptStatusCompleted},
 	} {
 		require.NoError(t, repo.Create(ctx, fixture))
 		roundTrip, err := repo.GetByID(ctx, fixture.ID)
@@ -233,7 +234,7 @@ func TestExamMigrationRoundTrip(t *testing.T) {
 	require.EqualValues(t, 1, count, "video, exam, standalone, unfinished, abandoned and other users must not count as completed lessons")
 	lessons, err := repo.ListLessonAttempts(ctx, attempt.UserID)
 	require.NoError(t, err)
-	require.Len(t, lessons, 1)
+	require.Len(t, lessons, 2, "completed + in-progress lesson attempts carry a target; abandoned and other users stay out")
 	videos, err := repo.ListCompletedVideo(ctx, attempt.UserID, []string{video.ID})
 	require.NoError(t, err)
 	require.Len(t, videos, 1)

@@ -4,7 +4,7 @@ import { APP_ROUTES } from "#/app/app-route";
 import { m } from "#/paraglide/messages";
 
 export interface IeltsCategoryCardItem {
-	id: string;
+	slug: string;
 	title: string;
 	subType?: string | null;
 	testsCount: number;
@@ -40,7 +40,7 @@ export function IeltsCategoryCard({ item }: { item: IeltsCategoryCardItem }) {
 				<div className="pt-1">
 					<Link
 						to={APP_ROUTES.EXAMS.IELTS.CATEGORY}
-						params={{ categoryId: item.id }}
+						params={{ categorySlug: item.slug }}
 						className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground transition-colors hover:text-primary"
 					>
 						<span>{m["exams.ielts.hub.startPractice"]()}</span>

@@ -1,10 +1,13 @@
 import type { ListVideoExercises } from "@engflex/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
 	getOpenDictationAttempt,
+	getOpenShadowingAttempt,
 	getVideo,
+	getVideoBySlug,
 	listCategoryPreviews,
 	listVideos,
+	pronounceShadowing,
 } from "#/features/videos/service";
 
 export const videoKeys = {
@@ -14,8 +17,12 @@ export const videoKeys = {
 	list: (params: Partial<ListVideoExercises>) =>
 		[...videoKeys.all, "list", params] as const,
 	detail: (id: string) => [...videoKeys.all, "detail", id] as const,
+	detailBySlug: (slug: string) =>
+		[...videoKeys.all, "detail-by-slug", slug] as const,
 	openDictation: (id: string) =>
 		[...videoKeys.all, "dictation", "open", id] as const,
+	openShadowing: (id: string) =>
+		[...videoKeys.all, "shadowing", "open", id] as const,
 };
 
 export function videoPreviewQueryOptions(previewK: number) {
@@ -39,6 +46,13 @@ export function videoDetailQueryOptions(id: string) {
 	};
 }
 
+export function videoDetailBySlugQueryOptions(slug: string) {
+	return {
+		queryKey: videoKeys.detailBySlug(slug),
+		queryFn: () => getVideoBySlug(slug),
+	};
+}
+
 export function useVideoPreview(previewK: number) {
 	return useQuery(videoPreviewQueryOptions(previewK));
 }
@@ -58,5 +72,34 @@ export function useOpenDictationAttempt(id: string, enabled: boolean) {
 		enabled,
 		refetchOnMount: "always",
 		refetchOnWindowFocus: false,
+	});
+}
+
+export function useOpenShadowingAttempt(id: string, enabled: boolean) {
+	return useQuery({
+		queryKey: videoKeys.openShadowing(id),
+		queryFn: () => getOpenShadowingAttempt(id),
+		enabled,
+		refetchOnMount: "always",
+		refetchOnWindowFocus: false,
+	});
+}
+
+export function usePronounceShadowing() {
+	return useMutation({
+		mutationFn: (input: {
+			videoId: string;
+			attemptId: string;
+			transcriptId: string;
+			audio: Blob;
+			mime: string;
+		}) =>
+			pronounceShadowing(
+				input.videoId,
+				input.attemptId,
+				input.transcriptId,
+				input.audio,
+				input.mime,
+			),
 	});
 }

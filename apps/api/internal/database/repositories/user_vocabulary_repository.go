@@ -16,6 +16,7 @@ import (
 type UserVocabularyRepository interface {
 	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error)
 	Get(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
+	CountByUser(ctx context.Context, userID string) (int64, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	UpdateNote(ctx context.Context, userID, itemID string, note *string) error
 	Delete(ctx context.Context, userID, itemID string) error
@@ -38,7 +39,14 @@ func (r *userVocabularyRepository) WithTx(tx *gorm.DB) UserVocabularyRepository 
 
 func (r *userVocabularyRepository) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error) {
 	var out []*models.UserVocabulary
-	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+	if err := r.db.WithContext(ctx).
+		Joins("Item").
+		Where("user_vocabulary.user_id = ?", userID).
+		Order("user_vocabulary.created_at DESC").
+		Order("user_vocabulary.item_id ASC").
+		Limit(limit).
+		Offset(offset).
+		Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -53,6 +61,19 @@ func (r *userVocabularyRepository) Get(ctx context.Context, userID, itemID strin
 		return nil, err
 	}
 	return &m, nil
+}
+
+// CountByUser counts the caller's saved words; the write paths use it for the
+// per-user word cap.
+func (r *userVocabularyRepository) CountByUser(ctx context.Context, userID string) (int64, error) {
+	var n int64
+	if err := r.db.WithContext(ctx).
+		Model(&models.UserVocabulary{}).
+		Where("user_id = ?", userID).
+		Count(&n).Error; err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // Upsert saves per-user state over a shared item, replacing any previous

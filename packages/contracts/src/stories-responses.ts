@@ -23,6 +23,7 @@ export interface StoryItem {
   thumbnailUrl?: string;
   audioUrl: string;
   duration: number /* float64 */;
+  status: PublishStatus;
   createdAt: string /* RFC3339 */;
 }
 export interface StoryDetail {
@@ -35,6 +36,7 @@ export interface StoryDetail {
   thumbnailUrl?: string;
   audioUrl: string;
   duration: number /* float64 */;
+  status: PublishStatus;
   sentences: (StorySentence | undefined)[];
   createdAt: string /* RFC3339 */;
 }

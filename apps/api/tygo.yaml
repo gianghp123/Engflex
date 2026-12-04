@@ -23,6 +23,7 @@ type_mappings:
   "enums.Goal": "Goal"
   "enums.Gender": "Gender"
   "enums.InterestTopic": "InterestTopic"
+  "enums.ExamOrigin": "ExamOrigin"
   "enums.LessonStatus": "LessonStatus"
   "enums.Level": "Level"
   "enums.PublishStatus": "PublishStatus"
@@ -30,14 +31,21 @@ type_mappings:
   "enums.TurnRole": "TurnRole"
   "enums.VocabularySort": "VocabularySort"
   "enums.VocabularySource": "VocabularySource"
-  "enums.VocabularyDomain": "VocabularyDomain"
   "enums.VocabularyPartOfSpeech": "VocabularyPartOfSpeech"
   "enums.ContentType": "ContentType"
   "enums.SpanStatus": "SpanStatus"
+  "enums.ErrorType": "ErrorType"
   "enums.RelevanceStatus": "RelevanceStatus"
   "enums.SubscriptionStatus": "SubscriptionStatus"
   "enums.SubscriptionPlan": "SubscriptionPlan"
   "enums.PaymentTransactionStatus": "PaymentTransactionStatus"
+  "enums.PlanKey": "PlanKey"
+  "enums.CounterKind": "CounterKind"
+  "enums.UsagePeriod": "UsagePeriod"
+  "enums.UsageEventStatus": "UsageEventStatus"
+  "enums.AIOutputKind": "AIOutputKind"
+  "enums.UsageRefType": "UsageRefType"
+  "enums.AccessAction": "AccessAction"
   # embedded by list request DTOs tagged `tstype:",extends"`
   "common.ListParams": "ListParams"
   # embedded by the LLM-triggering request DTOs tagged `tstype:",extends"`
@@ -47,8 +55,10 @@ packages:
   - path: "engflex-api/internal/common"
     output_path: "../../packages/contracts/src/common.ts"
     # AppError never crosses the wire (only its message, inside the envelope).
+    # access.go is server tuning (time.Duration leases emit invalid TS values)
     exclude_files:
       - "errors.go"
+      - "access.go"
 
   # Shared enums: one Go file per enum type -> const + union literal types.
   - path: "engflex-api/internal/common/enums"
@@ -112,6 +122,12 @@ packages:
   - path: "engflex-api/internal/modules/vocabulary/dtos/responses"
     output_path: "../../packages/contracts/src/vocabulary-responses.ts"
     fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/assist/dtos/requests"
+    output_path: "../../packages/contracts/src/assist-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/assist/dtos/responses"
+    output_path: "../../packages/contracts/src/assist-responses.ts"
+    fallback_type: "unknown"
 
   - path: "engflex-api/internal/modules/users/dtos/requests"
     output_path: "../../packages/contracts/src/users-requests.ts"
@@ -149,9 +165,31 @@ packages:
     output_path: "../../packages/contracts/src/bookmarks-responses.ts"
     fallback_type: "unknown"
 
+  - path: "engflex-api/internal/modules/chat/dtos/requests"
+    output_path: "../../packages/contracts/src/chat-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/chat/dtos/responses"
+    output_path: "../../packages/contracts/src/chat-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/comments/dtos/requests"
+    output_path: "../../packages/contracts/src/comments-requests.ts"
+    fallback_type: "unknown"
+  - path: "engflex-api/internal/modules/comments/dtos/responses"
+    output_path: "../../packages/contracts/src/comments-responses.ts"
+    fallback_type: "unknown"
+
   - path: "engflex-api/internal/modules/stories/dtos/requests"
     output_path: "../../packages/contracts/src/stories-requests.ts"
     fallback_type: "unknown"
   - path: "engflex-api/internal/modules/stories/dtos/responses"
     output_path: "../../packages/contracts/src/stories-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/marketing/dtos/responses"
+    output_path: "../../packages/contracts/src/marketing-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/access/dtos/responses"
+    output_path: "../../packages/contracts/src/access-responses.ts"
     fallback_type: "unknown"

@@ -141,7 +141,7 @@ function IeltsHubPage() {
 				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					{filteredCategories.map((category, index) => {
 						const item: IeltsCategoryCardItem = {
-							id: category.id,
+							slug: category.slug,
 							title: category.title,
 							subType: category.subType,
 							testsCount: category.testsCount ?? 0,

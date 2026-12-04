@@ -116,6 +116,19 @@
         "minutes": "minutes",
         "corrections": "fix-ups"
       },
+      "objectives": {
+        "title": "Session tasks",
+        "hint": "{hint}",
+        "done": "Done",
+        "partial": "Partial",
+        "missed": "Missed"
+      },
+      "summary": {
+        "title": "Session recap",
+        "takeaways": "Takeaways",
+        "evidence": "You said: “{quote}”",
+        "empty": "Mo is still writing up this session — check back in a moment."
+      },
       "scene": {
         "label": "Just practiced",
         "freeTitle": "Free talk",
@@ -189,6 +202,8 @@
       "loading": "Loading scenario…",
       "upTo": "Up to {max} min",
       "start": "Start sparring with Mo",
+      "creditCost": "{credits} AI credit",
+      "startWithCost": "Start conversation · {credits} credit",
       "context": {
         "title": "The situation & context",
         "role": "Your role",
@@ -210,7 +225,8 @@
     },
     "card": {
       "maxSession": "Max {max} min session",
-      "start": "Start practice"
+      "start": "Start practice",
+      "creditCost": "{credits} AI credit"
     },
     "history": {
       "title": "Your speaking history",
@@ -232,7 +248,14 @@
       "error": "Could not load your sessions. Please try again later.",
       "filter": {
         "scenario": "Scenario: {title}",
-        "clear": "Clear filter"
+        "clear": "Clear filter",
+        "allModes": "All modes",
+        "freeTalk": "Free talk",
+        "roleplay": "Roleplay",
+        "rangeAll": "All time",
+        "range7d": "Last 7 days",
+        "range30d": "Last 30 days",
+        "range90d": "Last 90 days"
       }
     },
     "tip": {

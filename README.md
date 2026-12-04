@@ -199,7 +199,7 @@ Terraform provisions the Coolify project, application configuration, supporting 
 | **Mock generation** | Mockery v3 | Generated Go repository mocks. |
 | **API documentation** | Swagger | Interactive API documentation. |
 | **Deployment** | Docker, Coolify, Terraform, Cloudflare Tunnel | Containerized services and infrastructure provisioning. |
-| **Observability** | Sentry | Error monitoring for application services. |
+| **Observability** | Sentry, Prometheus, Grafana, Alertmanager | Error monitoring plus voice/API metrics, dashboards, and alerts. |
 
 ## Repository Structure
 
@@ -364,10 +364,10 @@ The API listens on `http://localhost:8000` by default. Swagger UI is available a
 
 ```bash
 cd apps/voice
-uv run python src/bot.py
+uv run src/server.py
 ```
 
-The voice engine listens on port `7860`, matching the API's default `VOICE_SERVICE_URL` (`http://localhost:7860`). Real-time audio is exchanged over WebRTC rather than being proxied through the Go API.
+The dispatcher listens on port `7860`, matching the API's default `VOICE_SERVICE_URL` (`http://localhost:7860`). It needs `INTERNAL_SECRET` matching the API's `VOICE_INTERNAL_SECRET` and a reachable `API_URL` (already set in `apps/voice/.env`). Real-time audio is exchanged over WebRTC rather than being proxied through the Go API.
 
 **Terminal 3 — Web application** (from the repository root)
 
@@ -376,6 +376,16 @@ pnpm --filter web dev
 ```
 
 The web application is available at `http://localhost:3000` by default.
+
+**Optional — local monitoring stack**
+
+`./scripts/dev.sh` runs the API, voice, web, and the local monitoring stack
+(Prometheus, Grafana, Alertmanager, cAdvisor) as tmux windows. It binds voice
+to `0.0.0.0` so the Dockerized Prometheus can scrape it. Grafana is at
+`http://localhost:3001` (3000 belongs to the web dev server), Prometheus at
+`http://localhost:9090`. Skip the stack with `SKIP_MONITORING=1`. See
+`infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host` for the
+manual setup and the full-metrics dispatcher option.
 
 ### 6. Optional: Enable pronunciation scoring
 
@@ -400,6 +410,19 @@ make seed-audio
 ```
 
 This generates lesson audio through TTS and stores the generated assets in MinIO.
+
+### 8. Optional: Seed exams and stories
+
+After migrations and MinIO are available:
+
+```bash
+cd apps/api
+make seed-local
+```
+
+This idempotently seeds the complete TOEIC/IELTS exam packages and the bundled
+stories, including story narration and images in MinIO. Use
+`make seed-local-dry` to see the plan without writing.
 
 ### Local development ports
 
@@ -526,7 +549,7 @@ Pronunciation artifact preparation
 terraform apply
   ├── Provision Coolify resources and application configuration
   ├── Configure PostgreSQL, Redis, MinIO, domains, and environment variables
-  ├── Roll out the API, web, voice-engine, and pronunciation deployments
+  ├── Roll out the API, web, voice-engine, pronunciation, and monitoring deployments
   │   (Terraform-owned deployments; no manual deploy triggers)
   └── Configure the voice engine with external ExpressTURN relay credentials
 
@@ -534,7 +557,9 @@ goose migrations
   └── Apply database schema changes
 
 Health checks
-  └── Verify external API/web endpoints and internal voice/pronunciation endpoints
+  └── Verify external API/web endpoints, internal voice/pronunciation endpoints,
+      both /metrics listeners, and the monitoring stack (Prometheus, Alertmanager,
+      Grafana, cAdvisor)
 ```
 
 The exact deployment targets and commands are defined in the repository's Makefiles and Terraform configuration.

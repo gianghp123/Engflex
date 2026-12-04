@@ -1,7 +1,8 @@
 import type { CEFR } from "@engflex/contracts";
 import { CEFR_VALUES } from "@engflex/contracts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { CardShell } from "#/components/common/card-shell";
@@ -9,6 +10,7 @@ import { EmptyList } from "#/components/common/empty-list";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
+import { Button } from "#/components/ui/button";
 import { useStoryBookmarks } from "#/features/bookmarks/queries";
 import {
 	StoryShelfSkeleton,
@@ -20,23 +22,22 @@ import {
 	StoryCardSkeleton,
 } from "#/features/stories/components/story-card";
 import { StoryFilterBar } from "#/features/stories/components/story-filter-bar";
-import { useInfiniteStories, useStoryTopics } from "#/features/stories/queries";
+import {
+	useInfiniteStories,
+	useStories,
+	useStoryTopics,
+} from "#/features/stories/queries";
 import { storyViewPreferences } from "#/features/stories/store";
 import {
 	STORIES_PAGE_SIZE,
 	type StoriesSearch,
 } from "#/features/stories/types";
-import { parseFilterParam } from "#/lib/router/search-params";
+import { parseFilterParam, parsePage } from "#/lib/router/search-params";
 import { m } from "#/paraglide/messages";
 
 const SKELETON_KEYS = Array.from(
 	{ length: STORIES_PAGE_SIZE },
 	(_, i) => `story-skeleton-${i + 1}`,
-);
-
-const NEXT_PAGE_SKELETON_KEYS = Array.from(
-	{ length: 6 },
-	(_, i) => `story-next-skeleton-${i + 1}`,
 );
 
 export const Route = createFileRoute("/_app/stories/")({
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/_app/stories/")({
 			typeof search.search === "string" && search.search.trim() !== ""
 				? search.search.trim()
 				: undefined,
+		page: parsePage(search.page),
 	}),
 	component: StoriesListPage,
 });
@@ -70,75 +72,53 @@ function StoriesListPage() {
 
 	const bookmarksQuery = useStoryBookmarks();
 	const savedIds = useMemo(
-		() => new Set((bookmarksQuery.data ?? []).map((b) => b.contentId)),
+		() => new Set((bookmarksQuery.data ?? []).map((b) => b.storyId ?? "")),
 		[bookmarksQuery.data],
 	);
 
-	const pageSize = viewMode === "3d" ? 100 : STORIES_PAGE_SIZE;
+	const isAllTab = searchParams.tab !== "saved";
+	const filterParams = {
+		cefr: cefr === "all" ? undefined : cefr,
+		topic: selectedCategory === "all" ? undefined : selectedCategory,
+		search: search.trim() || undefined,
+	};
 
-	const storiesQuery = useInfiniteStories(
+	const page = searchParams.page ?? 1;
+	const gridQuery = useStories(
 		{
-			pageSize,
-			cefr: cefr === "all" ? undefined : cefr,
-			topic: selectedCategory === "all" ? undefined : selectedCategory,
-			search: search.trim() || undefined,
+			page,
+			pageSize: STORIES_PAGE_SIZE,
+			...filterParams,
 		},
-		searchParams.tab !== "saved",
+		isAllTab && viewMode === "grid",
 	);
 
-	const items = useMemo(
-		() => storiesQuery.data?.pages.flatMap((page) => page.items) ?? [],
-		[storiesQuery.data],
+	const shelfQuery = useInfiniteStories(
+		{
+			pageSize: 100,
+			...filterParams,
+		},
+		isAllTab && viewMode === "3d",
 	);
 
-	const sentinelRef = useRef<HTMLDivElement | null>(null);
-	const { hasNextPage, isFetchingNextPage, fetchNextPage } = storiesQuery;
+	const shelfItems = useMemo(
+		() => shelfQuery.data?.pages.flatMap((p) => p.items) ?? [],
+		[shelfQuery.data],
+	);
+	const { hasNextPage, isFetchingNextPage, fetchNextPage } = shelfQuery;
 
 	useEffect(() => {
-		if (
-			viewMode === "3d" &&
-			searchParams.tab !== "saved" &&
-			hasNextPage &&
-			!isFetchingNextPage
-		) {
+		if (viewMode === "3d" && isAllTab && hasNextPage && !isFetchingNextPage) {
 			void fetchNextPage();
 		}
-	}, [
-		viewMode,
-		searchParams.tab,
-		hasNextPage,
-		isFetchingNextPage,
-		fetchNextPage,
-	]);
+	}, [viewMode, isAllTab, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-	useEffect(() => {
-		const node = sentinelRef.current;
-		if (
-			!node ||
-			searchParams.tab === "saved" ||
-			viewMode !== "grid" ||
-			!hasNextPage ||
-			isFetchingNextPage
-		)
-			return;
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries[0]?.isIntersecting) {
-					void fetchNextPage();
-				}
-			},
-			{ rootMargin: "200px" },
-		);
-		observer.observe(node);
-		return () => observer.disconnect();
-	}, [
-		hasNextPage,
-		isFetchingNextPage,
-		fetchNextPage,
-		viewMode,
-		searchParams.tab,
-	]);
+	const activeQuery = viewMode === "3d" ? shelfQuery : gridQuery;
+	const items = viewMode === "3d" ? shelfItems : (gridQuery.data?.items ?? []);
+	const pagination = gridQuery.data?.pagination;
 
+	/** Any filter change resets to page 1 — a stale page number past the new
+	 *  result set's last page would just render empty. */
 	function updateSearch(next: Partial<StoriesSearch>) {
 		void navigate({
 			to: APP_ROUTES.STORIES.LIST,
@@ -151,7 +131,15 @@ function StoriesListPage() {
 							? undefined
 							: next.tab
 						: searchParams.tab,
+				page: undefined,
 			},
+		});
+	}
+
+	function goToPage(nextPage: number) {
+		void navigate({
+			to: APP_ROUTES.STORIES.LIST,
+			search: { ...searchParams, page: nextPage > 1 ? nextPage : undefined },
 		});
 	}
 
@@ -193,20 +181,19 @@ function StoriesListPage() {
 					viewMode={viewMode}
 					onReset={handleReset}
 				/>
-			) : storiesQuery.isError &&
-				(items.length === 0 || viewMode === "grid") ? (
+			) : activeQuery.isError && (items.length === 0 || viewMode === "grid") ? (
 				<CardShell className="p-4">
 					<p role="alert">{m["stories.bookmarks.error"]()}</p>
 					<SubmitButton
-						pending={storiesQuery.isFetching}
-						onClick={() => void storiesQuery.refetch()}
+						pending={activeQuery.isFetching}
+						onClick={() => void activeQuery.refetch()}
 					>
 						{m["stories.bookmarks.retry"]()}
 					</SubmitButton>
 				</CardShell>
-			) : storiesQuery.isPending && viewMode === "3d" ? (
+			) : activeQuery.isPending && viewMode === "3d" ? (
 				<StoryShelfSkeleton />
-			) : storiesQuery.isPending ? (
+			) : activeQuery.isPending ? (
 				<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 					{SKELETON_KEYS.map((key) => (
 						<StoryCardSkeleton key={key} />
@@ -221,7 +208,7 @@ function StoriesListPage() {
 					hasNextPage={hasNextPage}
 					isFetchingNextPage={isFetchingNextPage}
 					fetchNextPage={fetchNextPage}
-					pageError={storiesQuery.isFetchNextPageError}
+					pageError={shelfQuery.isFetchNextPageError}
 				/>
 			) : (
 				<>
@@ -232,14 +219,31 @@ function StoriesListPage() {
 								story={{ ...story, saved: savedIds.has(story.id) }}
 							/>
 						))}
-						{storiesQuery.isFetchingNextPage
-							? NEXT_PAGE_SKELETON_KEYS.map((key) => (
-									<StoryCardSkeleton key={key} />
-								))
-							: null}
 					</div>
-					{storiesQuery.hasNextPage ? (
-						<div ref={sentinelRef} className="h-4 w-full" aria-hidden="true" />
+					{pagination && pagination.totalPages > 1 ? (
+						<div className="flex items-center justify-center gap-2">
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								disabled={pagination.page <= 1}
+								onClick={() => goToPage(pagination.page - 1)}
+							>
+								<ChevronLeft />
+							</Button>
+							<span className="text-sm text-muted-foreground">
+								{pagination.page}/{pagination.totalPages}
+							</span>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								disabled={pagination.page >= pagination.totalPages}
+								onClick={() => goToPage(pagination.page + 1)}
+							>
+								<ChevronRight />
+							</Button>
+						</div>
 					) : null}
 				</>
 			)}

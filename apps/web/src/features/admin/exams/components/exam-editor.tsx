@@ -127,11 +127,9 @@ export function ExamEditor({
 				value={draft.slug}
 				onChange={(slug) => setDraft({ ...draft, slug })}
 			/>
-			<AuthorField
-				label={m["admin.exams.fields.sourceKey"]()}
-				value={draft.sourceKey}
-				onChange={(sourceKey) => setDraft({ ...draft, sourceKey })}
-			/>
+			{/* sourceKey is server-generated into the "admin:<uuid>" namespace
+			    (a CHECK constraint enforces the prefix), so an admin typing one
+			    is a validation error waiting to happen — the field is gone. */}
 			<AuthorField
 				label={m["admin.exams.fields.collection"]()}
 				value={content.collectionId}

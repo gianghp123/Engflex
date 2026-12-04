@@ -5,10 +5,8 @@ import { Check, CircleCheck } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
-import { PremiumBadge } from "#/components/common/premium-badge";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
-import { useCanAccessPremium } from "#/features/payments/queries";
 import { isDue } from "#/features/vocabulary/dates";
 import { m } from "#/paraglide/messages";
 
@@ -23,15 +21,21 @@ export function VocabCard({
 	const mastered = state?.mastered ?? false;
 	const due = isDue(state?.srsDueAt);
 	const context = item.details?.contexts?.[0];
-	const canAccessPremium = useCanAccessPremium();
-	const premiumBlocked = item.isPremium && !canAccessPremium;
+	const ipa = item.details?.ipa ?? "";
 
 	return (
 		<article className="surface-card flex flex-col gap-3 p-5">
 			<div className="flex items-start justify-between gap-2">
 				<div className="min-w-0">
 					<h3 className="text-base font-bold text-foreground">{item.term}</h3>
-					<p className="font-mono text-xs text-muted-foreground">{item.ipa}</p>
+					{ipa ? (
+						<p
+							className="font-mono text-xs text-muted-foreground"
+							title={m["vocabulary.card.ipaSource"]()}
+						>
+							/{ipa}/
+						</p>
+					) : null}
 				</div>
 				{mastered ? (
 					<span className="chip shrink-0 border-cefr-b1-border bg-cefr-b1-bg px-2 py-0.5 text-xs text-cefr-b1">
@@ -60,7 +64,6 @@ export function VocabCard({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5">
-				{item.isPremium ? <PremiumBadge /> : null}
 				{item.partOfSpeech ? (
 					<span className="chip bg-accent px-1.5 py-0 text-[11px]">
 						{item.partOfSpeech}
@@ -92,18 +95,9 @@ export function VocabCard({
 					</span>
 				) : null}
 				<Button asChild size="sm" className="btn btn-primary ml-auto">
-					{premiumBlocked ? (
-						<Link to={APP_ROUTES.PAYMENTS.PRICING}>
-							{m["common.premium.upgradeAction"]()}
-						</Link>
-					) : (
-						<Link
-							to={APP_ROUTES.VOCABULARY.DETAIL}
-							params={{ itemId: item.id }}
-						>
-							{m["vocabulary.card.review"]()}
-						</Link>
-					)}
+					<Link to={APP_ROUTES.VOCABULARY.DETAIL} params={{ itemId: item.id }}>
+						{m["vocabulary.card.review"]()}
+					</Link>
 				</Button>
 			</div>
 

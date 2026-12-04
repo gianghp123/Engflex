@@ -27,7 +27,7 @@ export function AdminOverview() {
 	});
 	const lessons = useQuery({
 		queryKey: ["admin", "lessons"],
-		queryFn: listLessonHub,
+		queryFn: () => listLessonHub(),
 		...options,
 	});
 	const videos = useQuery({
@@ -37,7 +37,7 @@ export function AdminOverview() {
 	});
 	const subscriptions = useQuery({
 		queryKey: ["admin", "premium-subscriptions", 1, 1, "", ""],
-		queryFn: () => listAdminSubscriptions(1, 1, "", ""),
+		queryFn: () => listAdminSubscriptions(1, 1, "", "", ""),
 		...options,
 	});
 	const metrics = [

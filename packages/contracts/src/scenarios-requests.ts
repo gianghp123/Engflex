@@ -13,6 +13,8 @@ export interface ListScenarios extends ListParams {
    * two surprises, no schema support needed.
    */
   random: boolean;
+  publishStatus: PublishStatus;
+  cefrLevel: ScenarioDifficulty;
 }
 
 //////////
@@ -46,18 +48,27 @@ export interface DetailOpeningInput {
   text: string;
 }
 /**
+ * ScenarioObjectiveInput is one roleplay task from the admin. No id: the
+ * server assigns id = index+1 on write, ignoring any client-sent value.
+ */
+export interface ScenarioObjectiveInput {
+  label: string;
+  hint: string;
+}
+/**
  * CreateScenario adds an admin-curated roleplay card. Always starts as
  * draft (service-enforced); Status is not accepted here.
  */
 export interface CreateScenario {
+  slug: string;
   topicId: string;
   personaId?: string;
   title: string;
   objective: string;
+  objectives: ScenarioObjectiveInput[];
   cefrLevel: ScenarioDifficulty;
   maxDuration: number /* int */;
   details: ScenarioDetailInput;
-  isPremium: boolean;
 }
 /**
  * UpdateScenario edits a scenario. Status only takes effect for the
@@ -65,15 +76,16 @@ export interface CreateScenario {
  * UpdateVocabularyItem/UpdateVideoExercise).
  */
 export interface UpdateScenario {
+  slug?: string;
   topicId?: string;
   personaId?: string;
   title?: string;
   objective?: string;
+  objectives: ScenarioObjectiveInput[];
   cefrLevel?: ScenarioDifficulty;
   maxDuration?: number /* int */;
   details?: ScenarioDetailInput;
   status?: PublishStatus;
-  isPremium?: boolean;
 }
 /**
  * CreateScenarioTopic / UpdateScenarioTopic manage the fixed banner
@@ -112,4 +124,15 @@ export interface UpdatePersona {
   objective?: string;
   gender: Gender;
   defaultCefr?: CEFR;
+}
+
+//////////
+// source: voice_settings.go
+
+/**
+ * UpdateVoiceSettings is the admin PUT body. The ceiling equals
+ * common.MaxFreeTalkDurationMin (guarded by limits_test.go).
+ */
+export interface UpdateVoiceSettings {
+  freeTalkMaxDurationMin: number /* int */;
 }

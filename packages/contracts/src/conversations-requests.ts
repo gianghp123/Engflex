@@ -20,11 +20,21 @@ export interface StartConversation {
 export interface AnalyzeBody extends LanguageParam {
 }
 /**
+ * SummarizeBody is the optional POST /conversations/{id}/summarize body. The
+ * language only steers the language the recap prose is written in ("" = the
+ * default brief); a stored summary keeps the language it was generated in.
+ */
+export interface SummarizeBody extends LanguageParam {
+}
+/**
  * ListConversations pages the caller's finished conversations, optionally
  * scoped to one scenario.
  */
 export interface ListConversations extends ListParams {
   scenarioId?: string;
+  mode: ConversationMode;
+  from: string;
+  to: string;
 }
 /**
  * AnalysisSpanInput is one problematic span in an ingested analysis.
@@ -33,6 +43,7 @@ export interface AnalysisSpanInput {
   text: string;
   occurrence: number /* int */;
   status: SpanStatus;
+  errorType: ErrorType;
   correction: string;
   reason: string;
 }

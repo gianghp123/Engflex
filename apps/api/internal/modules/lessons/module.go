@@ -13,7 +13,6 @@ import (
 	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/lessons/controllers"
 	"engflex-api/internal/modules/lessons/services"
-	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/voice"
 	"engflex-api/internal/voice/pronunciation"
@@ -24,12 +23,11 @@ import (
 // BEFORE auth on the engine-costly pronounce route (conversations parity:
 // limiter precedes auth because the userID is unavailable pre-auth).
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
-	premiumSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
+	attemptRepo := repositories.NewAttemptRepository(db)
 	lessonSvc := services.NewLessonService(
 		repositories.NewLessonSectionRepository(db),
 		repositories.NewLessonRepository(db),
-		premiumSvc,
+		attemptRepo,
 	)
 	lessonCtl := controllers.NewLessonController(lessonSvc, media)
 
@@ -37,7 +35,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 		repositories.NewLessonActivityRepository(db),
 		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
 		llm.NewHTTPLLMClient(llmCfg),
-		repositories.NewAttemptRepository(db),
+		attemptRepo,
+		repositories.NewLessonRepository(db),
 	)
 	activityCtl := controllers.NewLessonActivityController(activitySvc, media)
 
@@ -49,6 +48,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	l.GET("", middleware.RequireAuth(), lessonCtl.List)
 	l.GET("/:id", middleware.RequireAuth(), lessonCtl.GetByID)
 	l.GET("/by-slug/:slug", middleware.RequireAuth(), lessonCtl.GetBySlug)
+	l.GET("/progress", middleware.RequireAuth(), activityCtl.ListProgress)
 	l.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Create)
 	l.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Update)
 	l.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Delete)
@@ -74,6 +74,13 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	}
 	la.POST("/:id/pronounce", append(strict, middleware.RequireAuth(), activityCtl.Pronounce)...)
 	la.POST("/:id/score", append(strict, middleware.RequireAuth(), activityCtl.ScoreWriting)...)
+	la.DELETE("/attempts/:attemptId/writing", middleware.RequireAuth(), activityCtl.RedactWriting)
+
+	// Targeted re-speak (minimal pairs) is practice only: no attempt row is
+	// written, so it mounts under its own top-level group. A static path under
+	// /lesson-activities would collide with the /:id param tree.
+	pr := rg.Group("/pronunciation")
+	pr.POST("/respeak", append(strict, middleware.RequireAuth(), activityCtl.Respeak)...)
 
 	// Admin-only: full (unstripped) activity config, needed to prefill the
 	// edit form — the learner-shaped GET /lesson-activities/:id strips

@@ -14,11 +14,12 @@ import (
 // UserVocabularyController exposes per-user word state.
 type UserVocabularyController struct {
 	state services.UserVocabularyService
+	hub   services.VocabularyItemService
 }
 
 // NewUserVocabularyController wires the controller to the service.
-func NewUserVocabularyController(state services.UserVocabularyService) *UserVocabularyController {
-	return &UserVocabularyController{state: state}
+func NewUserVocabularyController(state services.UserVocabularyService, hub services.VocabularyItemService) *UserVocabularyController {
+	return &UserVocabularyController{state: state, hub: hub}
 }
 
 // List godoc
@@ -30,14 +31,14 @@ func NewUserVocabularyController(state services.UserVocabularyService) *UserVoca
 // @Router       /user-vocabulary [get]
 func (h *UserVocabularyController) List(c *gin.Context) {
 	page, pageSize := utils.ParsePagination(c)
-	items, err := h.state.ListByUser(c.Request.Context(), middleware.UserID(c), pageSize, utils.Offset(page, pageSize))
+	items, total, err := h.state.ListByUser(c.Request.Context(), middleware.UserID(c), pageSize, utils.Offset(page, pageSize))
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
 	var dtos []responses.UserVocabularyState
 	_ = utils.MapSlice(&dtos, items)
-	common.OK(c, "user vocabulary", dtos)
+	common.Paginated(c, "user vocabulary", dtos, page, pageSize, total)
 }
 
 // Save godoc
@@ -63,6 +64,32 @@ func (h *UserVocabularyController) Save(c *gin.Context) {
 	var dto responses.UserVocabularyState
 	_ = utils.Map(&dto, m)
 	common.Created(c, "word saved", dto)
+}
+
+// AddWord godoc
+// @Summary      Add a word to my vocabulary by content
+// @Description  Find-or-create the visible dictionary entry, then enrol it. Idempotent; re-adding never rewrites the saved row.
+// @Tags         user-vocabulary
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body requests.AddUserVocabularyWord true "word payload"
+// @Success      201 {object} common.ApiResponse{data=responses.VocabularyItem}
+// @Router       /user-vocabulary/words [post]
+func (h *UserVocabularyController) AddWord(c *gin.Context) {
+	var req requests.AddUserVocabularyWord
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	m, err := h.hub.AddWord(c.Request.Context(), middleware.UserID(c), req)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.VocabularyItem
+	_ = utils.Map(&dto, m)
+	common.Created(c, "word added", dto)
 }
 
 // Unsave godoc

@@ -7,20 +7,22 @@ import (
 	"engflex-api/internal/common/enums"
 )
 
-// Feedback is the global, per-subject coaching record: one row per
-// (subject_type, subject_id), whatever the subject is. There is deliberately
-// no `type` column -- the subject-to-product mapping is a product invariant,
-// so the payload envelope carries the variation instead (spec D17/D18).
-// user_id is denormalized because the polymorphic pair has no foreign key;
-// it keeps "all my feedback" and "delete my data" answerable.
+// Feedback is the per-turn coaching record: one row per conversation turn.
+// turn_id is the FK; the unique key is the turn. user_id is denormalized so
+// "all my feedback" and "delete my data" stay answerable without a join.
 type Feedback struct {
-	ID          string                    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID      string                    `gorm:"not null" json:"userId"`
-	SubjectType enums.FeedbackSubjectType `gorm:"not null" json:"subjectType"`
-	SubjectID   string                    `gorm:"not null" json:"subjectId"`
-	Payload     TurnFeedback              `gorm:"type:jsonb;not null" json:"payload"`
-	CreatedAt   time.Time                 `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt   time.Time                 `gorm:"autoUpdateTime" json:"updatedAt"`
+	ID      string       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID  string       `gorm:"not null" json:"userId"`
+	TurnID  string       `gorm:"not null" json:"turnId"`
+	Payload TurnFeedback `gorm:"type:jsonb;not null" json:"payload"`
+	// Language is the resolved English name of the locale the prose was
+	// generated in ("" = the default English brief). AnalysisCount counts
+	// actual LLM generations for this turn; cache hits never increment it.
+	Language      string    `gorm:"column:language;not null;default:''" json:"language"`
+	AnalysisCount int       `gorm:"column:analysis_count;not null;default:0" json:"analysisCount"`
+	TextHash      string    `gorm:"column:text_hash;not null;default:''" json:"textHash"`
+	CreatedAt     time.Time `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt     time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (Feedback) TableName() string { return "feedbacks" }
@@ -31,6 +33,7 @@ type AnalysisSpan struct {
 	Text       string           `json:"text"`
 	Occurrence int              `json:"occurrence"`
 	Status     enums.SpanStatus `json:"status"`
+	ErrorType  enums.ErrorType  `json:"errorType"`
 	Correction string           `json:"correction"`
 	Reason     string           `json:"reason"`
 }

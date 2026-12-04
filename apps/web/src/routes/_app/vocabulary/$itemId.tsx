@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { PageLayout } from "#/components/common/page-layout";
+import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { useUpdateSavedNote } from "#/features/bookmarks/queries";
 import { AcousticBreakdownCard } from "#/features/vocabulary/components/acoustic-breakdown-card";
@@ -21,9 +22,10 @@ import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/vocabulary/$itemId")({
-	// Preload here: a draft/unpublished word 404s, a premium-gated word 403s
-	// (RouteErrorFallback renders the upgrade prompt), both via loadOr404's
-	// shared routing — the component below never special-cases either.
+	// Preload here: a draft/unpublished word 404s, a missing active voice
+	// session is session_required (RouteErrorFallback renders the session
+	// start prompt), both via loadOr404's shared routing — the component
+	// below never special-cases either.
 	loader: ({ context: { queryClient }, params: { itemId } }) =>
 		loadOr404(queryClient, vocabularyItemQueryOptions(itemId)),
 	component: WordDetailPage,
@@ -111,8 +113,13 @@ function WordDetailPage() {
 					createdAt={item.userState.createdAt}
 					pending={updateNote.isPending}
 					onSave={(note) =>
-						updateNote.mutateAsync({ type: "vocab", id: itemId, note })
+						updateNote.mutateAsync({ target: { vocabId: itemId }, note })
 					}
+				/>
+			) : itemQuery.userStateError ? (
+				<QueryErrorCard
+					onRetry={() => void itemQuery.refetchUserState()}
+					pending={itemQuery.userStateFetching}
 				/>
 			) : null}
 		</PageLayout>

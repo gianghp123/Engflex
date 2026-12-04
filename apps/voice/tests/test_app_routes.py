@@ -6,16 +6,17 @@ and status codes for refusal vs. unusable reply vs. transport failure.
 """
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-# Named for what it is: the runner's FastAPI singleton, not our app package.
-from pipecat.runner.run import app as runner_app
 from pydantic import ValidationError
 
-import app.routes  # noqa: F401 -- side effect: registers the routes
 import transcript.analyze as analysis
 from app import routes
+from app.routes import router
 from transcript.analyze import TurnFeedback
+
+route_app = FastAPI()
+route_app.include_router(router)
 
 
 def _payload(**overrides):
@@ -48,7 +49,7 @@ def test_analyze_returns_feedback_envelope(monkeypatch):
         return _feedback()
 
     monkeypatch.setattr(routes, "analyze_turn", fake_analyze)
-    resp = TestClient(runner_app).post("/analyze", json=_payload())
+    resp = TestClient(route_app).post("/analyze", json=_payload())
     assert resp.status_code == 200, resp.text
     assert resp.json()["feedback"]["tip"] == "past tense"
 
@@ -58,7 +59,7 @@ def test_analyze_refusal_is_422(monkeypatch):
         raise analysis.AnalysisRefused("declined")
 
     monkeypatch.setattr(routes, "analyze_turn", fake_analyze)
-    resp = TestClient(runner_app).post("/analyze", json=_payload())
+    resp = TestClient(route_app).post("/analyze", json=_payload())
     assert resp.status_code == 422
 
 
@@ -67,7 +68,7 @@ def test_analyze_unusable_reply_is_422(monkeypatch):
         raise ValueError("no JSON object")
 
     monkeypatch.setattr(routes, "analyze_turn", fake_analyze)
-    resp = TestClient(runner_app).post("/analyze", json=_payload())
+    resp = TestClient(route_app).post("/analyze", json=_payload())
     assert resp.status_code == 422
 
 
@@ -76,12 +77,12 @@ def test_analyze_transport_failure_is_500(monkeypatch):
         raise RuntimeError("connection reset")
 
     monkeypatch.setattr(routes, "analyze_turn", fake_analyze)
-    resp = TestClient(runner_app).post("/analyze", json=_payload())
+    resp = TestClient(route_app).post("/analyze", json=_payload())
     assert resp.status_code == 500
 
 
 def test_analyze_rejects_missing_text():
-    resp = TestClient(runner_app).post("/analyze", json={"conversationId": "c1", "turnId": "t1"})
+    resp = TestClient(route_app).post("/analyze", json={"conversationId": "c1", "turnId": "t1"})
     assert resp.status_code == 422
 
 

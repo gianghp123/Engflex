@@ -12,18 +12,34 @@ import (
 	"engflex-api/internal/database/models"
 )
 
+// ConversationHistoryFilter is the finished-conversation history predicate.
+// Status is not a parameter: historyQuery already limits the list to
+// ended/failed rows. From/To bound conversations.started_at.
+type ConversationHistoryFilter struct {
+	ScenarioID *string
+	Mode       enums.ConversationMode
+	From       *time.Time
+	To         *time.Time
+	Limit      int
+	Offset     int
+}
+
 type ConversationRepository interface {
 	Create(ctx context.Context, m *models.Conversation) error
 
 	CreateClosingActive(ctx context.Context, m *models.Conversation) error
 	GetByID(ctx context.Context, id string) (*models.Conversation, error)
 
-	ListByUser(ctx context.Context, userID string, scenarioID *string, limit, offset int) ([]*models.Conversation, error)
+	ListByUser(ctx context.Context, userID string, f ConversationHistoryFilter) ([]*models.Conversation, error)
 
-	CountByUser(ctx context.Context, userID string, scenarioID *string) (int64, error)
-	SetSpeechStart(ctx context.Context, id, speechSessionID string, startResponse []byte) (int64, error)
+	CountByUser(ctx context.Context, userID string, f ConversationHistoryFilter) (int64, error)
+	SetSpeechStart(ctx context.Context, id, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error)
+
+	ClearSpeechStart(ctx context.Context, id string) (int64, error)
 	SetStatus(ctx context.Context, id string, from, to enums.ConversationStatus) (int64, error)
 	SetEnded(ctx context.Context, id string, durationSec *int) (int64, error)
+
+	Update(ctx context.Context, m *models.Conversation) error
 
 	DeleteIfEmpty(ctx context.Context, id string) (bool, error)
 
@@ -60,7 +76,7 @@ func (r *conversationRepository) GetByID(ctx context.Context, id string) (*model
 	return &m, nil
 }
 
-func (r *conversationRepository) historyQuery(ctx context.Context, userID string, scenarioID *string) *gorm.DB {
+func (r *conversationRepository) historyQuery(ctx context.Context, userID string, f ConversationHistoryFilter) *gorm.DB {
 	q := r.db.WithContext(ctx).Model(&models.Conversation{}).
 		Joins("Scenario").
 		Joins("Scenario.Persona").
@@ -69,26 +85,35 @@ func (r *conversationRepository) historyQuery(ctx context.Context, userID string
 			enums.ConversationStatusEnded, enums.ConversationStatusFailed,
 		}).
 		Where("EXISTS (SELECT 1 FROM conversation_turns t WHERE t.conversation_id = conversations.id)")
-	if scenarioID != nil && *scenarioID != "" {
-		q = q.Where("conversations.scenario_id = ?", *scenarioID)
+	if f.ScenarioID != nil && *f.ScenarioID != "" {
+		q = q.Where("conversations.scenario_id = ?", *f.ScenarioID)
+	}
+	if f.Mode != "" {
+		q = q.Where("conversations.mode = ?", f.Mode)
+	}
+	if f.From != nil {
+		q = q.Where("conversations.started_at >= ?", *f.From)
+	}
+	if f.To != nil {
+		q = q.Where("conversations.started_at <= ?", *f.To)
 	}
 	return q
 }
 
-func (r *conversationRepository) ListByUser(ctx context.Context, userID string, scenarioID *string, limit, offset int) ([]*models.Conversation, error) {
+func (r *conversationRepository) ListByUser(ctx context.Context, userID string, f ConversationHistoryFilter) ([]*models.Conversation, error) {
 	var out []*models.Conversation
-	if err := r.historyQuery(ctx, userID, scenarioID).
+	if err := r.historyQuery(ctx, userID, f).
 		Order("conversations.started_at DESC, conversations.id DESC").
-		Limit(limit).Offset(offset).
+		Limit(f.Limit).Offset(f.Offset).
 		Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *conversationRepository) CountByUser(ctx context.Context, userID string, scenarioID *string) (int64, error) {
+func (r *conversationRepository) CountByUser(ctx context.Context, userID string, f ConversationHistoryFilter) (int64, error) {
 	var n int64
-	if err := r.historyQuery(ctx, userID, scenarioID).Count(&n).Error; err != nil {
+	if err := r.historyQuery(ctx, userID, f).Count(&n).Error; err != nil {
 		return 0, err
 	}
 	return n, nil
@@ -133,7 +158,7 @@ func (r *conversationRepository) CreateClosingActive(ctx context.Context, m *mod
 	})
 }
 
-func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechSessionID string, startResponse []byte) (int64, error) {
+func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error) {
 	if _, err := parseID(id, "conversationId"); err != nil {
 		return 0, err
 	}
@@ -143,6 +168,27 @@ func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechS
 		Updates(map[string]any{
 			"speech_session_id":     speechSessionID,
 			"speech_start_response": datatypes.JSON(startResponse),
+			"max_duration_sec":      maxDurationSec,
+			"updated_at":            gorm.Expr("now()"),
+		})
+	return res.RowsAffected, res.Error
+}
+
+// ClearSpeechStart drops a poisoned start cache: the engine no longer knows
+// the session (dispatcher restart or pending TTL), so the next /start must
+// call the engine again instead of replaying the dead session id. Only a
+// still-pending row is cleared — a live/ended conversation keeps its
+// history.
+func (r *conversationRepository) ClearSpeechStart(ctx context.Context, id string) (int64, error) {
+	if _, err := parseID(id, "conversationId"); err != nil {
+		return 0, err
+	}
+	res := r.db.WithContext(ctx).
+		Model(&models.Conversation{}).
+		Where("id = ? AND status = ?", id, enums.ConversationStatusPending).
+		Updates(map[string]any{
+			"speech_session_id":     "",
+			"speech_start_response": nil,
 			"updated_at":            gorm.Expr("now()"),
 		})
 	return res.RowsAffected, res.Error
@@ -176,6 +222,13 @@ func (r *conversationRepository) SetEnded(ctx context.Context, id string, durati
 		Where("id = ?", id).
 		Updates(updates)
 	return res.RowsAffected, res.Error
+}
+
+func (r *conversationRepository) Update(ctx context.Context, m *models.Conversation) error {
+	if _, err := parseID(m.ID, "conversationId"); err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Save(m).Error
 }
 
 func (r *conversationRepository) DeleteIfEmpty(ctx context.Context, id string) (bool, error) {

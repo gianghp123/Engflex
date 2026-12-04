@@ -1,4 +1,5 @@
-import type { ExamAttemptSummary } from "@engflex/contracts";
+import type { AttemptStatus, ExamAttemptSummary } from "@engflex/contracts";
+import { ATTEMPT_STATUS_VALUES } from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
@@ -26,6 +27,7 @@ import {
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { ExamHistoryFilterBar } from "#/features/exams/components/history/exam-history-filter-bar";
 import { ToeicHistoryCard } from "#/features/exams/components/history/toeic-history-card";
 import {
 	examAttemptsQueryOptions,
@@ -34,26 +36,53 @@ import {
 	useContinueExamAttempt,
 } from "#/features/exams/queries";
 import { ApiError } from "#/lib/api/api";
+import { RANGE_VALUES, type RangeParam, rangeToFrom } from "#/lib/date-range";
 import { loadOr404 } from "#/lib/router/route-loader";
-import { parsePage } from "#/lib/router/search-params";
+import { parseEnumParam, parsePage } from "#/lib/router/search-params";
 import { m } from "#/paraglide/messages";
 
 const PAGE_SIZE = 10;
+
+type HistorySearch = {
+	page?: number;
+	status?: AttemptStatus;
+	range?: RangeParam;
+};
+
 export const Route = createFileRoute("/_app/exams/toeic/history")({
-	validateSearch: (search: Record<string, unknown>): { page?: number } => ({
+	validateSearch: (search: Record<string, unknown>): HistorySearch => ({
 		page: parsePage(search.page),
+		status: parseEnumParam(ATTEMPT_STATUS_VALUES, search.status),
+		range: parseEnumParam(RANGE_VALUES, search.range),
 	}),
-	loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
-	loader: async ({ context: { queryClient }, deps: { page } }) => {
+	loaderDeps: ({ search }) => ({
+		page: search.page ?? 1,
+		status: search.status,
+		range: search.range ?? "all",
+	}),
+	loader: async ({
+		context: { queryClient },
+		deps: { page, status, range },
+	}) => {
 		const data = await loadOr404(
 			queryClient,
-			examAttemptsQueryOptions({ page, pageSize: PAGE_SIZE, type: "toeic" }),
+			examAttemptsQueryOptions({
+				page,
+				pageSize: PAGE_SIZE,
+				type: "toeic",
+				status,
+				from: rangeToFrom(range),
+			}),
 		);
 		const last = Math.max(1, data.pagination.totalPages);
 		if (page > last)
 			throw redirect({
 				to: APP_ROUTES.EXAMS.TOEIC.HISTORY,
-				search: { page: last },
+				search: {
+					page: last,
+					status,
+					range: range === "all" ? undefined : range,
+				},
 				replace: true,
 			});
 		return data;
@@ -91,6 +120,9 @@ function ToeicHistoryPage() {
 	const actionLock = useRef(false);
 	const [attemptToCancel, setAttemptToCancel] =
 		useState<ExamAttemptSummary | null>(null);
+	const search = Route.useSearch();
+	const status = search.status ?? "all";
+	const range = search.range ?? "all";
 	useBreadcrumbs([
 		{ label: m["exams.toeic.hub.title"](), to: APP_ROUTES.EXAMS.TOEIC.LIST },
 		{ label: m["exams.toeic.hub.history.title"]() },
@@ -164,6 +196,26 @@ function ToeicHistoryPage() {
 			<h1 className="text-2xl font-bold">
 				{m["exams.toeic.hub.history.title"]()}
 			</h1>
+			<ExamHistoryFilterBar
+				status={status}
+				range={range}
+				onStatusChange={(next) =>
+					void navigate({
+						search: {
+							status: next === "all" ? undefined : next,
+							range: range === "all" ? undefined : range,
+						},
+					})
+				}
+				onRangeChange={(next) =>
+					void navigate({
+						search: {
+							status: status === "all" ? undefined : status,
+							range: next === "all" ? undefined : next,
+						},
+					})
+				}
+			/>
 			{items.length === 0 ? (
 				<CardShell className="flex flex-col items-center gap-3 p-12 text-center">
 					<h2 className="font-bold">
@@ -196,7 +248,13 @@ function ToeicHistoryPage() {
 						page={pagination.page}
 						totalPages={pagination.totalPages}
 						onPageChange={(page) => {
-							void navigate({ search: { page } });
+							void navigate({
+								search: {
+									page,
+									status: status === "all" ? undefined : status,
+									range: range === "all" ? undefined : range,
+								},
+							});
 						}}
 						summary={
 							pagination.totalPages > 1

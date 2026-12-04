@@ -1,9 +1,11 @@
 import type {
+	CEFR,
 	CreateVocabularyCategory,
 	CreateVocabularyDeck,
 	CreateVocabularyDeckItem,
 	CreateVocabularyItem,
 	Pagination,
+	PublishStatus,
 	UpdateVocabularyCategory,
 	UpdateVocabularyDeck,
 	UpdateVocabularyDeckItem,
@@ -16,12 +18,23 @@ import type {
 import { API_ROUTES } from "#/app/api-routes";
 import { api, apiPage } from "#/lib/api";
 
+export interface VocabularyItemFilters {
+	search?: string;
+	cefr?: CEFR;
+	publishStatus?: PublishStatus;
+}
+
 export function listVocabularyItems(
 	page: number,
 	pageSize: number,
+	filters: VocabularyItemFilters = {},
 ): Promise<{ items: VocabularyItem[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = { page, pageSize };
+	if (filters.search?.trim()) query.search = filters.search.trim();
+	if (filters.cefr) query.cefr = filters.cefr;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
 	return apiPage<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.LIST, undefined, {
-		query: { page, pageSize },
+		query,
 	});
 }
 
@@ -50,14 +63,27 @@ export function deleteVocabularyItem(id: string): Promise<void> {
 	});
 }
 
+export interface VocabularyDeckFilters {
+	search?: string;
+	categoryId?: string;
+	publishStatus?: PublishStatus;
+	scope?: "all" | "system" | "mine";
+}
+
 export function listVocabularyDecks(
 	page: number,
 	pageSize: number,
+	filters: VocabularyDeckFilters = {},
 ): Promise<{ items: VocabularyDeckDetail[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = { page, pageSize };
+	if (filters.search?.trim()) query.search = filters.search.trim();
+	if (filters.categoryId) query.categoryId = filters.categoryId;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
+	if (filters.scope && filters.scope !== "all") query.scope = filters.scope;
 	return apiPage<VocabularyDeckDetail>(
 		API_ROUTES.VOCABULARY_DECKS.LIST,
 		undefined,
-		{ query: { page, pageSize } },
+		{ query },
 	);
 }
 

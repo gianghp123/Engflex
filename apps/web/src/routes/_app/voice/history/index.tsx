@@ -1,4 +1,5 @@
-import type { ConversationSummary } from "@engflex/contracts";
+import type { ConversationMode, ConversationSummary } from "@engflex/contracts";
+import { CONVERSATION_MODE_VALUES } from "@engflex/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
@@ -9,19 +10,46 @@ import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select";
+import {
 	HistoryRow,
 	HistoryRowSkeleton,
 } from "#/features/voice/components/history/history-row";
 import { useConversationHistory, useScenario } from "#/features/voice/queries";
+import { RANGE_VALUES, type RangeParam, rangeToFrom } from "#/lib/date-range";
+import { parseEnumParam } from "#/lib/router/search-params";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
+type HistorySearch = {
+	scenarioId?: string;
+	mode?: ConversationMode;
+	range?: RangeParam;
+};
+
+const MODE_LABEL: Record<ConversationMode, () => string> = {
+	free_talk: m["voice.history.filter.freeTalk"],
+	roleplay: m["voice.history.filter.roleplay"],
+};
+
+const RANGE_LABEL: Record<RangeParam, () => string> = {
+	all: m["voice.history.filter.rangeAll"],
+	"7d": m["voice.history.filter.range7d"],
+	"30d": m["voice.history.filter.range30d"],
+	"90d": m["voice.history.filter.range90d"],
+};
+
 export const Route = createFileRoute("/_app/voice/history/")({
-	validateSearch: (
-		search: Record<string, unknown>,
-	): { scenarioId?: string } => ({
+	validateSearch: (search: Record<string, unknown>): HistorySearch => ({
 		scenarioId:
 			typeof search.scenarioId === "string" ? search.scenarioId : undefined,
+		mode: parseEnumParam(CONVERSATION_MODE_VALUES, search.mode),
+		range: parseEnumParam(RANGE_VALUES, search.range),
 	}),
 	component: VoiceHistoryPage,
 });
@@ -91,8 +119,14 @@ function VoiceHistoryPage() {
 		{ label: m["nav.item.voice"](), to: APP_ROUTES.VOICE.LIST },
 		{ label: m["voice.crumb.history"]() },
 	]);
-	const { scenarioId } = Route.useSearch();
-	const history = useConversationHistory(scenarioId);
+	const { scenarioId, mode, range } = Route.useSearch();
+	const rangeValue = range ?? "all";
+	const navigate = useNavigate();
+	const history = useConversationHistory({
+		scenarioId,
+		mode,
+		from: rangeToFrom(rangeValue),
+	});
 	if (history.isError) throw history.error;
 
 	const rows = history.data?.pages.flatMap((page) => page.items) ?? [];
@@ -106,6 +140,60 @@ function VoiceHistoryPage() {
 			}}
 		>
 			{scenarioId ? <ScenarioFilterChip scenarioId={scenarioId} /> : null}
+
+			<div className="flex flex-wrap items-center gap-2">
+				<Select
+					value={mode ?? "all"}
+					onValueChange={(next) =>
+						void navigate({
+							to: APP_ROUTES.VOICE.HISTORY.LIST,
+							search: {
+								scenarioId,
+								mode: next === "all" ? undefined : (next as ConversationMode),
+								range: rangeValue === "all" ? undefined : rangeValue,
+							},
+						})
+					}
+				>
+					<SelectTrigger className="w-44">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">
+							{m["voice.history.filter.allModes"]()}
+						</SelectItem>
+						{CONVERSATION_MODE_VALUES.map((value) => (
+							<SelectItem key={value} value={value}>
+								{MODE_LABEL[value]()}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={rangeValue}
+					onValueChange={(next) =>
+						void navigate({
+							to: APP_ROUTES.VOICE.HISTORY.LIST,
+							search: {
+								scenarioId,
+								mode,
+								range: next === "all" ? undefined : (next as RangeParam),
+							},
+						})
+					}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{RANGE_VALUES.map((value) => (
+							<SelectItem key={value} value={value}>
+								{RANGE_LABEL[value]()}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			</div>
 
 			{history.isPending ? (
 				<CardShell

@@ -41,7 +41,7 @@ export function SavedStories({
 
 	const queries = useQueries({
 		queries: (bookmarks.data ?? []).map((bookmark) => ({
-			...storyDetailByIdQueryOptions(bookmark.contentId),
+			...storyDetailByIdQueryOptions(bookmark.storyId ?? ""),
 			retry: (count: number, error: unknown) =>
 				!(
 					error instanceof ApiError && [401, 403, 404].includes(error.status)
@@ -129,7 +129,7 @@ export function SavedStories({
 		return bookmark &&
 			query.error instanceof ApiError &&
 			query.error.status === 404
-			? [bookmark.contentId]
+			? [bookmark.storyId ?? ""]
 			: [];
 	});
 

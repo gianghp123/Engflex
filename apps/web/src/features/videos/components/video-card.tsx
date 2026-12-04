@@ -26,12 +26,12 @@ export function VideoCard({
 		if (mode === "dictation") {
 			void navigate({
 				to: APP_ROUTES.VIDEOS.DICTATION,
-				params: { videoId: video.id },
+				params: { slug: video.slug },
 			});
 		} else if (mode === "shadowing") {
 			void navigate({
 				to: APP_ROUTES.VIDEOS.SHADOWING,
-				params: { videoId: video.id },
+				params: { slug: video.slug },
 			});
 		}
 	};
@@ -40,8 +40,6 @@ export function VideoCard({
 			<article
 				className={cn(
 					"group surface-card-interactive relative flex h-full cursor-pointer flex-col overflow-hidden",
-					video.isPro &&
-						"bg-linear-to-b from-card from-55% to-pro-tint [--card-edge-hover:var(--pro)] [--card-edge:var(--pro-border)]",
 				)}
 			>
 				<VideoThumbnail video={video} />
@@ -49,8 +47,7 @@ export function VideoCard({
 					<h3
 						title={video.title}
 						className={cn(
-							"line-clamp-2 min-h-[42px] text-[15px] leading-[21px] font-bold",
-							video.isPro ? "text-pro" : "text-foreground",
+							"line-clamp-2 min-h-[42px] text-[15px] leading-[21px] font-bold text-foreground",
 						)}
 					>
 						{video.title}

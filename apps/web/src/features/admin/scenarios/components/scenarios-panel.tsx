@@ -1,8 +1,12 @@
-import type { Scenario, ScenarioDifficulty } from "@engflex/contracts";
-import { Plus } from "lucide-react";
+import type {
+	PublishStatus,
+	Scenario,
+	ScenarioDifficulty,
+} from "@engflex/contracts";
+import { DefaultPageSize } from "@engflex/contracts";
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
@@ -13,8 +17,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "#/features/admin/components/confirm-delete-dialog";
 import {
 	DataTable,
@@ -23,9 +31,9 @@ import {
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import {
-	useAdminPersonas,
 	useAdminScenarios,
 	useAdminScenarioTopics,
+	useAllPersonaOptions,
 	useCreateScenario,
 	useDeleteScenario,
 	useUpdateScenario,
@@ -34,11 +42,26 @@ import { m } from "#/paraglide/messages";
 
 const CEFR_OPTIONS: ScenarioDifficulty[] = ["B1+", "B2", "C1"];
 
+interface ObjectiveFormRow {
+	key: string;
+	label: string;
+	hint: string;
+}
+
+let nextObjectiveKey = 0;
+
+function objectiveRow(label = "", hint = ""): ObjectiveFormRow {
+	nextObjectiveKey += 1;
+	return { key: `objective-${nextObjectiveKey}`, label, hint };
+}
+
 interface ScenarioFormState {
 	topicId: string;
 	personaId: string;
 	title: string;
+	slug: string;
 	objective: string;
+	objectives: ObjectiveFormRow[];
 	cefrLevel: ScenarioDifficulty;
 	maxDuration: string;
 	role: string;
@@ -49,16 +72,17 @@ interface ScenarioFormState {
 	openingText: string;
 	vocab: string;
 	status: "draft" | "published";
-	isPremium: boolean;
 }
 
 const EMPTY_FORM: ScenarioFormState = {
 	topicId: "",
 	personaId: "",
 	title: "",
+	slug: "",
 	objective: "",
+	objectives: [],
 	cefrLevel: "B1+",
-	maxDuration: "15",
+	maxDuration: "8",
 	role: "",
 	interlocutorRole: "",
 	goalFormat: "",
@@ -67,7 +91,6 @@ const EMPTY_FORM: ScenarioFormState = {
 	openingText: "",
 	vocab: "",
 	status: "draft",
-	isPremium: false,
 };
 
 const linesOf = (text: string) =>
@@ -78,10 +101,19 @@ const linesOf = (text: string) =>
 
 export function ScenariosPanel() {
 	const [page, setPage] = useState(1);
-	const pageSize = 20;
-	const query = useAdminScenarios(page, pageSize);
+	const [search, setSearch] = useState("");
+	const [topicFilter, setTopicFilter] = useState("all");
+	const [statusFilter, setStatusFilter] = useState<PublishStatus | "">("");
+	const [levelFilter, setLevelFilter] = useState<ScenarioDifficulty | "">("");
+	const pageSize = DefaultPageSize;
+	const query = useAdminScenarios(page, pageSize, {
+		search,
+		topicId: topicFilter === "all" ? undefined : topicFilter,
+		publishStatus: statusFilter || undefined,
+		cefrLevel: levelFilter || undefined,
+	});
 	const topicsQuery = useAdminScenarioTopics();
-	const personasQuery = useAdminPersonas(1, 100);
+	const personasQuery = useAllPersonaOptions();
 	const createMutation = useCreateScenario();
 	const updateMutation = useUpdateScenario();
 	const deleteMutation = useDeleteScenario();
@@ -93,7 +125,7 @@ export function ScenariosPanel() {
 	const [deleteTarget, setDeleteTarget] = useState<Scenario | null>(null);
 
 	const topics = topicsQuery.data ?? [];
-	const personas = personasQuery.data?.items ?? [];
+	const personas = personasQuery.data ?? [];
 
 	function openCreate() {
 		setEditing(null);
@@ -108,7 +140,11 @@ export function ScenariosPanel() {
 			topicId: scenario.topic?.id ?? "",
 			personaId: scenario.persona?.id ?? "",
 			title: scenario.title,
+			slug: scenario.slug,
 			objective: scenario.objective,
+			objectives: (scenario.objectives ?? []).map(({ label, hint }) =>
+				objectiveRow(label, hint),
+			),
 			cefrLevel: scenario.cefrLevel,
 			maxDuration: String(scenario.maxDuration),
 			role: scenario.details.role ?? "",
@@ -119,10 +155,38 @@ export function ScenariosPanel() {
 			openingText: scenario.details.opening?.text ?? "",
 			vocab: (scenario.details.vocab ?? []).join("\n"),
 			status: scenario.status === "published" ? "published" : "draft",
-			isPremium: scenario.isPremium,
 		});
 		setError(null);
 		setDialogOpen(true);
+	}
+
+	function addObjective() {
+		setForm((current) =>
+			current.objectives.length >= 3
+				? current
+				: {
+						...current,
+						objectives: [...current.objectives, objectiveRow()],
+					},
+		);
+	}
+
+	function updateObjective(index: number, patch: Partial<ObjectiveFormRow>) {
+		setForm((current) => ({
+			...current,
+			objectives: current.objectives.map((objective, position) =>
+				position === index ? { ...objective, ...patch } : objective,
+			),
+		}));
+	}
+
+	function removeObjective(index: number) {
+		setForm((current) => ({
+			...current,
+			objectives: current.objectives.filter(
+				(_, position) => position !== index,
+			),
+		}));
 	}
 
 	function submit() {
@@ -142,10 +206,16 @@ export function ScenariosPanel() {
 			topicId: form.topicId,
 			personaId: form.personaId || undefined,
 			title: form.title.trim(),
+			slug: form.slug.trim(),
 			objective: form.objective,
+			objectives: form.objectives
+				.map((objective) => ({
+					label: objective.label.trim(),
+					hint: objective.hint.trim(),
+				}))
+				.filter((objective) => objective.label.length > 0),
 			cefrLevel: form.cefrLevel,
 			maxDuration: Number(form.maxDuration) || 1,
-			isPremium: form.isPremium,
 		};
 		if (editing) {
 			updateMutation.mutate(
@@ -175,7 +245,17 @@ export function ScenariosPanel() {
 	function togglePublish(scenario: Scenario) {
 		const nextStatus = scenario.status === "published" ? "draft" : "published";
 		updateMutation.mutate(
-			{ id: scenario.id, payload: { status: nextStatus } },
+			{
+				id: scenario.id,
+				payload: {
+					status: nextStatus,
+					slug: scenario.slug,
+					objectives: (scenario.objectives ?? []).map(({ label, hint }) => ({
+						label,
+						hint,
+					})),
+				},
+			},
 			{
 				onSuccess: () =>
 					toast.success(
@@ -201,53 +281,84 @@ export function ScenariosPanel() {
 
 	const columns: DataTableColumn<Scenario>[] = [
 		{ id: "title", header: "Title", cell: (row) => row.title },
-		{ id: "topic", header: "Topic", cell: (row) => row.topic?.name ?? "—" },
-		{ id: "cefr", header: "CEFR", cell: (row) => row.cefrLevel },
+		{
+			id: "topic",
+			header: "Topic",
+			className: "w-36",
+			cell: (row) => row.topic?.name ?? "—",
+		},
+		{
+			id: "cefr",
+			header: "CEFR",
+			className: "w-20",
+			cell: (row) => row.cefrLevel,
+		},
 		{
 			id: "status",
 			header: m["admin.table.status"](),
+			className: "w-28",
 			cell: (row) => (
-				<div className="flex items-center gap-1.5">
-					<StatusBadge
-						status={row.status === "published" ? "published" : "draft"}
-					/>
-					{row.isPremium && (
-						<Badge variant="default">{m["admin.content.premiumBadge"]()}</Badge>
-					)}
-				</div>
+				<StatusBadge
+					status={row.status === "published" ? "published" : "draft"}
+				/>
 			),
 		},
 		{
 			id: "actions",
 			header: m["admin.table.actions"](),
+			className: "w-36",
 			cell: (row) => (
-				<div className="flex items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => openEdit(row)}
-					>
-						{m["admin.actions.edit"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() => togglePublish(row)}
-					>
-						{row.status === "published"
-							? m["admin.actions.unpublish"]()
-							: m["admin.actions.publish"]()}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setDeleteTarget(row)}
-					>
-						{m["admin.actions.delete"]()}
-					</Button>
+				<div className="flex items-center gap-1">
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={m["admin.actions.edit"]()}
+								onClick={() => openEdit(row)}
+							>
+								<Pencil />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.edit"]()}</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={
+									row.status === "published"
+										? m["admin.actions.unpublish"]()
+										: m["admin.actions.publish"]()
+								}
+								onClick={() => togglePublish(row)}
+							>
+								{row.status === "published" ? <EyeOff /> : <Eye />}
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>
+							{row.status === "published"
+								? m["admin.actions.unpublish"]()
+								: m["admin.actions.publish"]()}
+						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={m["admin.actions.delete"]()}
+								onClick={() => setDeleteTarget(row)}
+							>
+								<Trash2 />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.actions.delete"]()}</TooltipContent>
+					</Tooltip>
 				</div>
 			),
 		},
@@ -255,8 +366,75 @@ export function ScenariosPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button type="button" onClick={openCreate}>
+			<div className="flex flex-wrap items-center gap-3">
+				<Input
+					placeholder="Search title or objective"
+					value={search}
+					onChange={(event) => {
+						setSearch(event.target.value);
+						setPage(1);
+					}}
+					className="max-w-sm"
+				/>
+				<Select
+					value={topicFilter}
+					onValueChange={(value) => {
+						setTopicFilter(value);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-48">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All topics</SelectItem>
+						{(topicsQuery.data ?? []).map((topic) => (
+							<SelectItem key={topic.id} value={topic.id}>
+								{topic.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={statusFilter || "all"}
+					onValueChange={(value) => {
+						setStatusFilter(value === "all" ? "" : (value as PublishStatus));
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All statuses</SelectItem>
+						<SelectItem value="draft">{m["admin.status.draft"]()}</SelectItem>
+						<SelectItem value="published">
+							{m["admin.status.published"]()}
+						</SelectItem>
+					</SelectContent>
+				</Select>
+				<Select
+					value={levelFilter || "all"}
+					onValueChange={(value) => {
+						setLevelFilter(
+							value === "all" ? "" : (value as ScenarioDifficulty),
+						);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger className="w-32">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="all">All levels</SelectItem>
+						{CEFR_OPTIONS.map((level) => (
+							<SelectItem key={level} value={level}>
+								{level}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Button type="button" onClick={openCreate} className="ml-auto">
 					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()}
 				</Button>
@@ -266,6 +444,9 @@ export function ScenariosPanel() {
 				rows={query.data?.items ?? []}
 				rowKey={(row) => row.id}
 				isLoading={query.isPending}
+				isError={query.isError}
+				isRetrying={query.isFetching}
+				onRetry={() => void query.refetch()}
 				pagination={query.data?.pagination}
 				onPageChange={setPage}
 			/>
@@ -285,6 +466,17 @@ export function ScenariosPanel() {
 						value={form.title}
 						onChange={(event) =>
 							setForm((current) => ({ ...current, title: event.target.value }))
+						}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="scenario-slug">Slug</FieldLabel>
+					<Input
+						id="scenario-slug"
+						value={form.slug}
+						placeholder="kebab-case; derived from the title when empty"
+						onChange={(event) =>
+							setForm((current) => ({ ...current, slug: event.target.value }))
 						}
 					/>
 				</Field>
@@ -315,6 +507,22 @@ export function ScenariosPanel() {
 					</Field>
 					<Field>
 						<FieldLabel>Persona</FieldLabel>
+						{personasQuery.isError ? (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-xs text-destructive"
+							>
+								<span>{m["admin.table.error"]()}</span>
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									onClick={() => void personasQuery.refetch()}
+								>
+									{m["admin.table.retry"]()}
+								</Button>
+							</div>
+						) : null}
 						<Select
 							value={form.personaId || "none"}
 							onValueChange={(value) =>
@@ -382,6 +590,8 @@ export function ScenariosPanel() {
 						<Input
 							id="scenario-duration"
 							type="number"
+							min={1}
+							max={10}
 							value={form.maxDuration}
 							onChange={(event) =>
 								setForm((current) => ({
@@ -390,9 +600,73 @@ export function ScenariosPanel() {
 								}))
 							}
 						/>
+						<p className="text-xs text-muted-foreground">
+							{m["admin.scenarios.form.maxDurationHelp"]()}
+						</p>
 					</Field>
 				</div>
+				<div className="flex flex-col gap-2">
+					<div className="flex items-center justify-between gap-2">
+						<div>
+							<FieldLabel>{m["admin.scenarios.objectives.title"]()}</FieldLabel>
+							<p className="text-xs text-muted-foreground">
+								{m["admin.scenarios.objectives.help"]()}
+							</p>
+						</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={form.objectives.length >= 3}
+							onClick={addObjective}
+						>
+							<Plus data-icon="inline-start" />
+							{m["admin.scenarios.objectives.add"]()}
+						</Button>
+					</div>
+					{form.objectives.map((objective, index) => (
+						<div
+							key={objective.key}
+							className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+						>
+							<Input
+								aria-label={m["admin.scenarios.objectives.labelPlaceholder"]()}
+								placeholder={m["admin.scenarios.objectives.labelPlaceholder"]()}
+								value={objective.label}
+								onChange={(event) =>
+									updateObjective(index, {
+										...objective,
+										label: event.target.value,
+									})
+								}
+							/>
+							<Input
+								aria-label={m["admin.scenarios.objectives.hintPlaceholder"]()}
+								placeholder={m["admin.scenarios.objectives.hintPlaceholder"]()}
+								value={objective.hint}
+								onChange={(event) =>
+									updateObjective(index, {
+										...objective,
+										hint: event.target.value,
+									})
+								}
+							/>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								aria-label={m["admin.scenarios.objectives.remove"]()}
+								onClick={() => removeObjective(index)}
+							>
+								<Trash2 />
+							</Button>
+						</div>
+					))}
+				</div>
 				<div className="grid gap-3 sm:grid-cols-2">
+					<p className="text-xs text-muted-foreground">
+						{m["admin.scenarios.form.detailsHelp"]()}
+					</p>
 					<Field>
 						<FieldLabel htmlFor="scenario-role">Role</FieldLabel>
 						<Input
@@ -488,18 +762,6 @@ export function ScenariosPanel() {
 						value={form.vocab}
 						onChange={(event) =>
 							setForm((current) => ({ ...current, vocab: event.target.value }))
-						}
-					/>
-				</Field>
-				<Field className="flex-row items-center justify-between">
-					<FieldLabel htmlFor="scenario-premium">
-						{m["admin.content.isPremium"]()}
-					</FieldLabel>
-					<Switch
-						id="scenario-premium"
-						checked={form.isPremium}
-						onCheckedChange={(checked) =>
-							setForm((current) => ({ ...current, isPremium: checked }))
 						}
 					/>
 				</Field>

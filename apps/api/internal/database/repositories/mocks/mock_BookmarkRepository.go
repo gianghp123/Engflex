@@ -107,16 +107,16 @@ func (_c *MockBookmarkRepository_Create_Call) RunAndReturn(run func(ctx context.
 }
 
 // Delete provides a mock function for the type MockBookmarkRepository
-func (_mock *MockBookmarkRepository) Delete(ctx context.Context, userID string, contentType string, contentID string) error {
-	ret := _mock.Called(ctx, userID, contentType, contentID)
+func (_mock *MockBookmarkRepository) Delete(ctx context.Context, userID string, target repositories.BookmarkTarget) error {
+	ret := _mock.Called(ctx, userID, target)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Delete")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) error); ok {
-		r0 = returnFunc(ctx, userID, contentType, contentID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.BookmarkTarget) error); ok {
+		r0 = returnFunc(ctx, userID, target)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -131,13 +131,12 @@ type MockBookmarkRepository_Delete_Call struct {
 // Delete is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - contentType string
-//   - contentID string
-func (_e *MockBookmarkRepository_Expecter) Delete(ctx any, userID any, contentType any, contentID any) *MockBookmarkRepository_Delete_Call {
-	return &MockBookmarkRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, userID, contentType, contentID)}
+//   - target repositories.BookmarkTarget
+func (_e *MockBookmarkRepository_Expecter) Delete(ctx any, userID any, target any) *MockBookmarkRepository_Delete_Call {
+	return &MockBookmarkRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, userID, target)}
 }
 
-func (_c *MockBookmarkRepository_Delete_Call) Run(run func(ctx context.Context, userID string, contentType string, contentID string)) *MockBookmarkRepository_Delete_Call {
+func (_c *MockBookmarkRepository_Delete_Call) Run(run func(ctx context.Context, userID string, target repositories.BookmarkTarget)) *MockBookmarkRepository_Delete_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -147,19 +146,14 @@ func (_c *MockBookmarkRepository_Delete_Call) Run(run func(ctx context.Context, 
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 string
+		var arg2 repositories.BookmarkTarget
 		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg2 = args[2].(repositories.BookmarkTarget)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -170,14 +164,14 @@ func (_c *MockBookmarkRepository_Delete_Call) Return(err error) *MockBookmarkRep
 	return _c
 }
 
-func (_c *MockBookmarkRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, contentID string) error) *MockBookmarkRepository_Delete_Call {
+func (_c *MockBookmarkRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, userID string, target repositories.BookmarkTarget) error) *MockBookmarkRepository_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Get provides a mock function for the type MockBookmarkRepository
-func (_mock *MockBookmarkRepository) Get(ctx context.Context, userID string, contentType string, contentID string) (*models.Bookmark, error) {
-	ret := _mock.Called(ctx, userID, contentType, contentID)
+func (_mock *MockBookmarkRepository) Get(ctx context.Context, userID string, target repositories.BookmarkTarget) (*models.Bookmark, error) {
+	ret := _mock.Called(ctx, userID, target)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
@@ -185,18 +179,18 @@ func (_mock *MockBookmarkRepository) Get(ctx context.Context, userID string, con
 
 	var r0 *models.Bookmark
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*models.Bookmark, error)); ok {
-		return returnFunc(ctx, userID, contentType, contentID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.BookmarkTarget) (*models.Bookmark, error)); ok {
+		return returnFunc(ctx, userID, target)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *models.Bookmark); ok {
-		r0 = returnFunc(ctx, userID, contentType, contentID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.BookmarkTarget) *models.Bookmark); ok {
+		r0 = returnFunc(ctx, userID, target)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.Bookmark)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
-		r1 = returnFunc(ctx, userID, contentType, contentID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, repositories.BookmarkTarget) error); ok {
+		r1 = returnFunc(ctx, userID, target)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -211,13 +205,12 @@ type MockBookmarkRepository_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - contentType string
-//   - contentID string
-func (_e *MockBookmarkRepository_Expecter) Get(ctx any, userID any, contentType any, contentID any) *MockBookmarkRepository_Get_Call {
-	return &MockBookmarkRepository_Get_Call{Call: _e.mock.On("Get", ctx, userID, contentType, contentID)}
+//   - target repositories.BookmarkTarget
+func (_e *MockBookmarkRepository_Expecter) Get(ctx any, userID any, target any) *MockBookmarkRepository_Get_Call {
+	return &MockBookmarkRepository_Get_Call{Call: _e.mock.On("Get", ctx, userID, target)}
 }
 
-func (_c *MockBookmarkRepository_Get_Call) Run(run func(ctx context.Context, userID string, contentType string, contentID string)) *MockBookmarkRepository_Get_Call {
+func (_c *MockBookmarkRepository_Get_Call) Run(run func(ctx context.Context, userID string, target repositories.BookmarkTarget)) *MockBookmarkRepository_Get_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -227,19 +220,14 @@ func (_c *MockBookmarkRepository_Get_Call) Run(run func(ctx context.Context, use
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 string
+		var arg2 repositories.BookmarkTarget
 		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg2 = args[2].(repositories.BookmarkTarget)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -250,14 +238,14 @@ func (_c *MockBookmarkRepository_Get_Call) Return(bookmark *models.Bookmark, err
 	return _c
 }
 
-func (_c *MockBookmarkRepository_Get_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, contentID string) (*models.Bookmark, error)) *MockBookmarkRepository_Get_Call {
+func (_c *MockBookmarkRepository_Get_Call) RunAndReturn(run func(ctx context.Context, userID string, target repositories.BookmarkTarget) (*models.Bookmark, error)) *MockBookmarkRepository_Get_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListByUser provides a mock function for the type MockBookmarkRepository
-func (_mock *MockBookmarkRepository) ListByUser(ctx context.Context, userID string, contentType string) ([]*models.Bookmark, error) {
-	ret := _mock.Called(ctx, userID, contentType)
+func (_mock *MockBookmarkRepository) ListByUser(ctx context.Context, userID string, target *repositories.BookmarkTarget, kind string) ([]*models.Bookmark, error) {
+	ret := _mock.Called(ctx, userID, target, kind)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListByUser")
@@ -265,18 +253,18 @@ func (_mock *MockBookmarkRepository) ListByUser(ctx context.Context, userID stri
 
 	var r0 []*models.Bookmark
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]*models.Bookmark, error)); ok {
-		return returnFunc(ctx, userID, contentType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *repositories.BookmarkTarget, string) ([]*models.Bookmark, error)); ok {
+		return returnFunc(ctx, userID, target, kind)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []*models.Bookmark); ok {
-		r0 = returnFunc(ctx, userID, contentType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *repositories.BookmarkTarget, string) []*models.Bookmark); ok {
+		r0 = returnFunc(ctx, userID, target, kind)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.Bookmark)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, userID, contentType)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *repositories.BookmarkTarget, string) error); ok {
+		r1 = returnFunc(ctx, userID, target, kind)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -291,12 +279,13 @@ type MockBookmarkRepository_ListByUser_Call struct {
 // ListByUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - contentType string
-func (_e *MockBookmarkRepository_Expecter) ListByUser(ctx any, userID any, contentType any) *MockBookmarkRepository_ListByUser_Call {
-	return &MockBookmarkRepository_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, contentType)}
+//   - target *repositories.BookmarkTarget
+//   - kind string
+func (_e *MockBookmarkRepository_Expecter) ListByUser(ctx any, userID any, target any, kind any) *MockBookmarkRepository_ListByUser_Call {
+	return &MockBookmarkRepository_ListByUser_Call{Call: _e.mock.On("ListByUser", ctx, userID, target, kind)}
 }
 
-func (_c *MockBookmarkRepository_ListByUser_Call) Run(run func(ctx context.Context, userID string, contentType string)) *MockBookmarkRepository_ListByUser_Call {
+func (_c *MockBookmarkRepository_ListByUser_Call) Run(run func(ctx context.Context, userID string, target *repositories.BookmarkTarget, kind string)) *MockBookmarkRepository_ListByUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -306,14 +295,19 @@ func (_c *MockBookmarkRepository_ListByUser_Call) Run(run func(ctx context.Conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 string
+		var arg2 *repositories.BookmarkTarget
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(*repositories.BookmarkTarget)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -324,22 +318,22 @@ func (_c *MockBookmarkRepository_ListByUser_Call) Return(bookmarks []*models.Boo
 	return _c
 }
 
-func (_c *MockBookmarkRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string) ([]*models.Bookmark, error)) *MockBookmarkRepository_ListByUser_Call {
+func (_c *MockBookmarkRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, target *repositories.BookmarkTarget, kind string) ([]*models.Bookmark, error)) *MockBookmarkRepository_ListByUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateNote provides a mock function for the type MockBookmarkRepository
-func (_mock *MockBookmarkRepository) UpdateNote(ctx context.Context, userID string, contentType string, contentID string, note *string) error {
-	ret := _mock.Called(ctx, userID, contentType, contentID, note)
+func (_mock *MockBookmarkRepository) UpdateNote(ctx context.Context, userID string, target repositories.BookmarkTarget, note *string) error {
+	ret := _mock.Called(ctx, userID, target, note)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateNote")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, *string) error); ok {
-		r0 = returnFunc(ctx, userID, contentType, contentID, note)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, repositories.BookmarkTarget, *string) error); ok {
+		r0 = returnFunc(ctx, userID, target, note)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -354,14 +348,13 @@ type MockBookmarkRepository_UpdateNote_Call struct {
 // UpdateNote is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - contentType string
-//   - contentID string
+//   - target repositories.BookmarkTarget
 //   - note *string
-func (_e *MockBookmarkRepository_Expecter) UpdateNote(ctx any, userID any, contentType any, contentID any, note any) *MockBookmarkRepository_UpdateNote_Call {
-	return &MockBookmarkRepository_UpdateNote_Call{Call: _e.mock.On("UpdateNote", ctx, userID, contentType, contentID, note)}
+func (_e *MockBookmarkRepository_Expecter) UpdateNote(ctx any, userID any, target any, note any) *MockBookmarkRepository_UpdateNote_Call {
+	return &MockBookmarkRepository_UpdateNote_Call{Call: _e.mock.On("UpdateNote", ctx, userID, target, note)}
 }
 
-func (_c *MockBookmarkRepository_UpdateNote_Call) Run(run func(ctx context.Context, userID string, contentType string, contentID string, note *string)) *MockBookmarkRepository_UpdateNote_Call {
+func (_c *MockBookmarkRepository_UpdateNote_Call) Run(run func(ctx context.Context, userID string, target repositories.BookmarkTarget, note *string)) *MockBookmarkRepository_UpdateNote_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -371,24 +364,19 @@ func (_c *MockBookmarkRepository_UpdateNote_Call) Run(run func(ctx context.Conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 string
+		var arg2 repositories.BookmarkTarget
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(repositories.BookmarkTarget)
 		}
-		var arg3 string
+		var arg3 *string
 		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		var arg4 *string
-		if args[4] != nil {
-			arg4 = args[4].(*string)
+			arg3 = args[3].(*string)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -399,7 +387,7 @@ func (_c *MockBookmarkRepository_UpdateNote_Call) Return(err error) *MockBookmar
 	return _c
 }
 
-func (_c *MockBookmarkRepository_UpdateNote_Call) RunAndReturn(run func(ctx context.Context, userID string, contentType string, contentID string, note *string) error) *MockBookmarkRepository_UpdateNote_Call {
+func (_c *MockBookmarkRepository_UpdateNote_Call) RunAndReturn(run func(ctx context.Context, userID string, target repositories.BookmarkTarget, note *string) error) *MockBookmarkRepository_UpdateNote_Call {
 	_c.Call.Return(run)
 	return _c
 }

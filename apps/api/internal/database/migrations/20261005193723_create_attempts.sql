@@ -2,8 +2,8 @@
 CREATE TABLE attempts (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id             text NOT NULL,
-    lesson_id           uuid REFERENCES lessons (id) ON DELETE SET NULL,
-    video_exercise_id   uuid REFERENCES video_exercises (id) ON DELETE CASCADE,
+    lesson_id           uuid REFERENCES lessons (id) ON DELETE RESTRICT,
+    video_exercise_id   uuid REFERENCES video_exercises (id) ON DELETE RESTRICT,
     exam_test_id        uuid REFERENCES exam_tests (id) ON DELETE RESTRICT,
     type                text NOT NULL CONSTRAINT chk_attempts_type
         CHECK (type IN ('reading', 'listening', 'writing', 'speaking',
@@ -21,6 +21,29 @@ CREATE TABLE attempts (
     deadline_at         timestamptz,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_attempts_target
+        CHECK (
+            (type = 'exam'
+                AND exam_test_id IS NOT NULL
+                AND lesson_id IS NULL
+                AND video_exercise_id IS NULL)
+            OR
+            (type = 'lesson'
+                AND lesson_id IS NOT NULL
+                AND exam_test_id IS NULL
+                AND video_exercise_id IS NULL)
+            OR
+            (type IN ('dictation', 'shadowing')
+                AND video_exercise_id IS NOT NULL
+                AND lesson_id IS NULL
+                AND exam_test_id IS NULL)
+            OR
+            (type IN ('reading', 'listening', 'writing', 'speaking',
+                      'flashcard', 'benchmark')
+                AND lesson_id IS NULL
+                AND video_exercise_id IS NULL
+                AND exam_test_id IS NULL)
+        ),
     CONSTRAINT chk_attempts_exam_target
         CHECK (
             (type = 'exam' AND exam_test_id IS NOT NULL AND mode IS NOT NULL AND selected_parts IS NOT NULL AND started_at IS NOT NULL AND lesson_id IS NULL AND video_exercise_id IS NULL)
@@ -57,6 +80,8 @@ CREATE INDEX idx_attempts_lesson_id ON attempts (lesson_id);
 CREATE INDEX idx_attempts_video_exercise_id ON attempts (video_exercise_id);
 CREATE INDEX idx_attempts_user_video_type_status ON attempts (user_id, video_exercise_id, type, status);
 CREATE INDEX idx_attempts_exam_test_id ON attempts (exam_test_id);
+CREATE INDEX idx_attempts_user_type_status_created
+    ON attempts (user_id, type, status, created_at DESC);
 
 -- +goose Down
 DROP TABLE IF EXISTS attempts;

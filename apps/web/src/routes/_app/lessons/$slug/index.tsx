@@ -82,7 +82,7 @@ function LessonDetailPage() {
 			}
 		>
 			<div className="flex flex-wrap items-center gap-2">
-				<BookmarkButton type="lesson" id={detail.id} />
+				<BookmarkButton lessonId={detail.id} />
 				<span className="chip px-2 py-0.5 text-xs">
 					{detail.section?.title}
 				</span>

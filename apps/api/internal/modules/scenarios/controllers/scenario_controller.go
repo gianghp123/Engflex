@@ -8,6 +8,8 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
+	"engflex-api/internal/database/models"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/scenarios/dtos/requests"
 	"engflex-api/internal/modules/scenarios/dtos/responses"
 	"engflex-api/internal/modules/scenarios/services"
@@ -18,11 +20,12 @@ import (
 // ScenarioController exposes scenario browsing.
 type ScenarioController struct {
 	service *services.ScenarioService
+	costs   accessservices.CreditCostReader
 }
 
 // NewScenarioController wires the controller to the service.
-func NewScenarioController(service *services.ScenarioService) *ScenarioController {
-	return &ScenarioController{service: service}
+func NewScenarioController(service *services.ScenarioService, costs accessservices.CreditCostReader) *ScenarioController {
+	return &ScenarioController{service: service, costs: costs}
 }
 
 // List godoc
@@ -33,6 +36,10 @@ func NewScenarioController(service *services.ScenarioService) *ScenarioControlle
 // @Param        page query int false "page"
 // @Param        pageSize query int false "page size"
 // @Param        topicId query string false "topic filter"
+// @Param        search query string false "title/objective search"
+// @Param        publishStatus query string false "draft or published (admin only)"
+// @Param        cefrLevel query string false "CEFR level"
+// @Param        random query bool false "random order"
 // @Success      200 {object} common.ApiResponse{data=[]responses.Scenario}
 // @Router       /scenarios [get]
 func (h *ScenarioController) List(c *gin.Context) {
@@ -50,6 +57,12 @@ func (h *ScenarioController) List(c *gin.Context) {
 	}
 	dtos := make([]responses.Scenario, 0, len(items))
 	_ = utils.MapSlice(&dtos, items)
+	for i := range dtos {
+		if i < len(items) {
+			decodeScenarioObjectives(&dtos[i], items[i])
+			h.decorateScenario(&dtos[i])
+		}
+	}
 	common.Paginated(c, "scenarios", dtos, page, pageSize, total)
 }
 
@@ -88,6 +101,17 @@ func (h *ScenarioController) TopicsWithPreview(c *gin.Context) {
 	}
 	dtos := make([]responses.ScenarioTopic, 0, len(topics))
 	_ = utils.MapSlice(&dtos, topics)
+	for i := range dtos {
+		if i >= len(topics) {
+			continue
+		}
+		for j := range dtos[i].Scenarios {
+			if j < len(topics[i].Scenarios) {
+				decodeScenarioObjectives(&dtos[i].Scenarios[j], topics[i].Scenarios[j])
+			}
+		}
+		h.decorateTopic(&dtos[i])
+	}
 	// Plain array, NOT Paginated: the web reads it with api<T>. Each banner
 	// carries its own scenarios, so the browser renders what it got.
 	common.OK(c, "scenario topics", dtos)
@@ -109,6 +133,30 @@ func (h *ScenarioController) GetByID(c *gin.Context) {
 	}
 	var dto responses.Scenario
 	_ = utils.Map(&dto, m)
+	decodeScenarioObjectives(&dto, m)
+	h.decorateScenario(&dto)
+	common.OK(c, "scenario", dto)
+}
+
+// GetBySlug godoc
+// @Summary      Get one scenario by slug with detail content
+// @Tags         scenarios
+// @Security     BearerAuth
+// @Produce      json
+// @Param        slug path string true "scenario slug"
+// @Success      200 {object} common.ApiResponse{data=responses.Scenario}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /scenarios/by-slug/{slug} [get]
+func (h *ScenarioController) GetBySlug(c *gin.Context) {
+	m, err := h.service.GetDetailBySlug(c.Request.Context(), c.Param("slug"), middleware.UserID(c), middleware.Role(c) == enums.UserRoleAdmin)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.Scenario
+	_ = utils.Map(&dto, m)
+	decodeScenarioObjectives(&dto, m)
+	h.decorateScenario(&dto)
 	common.OK(c, "scenario", dto)
 }
 
@@ -134,6 +182,8 @@ func (h *ScenarioController) Create(c *gin.Context) {
 	}
 	var dto responses.Scenario
 	_ = utils.Map(&dto, m)
+	decodeScenarioObjectives(&dto, m)
+	h.decorateScenario(&dto)
 	common.Created(c, "scenario created", dto)
 }
 
@@ -160,6 +210,8 @@ func (h *ScenarioController) Update(c *gin.Context) {
 	}
 	var dto responses.Scenario
 	_ = utils.Map(&dto, m)
+	decodeScenarioObjectives(&dto, m)
+	h.decorateScenario(&dto)
 	common.OK(c, "scenario updated", dto)
 }
 
@@ -201,6 +253,7 @@ func (h *ScenarioController) CreateTopic(c *gin.Context) {
 	}
 	var dto responses.ScenarioTopic
 	_ = utils.Map(&dto, m)
+	h.decorateTopic(&dto)
 	common.Created(c, "scenario topic created", dto)
 }
 
@@ -227,6 +280,7 @@ func (h *ScenarioController) UpdateTopic(c *gin.Context) {
 	}
 	var dto responses.ScenarioTopic
 	_ = utils.Map(&dto, m)
+	h.decorateTopic(&dto)
 	common.OK(c, "scenario topic updated", dto)
 }
 
@@ -244,4 +298,36 @@ func (h *ScenarioController) DeleteTopic(c *gin.Context) {
 		return
 	}
 	common.OK(c, "scenario topic deleted", nil)
+}
+
+// decorateScenario stamps the voice-session credit badge on one card. The
+// model carries no cost column — the value comes from the injected reader
+// (the access snapshot in production), set after the blanket Map so copier
+// has nothing to mirror.
+func (h *ScenarioController) decorateScenario(dto *responses.Scenario) {
+	if dto == nil {
+		return
+	}
+	dto.AICreditCost = h.costs.CreditCost(accessservices.ActionScenarioStart)
+}
+
+// decorateTopic stamps every nested preview card; topics themselves carry
+// no cost.
+func (h *ScenarioController) decorateTopic(dto *responses.ScenarioTopic) {
+	if dto == nil {
+		return
+	}
+	for i := range dto.Scenarios {
+		h.decorateScenario(&dto.Scenarios[i])
+	}
+}
+
+// decodeScenarioObjectives fills the wire list from the model's jsonb blob.
+// Every scenario path calls it after the blanket Map because copier cannot
+// turn datatypes.JSON into a slice.
+func decodeScenarioObjectives(dto *responses.Scenario, m *models.Scenario) {
+	if dto == nil || m == nil {
+		return
+	}
+	dto.DecodeObjectives(m.Objectives)
 }

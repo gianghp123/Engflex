@@ -9,6 +9,18 @@ import (
 	"engflex-api/internal/database/models"
 )
 
+// ScenarioFilter is the scenario list predicate. OnlyPublished forces the
+// learner scope; otherwise Status (admin only) narrows to one publish state.
+type ScenarioFilter struct {
+	TopicID       *string
+	Search        string
+	CEFR          enums.ScenarioDifficulty
+	Status        enums.PublishStatus
+	OnlyPublished bool
+	Limit         int
+	Offset        int
+}
+
 // ScenarioRepository is the DB access layer for the scenarios table.
 // Topics live in ScenarioTopicRepository.
 //
@@ -16,16 +28,22 @@ import (
 // because it returns a scenario; the file is named for what comes back, not for
 // every table the SQL happens to touch.
 //
-// List/Count take onlyPublished so a draft scenario never leaks into a
+// List/Count take the filter so a draft scenario never leaks into a
 // non-admin page. GetByID/GetDetail stay unfiltered: the service decides
 // visibility for a single fetch, and conversations/services calls GetByID
 // directly on this repository (bypassing ScenarioService) to resolve a
 // conversation's scenario — that path must keep working unfiltered.
 type ScenarioRepository interface {
-	List(ctx context.Context, topicID *string, onlyPublished bool, limit, offset int) ([]*models.Scenario, error)
-	Count(ctx context.Context, topicID *string, onlyPublished bool) (int64, error)
+	List(ctx context.Context, f ScenarioFilter) ([]*models.Scenario, error)
+	Count(ctx context.Context, f ScenarioFilter) (int64, error)
+	// ListPublishedLevels returns the distinct CEFR values of published
+	// scenarios, ordered A1..C1. Marketing renders the real range.
+	ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error)
 	GetByID(ctx context.Context, id string) (*models.Scenario, error)
 	GetDetail(ctx context.Context, id string) (*models.Scenario, error)
+	// GetDetailBySlug returns the scenario with its topic and persona joined,
+	// keyed on the unique slug instead of the uuid.
+	GetDetailBySlug(ctx context.Context, slug string) (*models.Scenario, error)
 	Create(ctx context.Context, s *models.Scenario) error
 	Update(ctx context.Context, s *models.Scenario) error
 	Delete(ctx context.Context, id string) error
@@ -46,34 +64,58 @@ func (r *scenarioRepository) WithTx(tx *gorm.DB) ScenarioRepository {
 	return &scenarioRepository{db: tx}
 }
 
-func (r *scenarioRepository) List(ctx context.Context, topicID *string, onlyPublished bool, limit, offset int) ([]*models.Scenario, error) {
-	q := r.db.WithContext(ctx).Model(&models.Scenario{})
-	if topicID != nil && *topicID != "" {
-		q = q.Where("topic_id = ?", *topicID)
+func applyScenarioFilters(q *gorm.DB, f ScenarioFilter) *gorm.DB {
+	if f.TopicID != nil && *f.TopicID != "" {
+		q = q.Where("topic_id = ?", *f.TopicID)
 	}
-	if onlyPublished {
+	if f.Search != "" {
+		like := "%" + f.Search + "%"
+		q = q.Where("title ILIKE ? OR objective ILIKE ?", like, like)
+	}
+	if f.CEFR != "" {
+		q = q.Where("cefr_level = ?", f.CEFR)
+	}
+	if f.OnlyPublished {
 		q = q.Where("status = ?", enums.PublishStatusPublished)
+	} else if f.Status != "" {
+		q = q.Where("status = ?", f.Status)
 	}
+	return q
+}
+
+func (r *scenarioRepository) List(ctx context.Context, f ScenarioFilter) ([]*models.Scenario, error) {
 	var out []*models.Scenario
-	if err := q.Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+	q := applyScenarioFilters(r.db.WithContext(ctx).Model(&models.Scenario{}), f)
+	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *scenarioRepository) Count(ctx context.Context, topicID *string, onlyPublished bool) (int64, error) {
-	q := r.db.WithContext(ctx).Model(&models.Scenario{})
-	if topicID != nil && *topicID != "" {
-		q = q.Where("topic_id = ?", *topicID)
-	}
-	if onlyPublished {
-		q = q.Where("status = ?", enums.PublishStatusPublished)
-	}
+func (r *scenarioRepository) Count(ctx context.Context, f ScenarioFilter) (int64, error) {
 	var n int64
+	q := applyScenarioFilters(r.db.WithContext(ctx).Model(&models.Scenario{}), f)
 	if err := q.Count(&n).Error; err != nil {
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *scenarioRepository) ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error) {
+	var raw []string
+	if err := r.db.WithContext(ctx).
+		Model(&models.Scenario{}).
+		Where("status = ?", enums.PublishStatusPublished).
+		Distinct("cefr_level").
+		Order("cefr_level ASC").
+		Pluck("cefr_level", &raw).Error; err != nil {
+		return nil, err
+	}
+	out := make([]enums.ScenarioDifficulty, 0, len(raw))
+	for _, level := range raw {
+		out = append(out, enums.ScenarioDifficulty(level))
+	}
+	return out, nil
 }
 
 func (r *scenarioRepository) GetByID(ctx context.Context, id string) (*models.Scenario, error) {
@@ -101,6 +143,18 @@ func (r *scenarioRepository) GetDetail(ctx context.Context, id string) (*models.
 		Joins("Topic").
 		Joins("Persona").
 		Where("scenarios.id = ?", id).
+		First(&m).Error; err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func (r *scenarioRepository) GetDetailBySlug(ctx context.Context, slug string) (*models.Scenario, error) {
+	var m models.Scenario
+	if err := r.db.WithContext(ctx).
+		Joins("Topic").
+		Joins("Persona").
+		Where("scenarios.slug = ?", slug).
 		First(&m).Error; err != nil {
 		return nil, err
 	}

@@ -4,21 +4,38 @@ import type {
 	CreateScenarioTopic,
 	Pagination,
 	Persona,
+	PublishStatus,
 	Scenario,
+	ScenarioDifficulty,
 	ScenarioTopic,
 	UpdatePersona,
 	UpdateScenario,
 	UpdateScenarioTopic,
+	UpdateVoiceSettings,
+	VoiceSettings,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
 import { api, apiPage } from "#/lib/api";
 
+export interface ScenarioFilters {
+	search?: string;
+	topicId?: string;
+	publishStatus?: PublishStatus;
+	cefrLevel?: ScenarioDifficulty;
+}
+
 export function listScenarios(
 	page: number,
 	pageSize: number,
+	filters: ScenarioFilters = {},
 ): Promise<{ items: Scenario[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = { page, pageSize };
+	if (filters.search?.trim()) query.search = filters.search.trim();
+	if (filters.topicId) query.topicId = filters.topicId;
+	if (filters.publishStatus) query.publishStatus = filters.publishStatus;
+	if (filters.cefrLevel) query.cefrLevel = filters.cefrLevel;
 	return apiPage<Scenario>(API_ROUTES.SCENARIOS.LIST, undefined, {
-		query: { page, pageSize },
+		query,
 	});
 }
 
@@ -103,4 +120,17 @@ export function updatePersona(
 
 export function deletePersona(id: string): Promise<void> {
 	return api<void>(API_ROUTES.PERSONAS.BY_ID(id), { method: "DELETE" });
+}
+
+export function getVoiceSettings(): Promise<VoiceSettings> {
+	return api<VoiceSettings>(API_ROUTES.ADMIN.VOICE_SETTINGS);
+}
+
+export function updateVoiceSettings(
+	payload: UpdateVoiceSettings,
+): Promise<VoiceSettings> {
+	return api<VoiceSettings>(API_ROUTES.ADMIN.VOICE_SETTINGS, {
+		method: "PUT",
+		body: JSON.stringify(payload),
+	});
 }

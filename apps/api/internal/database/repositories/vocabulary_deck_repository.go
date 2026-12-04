@@ -9,13 +9,25 @@ import (
 	"gorm.io/gorm"
 )
 
+// VocabularyDeckFilter is the deck-list predicate. IsDefault is the
+// system-vs-personal scope: true = curated system decks, false = the caller's
+// own decks, nil = both.
+type VocabularyDeckFilter struct {
+	Search     string
+	CategoryID string
+	Status     enums.PublishStatus
+	IsDefault  *bool
+	Limit      int
+	Offset     int
+}
+
 // VocabularyDeckRepository is the DB access layer for the vocabulary_decks table.
 // GetDetail joins the category in one round trip. Items page separately via
 // VocabularyDeckItemRepository.ListByDeck (a deck with many cards must not
 // cartesian-duplicate the parent into a join).
 type VocabularyDeckRepository interface {
-	ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, error)
-	CountByUser(ctx context.Context, userID string, isAdmin bool) (int64, error)
+	ListByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) ([]*models.VocabularyDeck, error)
+	CountByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) (int64, error)
 	GetByID(ctx context.Context, id string) (*models.VocabularyDeck, error)
 	GetDetail(ctx context.Context, id string) (*models.VocabularyDeck, error)
 	Create(ctx context.Context, d *models.VocabularyDeck) error
@@ -51,17 +63,36 @@ func visibleToUser(db *gorm.DB, userID string, isAdmin bool) *gorm.DB {
 	return db.Where("user_id = ? OR (is_default = true AND status = ?)", userID, enums.PublishStatusPublished)
 }
 
-func (r *vocabularyDeckRepository) ListByUser(ctx context.Context, userID string, isAdmin bool, limit, offset int) ([]*models.VocabularyDeck, error) {
+func applyVocabularyDeckFilters(q *gorm.DB, f VocabularyDeckFilter) *gorm.DB {
+	if f.Search != "" {
+		like := "%" + f.Search + "%"
+		q = q.Where("name ILIKE ? OR description ILIKE ?", like, like)
+	}
+	if f.CategoryID != "" {
+		q = q.Where("category_id = ?", f.CategoryID)
+	}
+	if f.Status != "" {
+		q = q.Where("status = ?", f.Status)
+	}
+	if f.IsDefault != nil {
+		q = q.Where("is_default = ?", *f.IsDefault)
+	}
+	return q
+}
+
+func (r *vocabularyDeckRepository) ListByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) ([]*models.VocabularyDeck, error) {
 	var out []*models.VocabularyDeck
-	if err := visibleToUser(r.db.WithContext(ctx), userID, isAdmin).Order("created_at DESC").Limit(limit).Offset(offset).Find(&out).Error; err != nil {
+	q := applyVocabularyDeckFilters(visibleToUser(r.db.WithContext(ctx), userID, isAdmin), f)
+	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (r *vocabularyDeckRepository) CountByUser(ctx context.Context, userID string, isAdmin bool) (int64, error) {
+func (r *vocabularyDeckRepository) CountByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) (int64, error) {
 	var n int64
-	if err := visibleToUser(r.db.WithContext(ctx).Model(&models.VocabularyDeck{}), userID, isAdmin).Count(&n).Error; err != nil {
+	q := applyVocabularyDeckFilters(visibleToUser(r.db.WithContext(ctx).Model(&models.VocabularyDeck{}), userID, isAdmin), f)
+	if err := q.Count(&n).Error; err != nil {
 		return 0, err
 	}
 	return n, nil
