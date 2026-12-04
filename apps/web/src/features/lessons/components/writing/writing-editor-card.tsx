@@ -1,5 +1,6 @@
 import { cn } from "cn";
-import { Copy, Send, Trash2 } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
+import { CopyButton } from "#/components/common/copy-button";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -39,18 +40,7 @@ export function WritingEditorCard({
 				<h2 className="text-lg font-bold text-foreground">
 					{m["lessons.writing.responseTitle"]()}
 				</h2>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="btn btn-outline px-2"
-					onClick={() => {
-						void navigator.clipboard?.writeText(value).catch(() => {});
-					}}
-				>
-					<Copy data-icon="inline-start" />
-					{m["common.actions.copy"]()}
-				</Button>
+				<CopyButton value={value} />
 			</div>
 			<Textarea
 				value={value}

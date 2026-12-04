@@ -1,6 +1,7 @@
 import { Copy, Languages, NotebookPen } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { CopyButton } from "#/components/common/copy-button";
 import { Button } from "#/components/ui/button";
 import {
 	ContextMenu,
@@ -210,17 +211,10 @@ export function SelectionActions({
 								</p>
 							) : null}
 							<div className="flex justify-end gap-2">
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
+								<CopyButton
+									value={storedTranslation ?? translate.data?.translation ?? ""}
 									disabled={!(storedTranslation ?? translate.data)}
-									onClick={() =>
-										copy(storedTranslation ?? translate.data?.translation ?? "")
-									}
-								>
-									{m["selection.copy"]()}
-								</Button>
+								/>
 								<Button
 									type="button"
 									size="sm"

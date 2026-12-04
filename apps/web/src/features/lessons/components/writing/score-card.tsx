@@ -4,7 +4,7 @@ import type {
 	WritingScoreResponse,
 } from "@engflex/contracts";
 import { cn } from "cn";
-import { Copy } from "lucide-react";
+import { CopyButton } from "#/components/common/copy-button";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { m } from "#/paraglide/messages";
@@ -112,21 +112,10 @@ export function ScoreCard({
 						{score.expressions.map((phrase) => (
 							<li
 								key={phrase}
-								className="flex flex-wrap items-center justify-between gap-2 text-[15px] font-medium text-foreground"
+								className="flex items-center justify-between gap-2 text-[15px] font-medium text-foreground"
 							>
-								<span className="min-w-0 break-words">{phrase}</span>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="btn btn-outline shrink-0 px-2"
-									onClick={() => {
-										void navigator.clipboard?.writeText(phrase).catch(() => {});
-									}}
-								>
-									<Copy data-icon="inline-start" />
-									{m["common.actions.copy"]()}
-								</Button>
+								<span className="min-w-0 flex-1 break-words">{phrase}</span>
+								<CopyButton value={phrase} />
 							</li>
 						))}
 					</ul>
