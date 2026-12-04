@@ -1,0 +1,166 @@
+"""Build a seed bundle tree from local sources and the runtime MinIO buckets."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import seed_bundle
+from seed_local import package_missing_assets
+from toeic_storage import minio_client
+
+ROOT = Path(__file__).resolve().parents[3]
+API_DIR = ROOT / "apps/api"
+CRAWL_ROOT = ROOT / "docs/crawl"
+TOEIC_IDS = ("6853", "6854", "6855", "6856", "6857", "6859", "6860")
+STORIES = ("ammachi-s-amazing-machines", "the-cloud-messenger", "the-girl-who-could-not-stop-laughing", "too-big-too-small")
+
+
+def copy_file(source: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+
+
+def copy_toeic_packages(output: Path, crawl_root: Path, ids: list[str], allow_incomplete: bool) -> list[seed_bundle.SeedImport]:
+    records: list[seed_bundle.SeedImport] = []
+    for test_id in ids:
+        source = crawl_root / "study4/tests" / test_id
+        manifest_path = source / "database-named/source-manifest.json"
+        if not manifest_path.is_file():
+            print(f"skip {test_id}: no source-manifest.json")
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        missing = package_missing_assets(source)
+        if missing and not allow_incomplete:
+            print(f"skip {test_id}: missing {len(missing)} asset(s)")
+            continue
+        destination = output / "study4/tests" / test_id
+        copy_file(manifest_path, destination / "database-named/source-manifest.json")
+        for path in (source / "database-named").rglob("*"):
+            if path.is_file() and path != manifest_path:
+                copy_file(path, destination / "database-named" / path.relative_to(source / "database-named"))
+        run_id = manifest["runId"]
+        for name in ("export.json", "audio-alignment.json"):
+            copy_file(source / "runs" / run_id / name, destination / "runs" / run_id / name)
+        for path in (source / "media").rglob("*"):
+            if path.is_file():
+                copy_file(path, destination / "media" / path.relative_to(source / "media"))
+        content = json.loads((source / "database-named/preview/content.json").read_text(encoding="utf-8"))
+        records.append(
+            seed_bundle.SeedImport(
+                kind="toeic",
+                path=f"study4/tests/{test_id}",
+                slug=f"toeic-lr-collection-1-test-{content['testNumber']}",
+                source_key=content["testId"],
+                status="incomplete" if missing else "complete",
+            )
+        )
+    return records
+
+
+def copy_stories(output: Path, client, slugs: list[str] | None = None) -> list[seed_bundle.SeedImport]:
+    records: list[seed_bundle.SeedImport] = []
+    wanted = set(slugs or STORIES)
+    for story in sorted(wanted):
+        prefix = f"{story}/"
+        objects = list(client.list_objects("stories", prefix=prefix, recursive=True))
+        if not objects:
+            print(f"skip story {story}: no objects")
+            continue
+        for obj in objects:
+            relative = obj.object_name.removeprefix(prefix)
+            if not relative or ".." in Path(relative).parts:
+                raise ValueError(f"unsafe story key: {obj.object_name}")
+            target = output / "stories" / story / relative
+            client.fget_object("stories", obj.object_name, str(target))
+        records.append(
+            seed_bundle.SeedImport(
+                kind="story",
+                path=f"stories/{story}/story.json",
+                slug=story,
+            )
+        )
+    return records
+
+
+def copy_lesson_audio(output: Path, client) -> int:
+    count = 0
+    for obj in client.list_objects("lesson-audio", recursive=True):
+        relative = obj.object_name
+        if ".." in Path(relative).parts:
+            raise ValueError(f"unsafe lesson key: {relative}")
+        target = output / "lesson-audio" / relative
+        client.fget_object("lesson-audio", obj.object_name, str(target))
+        count += 1
+    return count
+
+
+def copy_ielts(output: Path) -> seed_bundle.SeedImport:
+    source = API_DIR / "data/exams/gt-reading-1.json"
+    copy_file(source, output / "db/exams/gt-reading-1.json")
+    content = json.loads(source.read_text(encoding="utf-8"))
+    return seed_bundle.SeedImport(kind="ielts", path="db/exams/gt-reading-1.json", slug=content["testId"], source_key="seed_gt-reading-1")
+
+
+def copy_source_archive(output: Path) -> None:
+    copy_file(API_DIR / "data/stories/source_stories.json", output / "db/stories/source_stories.json")
+    copy_file(API_DIR / "data/stories/translations_vi.json", output / "db/stories/translations_vi.json")
+
+
+def git_commit() -> str:
+    import subprocess
+    return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str]) -> seed_bundle.SeedManifest:
+    output.mkdir(parents=True, exist_ok=True)
+    client = minio_client()
+    imports: list[seed_bundle.SeedImport] = []
+    if "toeic" not in skip:
+        imports += copy_toeic_packages(output, CRAWL_ROOT, list(TOEIC_IDS), allow_incomplete)
+    if "stories" not in skip:
+        imports += copy_stories(output, client)
+    if "lesson-audio" not in skip:
+        copy_lesson_audio(output, client)
+    if "ielts" not in skip:
+        imports.append(copy_ielts(output))
+    copy_source_archive(output)
+    manifest = seed_bundle.build_manifest(output, bundle_id, git_commit())
+    manifest = seed_bundle.SeedManifest(
+        schema_version=manifest.schema_version,
+        bundle_id=manifest.bundle_id,
+        created_at=manifest.created_at,
+        git_commit=manifest.git_commit,
+        objects=manifest.objects,
+        imports=imports,
+    )
+    seed_bundle.write_manifest(manifest, output / "manifest.json")
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--bundle-id", required=True)
+    parser.add_argument("--allow-incomplete", action="store_true")
+    parser.add_argument("--skip", action="append", default=[], choices=("toeic", "stories", "lesson-audio", "ielts"))
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if args.dry_run:
+        print(f"would build bundle {args.bundle_id} at {args.output}")
+        print(f"toeic ids: {', '.join(TOEIC_IDS)}")
+        print(f"stories: {', '.join(STORIES)}")
+        return
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    manifest = build(args.output, args.bundle_id, allow_incomplete=args.allow_incomplete, skip=set(args.skip))
+    print(f"built {manifest.bundle_id}: {len(manifest.objects)} objects, {len(manifest.imports)} imports")
+
+
+if __name__ == "__main__":
+    main()
