@@ -30,6 +30,7 @@ type AttemptRepository interface {
 	Create(ctx context.Context, m *models.Attempt) error
 	GetByID(ctx context.Context, id string) (*models.Attempt, error)
 	GetOpenAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
+	GetLatestCompletedLessonAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
 	Update(ctx context.Context, m *models.Attempt) error
 	ListCompletedDays(ctx context.Context, userID string, since time.Time) ([]string, error)
 	CountCompleted(ctx context.Context, userID string) (int64, error)
@@ -132,6 +133,20 @@ func (r *attemptRepository) GetOpenAttempt(ctx context.Context, userID, lessonID
 	var m models.Attempt
 	if err := r.db.WithContext(ctx).
 		Where("user_id = ? AND lesson_id = ? AND status = ?", userID, lessonID, enums.AttemptStatusInProgress).
+		Order("created_at DESC").First(&m).Error; err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// GetLatestCompletedLessonAttempt returns the newest completed run for one
+// lesson. The recap reads it because the open-attempt query 404s once a run
+// closes: resume and post-lesson summary cannot share one read.
+func (r *attemptRepository) GetLatestCompletedLessonAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error) {
+	var m models.Attempt
+	if err := r.db.WithContext(ctx).
+		Where("user_id = ? AND lesson_id = ? AND type = ? AND status = ?",
+			userID, lessonID, enums.AttemptTypeLesson, enums.AttemptStatusCompleted).
 		Order("created_at DESC").First(&m).Error; err != nil {
 		return nil, err
 	}

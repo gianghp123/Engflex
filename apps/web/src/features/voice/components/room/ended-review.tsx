@@ -1,4 +1,5 @@
 import type { Turn } from "@engflex/contracts";
+import { BackButton } from "#/components/common/back-button";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageSplit } from "#/components/common/page-layout";
 import { Button } from "#/components/ui/button";
@@ -62,6 +63,9 @@ export function EndedReview({
 	onBack,
 	variant = "review",
 	backLabel,
+	backTo,
+	backParams,
+	backToLabel,
 }: {
 	conversationId?: string;
 	turns?: Turn[];
@@ -75,9 +79,24 @@ export function EndedReview({
 	variant?: "review" | "history";
 	/** Back-action label; defaults to the room's "Pick another mode". */
 	backLabel?: string;
+	/** Top-of-page return target (an APP_ROUTES value). Omitted by the DEV
+	 *  fixture preview, which has nowhere real to go. */
+	backTo?: string;
+	backParams?: Record<string, string>;
+	/** Top return label when it differs from the recap button's label. */
+	backToLabel?: string;
 }) {
 	const history = variant === "history";
 	const backText = backLabel ?? m["voice.room.chooseMode"]();
+	const backAction = backTo ? (
+		<div className="flex items-center gap-2">
+			<BackButton
+				to={backTo}
+				params={backParams}
+				label={backToLabel ?? backText}
+			/>
+		</div>
+	) : null;
 	const useFixtures = turns !== undefined;
 	// Same query key as PersistedTranscript — shared cache, no extra request.
 	// Also tells the aside whether the session produced anything worth a survey.
@@ -108,24 +127,27 @@ export function EndedReview({
 
 	if (sessionTurns.length === 0) {
 		return (
-			<div className="flex min-h-0 flex-1 flex-col items-center p-4">
-				<div className="surface-card flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
-					<MoMascot variant="confused" size={72} />
-					<div className="flex flex-col gap-1">
-						<h2 className="text-lg font-bold text-foreground">
-							{m["voice.room.review.emptyTitle"]()}
-						</h2>
-						<p className="text-sm text-muted-foreground">
-							{m["voice.room.review.emptyBody"]()}
-						</p>
+			<div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+				{backAction}
+				<div className="flex flex-col items-center">
+					<div className="surface-card flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
+						<MoMascot variant="confused" size={72} />
+						<div className="flex flex-col gap-1">
+							<h2 className="text-lg font-bold text-foreground">
+								{m["voice.room.review.emptyTitle"]()}
+							</h2>
+							<p className="text-sm text-muted-foreground">
+								{m["voice.room.review.emptyBody"]()}
+							</p>
+						</div>
+						<Button
+							type="button"
+							className="btn btn-primary w-fit"
+							onClick={onBack}
+						>
+							{backText}
+						</Button>
 					</div>
-					<Button
-						type="button"
-						className="btn btn-primary w-fit"
-						onClick={onBack}
-					>
-						{backText}
-					</Button>
 				</div>
 			</div>
 		);
@@ -141,6 +163,7 @@ export function EndedReview({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+			{backAction}
 			<PageSplit
 				main={
 					<PersistedTranscript

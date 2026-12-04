@@ -12,6 +12,7 @@
     "room": {
       "sessionEnded": "Phiên này đã kết thúc.",
       "backToScenarios": "Quay lại các tình huống",
+      "backToModes": "Về chọn chế độ",
       "chooseMode": "Chọn chế độ khác",
       "controls": {
         "spaceHint": "Nhấn Space để bật/tắt micrô",

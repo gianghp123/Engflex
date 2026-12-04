@@ -48,6 +48,9 @@ export type RoomSession = {
 	timeLeft?: string | null;
 	/** The scenario this session runs, for the call header; absent = free talk. */
 	scene?: { title: string; body: string };
+	/** Standard top return action on the finished-session review. The DEV
+	 *  fixture preview omits it (no real route to return to). */
+	reviewBack?: { to: string; params?: Record<string, string>; label?: string };
 	/** End server-side, then leave. */
 	onExit: () => void;
 	/** Leave without ending (already ended). */
@@ -110,6 +113,9 @@ export function VoiceRoom({
 		return source.kind === "live" ? (
 			<EndedReview
 				conversationId={source.conversationId}
+				backTo={session.reviewBack?.to}
+				backParams={session.reviewBack?.params}
+				backToLabel={session.reviewBack?.label}
 				onBack={session.onBack}
 			/>
 		) : (

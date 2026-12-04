@@ -123,6 +123,7 @@ export const API_ROUTES = {
 		PROGRESS: "/lessons/progress",
 		START_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts`,
 		OPEN_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/open`,
+		LATEST_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/latest`,
 		CHECK: (activityId: ApiId) => `/lesson-activities/${activityId}/check`,
 		SCORE: (activityId: ApiId) => `/lesson-activities/${activityId}/score`,
 		PRONOUNCE: (activityId: ApiId) =>

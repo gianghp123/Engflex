@@ -21,6 +21,7 @@ export const APP_ROUTES = {
 		LIST: "/lessons",
 		DETAIL: "/lessons/$slug",
 		PRACTICE: "/lessons/$slug/practice",
+		SUMMARY: "/lessons/$slug/summary",
 	},
 	VOCABULARY: {
 		LIST: "/vocabulary",

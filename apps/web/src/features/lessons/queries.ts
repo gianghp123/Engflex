@@ -3,6 +3,7 @@ import {
 	checkAnswer,
 	getLessonDetail,
 	getLessonDetailBySlug,
+	getLessonLatestSummary,
 	getOpenAttempt,
 	getWritingState,
 	listLessonProgress,
@@ -23,6 +24,7 @@ export const lessonKeys = {
 	openAttempt: (id: string) => ["lesson", id, "open-attempt"] as const,
 	writingState: (activityId: string, attemptId: string) =>
 		["lesson", "writing-state", activityId, attemptId] as const,
+	summary: (id: string) => ["lesson", id, "summary"] as const,
 };
 
 export function useLessonSections() {
@@ -128,11 +130,29 @@ export function useStartLessonAttempt() {
 
 /** Open-run resume: 404 (no open run) is control flow to the fallback card,
  *  never retried; everything else retries with the default backoff instead
- *  of crashing fail-fast (doc Pattern 7). */
+ *  of crashing fail-fast (doc Pattern 7).
+ *
+ *  Mount-only reads: an attempt can finalize server-side while the learner is
+ *  still on the last (retryable AI) part, so a focus/reconnect refetch would
+ *  404 and tear down a live speaking session. Practice reacts to the mount
+ *  404 itself, and the explicit `refetch()` after starting a run still works. */
 export function openAttemptQueryOptions(id: string) {
 	return {
 		queryKey: lessonKeys.openAttempt(id),
 		queryFn: () => getOpenAttempt(id),
+		retry: (failureCount: number, error: unknown) =>
+			!(error instanceof ApiError && error.status === 404) && failureCount < 3,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+	};
+}
+
+/** Post-lesson recap: 404 (no completed run) redirects to lesson detail, so
+ *  it is control flow, never retried; transient failures retry normally. */
+export function lessonSummaryQueryOptions(id: string) {
+	return {
+		queryKey: lessonKeys.summary(id),
+		queryFn: () => getLessonLatestSummary(id),
 		retry: (failureCount: number, error: unknown) =>
 			!(error instanceof ApiError && error.status === 404) && failureCount < 3,
 	};

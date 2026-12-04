@@ -18,7 +18,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from publish_toeic_media import media_assets
-from toeic_storage import BUCKET, ensure_bucket, media_key, media_labels, minio_client, publish_json, relocate_content, test_prefix, verify_object
+from toeic_storage import BUCKET, SEED_BUCKET, ensure_bucket, media_key, media_labels, minio_client, publish_json, relocate_content, test_prefix, verify_object
 
 LEGACY_PREFIX = "exams/toeic/"
 
@@ -141,7 +141,7 @@ def prune(client, db, directory):
                 raise ValueError("Exam changed since migration; prune aborted")
             for media in test["media"]:
                 verify_object(client, BUCKET, media["key"], media["sha256"])
-            response = client.get_object(BUCKET, test["jsonKey"])
+            response = client.get_object(SEED_BUCKET, test["jsonKey"])
             try:
                 if json.loads(response.read()) != test["content"]:
                     raise ValueError("Stored exam JSON differs from database")

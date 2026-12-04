@@ -76,6 +76,16 @@ jobs:
       - name: no drift
         run: git diff --exit-code packages/contracts
 
+  scripts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --with pytest --with minio --with python-dotenv --with "psycopg[binary]" pytest scripts/tests -q
+
   terraform:
     # Dev/main only: feature branches run api/voice/web/contracts on every
     # push; terraform validates on push to dev/main, on PRs targeting them,

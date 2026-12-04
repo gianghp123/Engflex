@@ -70,6 +70,10 @@ function VoiceRoomPage() {
 				scene: scenario.data
 					? { title: scenario.data.title, body: scenario.data.objective }
 					: undefined,
+				reviewBack: {
+					to: APP_ROUTES.VOICE.LIST,
+					label: m["voice.room.backToModes"](),
+				},
 				onExit: () => void session.handleExit(),
 				onBack: () => void exit(),
 				onEnd: () => void session.handleEnd(),

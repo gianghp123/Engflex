@@ -157,12 +157,27 @@
       "failed": "Không kiểm tra được câu trả lời. Hãy thử lại."
     },
     "attempt": {
-      "failed": "Không mở được lượt làm bài. Tải lại để thử lại."
+      "failed": "Không mở được lượt làm bài. Tải lại để thử lại.",
+      "closed": "Lượt học này đã kết thúc. Hãy bắt đầu lượt mới để tiếp tục luyện tập."
     },
     "practice": {
       "noRunTitle": "Chưa có lượt làm bài",
       "noRunBody": "Hãy mở một lượt làm bài để bắt đầu luyện tập bài học này.",
       "noRunAction": "Bắt đầu làm bài"
+    },
+    "summary": {
+      "crumb": "Tổng kết",
+      "title": "Hoàn thành bài học",
+      "subtitle": "Bạn đã hoàn thành tất cả phần của “{title}”. Đây là tổng kết của bạn.",
+      "backToLesson": "Về bài học",
+      "overall": "Điểm tổng",
+      "outOf": "trên thang 100 — trung bình các phần",
+      "parts": "Phần đã hoàn thành",
+      "partsValue": "{done}/{total}",
+      "partsHint": "Mọi phần đã chấm đều được lưu trong lượt học này",
+      "breakdown": "Chi tiết từng phần",
+      "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm.",
+      "practiceAgain": "Luyện lại"
     },
     "minimalPairs": {
       "title": "Cặp âm tối thiểu",

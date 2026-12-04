@@ -1,8 +1,9 @@
 """Publish all hash-verified media for an existing TOEIC test (Part 1-7).
 
-Publishes to toeic/<category>/<test>/{content.json,images/,audio/} and updates
-media identities consistently. Review status, questions, answers and attempts
-are preserved. Run from apps/api with uv.
+Publishes media to toeic/<category>/<test>/{images/,audio/} and the full
+content JSON to engflex-seed/published/toeic/<category>/<test>/content.json,
+and updates media identities consistently. Review status, questions, answers
+and attempts are preserved. Run from apps/api with uv.
 """
 
 import argparse
