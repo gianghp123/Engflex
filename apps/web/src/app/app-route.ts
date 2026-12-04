@@ -52,6 +52,10 @@ export const APP_ROUTES = {
 	MEDIA: {
 		DETAIL: "/api/media/$",
 	},
+	/** Static audio under `public/` — not a backend path. */
+	AUDIO: {
+		MINIMAL_PAIRS: "/audio/minimal-pairs",
+	},
 	EXAMS: {
 		TOEIC: {
 			LIST: "/exams/toeic",

@@ -13,7 +13,7 @@ endif
 
 SEED_LOCAL_DEPS := --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests --with minio --with pillow --with mutagen
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-local seed-local-dry pronounce-image pronounce-warm run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-local seed-local-dry pronounce-image pronounce-warm minimal-pair-audio run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -55,6 +55,10 @@ seed-ipa:
 # Generate + upload lesson audio (needs db migrated and minio up).
 seed-audio:
 	@uv run --with edge-tts --with minio --with "psycopg[binary]" --with python-dotenv scripts/seed_audio.py
+
+# Generate the static one-word MP3s used by the minimal-pairs card.
+minimal-pair-audio:
+	@uv run --with edge-tts scripts/generate_minimal_pair_audio.py
 
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:
