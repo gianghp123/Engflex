@@ -198,6 +198,7 @@ export interface WritingScoreResponse {
   expressions: string[];
   suggested: string;
   tip: string;
+  language: string;
   attempt: AttemptSummary;
 }
 
@@ -286,9 +287,19 @@ export interface CheckedQuestion {
   explanation: string;
 }
 /**
+ * WritingProgress is the owner-only stored prose for one writing part, so a
+ * reload can prefill the editor without asking the learner to retype.
+ */
+export interface WritingProgress {
+  text: string;
+  language: string;
+  redacted: boolean;
+}
+/**
  * AttemptProgress is the resume payload: run state, per-activity graded
- * questions keyed by activity id (checkable activities only), and the ids of
- * every part with a recorded result — writing and speaking included.
+ * questions keyed by activity id (checkable activities only), the ids of
+ * every part with a recorded result — writing and speaking included — and
+ * the stored writing prose for an open run.
  */
 export interface AttemptProgress {
   attempt: AttemptSummary;
@@ -301,6 +312,12 @@ export interface AttemptProgress {
    * the server's own finalize rule (any recorded entry covers a part).
    */
   completedParts: string[];
+  /**
+   * Writing carries stored prose keyed by writing activity id; omitted when
+   * the run has no writing part. Redacted text is empty and must not be
+   * resurrected.
+   */
+  writing?: { [key: string]: WritingProgress};
 }
 /**
  * LessonProgressSummary is one lesson's hub progress: the representative

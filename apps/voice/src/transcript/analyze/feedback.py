@@ -133,6 +133,22 @@ _LANGUAGE_RULE = (
     "learner's target-language content, not explanations.\n\n"
 )
 
+# The English rules and JSON schema sit between the top brief and the actual
+# reply, so the model sometimes mirrors their English for the nested reason
+# fields even when the top brief asks for another language. Repeat the rule as
+# the last thing it reads, naming every prose field.
+# Bump analysisPromptVersion in the Go analysis service when this changes; that
+# version is part of the feedback cache key.
+_LANGUAGE_REMINDER = (
+    "\n\nLanguage reminder: the field names above are English only to describe "
+    "the JSON shape. For this response, write every spans[].reason, the "
+    "relevance.reason, every alternatives.language.reason and "
+    "alternatives.contextual.reason, and the tip in {language} only. "
+    "Do not write those fields in English. Keep corrected, every span text and "
+    "correction, and every alternative text in English — they are the "
+    "learner's target-language content."
+)
+
 
 def language_brief(language: str) -> str:
     """The explanation-language directive, or "" for the default English brief.
@@ -144,6 +160,14 @@ def language_brief(language: str) -> str:
     if not name or name.lower() == "english":
         return ""
     return _LANGUAGE_RULE.format(language=name)
+
+
+def language_reminder(language: str) -> str:
+    """The final, structured-field-specific language override."""
+    name = (language or "").strip()
+    if not name or name.lower() == "english":
+        return ""
+    return _LANGUAGE_REMINDER.format(language=name)
 
 
 def build_feedback_prompt(req: AnalyzeRequest) -> str:
@@ -190,7 +214,7 @@ def build_feedback_prompt(req: AnalyzeRequest) -> str:
         'answer>", "reason": "<why>"} or null};\n'
         '  "tip": one short sentence of coaching.\n'
         "Never mention model names."
-    )
+    ) + language_reminder(req.language)
 
 
 def extract_json_object(raw: str) -> str:

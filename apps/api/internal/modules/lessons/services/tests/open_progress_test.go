@@ -110,6 +110,25 @@ func TestGetOpenProgress(t *testing.T) {
 			want: &responses.AttemptProgress{
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
 				Checks:  map[string][]responses.CheckedQuestion{},
+				Writing: map[string]responses.WritingProgress{
+					writeID: {Text: "", Language: "English", Redacted: true},
+				},
+			},
+			wantCompleted: []string{writeID},
+		},
+		{
+			name:     "stored writing text is returned for the open attempt",
+			lessonID: lessonID,
+			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+writeID+`":{"type":"writing","score":80,"detail":{"feedback":{},"rawHash":"h","wordCount":12,"rawText":"Hello team","language":"Vietnamese"}}}`), nil).Once()
+				repo.EXPECT().GetByID(mock.Anything, writeID).Return(writing, nil).Once()
+			},
+			want: &responses.AttemptProgress{
+				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
+				Checks:  map[string][]responses.CheckedQuestion{},
+				Writing: map[string]responses.WritingProgress{
+					writeID: {Text: "Hello team", Language: "Vietnamese", Redacted: false},
+				},
 			},
 			wantCompleted: []string{writeID},
 		},
@@ -166,6 +185,7 @@ func TestGetOpenProgress(t *testing.T) {
 			assert.Equal(t, tt.want.Attempt.ID, got.Attempt.ID)
 			assert.Equal(t, tt.want.Attempt.Status, got.Attempt.Status)
 			assert.Equal(t, tt.want.Checks, got.Checks)
+			assert.Equal(t, tt.want.Writing, got.Writing)
 			assert.Equal(t, tt.wantCompleted, got.CompletedParts)
 		})
 	}

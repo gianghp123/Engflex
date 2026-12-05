@@ -90,7 +90,15 @@ def test_prompt_localizes_only_the_prose():
     prompt = build_feedback_prompt(req)
     assert "in Vietnamese only" in prompt
     assert "Keep corrected, every span text" in prompt
-    assert "in Vietnamese only" not in build_feedback_prompt(_request())
+    # The English rules and JSON schema are the last thing the model reads;
+    # without a final reminder it mirrors their English and writes the
+    # reasons/tip in English even though the top brief asked for Vietnamese.
+    assert "Language reminder:" in prompt
+    assert "every spans[].reason" in prompt
+    assert "every alternatives.language.reason" in prompt
+    assert "alternatives.contextual.reason" in prompt
+    assert prompt.rfind("Language reminder:") > prompt.rfind('"tip"')
+    assert "Language reminder:" not in build_feedback_prompt(_request())
 
 
 def test_extract_returns_a_bare_object():

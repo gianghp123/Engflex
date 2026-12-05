@@ -23,9 +23,11 @@ type AnalyzeBody struct {
 
 // SummarizeBody is the optional POST /conversations/{id}/summarize body. The
 // language only steers the language the recap prose is written in ("" = the
-// default brief); a stored summary keeps the language it was generated in.
+// default brief); a stored summary keeps the language it was generated in
+// unless Regenerate explicitly replaces it.
 type SummarizeBody struct {
 	llm.LanguageParam `tstype:",extends"`
+	Regenerate        bool `json:"regenerate,omitempty"`
 }
 
 // ListConversations pages the caller's finished conversations, optionally

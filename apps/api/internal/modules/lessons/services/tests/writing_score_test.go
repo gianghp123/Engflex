@@ -160,6 +160,7 @@ func TestScoreWriting(t *testing.T) {
 				assert.Equal(t, []string{"Hello everyone", "my name is"}, got.Expressions)
 				assert.Equal(t, "Hello everyone, my name is Kenji and I am a sales associate.", got.Suggested)
 				assert.Equal(t, "Remember the be verb: I am, not I is.", got.Tip)
+				assert.Equal(t, "English", got.Language)
 				assert.Equal(t, writingOpenID, got.Attempt.ID)
 				assert.Equal(t, string(enums.AttemptStatusCompleted), got.Attempt.Status)
 				require.NotNil(t, got.Attempt.Score)
@@ -288,6 +289,7 @@ func TestScoreWriting(t *testing.T) {
 
 				require.NoError(t, err)
 				require.NotNil(t, got)
+				assert.Equal(t, "Vietnamese", got.Language)
 				assert.Contains(t, prompt, "in Vietnamese only")
 				assert.Contains(t, prompt, "task.answersNote")
 			},

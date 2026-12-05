@@ -190,5 +190,6 @@ type WritingScoreResponse struct {
 	Expressions []string       `json:"expressions"`
 	Suggested   string         `json:"suggested"`
 	Tip         string         `json:"tip"`
+	Language    string         `json:"language"`
 	Attempt     AttemptSummary `json:"attempt"`
 }

@@ -9,10 +9,12 @@ import (
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/exams/ielts"
 	"engflex-api/internal/exams/toeic"
+	"engflex-api/internal/llm"
 )
 
 // ExamMistake is one wrong answer the review explains. Keys are opaque
-// question identifiers; the prose is English-only (no user-facing copy).
+// question identifiers; the explanation is user-facing prose and localizes,
+// while question stems and keys stay English.
 type ExamMistake struct {
 	QuestionID  string  `json:"questionId"`
 	SelectedKey *string `json:"selectedKey,omitempty"`
@@ -119,11 +121,16 @@ func StudyPlanSchema() map[string]any {
 // wrong answers plus the exam content. Empty or undecodable content is
 // tolerated: the prompt degrades to attempt-level summary lines and the
 // output stays a zero-valued ExamReviewOutput that marshals.
-func buildReviewPrompt(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt) (string, any, string, map[string]any, error) {
+func buildReviewPrompt(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt, language string) (string, any, string, map[string]any, error) {
 	out := &ExamReviewOutput{}
 	items := reviewLines(ctx, tests, m)
+	localized := language != "" && !strings.EqualFold(language, "English")
 	var b strings.Builder
-	b.WriteString("You are an English exam coach. Review the learner's completed exam attempt and explain each mistake briefly in English.\n")
+	b.WriteString("You are an English exam coach. Review the learner's completed exam attempt and explain each mistake briefly")
+	if localized {
+		b.WriteString(" in " + language)
+	}
+	b.WriteString(".\n")
 	if len(items) == 0 {
 		b.WriteString("No per-question mistake detail is available. Summarize the overall result and give general study advice.\n")
 	} else {
@@ -134,16 +141,24 @@ func buildReviewPrompt(ctx context.Context, tests repositories.ExamTestRepositor
 		b.WriteString("For each listed question, explain why the correct answer is right and the learner's choice is wrong in one sentence.\n")
 	}
 	b.WriteString("Return JSON matching the exam_review schema with a short summary and a mistakes array.\n")
+	b.WriteString(llm.LanguageReminder(language,
+		[]string{"summary", "every mistakes[].explanation"},
+		[]string{"question stems", "question ids", "selected keys", "correct keys"},
+	))
 	return b.String(), out, "exam_review", ExamReviewSchema(), nil
 }
 
 // buildPlanPrompt assembles the study-plan prompt from the same data at
 // section-level granularity.
-func buildPlanPrompt(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt) (string, any, string, map[string]any, error) {
+func buildPlanPrompt(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt, language string) (string, any, string, map[string]any, error) {
 	out := &StudyPlanOutput{}
 	summary := planSummaryLines(ctx, tests, m)
+	localized := language != "" && !strings.EqualFold(language, "English")
 	var b strings.Builder
 	b.WriteString("You are an English study planner. Build a short remedial study plan from the learner's completed exam attempt.\n")
+	if localized {
+		b.WriteString("Write the plan in " + language + " only.\n")
+	}
 	if len(summary) == 0 {
 		b.WriteString("No section-level detail is available. Propose a general balanced plan covering listening and reading.\n")
 	} else {
@@ -154,6 +169,10 @@ func buildPlanPrompt(ctx context.Context, tests repositories.ExamTestRepository,
 		b.WriteString("Link free lessons or videos by topic name where relevant.\n")
 	}
 	b.WriteString("Return JSON matching the study_plan schema with a summary, focusAreas, and a plan of concrete steps.\n")
+	b.WriteString(llm.LanguageReminder(language,
+		[]string{"summary", "every focusAreas[].area/detail", "every plan[].title/detail"},
+		nil,
+	))
 	return b.String(), out, "study_plan", StudyPlanSchema(), nil
 }
 

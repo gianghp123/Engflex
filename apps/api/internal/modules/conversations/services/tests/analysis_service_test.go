@@ -249,10 +249,11 @@ func TestAnalyze_RequestCarriesNoLevelOrObjective(t *testing.T) {
 
 func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 	tests := []struct {
-		name      string
-		turns     []*models.ConversationTurn
-		wantTip   string
-		wantFirst bool
+		name         string
+		turns        []*models.ConversationTurn
+		wantTip      string
+		wantLanguage string
+		wantFirst    bool
 	}{
 		{
 			name: "coaching record rides along with the turn",
@@ -266,8 +267,25 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 				},
 				{ID: "44444444-4444-4444-4444-444444444444", ConversationID: convID, Position: 2, Role: enums.TurnRoleAI},
 			},
-			wantTip:   "past tense",
-			wantFirst: true,
+			wantTip:      "past tense",
+			wantLanguage: "English",
+			wantFirst:    true,
+		},
+		{
+			name: "versioned cache key is stripped for display",
+			turns: []*models.ConversationTurn{
+				{
+					ID: turnID, ConversationID: convID, Position: 1,
+					Feedback: &models.Feedback{
+						TurnID:   turnID,
+						Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+						Language: "Vietnamese:v2",
+					},
+				},
+			},
+			wantTip:      "past tense",
+			wantLanguage: "Vietnamese",
+			wantFirst:    true,
 		},
 		{
 			name: "a corrupt payload leaves the turn without coaching",
@@ -294,7 +312,10 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 			if tt.wantFirst {
 				require.NotNil(t, turns[0].Feedback)
 				assert.Equal(t, tt.wantTip, turns[0].Feedback.Payload.Tip)
-				assert.Nil(t, turns[1].Feedback, "a turn with no feedback keeps a nil relation")
+				assert.Equal(t, tt.wantLanguage, turns[0].Feedback.Language)
+				if len(turns) > 1 {
+					assert.Nil(t, turns[1].Feedback, "a turn with no feedback keeps a nil relation")
+				}
 				return
 			}
 			assert.Nil(t, turns[0].Feedback)
@@ -345,8 +366,67 @@ func TestAnalyzeTurnCache(t *testing.T) {
 			language:   "vi",
 			wantStatus: http.StatusOK,
 			wantCalls:  1,
-			wantLang:   "Vietnamese",
+			wantLang:   "Vietnamese:v2",
 			wantCount:  2,
+		},
+		{
+			name: "legacy empty language at the cap is an English cache hit",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "old prompt version regenerates instead of serving its payload",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese", AnalysisCount: 1, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "Vietnamese:v2",
+			wantCount:  2,
+		},
+		{
+			name: "current prompt version is served from cache",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese:v2", AnalysisCount: 2, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "prompt-version upgrade at the cap regenerates once",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "Vietnamese:v2",
+			wantCount:  6,
+		},
+		{
+			name: "same prompt-version locale at the cap is a cache hit",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese:v2", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
 		},
 		{
 			name: "changed text invalidates the cache",

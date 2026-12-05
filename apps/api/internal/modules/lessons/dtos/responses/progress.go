@@ -13,9 +13,18 @@ type CheckedQuestion struct {
 	Explanation string `json:"explanation"`
 }
 
+// WritingProgress is the owner-only stored prose for one writing part, so a
+// reload can prefill the editor without asking the learner to retype.
+type WritingProgress struct {
+	Text     string `json:"text"`
+	Language string `json:"language"`
+	Redacted bool   `json:"redacted"`
+}
+
 // AttemptProgress is the resume payload: run state, per-activity graded
-// questions keyed by activity id (checkable activities only), and the ids of
-// every part with a recorded result — writing and speaking included.
+// questions keyed by activity id (checkable activities only), the ids of
+// every part with a recorded result — writing and speaking included — and
+// the stored writing prose for an open run.
 type AttemptProgress struct {
 	Attempt AttemptSummary `json:"attempt"`
 	// Checks carries graded questions for checkable activities only.
@@ -23,6 +32,10 @@ type AttemptProgress struct {
 	// CompletedParts lists the activity ids present in the run's result map:
 	// the server's own finalize rule (any recorded entry covers a part).
 	CompletedParts []string `json:"completedParts"`
+	// Writing carries stored prose keyed by writing activity id; omitted when
+	// the run has no writing part. Redacted text is empty and must not be
+	// resurrected.
+	Writing map[string]WritingProgress `json:"writing,omitempty"`
 }
 
 // LessonProgressSummary is one lesson's hub progress: the representative

@@ -2,6 +2,7 @@ package models
 
 import (
 	"database/sql/driver"
+	"strings"
 	"time"
 
 	"engflex-api/internal/common/enums"
@@ -15,9 +16,12 @@ type Feedback struct {
 	UserID  string       `gorm:"not null" json:"userId"`
 	TurnID  string       `gorm:"not null" json:"turnId"`
 	Payload TurnFeedback `gorm:"type:jsonb;not null" json:"payload"`
-	// Language is the resolved English name of the locale the prose was
-	// generated in ("" = the default English brief). AnalysisCount counts
-	// actual LLM generations for this turn; cache hits never increment it.
+	// Language is the internal analysis cache key: the resolved English name of
+	// the locale, plus a prompt-version suffix for localized payloads
+	// ("Vietnamese:v2"; "English" and "" are the default brief). DisplayLanguage
+	// strips the suffix for the wire; the stored key itself never crosses.
+	// AnalysisCount counts actual LLM generations for this turn; cache hits
+	// never increment it.
 	Language      string    `gorm:"column:language;not null;default:''" json:"language"`
 	AnalysisCount int       `gorm:"column:analysis_count;not null;default:0" json:"analysisCount"`
 	TextHash      string    `gorm:"column:text_hash;not null;default:''" json:"textHash"`
@@ -26,6 +30,18 @@ type Feedback struct {
 }
 
 func (Feedback) TableName() string { return "feedbacks" }
+
+// DisplayLanguage is the prose language without the cache-version suffix.
+// An empty legacy key is the default English brief.
+func (f Feedback) DisplayLanguage() string {
+	if i := strings.Index(f.Language, ":v"); i >= 0 {
+		return f.Language[:i]
+	}
+	if f.Language == "" {
+		return "English"
+	}
+	return f.Language
+}
 
 // AnalysisSpan is one problematic span: the smallest meaningful unit,
 // located by exact substring plus 1-based occurrence.

@@ -98,7 +98,7 @@ func TestBuildWritingScorePromptLanguage(t *testing.T) {
 				assert.Contains(t, got, "Language reminder:")
 				assert.Contains(t, got, "every grammar[].reason")
 				assert.Contains(t, got, "every phrasing[].reason")
-				assert.Contains(t, got, "Do not copy the examples' English reasons")
+				assert.Contains(t, got, "the English text above is not the explanation")
 				assert.Greater(t,
 					strings.LastIndex(got, "Language reminder:"),
 					strings.LastIndex(got, "Examples:"),

@@ -28,6 +28,7 @@ export interface Turn {
  */
 export interface Feedback {
   payload: TurnFeedback;
+  language: string;
 }
 /**
  * Conversation is a voice session with its transcript.
@@ -70,6 +71,8 @@ export interface ConversationSummaryDTO {
   takeaways: string[];
   objectives: ObjectiveResult[];
   levelNote: string;
+  language?: string;
+  promptVersion?: number /* int */;
 }
 
 //////////

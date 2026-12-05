@@ -70,15 +70,17 @@ packages:
     exclude_files:
       - "user_role.go"
 
-  # Shared LLM request fragments: language.go only. client.go and schema.go are
-  # runtime types — the client interface and the generated JSON schemas — and
-  # must not cross the wire, so they are excluded rather than the package split.
+  # Shared LLM request fragments: wire types in language.go only. client.go,
+  # schema.go and prompt_language.go are runtime types/prompt text — the client
+  # interface, generated JSON schemas, and the final prompt reminder — and must
+  # not cross the wire, so they are excluded rather than the package split.
   - path: "engflex-api/internal/llm"
     output_path: "../../packages/contracts/src/llm.ts"
     fallback_type: "unknown"
     exclude_files:
       - "client.go"
       - "schema.go"
+      - "prompt_language.go"
 
   # Module wire DTOs: dtos/requests + dtos/responses per module.
   - path: "engflex-api/internal/modules/profiles/dtos/requests"
@@ -188,6 +190,10 @@ packages:
 
   - path: "engflex-api/internal/modules/marketing/dtos/responses"
     output_path: "../../packages/contracts/src/marketing-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/access/dtos/requests"
+    output_path: "../../packages/contracts/src/access-requests.ts"
     fallback_type: "unknown"
 
   - path: "engflex-api/internal/modules/access/dtos/responses"

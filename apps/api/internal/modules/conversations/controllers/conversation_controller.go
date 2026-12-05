@@ -221,6 +221,7 @@ func (h *ConversationController) AnalyzeTurn(c *gin.Context) {
 	}
 	var dto responses.Feedback
 	_ = utils.Map(&dto, feedback)
+	dto.Language = feedback.DisplayLanguage()
 	common.OK(c, "turn analyzed", dto)
 }
 
@@ -364,7 +365,7 @@ func (h *ConversationController) Pronounce(c *gin.Context) {
 
 // Summarize godoc
 // @Summary      Generate the post-session summary once
-// @Description  Idempotent: returns the stored summary when present, else computes from turns and stores it. The optional body only steers the recap language.
+// @Description  Returns the stored summary when present; regenerate=true replaces it. The optional body steers the recap language and regeneration.
 // @Tags         conversations
 // @Security     BearerAuth
 // @Accept       json
@@ -381,7 +382,7 @@ func (h *ConversationController) Summarize(c *gin.Context) {
 		common.Fail(c, common.BadRequest("invalid body"))
 		return
 	}
-	out, err := h.service.Summarize(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language)
+	out, err := h.service.Summarize(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language, req.Regenerate)
 	if err != nil {
 		common.Fail(c, err)
 		return

@@ -2,6 +2,7 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -93,7 +94,7 @@ func TestSummarizeLanguage(t *testing.T) {
 					}).Return(nil).Once()
 				repo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 
-				got, err := svc.Summarize(context.Background(), userID, convID, "vi")
+				got, err := svc.Summarize(context.Background(), userID, convID, "vi", false)
 
 				require.NoError(t, err)
 				require.NotNil(t, got)
@@ -107,7 +108,7 @@ func TestSummarizeLanguage(t *testing.T) {
 			run: func(t *testing.T) {
 				svc, _, _, llm := newSummaryService(t)
 
-				got, err := svc.Summarize(context.Background(), userID, convID, "zz")
+				got, err := svc.Summarize(context.Background(), userID, convID, "zz", false)
 
 				requireAppError(t, err, http.StatusBadRequest)
 				assert.Nil(t, got)
@@ -122,12 +123,60 @@ func TestSummarizeLanguage(t *testing.T) {
 				conv.Summary = datatypes.JSON(`{"takeaways":["Stored takeaway"],"objectives":[],"levelNote":"Stored level note"}`)
 				repo.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
 
-				got, err := svc.Summarize(context.Background(), userID, convID, "vi")
+				got, err := svc.Summarize(context.Background(), userID, convID, "vi", false)
 
 				require.NoError(t, err)
 				require.NotNil(t, got)
 				assert.Equal(t, []string{"Stored takeaway"}, got.Takeaways)
 				assert.Equal(t, "Stored level note", got.LevelNote)
+				llm.AssertNotCalled(t, "CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			},
+		},
+		{
+			name: "regenerate bypasses the stored recap and writes language/version",
+			run: func(t *testing.T) {
+				svc, repo, turns, llm := newSummaryService(t)
+				conv := endedConversation()
+				conv.Summary = datatypes.JSON(`{"takeaways":["Stored takeaway"],"objectives":[],"levelNote":"Stored level note","language":"English"}`)
+				repo.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+				turns.EXPECT().ListTurnsWithFeedback(mock.Anything, convID).Return(summaryTurns(), nil).Once()
+				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+					Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
+						*output.(*schemas.SessionSummaryLLM) = summaryLLMReply()
+					}).Return(nil).Once()
+				var saved *models.Conversation
+				repo.EXPECT().Update(mock.Anything, mock.Anything).
+					Run(func(ctx context.Context, m *models.Conversation) { saved = m }).
+					Return(nil).Once()
+
+				got, err := svc.Summarize(context.Background(), userID, convID, "vi", true)
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				assert.Equal(t, "Vietnamese", got.Language)
+				assert.GreaterOrEqual(t, got.PromptVersion, 2)
+				require.NotNil(t, saved)
+				var stored models.ConversationSummary
+				require.NoError(t, json.Unmarshal(saved.Summary, &stored))
+				assert.Equal(t, "Vietnamese", stored.Language)
+				assert.GreaterOrEqual(t, stored.PromptVersion, 2)
+				assert.Equal(t, "Elementary speaking level.", stored.LevelNote)
+			},
+		},
+		{
+			name: "stored recap is returned when regenerate is false",
+			run: func(t *testing.T) {
+				svc, repo, _, llm := newSummaryService(t)
+				conv := endedConversation()
+				conv.Summary = datatypes.JSON(`{"takeaways":["Stored takeaway"],"objectives":[],"levelNote":"Stored level note","language":"English","promptVersion":1}`)
+				repo.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+
+				got, err := svc.Summarize(context.Background(), userID, convID, "vi", false)
+
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				assert.Equal(t, "English", got.Language)
+				assert.Equal(t, 1, got.PromptVersion)
 				llm.AssertNotCalled(t, "CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			},
 		},

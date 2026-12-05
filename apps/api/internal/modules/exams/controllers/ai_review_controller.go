@@ -2,7 +2,11 @@
 package controllers
 
 import (
+	"errors"
+	"io"
+
 	"engflex-api/internal/common"
+	"engflex-api/internal/modules/access/dtos/requests"
 	"engflex-api/internal/modules/access/dtos/responses"
 	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/server/middleware"
@@ -25,8 +29,10 @@ func NewAIReviewController(reviews *accessservices.AIReviewService) *AIReviewCon
 // @Summary      Generate the AI mistake review for a completed attempt (charged at the admin-configured action price)
 // @Tags         exams
 // @Security     BearerAuth
+// @Accept       json
 // @Produce      json
 // @Param        id path string true "attempt ID"
+// @Param        body body requests.GenerateAIReview false "explanation language"
 // @Success      200 {object} common.ApiResponse{data=responses.AIReviewOutput}
 // @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
@@ -34,7 +40,12 @@ func NewAIReviewController(reviews *accessservices.AIReviewService) *AIReviewCon
 // @Failure      422 {object} common.ApiResponse
 // @Router       /exam-attempts/{id}/ai-review [post]
 func (h *AIReviewController) GenerateExamReview(c *gin.Context) {
-	m, err := h.reviews.GenerateExamReview(c.Request.Context(), middleware.UserID(c), c.Param("id"), middleware.IsAdmin(c))
+	var req requests.GenerateAIReview
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		common.Fail(c, common.BadRequest("invalid body"))
+		return
+	}
+	m, err := h.reviews.GenerateExamReview(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language, middleware.IsAdmin(c))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -53,12 +64,14 @@ func (h *AIReviewController) GenerateExamReview(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "attempt ID"
+// @Param        language query string false "explanation language"
 // @Success      200 {object} common.ApiResponse{data=responses.AIReviewOutput}
+// @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
 // @Failure      404 {object} common.ApiResponse
 // @Router       /exam-attempts/{id}/ai-review [get]
 func (h *AIReviewController) GetExamReview(c *gin.Context) {
-	m, err := h.reviews.GetExamReview(c.Request.Context(), middleware.UserID(c), c.Param("id"))
+	m, err := h.reviews.GetExamReview(c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Query("language"))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -75,8 +88,10 @@ func (h *AIReviewController) GetExamReview(c *gin.Context) {
 // @Summary      Generate the AI study plan for a completed attempt (charged at the admin-configured action price)
 // @Tags         exams
 // @Security     BearerAuth
+// @Accept       json
 // @Produce      json
 // @Param        id path string true "attempt ID"
+// @Param        body body requests.GenerateAIReview false "explanation language"
 // @Success      200 {object} common.ApiResponse{data=responses.AIReviewOutput}
 // @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
@@ -84,7 +99,12 @@ func (h *AIReviewController) GetExamReview(c *gin.Context) {
 // @Failure      422 {object} common.ApiResponse
 // @Router       /exam-attempts/{id}/study-plan [post]
 func (h *AIReviewController) GenerateStudyPlan(c *gin.Context) {
-	m, err := h.reviews.GenerateStudyPlan(c.Request.Context(), middleware.UserID(c), c.Param("id"), middleware.IsAdmin(c))
+	var req requests.GenerateAIReview
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		common.Fail(c, common.BadRequest("invalid body"))
+		return
+	}
+	m, err := h.reviews.GenerateStudyPlan(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Language, middleware.IsAdmin(c))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -103,12 +123,14 @@ func (h *AIReviewController) GenerateStudyPlan(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "attempt ID"
+// @Param        language query string false "explanation language"
 // @Success      200 {object} common.ApiResponse{data=responses.AIReviewOutput}
+// @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
 // @Failure      404 {object} common.ApiResponse
 // @Router       /exam-attempts/{id}/study-plan [get]
 func (h *AIReviewController) GetStudyPlan(c *gin.Context) {
-	m, err := h.reviews.GetStudyPlan(c.Request.Context(), middleware.UserID(c), c.Param("id"))
+	m, err := h.reviews.GetStudyPlan(c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Query("language"))
 	if err != nil {
 		common.Fail(c, err)
 		return

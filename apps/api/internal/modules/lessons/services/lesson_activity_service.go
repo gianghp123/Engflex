@@ -190,13 +190,35 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 		logger.Report(ctx, "progress map failed", common.Internal(), "attemptID", m.ID)
 		return nil, common.Internal()
 	}
+	writing := map[string]responses.WritingProgress{}
+	for activityID, entry := range parts {
+		if entry.Type != enums.AttemptTypeWriting {
+			continue
+		}
+		raw, merr := json.Marshal(entry.Detail)
+		if merr != nil {
+			continue
+		}
+		var detail WritingPartDetail
+		if json.Unmarshal(raw, &detail) != nil {
+			continue
+		}
+		writing[activityID] = responses.WritingProgress{
+			Text:     detail.RawText,
+			Language: llm.LanguageKey(detail.Language),
+			Redacted: detail.RawText == "",
+		}
+	}
+	if len(writing) == 0 {
+		writing = nil
+	}
 	completed := make([]string, 0, len(parts))
 	for activityID := range parts {
 		completed = append(completed, activityID)
 	}
 	sort.Strings(completed)
 	slog.InfoContext(ctx, "attempt progress loaded", "attemptID", m.ID, "activities", len(checks), "completed", len(completed))
-	return &responses.AttemptProgress{Attempt: summary, Checks: checks, CompletedParts: completed}, nil
+	return &responses.AttemptProgress{Attempt: summary, Checks: checks, CompletedParts: completed, Writing: writing}, nil
 }
 
 // ListProgress derives one summary per lesson from the caller's lesson
@@ -728,6 +750,7 @@ func (s *lessonActivityService) writingResponse(ctx context.Context, detail Writ
 		MinWords:      cfg.MinWords,
 		MaxWords:      cfg.MaxWords,
 	}
+	dto.Language = llm.LanguageKey(detail.Language)
 	dto.Attempt = responses.AttemptSummary{ID: am.ID, Status: string(am.Status), Score: am.Score}
 	slog.InfoContext(ctx, "writing score resolved", "activityID", id, "score", score)
 	return &dto, nil

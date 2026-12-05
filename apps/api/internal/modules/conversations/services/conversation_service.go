@@ -524,12 +524,13 @@ func (s *ConversationService) IngestTurns(ctx context.Context, id string, req ca
 	return stored, nil
 }
 
-// Summarize generates the post-session summary once, on first view, and
-// stores it. Idempotent: a stored summary is returned without an LLM call.
-// Live sessions are rejected (409); sessions with no learner turns get 422.
-// language steers the language of the recap prose; a stored summary keeps the
-// language it was generated in, so the setting applies to new summaries.
-func (s *ConversationService) Summarize(ctx context.Context, userID, id, language string) (*models.ConversationSummary, error) {
+// Summarize generates the post-session summary on first view and stores it.
+// A stored summary is returned without an LLM call unless regenerate is true,
+// which explicitly replaces it. Live sessions are rejected (409); sessions
+// with no learner turns get 422. language steers the language of the recap
+// prose; the stored summary records both that language and the prompt version
+// that produced it so the UI can label and refresh stale content.
+func (s *ConversationService) Summarize(ctx context.Context, userID, id, language string, regenerate bool) (*models.ConversationSummary, error) {
 	languageName, ok := llm.ExplanationLanguage(language)
 	if !ok {
 		return nil, common.BadRequest("unsupported language")
@@ -538,7 +539,7 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 	if err != nil {
 		return nil, err
 	}
-	if len(conv.Summary) > 0 && string(conv.Summary) != "null" && string(conv.Summary) != "{}" {
+	if !regenerate && len(conv.Summary) > 0 && string(conv.Summary) != "null" && string(conv.Summary) != "{}" {
 		var existing models.ConversationSummary
 		if err := json.Unmarshal(conv.Summary, &existing); err == nil {
 			return &existing, nil
@@ -571,6 +572,8 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 		logger.Report(ctx, "session summary rejected", err, "conversationID", id)
 		return nil, common.ServiceUnavailable("summary unavailable")
 	}
+	summary.Language = llm.LanguageKey(languageName)
+	summary.PromptVersion = prompts.SessionSummaryPromptVersion
 	raw, err := json.Marshal(summary)
 	if err != nil {
 		logger.Report(ctx, "encode summary failed", common.Internal(), "conversationID", id)

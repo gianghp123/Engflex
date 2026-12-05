@@ -51,6 +51,7 @@ export interface AIReviewOutput {
   id: string;
   attemptId: string;
   kind: AIOutputKind;
+  language: string;
   schemaVersion: number /* int */;
   payload: unknown /* datatypes.JSON */;
   creditsCharged: number /* int */;
