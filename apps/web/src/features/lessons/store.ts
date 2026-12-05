@@ -12,10 +12,17 @@ export interface LessonProgress {
 export type LessonsState = {
 	completedParts: Record<string, number[]>;
 	/** Activity totals learned when a part completes (the practice page knows
-	 *  the activity list); lets hub-level reads size `done/total` without a
-	 *  server count field. */
+	 *  the activity list). The list summary's `partsTotal` is now the primary
+	 *  source; the learned total is only a fallback when the summary total
+	 *  is 0/unknown. */
 	lessonTotals: Record<string, number>;
 };
+
+/** Lightweight activity reference carried by the lesson list summary: the
+ *  identity a card needs to render order and entry points without a
+ *  per-card detail fetch. Detail pages pass full activities (`Activity[]`
+ *  remains assignable to `LessonPartRef[]`). */
+export type LessonPartRef = Pick<Activity, "id" | "partNumber" | "type">;
 
 /** Local-only progress until attempts land. Keys are lesson ids. */
 export const lessonsStore = new Store<LessonsState>({
@@ -24,9 +31,10 @@ export const lessonsStore = new Store<LessonsState>({
 });
 
 /** Maps a server summary's completed activity ids onto the lesson's part
- *  numbers (unknown ids — edited lesson configs — are dropped). */
+ *  numbers (unknown ids — edited lesson configs — are dropped). The hub
+ *  passes refs from the list; detail pages pass full activities. */
 export function partNumbersFor(
-	activities: Activity[],
+	activities: LessonPartRef[],
 	ids: string[],
 ): number[] {
 	const byId = new Map(
@@ -38,13 +46,14 @@ export function partNumbersFor(
 }
 
 /** Pure derivation — usable from a `useStore` selector for reactive reads.
- *  `fallbackTotal` is the caller's freshly fetched activity count; 0/undefined
- *  means "not known yet", so the learned total (if any) is used instead. */
+ *  `fallbackTotal` is the caller's list-summary activity count
+ *  (`partsTotal`); 0/undefined means "not known yet", so the learned total
+ *  (if any) is used instead. */
 export function progressFrom(
 	state: LessonsState,
 	lessonId: string,
 	fallbackTotal?: number,
-	server?: { count: number; completed: boolean },
+	server?: { count: number; completed: boolean; inProgress?: boolean },
 ): LessonProgress {
 	const completed = state.completedParts[lessonId] ?? [];
 	// A part never un-completes and the server set is monotonic, so the
@@ -58,12 +67,15 @@ export function progressFrom(
 		partsTotal === 0
 			? 0
 			: Math.min(100, Math.round((partsCompleted / partsTotal) * 100));
-	const status: LessonStatus =
-		server?.completed || percent >= 100
-			? "completed"
-			: percent > 0
-				? "in_progress"
-				: "unstarted";
+	const status: LessonStatus = server?.completed
+		? "completed"
+		: server?.inProgress
+			? "in_progress"
+			: percent >= 100
+				? "completed"
+				: percent > 0
+					? "in_progress"
+					: "unstarted";
 	return {
 		status,
 		percent,
@@ -72,12 +84,13 @@ export function progressFrom(
 	};
 }
 
-/** First activity without a completion entry; a finished lesson restarts at the first. */
+/** First activity without a completion entry; a finished lesson restarts at the first.
+ *  The hub passes refs from the list; detail passes full activities. */
 export function getFirstIncompleteActivity(
 	lessonId: string,
-	activities: Activity[],
+	activities: LessonPartRef[],
 	serverParts: number[] = [],
-): Activity | undefined {
+): LessonPartRef | undefined {
 	const completed = new Set([
 		...(lessonsStore.state.completedParts[lessonId] ?? []),
 		...serverParts,

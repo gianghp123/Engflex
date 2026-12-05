@@ -1,16 +1,22 @@
-import type { ActivityType, Lesson } from "@engflex/contracts";
+import type {
+	ActivityType,
+	Lesson,
+	LessonProgressSummary,
+} from "@engflex/contracts";
 import { Link } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-store";
 import { cn } from "cn";
 import { Clock3, Layers, Lock, RotateCcw } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
+import { CardShell } from "#/components/common/card-shell";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { Button } from "#/components/ui/button";
-import { useLessonDetail } from "#/features/lessons/queries";
+import { Skeleton } from "#/components/ui/skeleton";
 import {
 	getFirstIncompleteActivity,
 	lessonsStore,
+	partNumbersFor,
 	progressFrom,
 } from "#/features/lessons/store";
 import { m } from "#/paraglide/messages";
@@ -25,23 +31,39 @@ const ACTIVITY_LABEL: Record<ActivityType, () => string> = {
 
 export function LessonCard({
 	lesson,
+	server,
 	locked = false,
 	unlocksAfter,
 	recommended = false,
+	pending = false,
 }: {
 	lesson: Lesson;
+	server?: LessonProgressSummary;
 	locked?: boolean;
 	unlocksAfter?: string;
 	recommended?: boolean;
+	pending?: boolean;
 }) {
-	const detailQuery = useLessonDetail(lesson.id);
-	const detail = detailQuery.data;
-	const activities = detail?.activities ?? [];
-	// The card already fetches the detail for its activity chips, so the real
-	// part count feeds the progress math here — no server-side count field.
+	const activities = lesson.activities ?? [];
 	const storeState = useStore(lessonsStore);
-	const progress = progressFrom(storeState, lesson.id, activities.length);
-	const current = getFirstIncompleteActivity(lesson.id, activities)?.type;
+	// The list summary carries the refs, so the part count and chips need
+	// no per-card detail fetch.
+	const serverParts = partNumbersFor(
+		activities,
+		server?.completedActivityIds ?? [],
+	);
+	const progress = progressFrom(storeState, lesson.id, lesson.partsTotal, {
+		count: serverParts.length,
+		completed: server?.status === "completed",
+		inProgress: server?.status === "in_progress",
+	});
+	const current = getFirstIncompleteActivity(
+		lesson.id,
+		activities,
+		serverParts,
+	)?.type;
+
+	if (pending) return <LessonCardSkeleton />;
 
 	return (
 		<article
@@ -165,5 +187,39 @@ export function LessonCard({
 				)}
 			</div>
 		</article>
+	);
+}
+
+function LessonCardSkeleton() {
+	return (
+		<CardShell
+			pending
+			className="flex h-full flex-col gap-3 p-5"
+			skeleton={
+				<>
+					<div className="flex items-center justify-between gap-2">
+						<Skeleton className="h-6 w-12 rounded-full" />
+						<Skeleton className="h-6 w-20 rounded-full" />
+					</div>
+					<Skeleton className="h-5 w-3/4" />
+					<div className="flex flex-col gap-1.5">
+						<Skeleton className="h-4 w-full" />
+						<Skeleton className="h-4 w-5/6" />
+					</div>
+					<Skeleton className="h-4 w-32" />
+					<div className="flex flex-wrap gap-1.5">
+						<Skeleton className="h-5 w-11 rounded-full" />
+						<Skeleton className="h-5 w-12 rounded-full" />
+						<Skeleton className="h-5 w-10 rounded-full" />
+						<Skeleton className="h-5 w-9 rounded-full" />
+					</div>
+					<Skeleton className="h-2 w-full rounded-full" />
+					<div className="mt-auto flex items-center justify-between gap-2 pt-1">
+						<Skeleton className="h-4 w-20" />
+						<Skeleton className="h-9 w-24 rounded-[10px]" />
+					</div>
+				</>
+			}
+		/>
 	);
 }

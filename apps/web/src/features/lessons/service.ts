@@ -26,10 +26,6 @@ export function listSections(params?: {
 	});
 }
 
-export function getLessonDetail(id: string): Promise<LessonDetail> {
-	return api<LessonDetail>(API_ROUTES.LESSONS.BY_ID(id));
-}
-
 export function getLessonDetailBySlug(slug: string): Promise<LessonDetail> {
 	return api<LessonDetail>(API_ROUTES.LESSONS.BY_SLUG(slug));
 }
