@@ -17,11 +17,10 @@ type Feedback struct {
 	TurnID  string       `gorm:"not null" json:"turnId"`
 	Payload TurnFeedback `gorm:"type:jsonb;not null" json:"payload"`
 	// Language is the internal analysis cache key: the resolved English name of
-	// the locale, plus a prompt-version suffix for localized payloads
-	// ("Vietnamese:v2"; "English" and "" are the default brief). DisplayLanguage
-	// strips the suffix for the wire; the stored key itself never crosses.
-	// AnalysisCount counts actual LLM generations for this turn; cache hits
-	// never increment it.
+	// the locale plus the prompt-version suffix ("English:v3"; legacy rows are
+	// "English" or ""). DisplayLanguage strips the suffix for the wire; the
+	// stored key itself never crosses. AnalysisCount counts actual LLM
+	// generations for this turn; cache hits never increment it.
 	Language      string    `gorm:"column:language;not null;default:''" json:"language"`
 	AnalysisCount int       `gorm:"column:analysis_count;not null;default:0" json:"analysisCount"`
 	TextHash      string    `gorm:"column:text_hash;not null;default:''" json:"textHash"`

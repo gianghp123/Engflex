@@ -16,7 +16,7 @@ func TestFeedbackDisplayLanguage(t *testing.T) {
 	}{
 		{name: "empty defaults to English", stored: "", expected: "English"},
 		{name: "plain language stays", stored: "Vietnamese", expected: "Vietnamese"},
-		{name: "versioned language strips its suffix", stored: "Vietnamese:v2", expected: "Vietnamese"},
+		{name: "versioned language strips its suffix", stored: "Vietnamese:v3", expected: "Vietnamese"},
 		{name: "multi-digit version strips", stored: "Japanese:v10", expected: "Japanese"},
 	}
 	for _, tt := range tests {
