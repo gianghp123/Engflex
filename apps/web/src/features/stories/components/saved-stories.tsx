@@ -1,5 +1,4 @@
-import type { StoryDetail } from "@engflex/contracts";
-import { useQueries } from "@tanstack/react-query";
+import type { StoryItem } from "@engflex/contracts";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardShell } from "#/components/common/card-shell";
@@ -9,12 +8,11 @@ import {
 	useStoryBookmarks,
 	useToggleStoryBookmark,
 } from "#/features/bookmarks/queries";
-import { storyDetailByIdQueryOptions } from "#/features/stories/queries";
+import { useStoriesByIds } from "#/features/stories/queries";
 import {
 	STORIES_PAGE_SIZE,
 	type StoriesSearch,
 } from "#/features/stories/types";
-import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import { StoryCard, StoryCardSkeleton } from "./story-card";
 
@@ -35,19 +33,20 @@ export function SavedStories({
 	const [visibleCount, setVisibleCount] = useState(STORIES_PAGE_SIZE);
 	const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-	const queries = useQueries({
-		queries: (bookmarks.data ?? []).map((bookmark) => ({
-			...storyDetailByIdQueryOptions(bookmark.storyId ?? ""),
-			retry: (count: number, error: unknown) =>
-				!(
-					error instanceof ApiError && [401, 403, 404].includes(error.status)
-				) && count < 3,
-		})),
-	});
+	const savedIds = (bookmarks.data ?? [])
+		.map((b) => b.storyId)
+		.filter((id): id is string => Boolean(id));
+	const hasSaved = savedIds.length > 0;
+	const batch = useStoriesByIds(savedIds);
 
-	const items = queries
-		.map((query) => query.data)
-		.filter((story): story is StoryDetail => !!story)
+	const byId = new Map<string, StoryItem>(
+		(batch.data ?? []).map((story) => [story.id, story]),
+	);
+	const items = savedIds
+		.flatMap((id) => {
+			const story = byId.get(id);
+			return story ? [story] : [];
+		})
 		.filter(
 			(story) =>
 				(!filters.cefr ||
@@ -55,7 +54,7 @@ export function SavedStories({
 					story.cefrLevel === filters.cefr) &&
 				(!filters.topic || story.topic === filters.topic) &&
 				(!filters.search ||
-					`${story.title} ${story.titleVietnamese}`
+					`${story.title} ${story.titleVietnamese ?? ""}`
 						.toLowerCase()
 						.includes(filters.search.toLowerCase())),
 		);
@@ -91,7 +90,7 @@ export function SavedStories({
 				</SubmitButton>
 			</CardShell>
 		);
-	if (bookmarks.isPending || queries.some((query) => query.isPending))
+	if (bookmarks.isPending || (hasSaved && batch.isPending))
 		return (
 			<div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 				{SAVED_SKELETON_KEYS.map((key) => (
@@ -99,33 +98,19 @@ export function SavedStories({
 				))}
 			</div>
 		);
-	const errors = queries.filter(
-		(query) =>
-			query.isError &&
-			!(query.error instanceof ApiError && query.error.status === 404),
-	);
-	if (errors.length)
+	if (hasSaved && batch.isError)
 		return (
 			<CardShell className="p-4">
 				<p role="alert">{m["stories.bookmarks.error"]()}</p>
 				<SubmitButton
-					pending={errors.some((query) => query.isFetching)}
-					onClick={() => {
-						for (const query of errors) void query.refetch();
-					}}
+					pending={batch.isFetching}
+					onClick={() => void batch.refetch()}
 				>
 					{m["stories.bookmarks.retry"]()}
 				</SubmitButton>
 			</CardShell>
 		);
-	const missing = queries.flatMap((query, index) => {
-		const bookmark = bookmarks.data?.[index];
-		return bookmark &&
-			query.error instanceof ApiError &&
-			query.error.status === 404
-			? [bookmark.storyId ?? ""]
-			: [];
-	});
+	const missing = hasSaved ? savedIds.filter((id) => !byId.has(id)) : [];
 
 	const visibleItems = items.slice(0, visibleCount);
 

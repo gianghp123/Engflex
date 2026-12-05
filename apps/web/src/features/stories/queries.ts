@@ -6,6 +6,7 @@ import {
 	getStoryById,
 	getStoryBySlug,
 	listStories,
+	listStoriesByIdsChunked,
 	listStoryTopics,
 } from "./service";
 
@@ -15,6 +16,7 @@ export const storyKeys = {
 	list: (params?: Partial<ListStories>) =>
 		[...storyKeys.lists(), params] as const,
 	details: () => [...storyKeys.all, "detail"] as const,
+	batch: () => [...storyKeys.all, "batch"] as const,
 	detailBySlug: (slug: string) =>
 		[...storyKeys.details(), "slug", slug] as const,
 	detailById: (id: string) => [...storyKeys.details(), "id", id] as const,
@@ -49,6 +51,16 @@ export function storyTopicsQueryOptions() {
 	};
 }
 
+export function storiesByIdsQueryOptions(ids: string[]) {
+	const sorted = [...ids].sort();
+	return {
+		queryKey: [...storyKeys.batch(), sorted] as const,
+		queryFn: () => listStoriesByIdsChunked(sorted),
+		enabled: sorted.length > 0,
+		staleTime: 30_000,
+	};
+}
+
 function retryStoryRead(count: number, error: unknown) {
 	return (
 		!(error instanceof ApiError && [401, 403, 404].includes(error.status)) &&
@@ -78,6 +90,16 @@ export function useStoryTopics() {
 	return useQuery({
 		...storyTopicsQueryOptions(),
 		enabled: isLoaded,
+		retry: retryStoryRead,
+	});
+}
+
+export function useStoriesByIds(ids: string[]) {
+	const { isLoaded } = useAuth();
+	const options = storiesByIdsQueryOptions(ids);
+	return useQuery({
+		...options,
+		enabled: isLoaded && options.enabled,
 		retry: retryStoryRead,
 	});
 }

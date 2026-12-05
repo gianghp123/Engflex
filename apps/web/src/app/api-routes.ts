@@ -161,6 +161,7 @@ export const API_ROUTES = {
 	},
 	STORIES: {
 		LIST: "/stories",
+		BATCH: "/stories/batch",
 		BY_ID: (id: ApiId) => `/stories/${id}`,
 		BY_SLUG: (slug: string) => `/stories/by-slug/${slug}`,
 		TOPICS: "/stories/topics",
