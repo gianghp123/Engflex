@@ -75,7 +75,10 @@ func applyVideoExerciseFilters(db *gorm.DB, f VideoExerciseFilter) *gorm.DB {
 
 func (r *videoExerciseRepository) List(ctx context.Context, f VideoExerciseFilter) ([]*models.VideoExercise, error) {
 	lessons := make([]*models.VideoExercise, 0)
-	query := applyVideoExerciseFilters(r.db.WithContext(ctx), f).Order("id asc")
+	// Category rides a belongs-to join: one row per video, so Limit/Offset on
+	// the base table stay exact. The order key is table-qualified:
+	// video_categories also carries id, and a bare `id` would read ambiguous.
+	query := applyVideoExerciseFilters(r.db.WithContext(ctx).Joins("Category"), f).Order("video_exercises.id asc")
 	if f.Limit > 0 {
 		query = query.Limit(f.Limit).Offset(f.Offset)
 	}

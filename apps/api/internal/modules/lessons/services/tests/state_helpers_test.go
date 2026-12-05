@@ -18,5 +18,6 @@ func newStateRepo(t *testing.T) *mocks.MockAttemptActivityStateRepository {
 	m.EXPECT().Upsert(mock.Anything, mock.Anything).Return(nil).Maybe()
 	m.EXPECT().DeleteByAttempt(mock.Anything, mock.Anything).Return(nil).Maybe()
 	m.EXPECT().DeleteByAttemptAndActivity(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+	m.EXPECT().DeleteByAttemptAndActivityIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	return m
 }

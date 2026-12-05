@@ -194,23 +194,37 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 	}
 	currentActivityID := ""
 	currentPartNumber := 0
+	// One batched read covers the current activity and every part below: the
+	// old per-part GetByID loop is gone. A nil lesson id cannot happen for a
+	// lesson attempt, but the map stays nil instead of dereferencing blindly.
+	var byID map[string]*models.LessonActivity
+	if m.LessonID != nil {
+		activities, aerr := s.repo.ListByLesson(ctx, *m.LessonID)
+		if aerr != nil {
+			appErr := common.FromDBError(aerr, "lesson activity")
+			logger.Report(ctx, "open progress activities failed", appErr, "lessonID", *m.LessonID)
+			return nil, appErr
+		}
+		byID = make(map[string]*models.LessonActivity, len(activities))
+		for _, activity := range activities {
+			byID[activity.ID] = activity
+		}
+	}
 	if m.CurrentActivityID != nil {
 		currentActivityID = *m.CurrentActivityID
-		current, aerr := s.repo.GetByID(ctx, currentActivityID)
-		if aerr == nil {
+		if current, ok := byID[currentActivityID]; ok {
 			currentPartNumber = current.PartNumber
-		} else if !errors.Is(aerr, gorm.ErrRecordNotFound) {
-			appErr := common.FromDBError(aerr, "lesson activity")
-			logger.Report(ctx, "open progress current activity failed", appErr, "activityID", currentActivityID)
-			return nil, appErr
 		}
 	}
 	speaking := map[string]responses.SpeakingPartState{}
 	checks := map[string][]responses.CheckedQuestion{}
 	for activityID, entry := range parts {
-		am, err := s.repo.GetByID(ctx, activityID)
-		if err != nil {
-			logger.Report(ctx, "progress activity missing", common.FromDBError(err, "lesson activity"), "activityID", activityID)
+		am, ok := byID[activityID]
+		if !ok {
+			// A deleted activity is an expected resume shape, not a server
+			// fault: 404 logs Warn and stays out of Sentry, like the old
+			// per-part NotFound path did.
+			logger.Report(ctx, "progress activity missing", common.NotFound("lesson activity"), "activityID", activityID)
 			continue
 		}
 		if am.Type == enums.ActivityTypeSpeaking && entry.Detail != nil {
@@ -1105,15 +1119,19 @@ func (s *lessonActivityService) RedactWriting(ctx context.Context, userID, attem
 			logger.Report(ctx, "redact writing activities failed", appErr, "attemptID", attemptID)
 			return nil, appErr
 		}
+		// One bulk delete for every writing part: the state rows hold drafts,
+		// so they clear even when the attempt map had nothing left to redact.
+		var writingActivityIDs []string
 		for _, a := range activities {
 			if a.Type != enums.ActivityTypeWriting {
 				continue
 			}
-			if derr := s.states.DeleteByAttemptAndActivity(ctx, attemptID, a.ID); derr != nil {
-				appErr := common.FromDBError(derr, "attempt state")
-				logger.Report(ctx, "redact writing state failed", appErr, "attemptID", attemptID, "activityID", a.ID)
-				return nil, appErr
-			}
+			writingActivityIDs = append(writingActivityIDs, a.ID)
+		}
+		if derr := s.states.DeleteByAttemptAndActivityIDs(ctx, attemptID, writingActivityIDs); derr != nil {
+			appErr := common.FromDBError(derr, "attempt state")
+			logger.Report(ctx, "redact writing state failed", appErr, "attemptID", attemptID)
+			return nil, appErr
 		}
 	}
 	if !redacted {

@@ -22,6 +22,10 @@ type StoryFilter struct {
 type StoryRepository interface {
 	List(ctx context.Context, f StoryFilter) ([]*models.Story, error)
 	Count(ctx context.Context, f StoryFilter) (int64, error)
+	// ListByIDs returns card rows for the given ids in one query. The saved
+	// tab uses this instead of one detail fetch per bookmark; sentences stay
+	// unloaded (the list DTO carries no timeline).
+	ListByIDs(ctx context.Context, ids []string, onlyPublished bool) ([]*models.Story, error)
 	GetByID(ctx context.Context, id string) (*models.Story, error)
 	GetBySlug(ctx context.Context, slug string) (*models.Story, error)
 	Create(ctx context.Context, s *models.Story) error
@@ -88,6 +92,22 @@ func (r *storyRepository) Count(ctx context.Context, f StoryFilter) (int64, erro
 		return 0, err
 	}
 	return count, nil
+}
+
+func (r *storyRepository) ListByIDs(ctx context.Context, ids []string, onlyPublished bool) ([]*models.Story, error) {
+	out := make([]*models.Story, 0)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	q := r.db.WithContext(ctx).Where("stories.id IN ?", ids)
+	if onlyPublished {
+		q = q.Where("stories.status = ?", enums.PublishStatusPublished)
+	}
+	err := q.Order("stories.created_at DESC, stories.id DESC").Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *storyRepository) GetByID(ctx context.Context, id string) (*models.Story, error) {

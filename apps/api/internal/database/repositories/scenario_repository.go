@@ -66,27 +66,33 @@ func (r *scenarioRepository) WithTx(tx *gorm.DB) ScenarioRepository {
 
 func applyScenarioFilters(q *gorm.DB, f ScenarioFilter) *gorm.DB {
 	if f.TopicID != nil && *f.TopicID != "" {
-		q = q.Where("topic_id = ?", *f.TopicID)
+		q = q.Where("scenarios.topic_id = ?", *f.TopicID)
 	}
 	if f.Search != "" {
+		// Table-qualified: the Persona join below brings personas.objective
+		// into scope, and a bare `objective` would read ambiguous.
 		like := "%" + f.Search + "%"
-		q = q.Where("title ILIKE ? OR objective ILIKE ?", like, like)
+		q = q.Where("scenarios.title ILIKE ? OR scenarios.objective ILIKE ?", like, like)
 	}
 	if f.CEFR != "" {
-		q = q.Where("cefr_level = ?", f.CEFR)
+		q = q.Where("scenarios.cefr_level = ?", f.CEFR)
 	}
 	if f.OnlyPublished {
-		q = q.Where("status = ?", enums.PublishStatusPublished)
+		q = q.Where("scenarios.status = ?", enums.PublishStatusPublished)
 	} else if f.Status != "" {
-		q = q.Where("status = ?", f.Status)
+		q = q.Where("scenarios.status = ?", f.Status)
 	}
 	return q
 }
 
 func (r *scenarioRepository) List(ctx context.Context, f ScenarioFilter) ([]*models.Scenario, error) {
 	var out []*models.Scenario
-	q := applyScenarioFilters(r.db.WithContext(ctx).Model(&models.Scenario{}), f)
-	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
+	// Both joins are belongs-to (one row per scenario), so Limit/Offset on
+	// the base table stay exact. Count stays join-free below.
+	q := applyScenarioFilters(r.db.WithContext(ctx).Model(&models.Scenario{}).
+		Joins("Topic").
+		Joins("Persona"), f)
+	if err := q.Order("scenarios.created_at DESC").Order("scenarios.id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
