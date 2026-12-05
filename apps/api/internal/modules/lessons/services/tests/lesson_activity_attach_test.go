@@ -74,7 +74,7 @@ func TestCheckAnswerAttach(t *testing.T) {
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).
 					Run(func(ctx context.Context, m *models.Attempt) { saved = append(saved, m) }).
 					Return(nil).Times(3)
-				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 				got, err := svc.CheckAnswer(context.Background(), attachUserID, activity.ID, attachOpenID, 0, "B")
 				require.NoError(t, err)
@@ -119,7 +119,7 @@ func TestCheckAnswerAttach(t *testing.T) {
 				attempts := mocks.NewMockAttemptRepository(t)
 				repo.EXPECT().GetByID(mock.Anything, activity.ID).Return(activity, nil).Once()
 				attempts.EXPECT().GetByID(mock.Anything, attachOpenID).Return(nil, gorm.ErrRecordNotFound).Once()
-				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 				got, err := svc.CheckAnswer(context.Background(), attachUserID, activity.ID, attachOpenID, 0, "B")
 
@@ -179,7 +179,7 @@ func TestPronounceAttach(t *testing.T) {
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).
 					Run(func(ctx context.Context, m *models.Attempt) { saved = append(saved, m) }).
 					Return(nil).Times(3)
-				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 				got, err := svc.Pronounce(context.Background(), attachUserID, activity.ID, attachOpenID, 0, audio, audioMime)
 				require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestPronounceAttach(t *testing.T) {
 				voice := voicemocks.NewMockPronounceEngine(t)
 				repo.EXPECT().GetByID(mock.Anything, activity.ID).Return(activity, nil).Once()
 				attempts.EXPECT().GetByID(mock.Anything, attachOpenID).Return(nil, gorm.ErrRecordNotFound).Once()
-				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 				got, err := svc.Pronounce(context.Background(), attachUserID, activity.ID, attachOpenID, 0, audio, audioMime)
 
@@ -247,7 +247,7 @@ func TestPronounceAttach(t *testing.T) {
 				foreign := attachOpenAttempt()
 				foreign.UserID = "user_999"
 				attempts.EXPECT().GetByID(mock.Anything, attachOpenID).Return(foreign, nil).Once()
-				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 				got, err := svc.Pronounce(context.Background(), attachUserID, activity.ID, attachOpenID, 0, audio, audioMime)
 
@@ -292,7 +292,7 @@ func TestPronouncePersistsGatedDetail(t *testing.T) {
 	attempts.EXPECT().Update(mock.Anything, mock.Anything).
 		Run(func(ctx context.Context, m *models.Attempt) { saved = m }).
 		Return(nil).Once()
-	svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+	svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voice), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 	got, err := svc.Pronounce(context.Background(), attachUserID, activity.ID, attachOpenID, 0, audio, audioMime)
 	require.NoError(t, err)

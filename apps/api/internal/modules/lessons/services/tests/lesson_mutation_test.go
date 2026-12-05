@@ -119,6 +119,7 @@ func lessonActivitySvc(t *testing.T, repo *mocks.MockLessonActivityRepository) s
 		pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)),
 		llmmocks.NewMockLLMClient(t),
 		mocks.NewMockAttemptRepository(t),
+		newStateRepo(t),
 		mocks.NewMockLessonRepository(t),
 	)
 }

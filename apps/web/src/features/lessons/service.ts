@@ -1,7 +1,9 @@
 import type {
+	ActivityState,
 	Attempt,
 	AttemptProgress,
 	CheckResult,
+	LessonAttemptHistory,
 	LessonDetail,
 	LessonProgressSummary,
 	LessonRunSummary,
@@ -141,6 +143,41 @@ export function getWritingState(
 	).catch((error) => {
 		if (error instanceof ApiError && error.status === 404) return null;
 		throw error;
+	});
+}
+
+export function getLessonAttemptHistory(
+	lessonId: string,
+): Promise<LessonAttemptHistory> {
+	return api<LessonAttemptHistory>(API_ROUTES.LESSONS.ATTEMPTS(lessonId));
+}
+
+export function getLessonAttemptSummary(
+	lessonId: string,
+	attemptId: string,
+): Promise<LessonRunSummary> {
+	return api<LessonRunSummary>(API_ROUTES.LESSONS.ATTEMPT(lessonId, attemptId));
+}
+
+export function saveLessonCurrentActivity(
+	lessonId: string,
+	attemptId: string,
+	activityId: string,
+): Promise<void> {
+	return api<void>(API_ROUTES.LESSONS.ATTEMPT(lessonId, attemptId), {
+		method: "PATCH",
+		body: JSON.stringify({ currentActivityId: activityId }),
+	});
+}
+
+export function saveLessonActivityState(
+	activityId: string,
+	attemptId: string,
+	state: ActivityState,
+): Promise<void> {
+	return api<void>(API_ROUTES.LESSONS.STATE(activityId, attemptId), {
+		method: "PUT",
+		body: JSON.stringify({ state }),
 	});
 }
 

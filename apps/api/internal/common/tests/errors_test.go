@@ -86,3 +86,20 @@ func TestAppError_NoCauseKeepsMessageAlone(t *testing.T) {
 	assert.Equal(t, "Internal Server Error", common.Internal().Error())
 	assert.Equal(t, "term is required", common.BadRequest("term is required").Error())
 }
+
+func TestIsUniqueViolation(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "unique violation helper", err: &pgconn.PgError{Code: "23505"}, want: true},
+		{name: "other pg error", err: &pgconn.PgError{Code: "23503"}, want: false},
+		{name: "nil", err: nil, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, common.IsUniqueViolation(tt.err))
+		})
+	}
+}

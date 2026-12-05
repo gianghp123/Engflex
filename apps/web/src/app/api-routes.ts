@@ -124,6 +124,11 @@ export const API_ROUTES = {
 		START_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts`,
 		OPEN_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/open`,
 		LATEST_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/latest`,
+		ATTEMPTS: (id: ApiId) => `/lessons/${id}/attempts`,
+		ATTEMPT: (lessonId: ApiId, attemptId: ApiId) =>
+			`/lessons/${lessonId}/attempts/${attemptId}`,
+		STATE: (activityId: ApiId, attemptId: ApiId) =>
+			`/lesson-activities/${activityId}/attempts/${attemptId}/state`,
 		CHECK: (activityId: ApiId) => `/lesson-activities/${activityId}/check`,
 		SCORE: (activityId: ApiId) => `/lesson-activities/${activityId}/score`,
 		PRONOUNCE: (activityId: ApiId) =>

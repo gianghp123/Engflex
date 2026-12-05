@@ -26,6 +26,7 @@
       "calmTip": "Mẹo giữ bình tĩnh của Mo",
       "calmQuote": "Hãy hít thở giữa các câu. Vội vàng không làm code deploy nhanh hơn.",
       "startLesson": "Bắt đầu bài học (Phần {number}: {part})",
+      "continueLesson": "Học tiếp (Phần {number}: {part})",
       "activitiesTitle": "Hoạt động trong bài",
       "activitiesSubtitle": "Cần hoàn thành mọi bước",
       "partOf": "Phần {number}/{total}",
@@ -161,6 +162,19 @@
     "attempt": {
       "failed": "Không mở được lượt làm bài. Tải lại để thử lại.",
       "closed": "Lượt học này đã kết thúc. Hãy bắt đầu lượt mới để tiếp tục luyện tập."
+    },
+    "history": {
+      "title": "Lịch sử lượt học",
+      "openTitle": "Lượt học chưa hoàn thành",
+      "currentPart": "Tiếp tục từ phần {number}: {part}",
+      "continueHint": "Tiếp tục từ chỗ bạn đã dừng.",
+      "continue": "Tiếp tục học",
+      "completedTitle": "Các lượt đã hoàn thành",
+      "recap": "Xem lại",
+      "loadFailed": "Không tải được lịch sử lượt học."
+    },
+    "state": {
+      "saveFailed": "Không lưu được tiến độ. Hãy thử lại."
     },
     "practice": {
       "noRunTitle": "Chưa có lượt làm bài",

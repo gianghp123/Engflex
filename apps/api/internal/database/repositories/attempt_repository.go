@@ -42,6 +42,9 @@ type AttemptRepository interface {
 	CountExamAttempts(ctx context.Context, userID string, f ExamAttemptFilter) (int64, error)
 	GetExamAttempt(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
 	ListRecentByUser(ctx context.Context, userID string, limit int) ([]*models.Attempt, error)
+	SetCurrentActivity(ctx context.Context, attemptID, activityID string) error
+	AbandonLessonAttempt(ctx context.Context, attemptID string) error
+	ListLessonRuns(ctx context.Context, userID, lessonID string, limit int) ([]*models.Attempt, error)
 	WithTx(tx *gorm.DB) AttemptRepository
 }
 
@@ -132,8 +135,8 @@ func (r *attemptRepository) GetByID(ctx context.Context, id string) (*models.Att
 func (r *attemptRepository) GetOpenAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error) {
 	var m models.Attempt
 	if err := r.db.WithContext(ctx).
-		Where("user_id = ? AND lesson_id = ? AND status = ?", userID, lessonID, enums.AttemptStatusInProgress).
-		Order("created_at DESC").First(&m).Error; err != nil {
+		Where("user_id = ? AND lesson_id = ? AND type = ? AND status = ?", userID, lessonID, enums.AttemptTypeLesson, enums.AttemptStatusInProgress).
+		Order("created_at DESC, id DESC").First(&m).Error; err != nil {
 		return nil, err
 	}
 	return &m, nil
@@ -147,7 +150,7 @@ func (r *attemptRepository) GetLatestCompletedLessonAttempt(ctx context.Context,
 	if err := r.db.WithContext(ctx).
 		Where("user_id = ? AND lesson_id = ? AND type = ? AND status = ?",
 			userID, lessonID, enums.AttemptTypeLesson, enums.AttemptStatusCompleted).
-		Order("created_at DESC").First(&m).Error; err != nil {
+		Order("created_at DESC, id DESC").First(&m).Error; err != nil {
 		return nil, err
 	}
 	return &m, nil
@@ -260,4 +263,53 @@ func (r *attemptRepository) SaveExamAttempt(ctx context.Context, m *models.Attem
 		return common.Conflict("attempt revision changed")
 	}
 	return nil
+}
+
+// SetCurrentActivity is a targeted column update so a part switch cannot
+// clobber a concurrent result attach on the same attempt row.
+func (r *attemptRepository) SetCurrentActivity(ctx context.Context, attemptID, activityID string) error {
+	result := r.db.WithContext(ctx).
+		Model(&models.Attempt{}).
+		Where("id = ? AND status = ?", attemptID, enums.AttemptStatusInProgress).
+		Update("current_activity_id", activityID)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// AbandonLessonAttempt marks one in_progress run abandoned without touching
+// any other column, so a concurrent result attach cannot be overwritten.
+func (r *attemptRepository) AbandonLessonAttempt(ctx context.Context, attemptID string) error {
+	result := r.db.WithContext(ctx).
+		Model(&models.Attempt{}).
+		Where("id = ? AND status = ?", attemptID, enums.AttemptStatusInProgress).
+		Update("status", enums.AttemptStatusAbandoned)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// ListLessonRuns returns the lesson's in-progress/completed runs newest first.
+// The caller passes historyLimit+1 so it can keep one open run + N completed.
+func (r *attemptRepository) ListLessonRuns(ctx context.Context, userID, lessonID string, limit int) ([]*models.Attempt, error) {
+	if limit <= 0 {
+		limit = 21
+	}
+	rows := make([]*models.Attempt, 0)
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND lesson_id = ? AND type = ? AND status IN ?",
+			userID, lessonID, enums.AttemptTypeLesson,
+			[]enums.AttemptStatus{enums.AttemptStatusInProgress, enums.AttemptStatusCompleted}).
+		Order("created_at DESC, id DESC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
 }

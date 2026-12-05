@@ -23,6 +23,7 @@ import (
 // learner chose to move on; ai_unavailable means the scorer failed and the
 // UI offers a retry.
 const (
+	PartStatusInProgress    = "in_progress"
 	PartStatusScored        = "scored"
 	PartStatusSkipped       = "skipped"
 	PartStatusAIUnavailable = "ai_unavailable"
@@ -59,6 +60,9 @@ type PronounceItemDetail struct {
 	TotalErrors   int                           `json:"totalErrors"`
 	EngineVersion string                        `json:"engineVersion"`
 	ReferenceHash string                        `json:"referenceHash"`
+	// Result carries the full wire result for rehydration. Legacy rows leave
+	// it nil and the UI falls back to the compact fields above.
+	Result *responses.PronunciationResult `json:"result,omitempty"`
 }
 
 // PronouncePartDetail keeps the latest detail per item index.

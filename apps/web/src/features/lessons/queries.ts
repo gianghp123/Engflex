@@ -1,6 +1,10 @@
+import type { ActivityState, AttemptProgress } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
 	checkAnswer,
+	getLessonAttemptHistory,
+	getLessonAttemptSummary,
 	getLessonDetail,
 	getLessonDetailBySlug,
 	getLessonLatestSummary,
@@ -11,10 +15,13 @@ import {
 	pronounceAttempt,
 	redactWriting,
 	respeak,
+	saveLessonActivityState,
+	saveLessonCurrentActivity,
 	scoreWriting,
 	startLessonAttempt,
 } from "#/features/lessons/service";
 import { ApiError } from "#/lib/api/api";
+import { m } from "#/paraglide/messages";
 
 export const lessonKeys = {
 	sections: ["lesson-sections"] as const,
@@ -25,6 +32,9 @@ export const lessonKeys = {
 	writingState: (activityId: string, attemptId: string) =>
 		["lesson", "writing-state", activityId, attemptId] as const,
 	summary: (id: string) => ["lesson", id, "summary"] as const,
+	attemptHistory: (id: string) => ["lesson", id, "attempt-history"] as const,
+	attemptSummary: (lessonId: string, attemptId: string) =>
+		["lesson", lessonId, "attempt-summary", attemptId] as const,
 };
 
 export function useLessonSections() {
@@ -79,7 +89,8 @@ export function useLessonDetailBySlug(slug: string | undefined) {
 	});
 }
 
-export function useCheckAnswer() {
+export function useCheckAnswer(lessonId?: string) {
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: {
 			activityId: string;
@@ -93,10 +104,36 @@ export function useCheckAnswer() {
 				input.questionIndex,
 				input.key,
 			),
+		onSuccess: (result, input) => {
+			if (!lessonId) return;
+			queryClient.setQueryData<AttemptProgress>(
+				lessonKeys.openAttempt(lessonId),
+				(old) => {
+					if (!old) return old;
+					const current = old.checks[input.activityId] ?? [];
+					const next = current.filter(
+						(item) => item.index !== input.questionIndex,
+					);
+					next.push({
+						index: input.questionIndex,
+						key: input.key,
+						correct: result.correct,
+						correctKey: result.correctKey,
+						explanation: result.explanation,
+					});
+					next.sort((a, b) => a.index - b.index);
+					return {
+						...old,
+						checks: { ...old.checks, [input.activityId]: next },
+					};
+				},
+			);
+		},
 	});
 }
 
-export function usePronounceAttempt() {
+export function usePronounceAttempt(lessonId?: string) {
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: {
 			activityId: string;
@@ -112,6 +149,27 @@ export function usePronounceAttempt() {
 				input.audio,
 				input.mime,
 			),
+		onSuccess: (result, input) => {
+			if (!lessonId) return;
+			queryClient.setQueryData<AttemptProgress>(
+				lessonKeys.openAttempt(lessonId),
+				(old) => {
+					if (!old) return old;
+					const existing = old.speaking?.[input.activityId]?.items ?? [];
+					const next = existing
+						.filter((item) => item.index !== input.itemIndex)
+						.concat({ index: input.itemIndex, result })
+						.sort((a, b) => a.index - b.index);
+					return {
+						...old,
+						speaking: {
+							...old.speaking,
+							[input.activityId]: { items: next },
+						},
+					};
+				},
+			);
+		},
 	});
 }
 
@@ -158,6 +216,92 @@ export function lessonSummaryQueryOptions(id: string) {
 	};
 }
 
+export function attemptSummaryQueryOptions(
+	lessonId: string,
+	attemptId: string,
+) {
+	return {
+		queryKey: lessonKeys.attemptSummary(lessonId, attemptId),
+		queryFn: () => getLessonAttemptSummary(lessonId, attemptId),
+		retry: (failureCount: number, error: unknown) =>
+			!(error instanceof ApiError && error.status === 404) && failureCount < 3,
+	};
+}
+
+export function lessonAttemptHistoryQueryOptions(lessonId: string) {
+	return {
+		queryKey: lessonKeys.attemptHistory(lessonId),
+		queryFn: () => getLessonAttemptHistory(lessonId),
+	};
+}
+
+export function useLessonAttemptHistory(lessonId: string | undefined) {
+	return useQuery({
+		...lessonAttemptHistoryQueryOptions(lessonId ?? "none"),
+		enabled: Boolean(lessonId),
+	});
+}
+
+export function useSaveCurrentActivity(lessonId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: {
+			attemptId: string;
+			activityId: string;
+			partNumber: number;
+		}) =>
+			saveLessonCurrentActivity(lessonId, input.attemptId, input.activityId),
+		onSuccess: (_data, input) => {
+			queryClient.setQueryData<AttemptProgress>(
+				lessonKeys.openAttempt(lessonId),
+				(old) =>
+					old
+						? {
+								...old,
+								currentActivityId: input.activityId,
+								currentPartNumber: input.partNumber,
+							}
+						: old,
+			);
+		},
+		onError: (error) => {
+			if (error instanceof ApiError && error.status === 409) return;
+			toast.error(m["lessons.state.saveFailed"]());
+		},
+	});
+}
+
+export function useSaveActivityState(lessonId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: {
+			activityId: string;
+			attemptId: string;
+			state: ActivityState;
+		}) =>
+			saveLessonActivityState(input.activityId, input.attemptId, input.state),
+		onSuccess: (_data, input) => {
+			queryClient.setQueryData<AttemptProgress>(
+				lessonKeys.openAttempt(lessonId),
+				(old) =>
+					old
+						? {
+								...old,
+								activityStates: {
+									...old.activityStates,
+									[input.activityId]: input.state,
+								},
+							}
+						: old,
+			);
+		},
+		onError: (error) => {
+			if (error instanceof ApiError && error.status === 409) return;
+			toast.error(m["lessons.state.saveFailed"]());
+		},
+	});
+}
+
 export function useRedactWriting() {
 	return useMutation({
 		mutationFn: (attemptId: string) => redactWriting(attemptId),
@@ -181,7 +325,7 @@ export function useWritingState(
 	});
 }
 
-export function useScoreWriting() {
+export function useScoreWriting(lessonId?: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: {
@@ -190,6 +334,20 @@ export function useScoreWriting() {
 			text: string;
 		}) => scoreWriting(input.activityId, input.attemptId, input.text),
 		onSuccess: (_data, input) => {
+			if (lessonId) {
+				queryClient.setQueryData<AttemptProgress>(
+					lessonKeys.openAttempt(lessonId),
+					(old) =>
+						old
+							? {
+									...old,
+									completedParts: old.completedParts.includes(input.activityId)
+										? old.completedParts
+										: [...old.completedParts, input.activityId],
+								}
+							: old,
+				);
+			}
 			void queryClient.invalidateQueries({
 				queryKey: lessonKeys.writingState(input.activityId, input.attemptId),
 			});

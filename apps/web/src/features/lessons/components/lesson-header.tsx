@@ -10,12 +10,14 @@ export function LessonHeader({
 	lesson,
 	startPart,
 	startPartNumber,
+	continuing,
 	onStart,
 	startPending,
 }: {
 	lesson: LessonDetail;
 	startPart: ActivityType;
 	startPartNumber: number;
+	continuing: boolean;
 	onStart: () => void;
 	startPending: boolean;
 }) {
@@ -51,10 +53,15 @@ export function LessonHeader({
 						onClick={onStart}
 						pending={startPending}
 					>
-						{m["lessons.detail.startLesson"]({
-							number: startPartNumber,
-							part: PART_META[startPart].label(),
-						})}
+						{continuing
+							? m["lessons.detail.continueLesson"]({
+									number: startPartNumber,
+									part: PART_META[startPart].label(),
+								})
+							: m["lessons.detail.startLesson"]({
+									number: startPartNumber,
+									part: PART_META[startPart].label(),
+								})}
 					</SubmitButton>
 				</div>
 			</div>

@@ -152,7 +152,7 @@ func TestScoreWritingTryHistory(t *testing.T) {
 			if !tt.cacheHit && !tt.llmError {
 				expectLLMCanned(llm, writingCanned())
 			}
-			svc := services.NewLessonActivityService(repo, pronunciationmocks.NewMockScorer(t), llm, attempts, mocks.NewMockLessonRepository(t))
+			svc := services.NewLessonActivityService(repo, pronunciationmocks.NewMockScorer(t), llm, attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 			_, err := svc.ScoreWriting(context.Background(), writingUserID, writingActID, writingOpenID, tt.text, "")
 
@@ -285,7 +285,7 @@ func TestGetWritingState(t *testing.T) {
 			if tt.wantStatus != http.StatusUnprocessableEntity {
 				attempts.EXPECT().GetByID(mock.Anything, writingOpenID).Return(tt.attempt(t), nil).Once()
 			}
-			svc := services.NewLessonActivityService(repo, pronunciationmocks.NewMockScorer(t), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+			svc := services.NewLessonActivityService(repo, pronunciationmocks.NewMockScorer(t), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 
 			got, err := svc.GetWritingState(context.Background(), writingUserID, writingActID, writingOpenID)
 

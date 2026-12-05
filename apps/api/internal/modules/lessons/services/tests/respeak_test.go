@@ -115,6 +115,7 @@ func TestRespeak(t *testing.T) {
 				scorer,
 				llmmocks.NewMockLLMClient(t),
 				mocks.NewMockAttemptRepository(t),
+				newStateRepo(t),
 				mocks.NewMockLessonRepository(t),
 			)
 

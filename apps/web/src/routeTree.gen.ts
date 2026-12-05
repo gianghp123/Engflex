@@ -50,7 +50,6 @@ import { Route as AppExamsToeicIndexRouteImport } from './routes/_app/exams/toei
 import { Route as AppExamsToeicHistoryRouteImport } from './routes/_app/exams/toeic/history'
 import { Route as AppLessonsSlugIndexRouteImport } from './routes/_app/lessons/$slug/index'
 import { Route as AppLessonsSlugPracticeRouteImport } from './routes/_app/lessons/$slug/practice'
-import { Route as AppLessonsSlugSummaryRouteImport } from './routes/_app/lessons/$slug/summary'
 import { Route as AppPaymentsVnpayReturnRouteImport } from './routes/_app/payments/vnpay/return'
 import { Route as AppVideosSlugDictationRouteImport } from './routes/_app/videos/$slug/dictation'
 import { Route as AppVideosSlugShadowingRouteImport } from './routes/_app/videos/$slug/shadowing'
@@ -64,6 +63,8 @@ import { Route as ApiVoiceConversationIdOfferRouteImport } from './routes/api/vo
 import { Route as ApiVoiceConversationIdStartRouteImport } from './routes/api/voice/$conversationId/start'
 import { Route as AppExamsIeltsCategorySlugIndexRouteImport } from './routes/_app/exams/ielts/$categorySlug/index'
 import { Route as AppExamsToeicCategorySlugIndexRouteImport } from './routes/_app/exams/toeic/$categorySlug/index'
+import { Route as AppLessonsSlugSummaryIndexRouteImport } from './routes/_app/lessons/$slug/summary/index'
+import { Route as AppLessonsSlugSummaryAttemptIdRouteImport } from './routes/_app/lessons/$slug/summary/$attemptId'
 import { Route as AppExamsIeltsCategorySlugTestSlugIndexRouteImport } from './routes/_app/exams/ielts/$categorySlug/$testSlug/index'
 import { Route as AppExamsIeltsSessionIdIndexRouteImport } from './routes/_app/exams/ielts/session/$id/index'
 import { Route as AppExamsIeltsSessionIdResultRouteImport } from './routes/_app/exams/ielts/session/$id/result'
@@ -275,11 +276,6 @@ const AppLessonsSlugPracticeRoute = AppLessonsSlugPracticeRouteImport.update({
   path: '/lessons/$slug/practice',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppLessonsSlugSummaryRoute = AppLessonsSlugSummaryRouteImport.update({
-  id: '/lessons/$slug/summary',
-  path: '/lessons/$slug/summary',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppPaymentsVnpayReturnRoute = AppPaymentsVnpayReturnRouteImport.update({
   id: '/payments/vnpay/return',
   path: '/payments/vnpay/return',
@@ -350,6 +346,18 @@ const AppExamsToeicCategorySlugIndexRoute =
   AppExamsToeicCategorySlugIndexRouteImport.update({
     id: '/exams/toeic/$categorySlug/',
     path: '/exams/toeic/$categorySlug/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppLessonsSlugSummaryIndexRoute =
+  AppLessonsSlugSummaryIndexRouteImport.update({
+    id: '/lessons/$slug/summary/',
+    path: '/lessons/$slug/summary/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppLessonsSlugSummaryAttemptIdRoute =
+  AppLessonsSlugSummaryAttemptIdRouteImport.update({
+    id: '/lessons/$slug/summary/$attemptId',
+    path: '/lessons/$slug/summary/$attemptId',
     getParentRoute: () => AppRouteRoute,
   } as any)
 const AppExamsIeltsCategorySlugTestSlugIndexRoute =
@@ -427,7 +435,6 @@ export interface FileRoutesByFullPath {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -442,8 +449,10 @@ export interface FileRoutesByFullPath {
   '/lessons/$slug/': typeof AppLessonsSlugIndexRoute
   '/voice/history/': typeof AppVoiceHistoryIndexRoute
   '/voice/scenarios/': typeof AppVoiceScenariosIndexRoute
+  '/lessons/$slug/summary/$attemptId': typeof AppLessonsSlugSummaryAttemptIdRoute
   '/exams/ielts/$categorySlug/': typeof AppExamsIeltsCategorySlugIndexRoute
   '/exams/toeic/$categorySlug/': typeof AppExamsToeicCategorySlugIndexRoute
+  '/lessons/$slug/summary/': typeof AppLessonsSlugSummaryIndexRoute
   '/exams/ielts/session/$id/result': typeof AppExamsIeltsSessionIdResultRoute
   '/exams/toeic/session/$id/result': typeof AppExamsToeicSessionIdResultRoute
   '/exams/ielts/$categorySlug/$testSlug/': typeof AppExamsIeltsCategorySlugTestSlugIndexRoute
@@ -488,7 +497,6 @@ export interface FileRoutesByTo {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -503,8 +511,10 @@ export interface FileRoutesByTo {
   '/lessons/$slug': typeof AppLessonsSlugIndexRoute
   '/voice/history': typeof AppVoiceHistoryIndexRoute
   '/voice/scenarios': typeof AppVoiceScenariosIndexRoute
+  '/lessons/$slug/summary/$attemptId': typeof AppLessonsSlugSummaryAttemptIdRoute
   '/exams/ielts/$categorySlug': typeof AppExamsIeltsCategorySlugIndexRoute
   '/exams/toeic/$categorySlug': typeof AppExamsToeicCategorySlugIndexRoute
+  '/lessons/$slug/summary': typeof AppLessonsSlugSummaryIndexRoute
   '/exams/ielts/session/$id/result': typeof AppExamsIeltsSessionIdResultRoute
   '/exams/toeic/session/$id/result': typeof AppExamsToeicSessionIdResultRoute
   '/exams/ielts/$categorySlug/$testSlug': typeof AppExamsIeltsCategorySlugTestSlugIndexRoute
@@ -552,7 +562,6 @@ export interface FileRoutesById {
   '/_app/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/_app/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/_app/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/_app/lessons/$slug/summary': typeof AppLessonsSlugSummaryRoute
   '/_app/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/_app/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/_app/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
@@ -567,8 +576,10 @@ export interface FileRoutesById {
   '/_app/lessons/$slug/': typeof AppLessonsSlugIndexRoute
   '/_app/voice/history/': typeof AppVoiceHistoryIndexRoute
   '/_app/voice/scenarios/': typeof AppVoiceScenariosIndexRoute
+  '/_app/lessons/$slug/summary/$attemptId': typeof AppLessonsSlugSummaryAttemptIdRoute
   '/_app/exams/ielts/$categorySlug/': typeof AppExamsIeltsCategorySlugIndexRoute
   '/_app/exams/toeic/$categorySlug/': typeof AppExamsToeicCategorySlugIndexRoute
+  '/_app/lessons/$slug/summary/': typeof AppLessonsSlugSummaryIndexRoute
   '/_app/exams/ielts/session/$id/result': typeof AppExamsIeltsSessionIdResultRoute
   '/_app/exams/toeic/session/$id/result': typeof AppExamsToeicSessionIdResultRoute
   '/_app/exams/ielts/$categorySlug/$testSlug/': typeof AppExamsIeltsCategorySlugTestSlugIndexRoute
@@ -616,7 +627,6 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
-    | '/lessons/$slug/summary'
     | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
@@ -631,8 +641,10 @@ export interface FileRouteTypes {
     | '/lessons/$slug/'
     | '/voice/history/'
     | '/voice/scenarios/'
+    | '/lessons/$slug/summary/$attemptId'
     | '/exams/ielts/$categorySlug/'
     | '/exams/toeic/$categorySlug/'
+    | '/lessons/$slug/summary/'
     | '/exams/ielts/session/$id/result'
     | '/exams/toeic/session/$id/result'
     | '/exams/ielts/$categorySlug/$testSlug/'
@@ -677,7 +689,6 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
-    | '/lessons/$slug/summary'
     | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
@@ -692,8 +703,10 @@ export interface FileRouteTypes {
     | '/lessons/$slug'
     | '/voice/history'
     | '/voice/scenarios'
+    | '/lessons/$slug/summary/$attemptId'
     | '/exams/ielts/$categorySlug'
     | '/exams/toeic/$categorySlug'
+    | '/lessons/$slug/summary'
     | '/exams/ielts/session/$id/result'
     | '/exams/toeic/session/$id/result'
     | '/exams/ielts/$categorySlug/$testSlug'
@@ -740,7 +753,6 @@ export interface FileRouteTypes {
     | '/_app/exams/ielts/history'
     | '/_app/exams/toeic/history'
     | '/_app/lessons/$slug/practice'
-    | '/_app/lessons/$slug/summary'
     | '/_app/payments/vnpay/return'
     | '/_app/videos/$slug/dictation'
     | '/_app/videos/$slug/shadowing'
@@ -755,8 +767,10 @@ export interface FileRouteTypes {
     | '/_app/lessons/$slug/'
     | '/_app/voice/history/'
     | '/_app/voice/scenarios/'
+    | '/_app/lessons/$slug/summary/$attemptId'
     | '/_app/exams/ielts/$categorySlug/'
     | '/_app/exams/toeic/$categorySlug/'
+    | '/_app/lessons/$slug/summary/'
     | '/_app/exams/ielts/session/$id/result'
     | '/_app/exams/toeic/session/$id/result'
     | '/_app/exams/ielts/$categorySlug/$testSlug/'
@@ -1071,13 +1085,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLessonsSlugPracticeRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/lessons/$slug/summary': {
-      id: '/_app/lessons/$slug/summary'
-      path: '/lessons/$slug/summary'
-      fullPath: '/lessons/$slug/summary'
-      preLoaderRoute: typeof AppLessonsSlugSummaryRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/payments/vnpay/return': {
       id: '/_app/payments/vnpay/return'
       path: '/payments/vnpay/return'
@@ -1169,6 +1176,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExamsToeicCategorySlugIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/lessons/$slug/summary/': {
+      id: '/_app/lessons/$slug/summary/'
+      path: '/lessons/$slug/summary'
+      fullPath: '/lessons/$slug/summary/'
+      preLoaderRoute: typeof AppLessonsSlugSummaryIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/lessons/$slug/summary/$attemptId': {
+      id: '/_app/lessons/$slug/summary/$attemptId'
+      path: '/lessons/$slug/summary/$attemptId'
+      fullPath: '/lessons/$slug/summary/$attemptId'
+      preLoaderRoute: typeof AppLessonsSlugSummaryAttemptIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/exams/ielts/$categorySlug/$testSlug/': {
       id: '/_app/exams/ielts/$categorySlug/$testSlug/'
       path: '/exams/ielts/$categorySlug/$testSlug'
@@ -1232,7 +1253,6 @@ interface AppRouteRouteChildren {
   AppExamsIeltsHistoryRoute: typeof AppExamsIeltsHistoryRoute
   AppExamsToeicHistoryRoute: typeof AppExamsToeicHistoryRoute
   AppLessonsSlugPracticeRoute: typeof AppLessonsSlugPracticeRoute
-  AppLessonsSlugSummaryRoute: typeof AppLessonsSlugSummaryRoute
   AppPaymentsVnpayReturnRoute: typeof AppPaymentsVnpayReturnRoute
   AppVideosSlugDictationRoute: typeof AppVideosSlugDictationRoute
   AppVideosSlugShadowingRoute: typeof AppVideosSlugShadowingRoute
@@ -1245,8 +1265,10 @@ interface AppRouteRouteChildren {
   AppLessonsSlugIndexRoute: typeof AppLessonsSlugIndexRoute
   AppVoiceHistoryIndexRoute: typeof AppVoiceHistoryIndexRoute
   AppVoiceScenariosIndexRoute: typeof AppVoiceScenariosIndexRoute
+  AppLessonsSlugSummaryAttemptIdRoute: typeof AppLessonsSlugSummaryAttemptIdRoute
   AppExamsIeltsCategorySlugIndexRoute: typeof AppExamsIeltsCategorySlugIndexRoute
   AppExamsToeicCategorySlugIndexRoute: typeof AppExamsToeicCategorySlugIndexRoute
+  AppLessonsSlugSummaryIndexRoute: typeof AppLessonsSlugSummaryIndexRoute
   AppExamsIeltsSessionIdResultRoute: typeof AppExamsIeltsSessionIdResultRoute
   AppExamsToeicSessionIdResultRoute: typeof AppExamsToeicSessionIdResultRoute
   AppExamsIeltsCategorySlugTestSlugIndexRoute: typeof AppExamsIeltsCategorySlugTestSlugIndexRoute
@@ -1273,7 +1295,6 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppExamsIeltsHistoryRoute: AppExamsIeltsHistoryRoute,
   AppExamsToeicHistoryRoute: AppExamsToeicHistoryRoute,
   AppLessonsSlugPracticeRoute: AppLessonsSlugPracticeRoute,
-  AppLessonsSlugSummaryRoute: AppLessonsSlugSummaryRoute,
   AppPaymentsVnpayReturnRoute: AppPaymentsVnpayReturnRoute,
   AppVideosSlugDictationRoute: AppVideosSlugDictationRoute,
   AppVideosSlugShadowingRoute: AppVideosSlugShadowingRoute,
@@ -1286,8 +1307,10 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppLessonsSlugIndexRoute: AppLessonsSlugIndexRoute,
   AppVoiceHistoryIndexRoute: AppVoiceHistoryIndexRoute,
   AppVoiceScenariosIndexRoute: AppVoiceScenariosIndexRoute,
+  AppLessonsSlugSummaryAttemptIdRoute: AppLessonsSlugSummaryAttemptIdRoute,
   AppExamsIeltsCategorySlugIndexRoute: AppExamsIeltsCategorySlugIndexRoute,
   AppExamsToeicCategorySlugIndexRoute: AppExamsToeicCategorySlugIndexRoute,
+  AppLessonsSlugSummaryIndexRoute: AppLessonsSlugSummaryIndexRoute,
   AppExamsIeltsSessionIdResultRoute: AppExamsIeltsSessionIdResultRoute,
   AppExamsToeicSessionIdResultRoute: AppExamsToeicSessionIdResultRoute,
   AppExamsIeltsCategorySlugTestSlugIndexRoute:

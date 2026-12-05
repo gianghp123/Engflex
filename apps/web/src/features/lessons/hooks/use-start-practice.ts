@@ -29,6 +29,9 @@ export function useStartPractice() {
 			queryClient.removeQueries({
 				queryKey: lessonKeys.openAttempt(lessonId),
 			});
+			queryClient.invalidateQueries({
+				queryKey: lessonKeys.attemptHistory(lessonId),
+			});
 			await navigate({
 				to: APP_ROUTES.LESSONS.PRACTICE,
 				params: { slug },

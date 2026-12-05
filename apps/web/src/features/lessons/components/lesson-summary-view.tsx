@@ -1,5 +1,8 @@
-import type { LessonPartSummary, LessonRunSummary } from "@engflex/contracts";
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import type {
+	LessonDetail,
+	LessonPartSummary,
+	LessonRunSummary,
+} from "@engflex/contracts";
 import { Layers } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
@@ -11,40 +14,7 @@ import { ProgressRing, StatCard } from "#/components/common/stat-card";
 import { SubmitButton } from "#/components/common/submit-button";
 import { useStartPractice } from "#/features/lessons/hooks/use-start-practice";
 import { PART_META } from "#/features/lessons/parts";
-import {
-	lessonDetailBySlugQueryOptions,
-	lessonSummaryQueryOptions,
-	useLessonDetailBySlug,
-} from "#/features/lessons/queries";
-import { ApiError } from "#/lib/api/api";
-import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
-
-export const Route = createFileRoute("/_app/lessons/$slug/summary")({
-	// The just-finished run is read back from the server (the open-attempt
-	// query 404s once a run closes). No completed run means the recap is not
-	// a destination yet: send the learner back to the lesson, not a 404.
-	loader: async ({ context: { queryClient }, params: { slug } }) => {
-		const detail = await loadOr404(
-			queryClient,
-			lessonDetailBySlugQueryOptions(slug),
-		);
-		if (detail.activities.length === 0) throw notFound();
-		try {
-			return await queryClient.query(lessonSummaryQueryOptions(detail.id));
-		} catch (error) {
-			if (error instanceof ApiError && error.status === 404) {
-				throw redirect({
-					to: APP_ROUTES.LESSONS.DETAIL,
-					params: { slug },
-					replace: true,
-				});
-			}
-			throw error;
-		}
-	},
-	component: LessonSummaryPage,
-});
 
 function SummaryPartRow({ part }: { part: LessonPartSummary }) {
 	const meta = PART_META[part.type];
@@ -85,28 +55,21 @@ function SummaryPartRow({ part }: { part: LessonPartSummary }) {
 /** Post-lesson recap: the completed attempt read back from the server, one
  *  row per part, and a run-again action. Reached from the last part's
  *  "Finish lesson" and refreshable — the run is persisted, not local state. */
-function LessonSummaryPage() {
-	const summary: LessonRunSummary = Route.useLoaderData();
-	const { slug } = Route.useParams();
-	const detailQuery = useLessonDetailBySlug(slug);
-	const detail = detailQuery.data;
+export function LessonSummaryView({
+	slug,
+	detail,
+	summary,
+}: {
+	slug: string;
+	detail: LessonDetail;
+	summary: LessonRunSummary;
+}) {
 	const starting = useStartPractice();
-	useBreadcrumbs(
-		detail
-			? [
-					{ label: m["nav.item.lessons"](), to: APP_ROUTES.LESSONS.LIST },
-					{
-						label: detail.title,
-						to: APP_ROUTES.LESSONS.DETAIL,
-						params: { slug },
-					},
-					{ label: m["lessons.summary.crumb"]() },
-				]
-			: [],
-	);
-
-	if (!detail) return null;
-
+	useBreadcrumbs([
+		{ label: m["nav.item.lessons"](), to: APP_ROUTES.LESSONS.LIST },
+		{ label: detail.title, to: APP_ROUTES.LESSONS.DETAIL, params: { slug } },
+		{ label: m["lessons.summary.crumb"]() },
+	]);
 	const score = summary.score == null ? null : Math.round(summary.score);
 	return (
 		<PageLayout

@@ -45,10 +45,14 @@ type LessonActivityService interface {
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
 	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
 	GetLatestSummary(ctx context.Context, userID, lessonID string) (*responses.LessonRunSummary, error)
+	GetAttemptHistory(ctx context.Context, userID, lessonID string) (*responses.LessonAttemptHistory, error)
+	GetAttemptSummary(ctx context.Context, userID, lessonID, attemptID string) (*responses.LessonRunSummary, error)
 	AttachPartResult(ctx context.Context, userID, attemptID, activityID string, entry PartEntry) (*models.Attempt, error)
 	ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error)
 	GetWritingState(ctx context.Context, userID, id, attemptID string) (*responses.WritingStateResponse, error)
 	RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
+	SaveCurrentActivity(ctx context.Context, userID, lessonID, attemptID, activityID string) error
+	SaveActivityState(ctx context.Context, userID, activityID, attemptID string, state json.RawMessage) error
 	Create(ctx context.Context, req requests.CreateLessonActivity) (*models.LessonActivity, error)
 	Update(ctx context.Context, id string, req requests.UpdateLessonActivity) (*models.LessonActivity, error)
 	Delete(ctx context.Context, id string) error
@@ -59,6 +63,7 @@ type lessonActivityService struct {
 	scorer   pronunciation.Scorer
 	llm      llm.LLMClient
 	attempts repositories.AttemptRepository
+	states   repositories.AttemptActivityStateRepository
 	lessons  repositories.LessonRepository
 	writing  *userRateLimiter
 	inflight *inflightGuard
@@ -66,8 +71,8 @@ type lessonActivityService struct {
 
 // NewLessonActivityService builds the service over repository and client
 // interfaces (never concretes, never nil).
-func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, lessons repositories.LessonRepository) LessonActivityService {
-	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, lessons: lessons,
+func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, states repositories.AttemptActivityStateRepository, lessons repositories.LessonRepository) LessonActivityService {
+	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, states: states, lessons: lessons,
 		writing:  newUserRateLimiter(writingRequestsPerMinute, time.Minute),
 		inflight: newInflightGuard(1),
 	}
@@ -115,7 +120,19 @@ func (s *lessonActivityService) StartAttempt(ctx context.Context, userID, lesson
 		return nil, common.BadRequest("invalid lesson id")
 	}
 	if open, err := s.attempts.GetOpenAttempt(ctx, userID, lessonID); err == nil {
-		return open, nil
+		latestCompleted, lerr := s.attempts.GetLatestCompletedLessonAttempt(ctx, userID, lessonID)
+		if lerr != nil && !errors.Is(lerr, gorm.ErrRecordNotFound) {
+			logger.Report(ctx, "latest completed attempt lookup failed", common.FromDBError(lerr, "attempt"), "lessonID", lessonID)
+		}
+		if lerr == nil && latestCompleted.CreatedAt.After(open.CreatedAt) {
+			if uerr := s.attempts.AbandonLessonAttempt(ctx, open.ID); uerr != nil {
+				appErr := common.FromDBError(uerr, "attempt")
+				logger.Report(ctx, "abandon stale attempt failed", appErr, "attemptID", open.ID)
+				return nil, appErr
+			}
+		} else {
+			return open, nil
+		}
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		appErr := common.FromDBError(err, "attempt")
 		logger.Report(ctx, "find open attempt failed", appErr, "lessonID", lessonID)
@@ -129,6 +146,11 @@ func (s *lessonActivityService) StartAttempt(ctx context.Context, userID, lesson
 		Result:   []byte(`{}`),
 	}
 	if err := s.attempts.Create(ctx, m); err != nil {
+		if common.IsUniqueViolation(err) {
+			if open, gerr := s.attempts.GetOpenAttempt(ctx, userID, lessonID); gerr == nil {
+				return open, nil
+			}
+		}
 		appErr := common.FromDBError(err, "attempt")
 		logger.Report(ctx, "start attempt failed", appErr, "lessonID", lessonID)
 		return nil, appErr
@@ -155,12 +177,64 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 		return nil, appErr
 	}
 	parts := decodePartMap(m)
+	stateRows, serr := s.states.ListByAttempt(ctx, m.ID)
+	if serr != nil {
+		appErr := common.FromDBError(serr, "attempt state")
+		logger.Report(ctx, "open progress states failed", appErr, "attemptID", m.ID)
+		return nil, appErr
+	}
+	stateByActivity := make(map[string]responses.ActivityState, len(stateRows))
+	for _, row := range stateRows {
+		var st responses.ActivityState
+		if err := json.Unmarshal(row.State, &st); err != nil {
+			logger.Report(ctx, "open progress state decode failed", common.Internal(), "activityID", row.ActivityID)
+			return nil, common.Internal()
+		}
+		stateByActivity[row.ActivityID] = st
+	}
+	currentActivityID := ""
+	currentPartNumber := 0
+	if m.CurrentActivityID != nil {
+		currentActivityID = *m.CurrentActivityID
+		current, aerr := s.repo.GetByID(ctx, currentActivityID)
+		if aerr == nil {
+			currentPartNumber = current.PartNumber
+		} else if !errors.Is(aerr, gorm.ErrRecordNotFound) {
+			appErr := common.FromDBError(aerr, "lesson activity")
+			logger.Report(ctx, "open progress current activity failed", appErr, "activityID", currentActivityID)
+			return nil, appErr
+		}
+	}
+	speaking := map[string]responses.SpeakingPartState{}
 	checks := map[string][]responses.CheckedQuestion{}
 	for activityID, entry := range parts {
 		am, err := s.repo.GetByID(ctx, activityID)
 		if err != nil {
 			logger.Report(ctx, "progress activity missing", common.FromDBError(err, "lesson activity"), "activityID", activityID)
 			continue
+		}
+		if am.Type == enums.ActivityTypeSpeaking && entry.Detail != nil {
+			raw, merr := json.Marshal(entry.Detail)
+			if merr == nil {
+				detail := ParsePronounceDetail(raw)
+				items := make([]responses.SpeakingItemState, 0, len(detail.Items))
+				for key, item := range detail.Items {
+					idx, ierr := strconv.Atoi(key)
+					if ierr != nil {
+						continue
+					}
+					result := item.Result
+					if result == nil {
+						result = &responses.PronunciationResult{
+							Score: item.Score, PhonemeErrorRate: item.PER, WordErrorRate: item.WER,
+							Errors: item.Errors, TotalErrors: item.TotalErrors,
+						}
+					}
+					items = append(items, responses.SpeakingItemState{Index: idx, Result: result})
+				}
+				sort.Slice(items, func(i, j int) bool { return items[i].Index < items[j].Index })
+				speaking[activityID] = responses.SpeakingPartState{Items: items}
+			}
 		}
 		questions, err := activityconfig.QuestionsFor(am.Type, am.Config)
 		if errors.Is(err, activityconfig.ErrNotCheckable) {
@@ -214,18 +288,30 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 		writing = nil
 	}
 	completed := make([]string, 0, len(parts))
-	for activityID := range parts {
+	for activityID, entry := range parts {
+		if entry.Status == PartStatusInProgress {
+			continue
+		}
 		completed = append(completed, activityID)
 	}
 	sort.Strings(completed)
 	slog.InfoContext(ctx, "attempt progress loaded", "attemptID", m.ID, "activities", len(checks), "completed", len(completed))
-	return &responses.AttemptProgress{Attempt: summary, Checks: checks, CompletedParts: completed, Writing: writing}, nil
+	return &responses.AttemptProgress{
+		Attempt:           summary,
+		Checks:            checks,
+		CompletedParts:    completed,
+		Writing:           writing,
+		CurrentActivityID: currentActivityID,
+		CurrentPartNumber: currentPartNumber,
+		ActivityStates:    stateByActivity,
+		Speaking:          speaking,
+	}, nil
 }
 
 // ListProgress derives one summary per lesson from the caller's lesson
-// attempts. A completed run beats any open run (newest first within each
-// status); lessons with only abandoned runs are absent — the hub renders
-// them as not started.
+// attempts. The newest attempt wins: a new open run puts the lesson back
+// into in_progress. Lessons with only abandoned runs are absent — the hub
+// renders them as not started.
 func (s *lessonActivityService) ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error) {
 	rows, err := s.attempts.ListLessonAttempts(ctx, userID)
 	if err != nil {
@@ -233,12 +319,14 @@ func (s *lessonActivityService) ListProgress(ctx context.Context, userID string)
 		logger.Report(ctx, "list lesson attempts failed", appErr, "userID", userID)
 		return nil, appErr
 	}
-	best := bestLessonAttempts(rows)
+	best := latestLessonAttempts(rows)
 	out := make([]*responses.LessonProgressSummary, 0, len(best))
 	for lessonID, m := range best {
 		ids := make([]string, 0, 4)
-		for activityID := range decodePartMap(m) {
-			ids = append(ids, activityID)
+		for activityID, entry := range decodePartMap(m) {
+			if entry.Status != PartStatusInProgress {
+				ids = append(ids, activityID)
+			}
 		}
 		sort.Strings(ids)
 		out = append(out, &responses.LessonProgressSummary{
@@ -273,6 +361,98 @@ func (s *lessonActivityService) GetLatestSummary(ctx context.Context, userID, le
 		logger.Report(ctx, "summary activities failed", appErr, "lessonID", lessonID)
 		return nil, appErr
 	}
+	slog.InfoContext(ctx, "lesson summary loaded", "lessonID", lessonID, "attemptID", m.ID)
+	return s.summaryFor(m, activities), nil
+}
+
+const historyLimit = 20
+
+func (s *lessonActivityService) GetAttemptHistory(ctx context.Context, userID, lessonID string) (*responses.LessonAttemptHistory, error) {
+	if _, err := uuid.Parse(lessonID); err != nil {
+		return nil, common.BadRequest("invalid lesson id")
+	}
+	rows, err := s.attempts.ListLessonRuns(ctx, userID, lessonID, historyLimit+1)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "list lesson runs failed", appErr, "lessonID", lessonID)
+		return nil, appErr
+	}
+	activities, err := s.repo.ListByLesson(ctx, lessonID)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "history activities failed", appErr, "lessonID", lessonID)
+		return nil, appErr
+	}
+	out := &responses.LessonAttemptHistory{Completed: []responses.LessonAttemptRun{}}
+	if len(rows) > 0 && rows[0].Status == enums.AttemptStatusInProgress {
+		out.Open = s.attemptRun(rows[0], activities)
+	}
+	for _, m := range rows {
+		if m.Status != enums.AttemptStatusCompleted {
+			continue
+		}
+		if len(out.Completed) >= historyLimit {
+			break
+		}
+		out.Completed = append(out.Completed, *s.attemptRun(m, activities))
+	}
+	slog.InfoContext(ctx, "lesson attempt history loaded", "lessonID", lessonID, "open", out.Open != nil, "completed", len(out.Completed))
+	return out, nil
+}
+
+func (s *lessonActivityService) attemptRun(m *models.Attempt, activities []*models.LessonActivity) *responses.LessonAttemptRun {
+	partNumbers := make(map[string]int, len(activities))
+	for _, a := range activities {
+		partNumbers[a.ID] = a.PartNumber
+	}
+	completed := make([]string, 0)
+	for id, entry := range decodePartMap(m) {
+		if entry.Status != PartStatusInProgress {
+			completed = append(completed, id)
+		}
+	}
+	sort.Strings(completed)
+	out := &responses.LessonAttemptRun{
+		AttemptID: m.ID, Status: m.Status, Score: m.Score,
+		PartsCompleted: len(completed), PartsTotal: len(activities),
+		CompletedActivityIDs: completed, CreatedAt: m.CreatedAt,
+		CompletedAt: m.SubmittedAt, DurationSec: m.DurationSec,
+	}
+	if m.CurrentActivityID != nil {
+		out.CurrentActivityID = *m.CurrentActivityID
+		out.CurrentPartNumber = partNumbers[*m.CurrentActivityID]
+	}
+	return out
+}
+
+func (s *lessonActivityService) GetAttemptSummary(ctx context.Context, userID, lessonID, attemptID string) (*responses.LessonRunSummary, error) {
+	if _, err := uuid.Parse(lessonID); err != nil {
+		return nil, common.BadRequest("invalid lesson id")
+	}
+	if _, err := uuid.Parse(attemptID); err != nil {
+		return nil, common.BadRequest("invalid attempt id")
+	}
+	m, err := s.attempts.GetByID(ctx, attemptID)
+	if err != nil {
+		appErr := common.FromDBError(err, "attempt")
+		logger.Report(ctx, "get lesson attempt failed", appErr, "attemptID", attemptID)
+		return nil, appErr
+	}
+	if m.UserID != userID || m.LessonID == nil || *m.LessonID != lessonID || m.Type != enums.AttemptTypeLesson {
+		return nil, common.NotFound("attempt not found")
+	}
+	activities, err := s.repo.ListByLesson(ctx, lessonID)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "attempt summary activities failed", appErr, "lessonID", lessonID)
+		return nil, appErr
+	}
+	summary := s.summaryFor(m, activities)
+	slog.InfoContext(ctx, "lesson attempt summary loaded", "lessonID", lessonID, "attemptID", m.ID, "parts", len(summary.Parts))
+	return summary, nil
+}
+
+func (s *lessonActivityService) summaryFor(m *models.Attempt, activities []*models.LessonActivity) *responses.LessonRunSummary {
 	partsMap := decodePartMap(m)
 	parts := make([]responses.LessonPartSummary, 0, len(partsMap))
 	for _, a := range activities {
@@ -281,36 +461,28 @@ func (s *lessonActivityService) GetLatestSummary(ctx context.Context, userID, le
 			continue
 		}
 		parts = append(parts, responses.LessonPartSummary{
-			ActivityID: a.ID,
-			PartNumber: a.PartNumber,
-			Type:       a.Type,
-			Title:      a.Title,
-			Score:      entry.Score,
-			Status:     entry.Status,
+			ActivityID: a.ID, PartNumber: a.PartNumber, Type: a.Type,
+			Title: a.Title, Score: entry.Score, Status: entry.Status,
 		})
 	}
 	sort.Slice(parts, func(i, j int) bool { return parts[i].PartNumber < parts[j].PartNumber })
-	slog.InfoContext(ctx, "lesson summary loaded", "lessonID", lessonID, "parts", len(parts))
-	return &responses.LessonRunSummary{AttemptID: m.ID, Score: m.Score, Parts: parts}, nil
+	return &responses.LessonRunSummary{
+		AttemptID: m.ID, Status: m.Status, Score: m.Score, Parts: parts,
+		CreatedAt: m.CreatedAt, CompletedAt: m.SubmittedAt,
+	}
 }
 
-// bestLessonAttempts picks one representative attempt per lesson from a
-// user's attempt rows: a completed run beats any open run, newest first
-// within each status (rows arrive newest-first from the repository).
-// Shared by ListProgress and the hub's status filter (ListSections) so both
-// agree on what "completed"/"in_progress" means for a lesson.
-func bestLessonAttempts(rows []*models.Attempt) map[string]*models.Attempt {
+// latestLessonAttempts keeps the newest attempt per lesson (rows arrive
+// newest-first). A new open run must put the lesson back into in_progress.
+func latestLessonAttempts(rows []*models.Attempt) map[string]*models.Attempt {
 	best := make(map[string]*models.Attempt, len(rows))
 	for _, m := range rows {
 		if m.LessonID == nil {
 			continue
 		}
-		lessonID := *m.LessonID
-		current, ok := best[lessonID]
-		if ok && !(m.Status == enums.AttemptStatusCompleted && current.Status != enums.AttemptStatusCompleted) {
-			continue
+		if _, ok := best[*m.LessonID]; !ok {
+			best[*m.LessonID] = m
 		}
-		best[lessonID] = m
 	}
 	return best
 }
@@ -382,8 +554,9 @@ func (s *lessonActivityService) attachWithMap(ctx context.Context, m *models.Att
 	return s.maybeFinalize(ctx, m, parts)
 }
 
-// maybeFinalize completes the attempt when every lesson activity is present;
-// otherwise it persists the merge. Score is the mean of part scores.
+// maybeFinalize completes the attempt when every lesson activity has a
+// terminal part; otherwise it persists the merge. Score is the mean of part
+// scores.
 func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Attempt, parts map[string]PartEntry) (*models.Attempt, error) {
 	if m.LessonID == nil {
 		logger.Report(ctx, "attempt missing lesson", common.Internal(), "attemptID", m.ID)
@@ -399,7 +572,7 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 	sum := 0.0
 	for _, a := range activities {
 		p, ok := parts[a.ID]
-		if !ok {
+		if !ok || p.Status == PartStatusInProgress {
 			complete = false
 			break
 		}
@@ -423,6 +596,9 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 		return nil, appErr
 	}
 	slog.InfoContext(ctx, "attempt completed", "attemptID", m.ID, "score", mean)
+	if err := s.states.DeleteByAttempt(ctx, m.ID); err != nil {
+		slog.WarnContext(ctx, "attempt state cleanup failed", "attemptID", m.ID, "error", err)
+	}
 	return m, nil
 }
 
@@ -462,7 +638,7 @@ func (s *lessonActivityService) CheckAnswer(ctx context.Context, userID, id, att
 	q := questions[questionIndex]
 	correct := strings.EqualFold(strings.TrimSpace(key), strings.TrimSpace(q.AnswerKey))
 	outcome := QuestionOutcome{Index: questionIndex, Key: key, Correct: correct}
-	if _, err := s.AttachCheckOutcome(ctx, userID, attemptID, id, enums.AttemptType(m.Type), outcome); err != nil {
+	if _, err := s.AttachCheckOutcome(ctx, userID, attemptID, id, enums.AttemptType(m.Type), len(questions), outcome); err != nil {
 		return nil, err
 	}
 	slog.InfoContext(ctx, "activity checked", "id", id, "questionIndex", questionIndex, "correct", correct)
@@ -470,7 +646,10 @@ func (s *lessonActivityService) CheckAnswer(ctx context.Context, userID, id, att
 }
 
 // AttachCheckOutcome merges one graded question into the part entry.
-func (s *lessonActivityService) AttachCheckOutcome(ctx context.Context, userID, attemptID, activityID string, partType enums.AttemptType, outcome QuestionOutcome) (*models.Attempt, error) {
+func (s *lessonActivityService) AttachCheckOutcome(
+	ctx context.Context, userID, attemptID, activityID string,
+	partType enums.AttemptType, totalQuestions int, outcome QuestionOutcome,
+) (*models.Attempt, error) {
 	m, err := s.loadOwnedAttempt(ctx, userID, attemptID)
 	if err != nil {
 		return nil, err
@@ -499,25 +678,29 @@ func (s *lessonActivityService) AttachCheckOutcome(ctx context.Context, userID, 
 			correct++
 		}
 	}
-	score := 0.0
-	if len(detail.Outcomes) > 0 {
-		score = float64(correct) / float64(len(detail.Outcomes)) * 100
+	status := PartStatusInProgress
+	if totalQuestions > 0 && len(detail.Outcomes) >= totalQuestions {
+		status = PartStatusScored
 	}
-	parts[activityID] = PartEntry{Type: partType, Status: PartStatusScored, Score: score, Detail: detail}
+	score := 0.0
+	if totalQuestions > 0 {
+		score = float64(correct) / float64(totalQuestions) * 100
+	}
+	parts[activityID] = PartEntry{Type: partType, Status: status, Score: score, Detail: detail}
 	return s.attachWithMap(ctx, m, parts)
 }
 
 // AttachPronounceItem merges one scored item (latest wins) into the part entry.
-func (s *lessonActivityService) AttachPronounceItem(ctx context.Context, userID, attemptID, activityID string, itemIndex int, detail PronounceItemDetail) (*models.Attempt, error) {
+func (s *lessonActivityService) AttachPronounceItem(ctx context.Context, userID, attemptID, activityID string, itemIndex, totalItems int, detail PronounceItemDetail) (*models.Attempt, error) {
 	m, err := s.loadOwnedAttempt(ctx, userID, attemptID)
 	if err != nil {
 		return nil, err
 	}
-	return s.mergePronounceItem(ctx, m, activityID, itemIndex, detail)
+	return s.mergePronounceItem(ctx, m, activityID, itemIndex, totalItems, detail)
 }
 
 // mergePronounceItem merges one item into an already-loaded attempt.
-func (s *lessonActivityService) mergePronounceItem(ctx context.Context, m *models.Attempt, activityID string, itemIndex int, detail PronounceItemDetail) (*models.Attempt, error) {
+func (s *lessonActivityService) mergePronounceItem(ctx context.Context, m *models.Attempt, activityID string, itemIndex, totalItems int, detail PronounceItemDetail) (*models.Attempt, error) {
 	parts := decodePartMap(m)
 	entry := parts[activityID]
 	var part PronouncePartDetail
@@ -534,8 +717,15 @@ func (s *lessonActivityService) mergePronounceItem(ctx context.Context, m *model
 	for _, v := range part.Items {
 		sum += v.Score
 	}
-	mean := sum / float64(len(part.Items))
-	parts[activityID] = PartEntry{Type: enums.AttemptTypeSpeaking, Status: PartStatusScored, Score: mean, Detail: part}
+	status := PartStatusInProgress
+	if totalItems > 0 && len(part.Items) >= totalItems {
+		status = PartStatusScored
+	}
+	score := 0.0
+	if totalItems > 0 {
+		score = sum / float64(totalItems)
+	}
+	parts[activityID] = PartEntry{Type: enums.AttemptTypeSpeaking, Status: status, Score: score, Detail: part}
 	return s.attachWithMap(ctx, m, parts)
 }
 
@@ -617,7 +807,8 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 	}
 	dto.TotalErrors = total
 	detail := newPronounceItemDetail(out, reference, total)
-	if _, err := s.mergePronounceItem(ctx, am, id, itemIndex, detail); err != nil {
+	detail.Result = &dto
+	if _, err := s.mergePronounceItem(ctx, am, id, itemIndex, len(cfg.Items), detail); err != nil {
 		return nil, err
 	}
 	slog.InfoContext(ctx, "pronunciation scored", "activityID", id, "score", dto.Score, "errors", len(dto.Errors), "totalErrors", total)
@@ -906,6 +1097,24 @@ func (s *lessonActivityService) RedactWriting(ctx context.Context, userID, attem
 		}
 		parts[activityID] = PartEntry{Type: entry.Type, Status: entry.Status, Score: entry.Score, Detail: detail}
 		redacted = true
+	}
+	if m.LessonID != nil {
+		activities, aerr := s.repo.ListByLesson(ctx, *m.LessonID)
+		if aerr != nil {
+			appErr := common.FromDBError(aerr, "lesson activity")
+			logger.Report(ctx, "redact writing activities failed", appErr, "attemptID", attemptID)
+			return nil, appErr
+		}
+		for _, a := range activities {
+			if a.Type != enums.ActivityTypeWriting {
+				continue
+			}
+			if derr := s.states.DeleteByAttemptAndActivity(ctx, attemptID, a.ID); derr != nil {
+				appErr := common.FromDBError(derr, "attempt state")
+				logger.Report(ctx, "redact writing state failed", appErr, "attemptID", attemptID, "activityID", a.ID)
+				return nil, appErr
+			}
+		}
 	}
 	if !redacted {
 		return m, nil
