@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -28,13 +29,16 @@ func TestGetLatestSummary(t *testing.T) {
 		actWrite = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 	)
 	score := 87.5
+	now := time.Now().UTC()
 	completed := &models.Attempt{
-		ID:       "cccccccc-cccc-cccc-cccc-cccccccccccc",
-		UserID:   userID,
-		LessonID: &[]string{lessonID}[0],
-		Type:     enums.AttemptTypeLesson,
-		Status:   enums.AttemptStatusCompleted,
-		Score:    &score,
+		ID:          "cccccccc-cccc-cccc-cccc-cccccccccccc",
+		UserID:      userID,
+		LessonID:    &[]string{lessonID}[0],
+		Type:        enums.AttemptTypeLesson,
+		Status:      enums.AttemptStatusCompleted,
+		Score:       &score,
+		CreatedAt:   now,
+		SubmittedAt: &now,
 		Result: []byte(`{` +
 			`"` + actWrite + `":{"type":"writing","score":75,"detail":{}},` +
 			`"` + actRead + `":{"type":"reading","score":100,"detail":{}}` +
@@ -60,8 +64,11 @@ func TestGetLatestSummary(t *testing.T) {
 				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return(activities, nil).Once()
 			},
 			want: &responses.LessonRunSummary{
-				AttemptID: completed.ID,
-				Score:     &score,
+				AttemptID:   completed.ID,
+				Status:      enums.AttemptStatusCompleted,
+				Score:       &score,
+				CreatedAt:   now,
+				CompletedAt: &now,
 				Parts: []responses.LessonPartSummary{
 					{
 						ActivityID: actRead,
@@ -126,6 +133,7 @@ func TestGetLatestSummary(t *testing.T) {
 				pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)),
 				llmmocks.NewMockLLMClient(t),
 				attempts,
+				newStateRepo(t),
 				mocks.NewMockLessonRepository(t),
 			)
 			lesson := lessonID

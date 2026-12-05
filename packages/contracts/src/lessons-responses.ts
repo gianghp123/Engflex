@@ -344,6 +344,49 @@ export interface AttemptProgress {
    * resurrected.
    */
   writing?: { [key: string]: WritingProgress};
+  /**
+   * CurrentActivityID is the resume pointer for the open run.
+   */
+  currentActivityId?: string;
+  /**
+   * CurrentPartNumber is the part number of the resume pointer's activity.
+   */
+  currentPartNumber?: number /* int */;
+  /**
+   * ActivityStates carries the in-flight state documents keyed by activity
+   * id. Presence never marks the part complete.
+   */
+  activityStates: { [key: string]: ActivityState};
+  /**
+   * Speaking carries per-item pronunciation results keyed by speaking
+   * activity id, so a reload can render scored items without re-scoring.
+   */
+  speaking: { [key: string]: SpeakingPartState};
+}
+/**
+ * ActivityState is the in-flight state of one activity. Fields are optional
+ * by type: questionIndex/answers for checkable parts, draft for writing,
+ * itemIndex for speaking.
+ */
+export interface ActivityState {
+  questionIndex?: number /* int */;
+  answers?: { [key: string]: string};
+  draft?: string;
+  itemIndex?: number /* int */;
+}
+/**
+ * SpeakingItemState is one scored read-aloud item rehydrated for resume.
+ */
+export interface SpeakingItemState {
+  index: number /* int */;
+  result?: PronunciationResult;
+}
+/**
+ * SpeakingPartState carries every scored item of one speaking part, in item
+ * order.
+ */
+export interface SpeakingPartState {
+  items: SpeakingItemState[];
 }
 /**
  * LessonProgressSummary is one lesson's hub progress: the representative
@@ -376,8 +419,28 @@ export interface LessonPartSummary {
  */
 export interface LessonRunSummary {
   attemptId: string;
+  status: AttemptStatus;
   score?: number /* float64 */;
   parts: LessonPartSummary[];
+  createdAt: string /* RFC3339 */;
+  completedAt?: string /* RFC3339 */;
+}
+export interface LessonAttemptRun {
+  attemptId: string;
+  status: AttemptStatus;
+  score?: number /* float64 */;
+  currentActivityId?: string;
+  currentPartNumber?: number /* int */;
+  partsCompleted: number /* int */;
+  partsTotal: number /* int */;
+  completedActivityIds: string[];
+  createdAt: string /* RFC3339 */;
+  completedAt?: string /* RFC3339 */;
+  durationSec?: number /* int */;
+}
+export interface LessonAttemptHistory {
+  open?: LessonAttemptRun;
+  completed: LessonAttemptRun[];
 }
 
 //////////

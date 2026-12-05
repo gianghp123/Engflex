@@ -166,6 +166,12 @@ func FromDeleteDBError(err error, resource string) *AppError {
 	return FromDBError(err, resource)
 }
 
+// IsUniqueViolation reports a PostgreSQL unique violation (23505).
+func IsUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
 // ServiceUnavailable creates a 503 error.
 func ServiceUnavailable(msg ...string) *AppError {
 	return New(http.StatusServiceUnavailable, msg...)

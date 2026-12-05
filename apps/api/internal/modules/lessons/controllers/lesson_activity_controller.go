@@ -339,6 +339,58 @@ func (h *LessonActivityController) GetOpenAttempt(c *gin.Context) {
 	common.OK(c, "open attempt", res)
 }
 
+// SaveCurrentActivity godoc
+// @Summary      Save the resume part for one open lesson attempt
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "lesson id"
+// @Param        attemptId path string true "attempt id"
+// @Param        body body requests.SaveAttemptCurrentActivity true "current activity"
+// @Success      200 {object} common.ApiResponse
+// @Router       /lessons/{id}/attempts/{attemptId} [patch]
+func (h *LessonActivityController) SaveCurrentActivity(c *gin.Context) {
+	var req requests.SaveAttemptCurrentActivity
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	if err := h.activities.SaveCurrentActivity(
+		c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Param("attemptId"), req.CurrentActivityID,
+	); err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "current activity saved", nil)
+}
+
+// SaveActivityState godoc
+// @Summary      Replace one activity's in-flight state
+// @Tags         lesson-activities
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "activity id"
+// @Param        attemptId path string true "attempt id"
+// @Param        body body requests.SaveActivityState true "activity state"
+// @Success      200 {object} common.ApiResponse
+// @Router       /lesson-activities/{id}/attempts/{attemptId}/state [put]
+func (h *LessonActivityController) SaveActivityState(c *gin.Context) {
+	var req requests.SaveActivityState
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	if err := h.activities.SaveActivityState(
+		c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Param("attemptId"), req.State,
+	); err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "activity state saved", nil)
+}
+
 // ListProgress godoc
 // @Summary      Per-lesson attempt progress for the hub
 // @Tags         lesson-attempts
@@ -371,6 +423,44 @@ func (h *LessonActivityController) GetLatestSummary(c *gin.Context) {
 		return
 	}
 	common.OK(c, "lesson summary", res)
+}
+
+// GetAttemptHistory godoc
+// @Summary      Lesson attempt history (open run + completed runs)
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "lesson id"
+// @Success      200 {object} common.ApiResponse{data=responses.LessonAttemptHistory}
+// @Router       /lessons/{id}/attempts [get]
+func (h *LessonActivityController) GetAttemptHistory(c *gin.Context) {
+	res, err := h.activities.GetAttemptHistory(c.Request.Context(), middleware.UserID(c), c.Param("id"))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "lesson attempt history", res)
+}
+
+// GetAttemptSummary godoc
+// @Summary      One completed lesson run recap
+// @Tags         lesson-attempts
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "lesson id"
+// @Param        attemptId path string true "attempt id"
+// @Success      200 {object} common.ApiResponse{data=responses.LessonRunSummary}
+// @Failure      404 {object} common.ApiResponse
+// @Router       /lessons/{id}/attempts/{attemptId} [get]
+func (h *LessonActivityController) GetAttemptSummary(c *gin.Context) {
+	res, err := h.activities.GetAttemptSummary(
+		c.Request.Context(), middleware.UserID(c), c.Param("id"), c.Param("attemptId"),
+	)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "lesson attempt summary", res)
 }
 
 // ScoreWriting godoc

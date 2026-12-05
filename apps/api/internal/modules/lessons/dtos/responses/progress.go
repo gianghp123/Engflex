@@ -1,6 +1,10 @@
 package responses
 
-import "engflex-api/internal/common/enums"
+import (
+	"time"
+
+	"engflex-api/internal/common/enums"
+)
 
 // CheckedQuestion is one already-graded question, rehydrated for resume: the
 // learner's pick plus the reveal (correct key + explanation) the check
@@ -36,6 +40,38 @@ type AttemptProgress struct {
 	// the run has no writing part. Redacted text is empty and must not be
 	// resurrected.
 	Writing map[string]WritingProgress `json:"writing,omitempty"`
+	// CurrentActivityID is the resume pointer for the open run.
+	CurrentActivityID string `json:"currentActivityId,omitempty"`
+	// CurrentPartNumber is the part number of the resume pointer's activity.
+	CurrentPartNumber int `json:"currentPartNumber,omitempty"`
+	// ActivityStates carries the in-flight state documents keyed by activity
+	// id. Presence never marks the part complete.
+	ActivityStates map[string]ActivityState `json:"activityStates"`
+	// Speaking carries per-item pronunciation results keyed by speaking
+	// activity id, so a reload can render scored items without re-scoring.
+	Speaking map[string]SpeakingPartState `json:"speaking"`
+}
+
+// ActivityState is the in-flight state of one activity. Fields are optional
+// by type: questionIndex/answers for checkable parts, draft for writing,
+// itemIndex for speaking.
+type ActivityState struct {
+	QuestionIndex *int              `json:"questionIndex,omitempty"`
+	Answers       map[string]string `json:"answers,omitempty"`
+	Draft         *string           `json:"draft,omitempty"`
+	ItemIndex     *int              `json:"itemIndex,omitempty"`
+}
+
+// SpeakingItemState is one scored read-aloud item rehydrated for resume.
+type SpeakingItemState struct {
+	Index  int                  `json:"index"`
+	Result *PronunciationResult `json:"result,omitempty"`
+}
+
+// SpeakingPartState carries every scored item of one speaking part, in item
+// order.
+type SpeakingPartState struct {
+	Items []SpeakingItemState `json:"items"`
 }
 
 // LessonProgressSummary is one lesson's hub progress: the representative
@@ -62,7 +98,29 @@ type LessonPartSummary struct {
 // LessonRunSummary is the post-lesson recap: the completed attempt's overall
 // score (the mean of its parts) plus every attached part in lesson order.
 type LessonRunSummary struct {
-	AttemptID string              `json:"attemptId"`
-	Score     *float64            `json:"score"`
-	Parts     []LessonPartSummary `json:"parts"`
+	AttemptID   string              `json:"attemptId"`
+	Status      enums.AttemptStatus `json:"status"`
+	Score       *float64            `json:"score"`
+	Parts       []LessonPartSummary `json:"parts"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	CompletedAt *time.Time          `json:"completedAt"`
+}
+
+type LessonAttemptRun struct {
+	AttemptID            string              `json:"attemptId"`
+	Status               enums.AttemptStatus `json:"status"`
+	Score                *float64            `json:"score"`
+	CurrentActivityID    string              `json:"currentActivityId,omitempty"`
+	CurrentPartNumber    int                 `json:"currentPartNumber,omitempty"`
+	PartsCompleted       int                 `json:"partsCompleted"`
+	PartsTotal           int                 `json:"partsTotal"`
+	CompletedActivityIDs []string            `json:"completedActivityIds"`
+	CreatedAt            time.Time           `json:"createdAt"`
+	CompletedAt          *time.Time          `json:"completedAt"`
+	DurationSec          *int                `json:"durationSec"`
+}
+
+type LessonAttemptHistory struct {
+	Open      *LessonAttemptRun  `json:"open,omitempty"`
+	Completed []LessonAttemptRun `json:"completed"`
 }

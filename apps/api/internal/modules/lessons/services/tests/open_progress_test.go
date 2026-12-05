@@ -49,7 +49,7 @@ func TestGetOpenProgress(t *testing.T) {
 	}
 	twoOutcomes := `{"` + readID + `":{"type":"reading","score":50,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":1,"key":"A","correct":false}]}}}`
 	newSvc := func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) services.LessonActivityService {
-		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 	}
 
 	tests := []struct {
@@ -136,7 +136,7 @@ func TestGetOpenProgress(t *testing.T) {
 			name:     "stale index skipped",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
-				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","score":100,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":9,"key":"C","correct":false}]}}}`), nil).Once()
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","status":"in_progress","score":50,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":9,"key":"C","correct":false}]}}}`), nil).Once()
 				repo.EXPECT().GetByID(mock.Anything, readID).Return(reading, nil).Once()
 			},
 			want: &responses.AttemptProgress{
@@ -147,13 +147,13 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
-			wantCompleted: []string{readID},
+			wantCompleted: []string{},
 		},
 		{
 			name:     "missing activity skipped",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
-				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","score":100,"detail":{"outcomes":[{"index":1,"key":"B","correct":true}]}},"`+goneID+`":{"type":"reading","score":0,"detail":{"outcomes":[{"index":0,"key":"A","correct":false}]}}}`), nil).Once()
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","status":"in_progress","score":50,"detail":{"outcomes":[{"index":1,"key":"B","correct":true}]}},"`+goneID+`":{"type":"reading","score":0,"detail":{"outcomes":[{"index":0,"key":"A","correct":false}]}}}`), nil).Once()
 				repo.EXPECT().GetByID(mock.Anything, readID).Return(reading, nil).Once()
 				repo.EXPECT().GetByID(mock.Anything, goneID).Return(nil, gorm.ErrRecordNotFound).Once()
 			},
@@ -165,7 +165,7 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
-			wantCompleted: []string{readID, goneID},
+			wantCompleted: []string{goneID},
 		},
 	}
 
