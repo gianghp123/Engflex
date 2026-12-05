@@ -10,9 +10,10 @@ export type AppliedCorrection = {
 	/** The tail the send saw, by identity and words. Pipecat's client store
 	 * mutates the last assistant message in place (same-role merge window,
 	 * streaming appends), so the regenerated reply can arrive inside the stale
-	 * message object instead of as a new entry. Dropping by position alone
-	 * would hide it until the next user turn; dropping only what still matches
-	 * keeps a morphed reply visible. */
+	 * message object instead of as a new entry, making its text the stale words
+	 * followed by the new reply. Dropping by position alone would hide the new
+	 * reply until the next user turn; keeping the whole morphed message shows
+	 * both replies. So match by identity and strip the stale words. */
 	staleTail: { key: string; text: string }[];
 };
 
@@ -24,7 +25,9 @@ export type AppliedCorrection = {
  * position. Pipecat's client-side list knows none of that, so writing to it
  * would mean inventing a second history that disagrees with the server.
  * Instead the panel redraws: the reviewed turn takes the corrected text, and
- * only what provably answered the old words is dropped.
+ * only what provably answered the old words is dropped — the whole bubble when
+ * the stale reply survived as its own message, or its words when pipecat
+ * appended the regenerated reply into that same message object.
  *
  * The boundary is what keeps this from eating the reply the correction asks
  * for. Without it the transform would be reapplied on every render and the
@@ -49,13 +52,23 @@ export function applyCorrection(
 	const tail: Group[] = [];
 	for (let i = target + 1; i < groups.length; i++) {
 		const g = groups[i];
-		// Drop only what is provably stale: same identity, same words. A reply
-		// merged into the stale message object changed its text, so it
-		// survives; entries that never existed at send time were never stale.
-		// A key the snapshot never saw is kept: lists only restructure by
-		// appending, so an unknown key is new — fail visible, never hidden.
-		if (staleByKey.get(g.key) !== undefined && staleByKey.get(g.key) === g.text)
-			continue;
+		const stale = staleByKey.get(g.key);
+		if (stale !== undefined) {
+			// Same identity, same words: the stale reply, untouched. Drop it.
+			if (stale === g.text) continue;
+			// Same identity, more words: the regenerated reply was appended
+			// inside the not-yet-final stale message object. The stale words
+			// answered text that no longer exists, so keep only what follows
+			// them. Fail visible when the text did not grow by an appended
+			// segment (no separator): never hide words we did not match.
+			const appended = `${stale} `;
+			if (g.text.startsWith(appended)) {
+				tail.push({ ...g, text: g.text.slice(appended.length) });
+				continue;
+			}
+		}
+		// Entries that never existed at send time were never stale, and a key
+		// the snapshot never saw is new — lists only restructure by appending.
 		tail.push(g);
 	}
 	return [
