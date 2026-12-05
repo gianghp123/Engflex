@@ -129,12 +129,12 @@ groups:
           runbook: infrastructure/monitoring/README.md#voicetargetdown
 
       - alert: VoiceContainerMemoryHigh
-        expr: container_memory_working_set_bytes{name=~"engflex-voice.*"} > 1.5e9
+        expr: container_memory_working_set_bytes{container_label_coolify_resourceName=~"engflex-voice.*"} > 1.5e9
         for: 10m
         labels:
           severity: warning
           service: voice
         annotations:
-          summary: Voice container RSS above 1.5 GiB
+          summary: Voice container working set above 1.5 GiB
           description: Calibrate after measurement; investigate leaks before raising the cap.
           runbook: infrastructure/monitoring/README.md#voicecontainermemoryhigh

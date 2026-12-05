@@ -1,6 +1,7 @@
 {
   "uid": "platform",
   "title": "Platform — API and Containers",
+  "description": "RED view of the Go API (rate, errors, duration) plus container health for the voice worker. Units: req/s, seconds, cores, bytes.",
   "tags": ["engflex", "platform"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -13,11 +14,15 @@
       "id": 1,
       "type": "stat",
       "title": "Targets down",
+      "description": "Number of monitored jobs (api, voice-dispatcher, cadvisor) reporting up == 0. Must stay 0.",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "sum(up{job=~\"api|voice-dispatcher|cadvisor\"} == 0)" }],
+      "targets": [{ "refId": "A", "expr": "sum(up{job=~\"api|voice-dispatcher|cadvisor\"} == 0) or vector(0)" }],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -33,68 +38,204 @@
       "id": 2,
       "type": "table",
       "title": "Scrape targets",
+      "description": "Live Prometheus target health. 1 = UP, 0 = DOWN.",
       "gridPos": { "h": 6, "w": 18, "x": 6, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "up", "format": "table", "instant": true }]
+      "targets": [{ "refId": "A", "expr": "up", "format": "table", "instant": true }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "State" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": { "text": "DOWN", "color": "red", "index": 1 },
+                      "1": { "text": "UP", "color": "green", "index": 0 }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": { "type": "color-background", "mode": "basic" }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true },
+            "renameByName": {
+              "Value": "State",
+              "instance": "Instance",
+              "job": "Job",
+              "service": "Service"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "API requests by status",
+      "description": "HTTP request rate split by status code. Query unit: requests/sec.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": { "axisLabel": "Requests/sec" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*2\\d\\d.*" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*4\\d\\d.*" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+          },
+          {
+            "matcher": { "id": "byRegexp", "options": ".*5\\d\\d.*" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      },
       "targets": [
-        { "refId": "A", "expr": "sum by (status) (rate(http_requests_total{job=\"api\"}[5m]))", "legendFormat": "{{status}}" }
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_requests_total{job=\"api\"}[$__rate_interval]))",
+          "legendFormat": "{{status}}"
+        }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "API p95 latency",
+      "description": "95th percentile API request duration. The query returns seconds; the 's' unit auto-scales to ms/µs, so 0.017 renders as 17 ms.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"api\"}[5m])))", "legendFormat": "p95" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"api\"}[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Engine client p95 by op",
+      "description": "95th percentile Go → voice-engine request duration per operation.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, op) (rate(voice_client_duration_seconds_bucket[5m])))", "legendFormat": "{{op}}" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, op) (rate(voice_client_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{op}}"
+        }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
       "title": "Engine client transport errors",
+      "description": "Connection-refused/timeout rate for Go → voice-engine calls. Any sustained value is actionable.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cps",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "custom": { "axisLabel": "Errors/sec" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "sum by (op) (rate(voice_client_transport_errors_total[5m]))", "legendFormat": "{{op}}" }
+        {
+          "refId": "A",
+          "expr": "sum by (op) (rate(voice_client_transport_errors_total[$__rate_interval]))",
+          "legendFormat": "{{op}}"
+        }
       ]
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Voice container RSS",
+      "title": "Voice container memory (working set)",
+      "description": "Container memory working set for the Coolify voice application (binary bytes).",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": { "axisLabel": "Working set" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "container_memory_working_set_bytes{name=~\"engflex-voice.*\"}", "legendFormat": "{{name}}" }
+        {
+          "refId": "A",
+          "expr": "container_memory_working_set_bytes{container_label_coolify_resourceName=~\"engflex-voice.*\"}",
+          "legendFormat": "{{name}}"
+        }
       ]
     },
     {
       "id": 8,
       "type": "timeseries",
       "title": "Voice container CPU",
+      "description": "CPU cores used by the voice container (rate of CPU-seconds per second).",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": { "axisLabel": "Cores" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "rate(container_cpu_usage_seconds_total{name=~\"engflex-voice.*\"}[5m])", "legendFormat": "{{name}}" }
+        {
+          "refId": "A",
+          "expr": "rate(container_cpu_usage_seconds_total{container_label_coolify_resourceName=~\"engflex-voice.*\"}[$__rate_interval])",
+          "legendFormat": "{{name}}"
+        }
       ]
     }
   ]
