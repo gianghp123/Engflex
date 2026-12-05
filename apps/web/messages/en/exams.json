@@ -332,7 +332,9 @@
       "aiReview": {
         "title": "AI mistake review",
         "hint": "AI cost: {credits} credit. Re-opening the review is always free.",
-        "cta": "Explain my mistakes with AI ({credits} credit cost)",
+        "language": "AI feedback language",
+        "languageHint": "Only this review changes; cached languages are free.",
+        "ctaIn": "Generate {language} version — {credits} credit(s)",
         "generating": "Reviewing your mistakes…",
         "failed": "The review failed. Your credit was not used — try again.",
         "summary": "Summary",
@@ -344,7 +346,7 @@
       "studyPlan": {
         "title": "AI study plan",
         "hint": "AI cost: {credits} credit. Re-opening the plan is always free.",
-        "cta": "Build my study plan with AI ({credits} credit cost)",
+        "ctaIn": "Generate {language} version — {credits} credit(s)",
         "generating": "Building your study plan…",
         "failed": "The study plan failed. Your credits were not used — try again.",
         "summary": "Summary",

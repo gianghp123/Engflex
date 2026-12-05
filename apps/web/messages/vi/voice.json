@@ -35,7 +35,8 @@
         },
         "analyzing": "Đang phân tích…",
         "analyzeFailed": "Phân tích thất bại. Hãy thử lại.",
-        "reanalyze": "Phân tích lại"
+        "reanalyze": "Phân tích lại",
+        "staleLanguage": "Phân tích này đang ở ngôn ngữ khác. Phân tích lại để nhận {language}."
       },
       "guide": {
         "eyebrow": "Trước khi bắt đầu",
@@ -128,6 +129,7 @@
         "title": "Tổng kết buổi luyện",
         "takeaways": "Điểm cần nhớ",
         "evidence": "Bạn đã nói: “{quote}”",
+        "regenerate": "Tạo lại bằng {language}",
         "empty": "Mo đang tổng kết buổi này — quay lại sau một lát nhé."
       },
       "scene": {

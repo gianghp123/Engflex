@@ -9,9 +9,15 @@ import { PersistedTranscript } from "#/features/voice/components/transcript/pers
 import type { AnalyzeControl } from "#/features/voice/components/transcript/turn-feedback";
 import {
 	useConversation,
+	useRegenerateSummary,
 	useScenario,
 	useSessionSummary,
 } from "#/features/voice/queries";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
+import {
+	languageDisplayName,
+	languageNameEnglish,
+} from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
 
 /** Scene summary: what this session just was. The eyebrow frames it so a
@@ -115,6 +121,13 @@ export function EndedReview({
 	});
 	const objectives = conversation.data?.objectives ?? [];
 	const summary = conversation.data?.summary ?? summaryQuery.data ?? null;
+	const currentLanguageCode = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(currentLanguageCode);
+	const currentLanguageName = languageNameEnglish(currentLanguageCode);
+	const summaryLanguage = summary?.language ?? null;
+	const summaryStale =
+		summary != null && summaryLanguage !== currentLanguageName;
+	const regenerate = useRegenerateSummary(conversationId ?? "");
 	const scenarioId = useFixtures ? undefined : conversation.data?.scenarioId;
 	const scenario = useScenario(scenarioId);
 	const scene =
@@ -242,6 +255,11 @@ export function EndedReview({
 								summary={summary}
 								objectives={objectives}
 								pending={summaryQuery.isPending && summaryReady}
+								language={summaryLanguage ?? undefined}
+								currentLanguage={currentLanguage}
+								stale={summaryStale}
+								onRegenerate={() => regenerate.mutate()}
+								regenerating={regenerate.isPending}
 							/>
 						)}
 						{history ? null : <SurveyCard />}

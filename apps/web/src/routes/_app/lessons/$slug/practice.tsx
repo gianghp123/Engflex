@@ -43,8 +43,15 @@ import {
 	getFirstIncompleteActivity,
 } from "#/features/lessons/store";
 import { SelectionActions } from "#/features/selection/selection-actions";
-import { useExplanationLanguage } from "#/hooks/use-explanation-language";
+import {
+	useExplanationLanguage,
+	useExplanationLanguageValue,
+} from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api/api";
+import {
+	languageDisplayName,
+	languageNameEnglish,
+} from "#/lib/language/language-label";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
@@ -184,6 +191,7 @@ function PracticeInner({
 	if (!activity)
 		throw new Error(`practice: no activity for part ${activePart}`);
 	const currentPart: ActivityType = activity.type;
+	const savedWritingText = progress?.writing?.[activity.id]?.text ?? "";
 
 	if (attemptId === null && !openQuery.isPending) {
 		return (
@@ -250,12 +258,14 @@ function PracticeInner({
 				) : null}
 				{currentPart === "writing" && activity?.writing ? (
 					<WritingActivity
+						key={`${activity.id}:${savedWritingText}`}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
 						onAdvance={setActivePart}
 						attemptId={attemptId}
+						savedText={savedWritingText}
 					/>
 				) : null}
 				{currentPart === "speaking" && activity?.speaking ? (
@@ -550,6 +560,7 @@ function WritingActivity({
 	activities,
 	onAdvance,
 	attemptId,
+	savedText = "",
 }: {
 	lessonId: string;
 	slug: string;
@@ -557,12 +568,16 @@ function WritingActivity({
 	activities: Activity[];
 	onAdvance: (part: ActivityType) => void;
 	attemptId: string | null;
+	savedText?: string;
 }) {
 	const payload = activity.writing;
-	const [text, setText] = useState("");
+	const [text, setText] = useState(savedText);
 	const score = useScoreWriting();
 	const redact = useRedactWriting();
 	const { withLanguage } = useExplanationLanguage("writing");
+	const currentLanguageCode = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(currentLanguageCode);
+	const currentLanguageName = languageNameEnglish(currentLanguageCode);
 	const [result, setResult] = useState<WritingScoreResponse | null>(null);
 	// The first Check writing on this browser picks the explanation language
 	// first; later submits run straight through.
@@ -652,6 +667,10 @@ function WritingActivity({
 							score={result}
 							continueLabel={continueLabel}
 							onContinue={handleContinue}
+							currentLanguage={currentLanguage}
+							currentLanguageName={currentLanguageName}
+							onRegenerate={handleSubmit}
+							regenerating={score.isPending}
 						/>
 					) : null}
 				</div>

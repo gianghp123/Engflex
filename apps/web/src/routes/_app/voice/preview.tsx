@@ -41,6 +41,7 @@ const PREVIEW_TURNS: Turn[] = [
 		text: "I didn't went to the beach yesterday. I really like seafood.",
 		wasInterrupted: false,
 		feedback: {
+			language: "English",
 			payload: {
 				corrected: "I didn't go to the beach yesterday. I really like seafood.",
 				spans: [
@@ -89,6 +90,7 @@ const PREVIEW_TURNS: Turn[] = [
 		text: "We shipped on time, but I struggled to explain the delay in the API migration.",
 		wasInterrupted: false,
 		feedback: {
+			language: "English",
 			payload: {
 				corrected: "We shipped on time, but I struggled to explain the delay.",
 				spans: [
@@ -129,6 +131,7 @@ const PREVIEW_TURNS: Turn[] = [
 		text: "My favorite movie is Interstellar.",
 		wasInterrupted: false,
 		feedback: {
+			language: "English",
 			payload: {
 				corrected: "My favorite movie is Interstellar.",
 				spans: [],
@@ -163,6 +166,7 @@ const PREVIEW_TURNS: Turn[] = [
 		text: "I went home and rested.",
 		wasInterrupted: false,
 		feedback: {
+			language: "English",
 			payload: {
 				corrected: "I went home and rested.",
 				spans: [],

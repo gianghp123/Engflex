@@ -35,7 +35,8 @@
         },
         "analyzing": "Analyzing…",
         "analyzeFailed": "Analysis failed. Try again.",
-        "reanalyze": "Analyze again"
+        "reanalyze": "Analyze again",
+        "staleLanguage": "This analysis is in another language. Analyze again for {language}."
       },
       "guide": {
         "eyebrow": "Before you start",
@@ -128,6 +129,7 @@
         "title": "Session recap",
         "takeaways": "Takeaways",
         "evidence": "You said: “{quote}”",
+        "regenerate": "Regenerate in {language}",
         "empty": "Mo is still writing up this session — check back in a moment."
       },
       "scene": {

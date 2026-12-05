@@ -105,6 +105,8 @@
         "covered": "Covered",
         "partial": "Partial",
         "missing": "Missing",
+        "language": "Feedback in {language}",
+        "regenerate": "Regenerate in {language}",
         "failed": "Could not score this response. Try again."
       },
       "responseTitle": "Your response",

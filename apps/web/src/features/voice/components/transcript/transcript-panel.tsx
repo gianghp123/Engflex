@@ -283,6 +283,7 @@ function TranscriptPanelView({
 												{showAnalyze && (
 													<TurnFeedbackPanel
 														feedback={persistedTurn.feedback?.payload}
+														language={persistedTurn.feedback?.language}
 														utterance={group.text}
 														pending={analyzePending}
 														failed={analyzeFailed}

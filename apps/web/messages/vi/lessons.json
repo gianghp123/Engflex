@@ -105,6 +105,8 @@
         "covered": "Đã đạt",
         "partial": "Một phần",
         "missing": "Còn thiếu",
+        "language": "Phản hồi bằng {language}",
+        "regenerate": "Tạo lại bằng {language}",
         "failed": "Không chấm được bài này. Hãy thử lại."
       },
       "responseTitle": "Bài viết của bạn",

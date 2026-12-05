@@ -4,8 +4,10 @@ import type {
 } from "@engflex/contracts";
 import { Lightbulb } from "lucide-react";
 import { CardShell } from "#/components/common/card-shell";
+import { SubmitButton } from "#/components/common/submit-button";
 import { Badge } from "#/components/ui/badge";
 import { Skeleton } from "#/components/ui/skeleton";
+import { languageDisplayNameFromName } from "#/lib/language/language-label";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
 
@@ -54,10 +56,20 @@ export function SessionSummaryCard({
 	summary,
 	objectives,
 	pending = false,
+	language,
+	currentLanguage,
+	stale = false,
+	onRegenerate,
+	regenerating = false,
 }: {
 	summary?: ConversationSummaryDTO | null;
 	objectives: ConversationObjective[];
 	pending?: boolean;
+	language?: string;
+	currentLanguage?: string;
+	stale?: boolean;
+	onRegenerate?: () => void;
+	regenerating?: boolean;
 }) {
 	const labels = new Map(
 		objectives.map((objective) => [objective.id, objective.label]),
@@ -68,13 +80,34 @@ export function SessionSummaryCard({
 			skeleton={<SummarySkeleton />}
 			className="flex flex-col gap-3 p-5"
 		>
-			<div className="flex items-center gap-2">
-				<span className="tile bg-secondary text-secondary-foreground">
-					<Lightbulb className="size-5" />
-				</span>
-				<h3 className="text-base font-bold tracking-tight text-foreground">
-					{m["voice.room.summary.title"]()}
-				</h3>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="tile bg-secondary text-secondary-foreground">
+						<Lightbulb className="size-5" />
+					</span>
+					<h3 className="text-base font-bold tracking-tight text-foreground">
+						{m["voice.room.summary.title"]()}
+					</h3>
+					{language ? (
+						<Badge variant="outline">
+							{languageDisplayNameFromName(language)}
+						</Badge>
+					) : null}
+				</div>
+				{stale && onRegenerate && currentLanguage ? (
+					<SubmitButton
+						type="button"
+						size="sm"
+						variant="outline"
+						className="btn btn-outline"
+						onClick={onRegenerate}
+						pending={regenerating}
+					>
+						{m["voice.room.summary.regenerate"]({
+							language: currentLanguage,
+						})}
+					</SubmitButton>
+				) : null}
 			</div>
 			{!summary ? (
 				<p className="text-sm text-muted-foreground">

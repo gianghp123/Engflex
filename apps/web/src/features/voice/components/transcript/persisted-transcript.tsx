@@ -52,6 +52,7 @@ function PersistedTranscriptView({
 			turn.role === "user" ? (
 				<TurnFeedbackDisclosure
 					feedback={turn.feedback?.payload}
+					language={turn.feedback?.language}
 					utterance={turn.text}
 					pending={analyzePending}
 					failed={analyzeFailed}

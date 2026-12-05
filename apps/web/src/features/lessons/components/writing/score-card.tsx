@@ -5,8 +5,10 @@ import type {
 } from "@engflex/contracts";
 import { cn } from "cn";
 import { CopyButton } from "#/components/common/copy-button";
+import { SubmitButton } from "#/components/common/submit-button";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { languageDisplayNameFromName } from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
 
 /** Post-score panel for writing feedback v2: summary strip, task verdicts,
@@ -20,10 +22,18 @@ export function ScoreCard({
 	score,
 	continueLabel,
 	onContinue,
+	currentLanguage,
+	currentLanguageName,
+	onRegenerate,
+	regenerating = false,
 }: {
 	score: WritingScoreResponse;
 	continueLabel: string;
 	onContinue: () => void;
+	currentLanguage: string;
+	currentLanguageName: string;
+	onRegenerate?: () => void;
+	regenerating?: boolean;
 }) {
 	const verdictMarker = (status: string) =>
 		status === "covered"
@@ -52,9 +62,30 @@ export function ScoreCard({
 	return (
 		<div className="surface-card flex flex-col gap-4 p-5">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<span className="text-[11px] font-bold text-muted-foreground">
-					{m["lessons.writing.score.title"]()}
-				</span>
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="text-[11px] font-bold text-muted-foreground">
+						{m["lessons.writing.score.title"]()}
+					</span>
+					<Badge variant="outline">
+						{m["lessons.writing.score.language"]({
+							language: languageDisplayNameFromName(score.language),
+						})}
+					</Badge>
+					{onRegenerate && score.language !== currentLanguageName ? (
+						<SubmitButton
+							type="button"
+							size="sm"
+							variant="outline"
+							className="btn btn-outline"
+							onClick={onRegenerate}
+							pending={regenerating}
+						>
+							{m["lessons.writing.score.regenerate"]({
+								language: currentLanguage,
+							})}
+						</SubmitButton>
+					) : null}
+				</div>
 				<span className="text-xs font-bold text-foreground">
 					{m["lessons.writing.score.points"]({
 						covered: score.summary.pointsCovered,

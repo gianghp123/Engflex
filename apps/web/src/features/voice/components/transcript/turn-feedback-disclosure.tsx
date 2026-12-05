@@ -20,12 +20,14 @@ import { m } from "#/paraglide/messages";
  * A collapsed list cannot. */
 export function TurnFeedbackDisclosure({
 	feedback,
+	language,
 	utterance,
 	pending,
 	failed,
 	onAnalyze,
 }: {
 	feedback?: TurnFeedback;
+	language?: string;
 	utterance: string;
 	pending: boolean;
 	failed: boolean;
@@ -69,6 +71,7 @@ export function TurnFeedbackDisclosure({
 			<CollapsibleContent className="pt-2">
 				<TurnDiagnosticsCard
 					feedback={feedback}
+					language={language}
 					utterance={utterance}
 					pending={pending}
 					onReanalyze={onAnalyze}
