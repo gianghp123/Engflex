@@ -17,9 +17,12 @@ export function CreditsPill() {
 		<Link
 			to={APP_ROUTES.PAYMENTS.USAGE}
 			aria-label={label}
-			className="flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs shadow-xs hover:bg-accent"
+			className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-card px-2.5 py-1 text-xs shadow-xs hover:bg-accent"
 		>
-			<Sparkles aria-hidden className="size-3.5 text-muted-foreground" />
+			<Sparkles
+				aria-hidden
+				className="size-3.5 shrink-0 text-muted-foreground"
+			/>
 			<span className="tabular-nums md:hidden">{data.credits.remaining}</span>
 			<span className="hidden tabular-nums md:inline">{label}</span>
 		</Link>
