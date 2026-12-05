@@ -26,6 +26,7 @@
       "calmTip": "Mo's calm tip",
       "calmQuote": "Take a breath between sentences. Rushing doesn't make code deploy faster.",
       "startLesson": "Start lesson (Part {number}: {part})",
+      "continueLesson": "Continue lesson (Part {number}: {part})",
       "activitiesTitle": "Lesson activities",
       "activitiesSubtitle": "All steps required for completion",
       "partOf": "Part {number} of {total}",
@@ -161,6 +162,19 @@
     "attempt": {
       "failed": "Could not start this lesson attempt. Reload to try again.",
       "closed": "This run has ended. Start a new run to keep practicing."
+    },
+    "history": {
+      "title": "Attempt history",
+      "openTitle": "Unfinished attempt",
+      "currentPart": "Continue from part {number}: {part}",
+      "continueHint": "Continue where you left off.",
+      "continue": "Continue lesson",
+      "completedTitle": "Past attempts",
+      "recap": "View recap",
+      "loadFailed": "Could not load attempt history."
+    },
+    "state": {
+      "saveFailed": "Could not save your progress. Try again."
     },
     "practice": {
       "noRunTitle": "No open run yet",
