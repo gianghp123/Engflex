@@ -44,7 +44,7 @@ export function progressFrom(
 	state: LessonsState,
 	lessonId: string,
 	fallbackTotal?: number,
-	server?: { count: number; completed: boolean },
+	server?: { count: number; completed: boolean; inProgress?: boolean },
 ): LessonProgress {
 	const completed = state.completedParts[lessonId] ?? [];
 	// A part never un-completes and the server set is monotonic, so the
@@ -58,12 +58,15 @@ export function progressFrom(
 		partsTotal === 0
 			? 0
 			: Math.min(100, Math.round((partsCompleted / partsTotal) * 100));
-	const status: LessonStatus =
-		server?.completed || percent >= 100
-			? "completed"
-			: percent > 0
-				? "in_progress"
-				: "unstarted";
+	const status: LessonStatus = server?.completed
+		? "completed"
+		: server?.inProgress
+			? "in_progress"
+			: percent >= 100
+				? "completed"
+				: percent > 0
+					? "in_progress"
+					: "unstarted";
 	return {
 		status,
 		percent,

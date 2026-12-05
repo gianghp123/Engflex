@@ -33,6 +33,7 @@ export function ActiveLessonCard() {
 				progressFrom(storeState, unit.id, undefined, {
 					count: server?.completedActivityIds.length ?? 0,
 					completed: server?.status === "completed",
+					inProgress: server?.status === "in_progress",
 				}).status === "in_progress"
 			);
 		}) ?? units[0];
@@ -44,6 +45,7 @@ export function ActiveLessonCard() {
 		? progressFrom(storeState, lesson.id, detailQuery.data?.activities.length, {
 				count: server?.completedActivityIds.length ?? 0,
 				completed: server?.status === "completed",
+				inProgress: server?.status === "in_progress",
 			})
 		: null;
 

@@ -1,17 +1,21 @@
-import type { Lesson } from "@engflex/contracts";
+import type { Lesson, LessonProgressSummary } from "@engflex/contracts";
 import { m } from "#/paraglide/messages";
 import { LessonCard } from "./lesson-card";
 
 export function UnitSection({
 	section,
 	units,
+	serverById,
 	unlocksAfterById,
 	recommendedId,
+	pending = false,
 }: {
 	section: { id: string; title: string; cefrBand: string };
 	units: Lesson[];
+	serverById: Record<string, LessonProgressSummary | undefined>;
 	unlocksAfterById: Record<string, string | undefined>;
 	recommendedId?: string;
+	pending?: boolean;
 }) {
 	return (
 		<section className="flex flex-col gap-4">
@@ -38,9 +42,11 @@ export function UnitSection({
 					<LessonCard
 						key={lesson.id}
 						lesson={lesson}
+						server={serverById[lesson.id]}
 						locked={unlocksAfterById[lesson.id] !== undefined}
 						unlocksAfter={unlocksAfterById[lesson.id]}
 						recommended={recommendedId === lesson.id}
+						pending={pending}
 					/>
 				))}
 			</div>

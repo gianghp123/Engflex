@@ -1,3 +1,4 @@
+import type { LessonProgressSummary } from "@engflex/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-store";
 import { useMemo, useState } from "react";
@@ -14,6 +15,7 @@ import {
 import { UnitSection } from "#/features/lessons/components/unit-section";
 import {
 	lessonSectionsQueryOptions,
+	useLessonProgress,
 	useLessonSections,
 } from "#/features/lessons/queries";
 import { lessonsStore, progressFrom } from "#/features/lessons/store";
@@ -32,6 +34,8 @@ function LessonsPage() {
 	const [filters, setFilters] = useState<LessonFilters>(DEFAULT_LESSON_FILTERS);
 	const storeState = useStore(lessonsStore);
 	const sectionsQuery = useLessonSections();
+	const progressQuery = useLessonProgress();
+	const progressPending = progressQuery.isPending;
 	const sections = sectionsQuery.data ?? [];
 
 	const units = useMemo(
@@ -39,11 +43,27 @@ function LessonsPage() {
 		[sections],
 	);
 
+	const serverById = useMemo(() => {
+		const byId: Record<string, LessonProgressSummary | undefined> = {};
+		for (const item of progressQuery.data ?? []) byId[item.lessonId] = item;
+		return byId;
+	}, [progressQuery.data]);
+
 	const progressById = useMemo(() => {
 		return Object.fromEntries(
-			units.map((lesson) => [lesson.id, progressFrom(storeState, lesson.id)]),
+			units.map((lesson) => {
+				const server = serverById[lesson.id];
+				return [
+					lesson.id,
+					progressFrom(storeState, lesson.id, undefined, {
+						count: server?.completedActivityIds.length ?? 0,
+						completed: server?.status === "completed",
+						inProgress: server?.status === "in_progress",
+					}),
+				];
+			}),
 		);
-	}, [storeState, units]);
+	}, [storeState, units, serverById]);
 
 	const visible = useMemo(() => {
 		const search = filters.search.trim().toLowerCase();
@@ -66,21 +86,40 @@ function LessonsPage() {
 
 	const hero = useMemo(() => {
 		for (const section of sections) {
-			const resume = section.units.find(
+			const target = section.units.find(
 				(lesson) => progressById[lesson.id]?.status === "in_progress",
 			);
-			if (resume) {
+			if (target) {
 				const recommended = section.units.find(
 					(lesson) => progressById[lesson.id]?.status === "unstarted",
 				);
-				return { section, resume, recommendedId: recommended?.id };
+				return {
+					section,
+					target,
+					status: "in_progress" as const,
+					recommendedId: recommended?.id,
+				};
+			}
+		}
+		for (const section of sections) {
+			const target = section.units.find(
+				(lesson) => progressById[lesson.id]?.status === "unstarted",
+			);
+			if (target) {
+				return {
+					section,
+					target,
+					status: "unstarted" as const,
+					recommendedId: target.id,
+				};
 			}
 		}
 		const first = sections[0];
 		return {
 			section: first,
-			resume: first?.units[0],
-			recommendedId: first?.units[0]?.id,
+			target: first?.units[0],
+			status: "completed" as const,
+			recommendedId: undefined,
 		};
 	}, [sections, progressById]);
 
@@ -112,13 +151,15 @@ function LessonsPage() {
 			}}
 		>
 			<LessonFilterBar filters={filters} onChange={setFilters} />
-			{hero.section && hero.resume ? (
+			{hero.section && hero.target ? (
 				<HubHeroCard
 					section={hero.section.title}
 					lessons={hero.section.units}
 					progressById={progressById}
-					resumeSlug={hero.resume.slug}
-					resumeTitle={hero.resume.title}
+					targetSlug={hero.target.slug}
+					targetTitle={hero.target.title}
+					targetStatus={hero.status}
+					pending={progressPending}
 				/>
 			) : null}
 			{sectionsQuery.isPending ? null : visible.length === 0 ? (
@@ -133,10 +174,12 @@ function LessonsPage() {
 						key={section.id}
 						section={section}
 						units={section.units}
+						serverById={serverById}
 						unlocksAfterById={unlocksAfterById}
 						recommendedId={
 							section.id === hero.section?.id ? hero.recommendedId : undefined
 						}
+						pending={progressPending}
 					/>
 				))
 			)}
