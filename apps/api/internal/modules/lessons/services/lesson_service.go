@@ -30,14 +30,20 @@ type LessonService interface {
 }
 
 type lessonService struct {
-	sections repositories.LessonSectionRepository
-	lessons  repositories.LessonRepository
-	attempts repositories.AttemptRepository
+	sections   repositories.LessonSectionRepository
+	lessons    repositories.LessonRepository
+	attempts   repositories.AttemptRepository
+	activities repositories.LessonActivityRepository
 }
 
-// NewLessonService builds the service over both repositories. None may be nil.
-func NewLessonService(sections repositories.LessonSectionRepository, lessons repositories.LessonRepository, attempts repositories.AttemptRepository) LessonService {
-	return &lessonService{sections: sections, lessons: lessons, attempts: attempts}
+// NewLessonService builds the service over its repositories. None may be nil.
+func NewLessonService(
+	sections repositories.LessonSectionRepository,
+	lessons repositories.LessonRepository,
+	attempts repositories.AttemptRepository,
+	activities repositories.LessonActivityRepository,
+) LessonService {
+	return &lessonService{sections: sections, lessons: lessons, attempts: attempts, activities: activities}
 }
 
 func (s *lessonService) ListSections(ctx context.Context, userID string, req requests.ListLessons, isAdmin bool) ([]*models.LessonSection, error) {
@@ -63,8 +69,56 @@ func (s *lessonService) ListSections(ctx context.Context, userID string, req req
 			return nil, err
 		}
 	}
-	slog.InfoContext(ctx, "lesson sections listed", "count", len(secs))
+	units, refs, err := s.attachActivitySummary(ctx, secs)
+	if err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "lesson sections listed", "count", len(secs), "units", units, "refs", refs)
 	return secs, nil
+}
+
+// attachActivitySummary fills PartsTotal and refs-only Activities on the
+// units that survived filters, with one refs query for the whole page —
+// never a query per card. Refs arrive ordered by lesson then part; grouping
+// preserves that order within each unit. Units with no activities keep an
+// empty (non-nil) slice and a zero count so the hub renders without a
+// detail fetch either way. It returns the attached unit and ref counts for
+// the caller to log.
+func (s *lessonService) attachActivitySummary(ctx context.Context, secs []*models.LessonSection) (units, refs int, err error) {
+	n := 0
+	for _, sec := range secs {
+		n += len(sec.Units)
+	}
+	unitIDs := make([]string, 0, n)
+	for _, sec := range secs {
+		for _, unit := range sec.Units {
+			unitIDs = append(unitIDs, unit.ID)
+		}
+	}
+	if len(unitIDs) == 0 {
+		return 0, 0, nil
+	}
+	refRows, err := s.activities.ListRefsByLessonIDs(ctx, unitIDs)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "list lesson activity refs failed", appErr)
+		return 0, 0, appErr
+	}
+	byLesson := make(map[string][]*models.LessonActivity, len(unitIDs))
+	for _, ref := range refRows {
+		byLesson[ref.LessonID] = append(byLesson[ref.LessonID], ref)
+	}
+	for _, sec := range secs {
+		for _, unit := range sec.Units {
+			unitRefs := byLesson[unit.ID]
+			if unitRefs == nil {
+				unitRefs = []*models.LessonActivity{}
+			}
+			unit.Activities = unitRefs
+			unit.PartsTotal = len(unitRefs)
+		}
+	}
+	return len(unitIDs), len(refRows), nil
 }
 
 // filterByStatus keeps only units whose derived completion status (from the

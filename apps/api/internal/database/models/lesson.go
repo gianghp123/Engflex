@@ -19,10 +19,13 @@ type Lesson struct {
 	Description string              `gorm:"not null;default:''" json:"description"`
 	Details     LessonDetails       `gorm:"type:jsonb;not null;default:'{}'" json:"details"`
 	Status      enums.PublishStatus `gorm:"not null;default:draft" json:"status"`
-	Section     *LessonSection      `gorm:"->;foreignKey:SectionID;references:ID" json:"section,omitempty"`
-	Activities  []*LessonActivity   `gorm:"->;foreignKey:LessonID;references:ID" json:"activities,omitempty"`
-	CreatedAt   time.Time           `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt   time.Time           `gorm:"autoUpdateTime" json:"updatedAt"`
+	// PartsTotal is a computed count filled by the service after the batch
+	// refs read; it is never a column (see "-").
+	PartsTotal int               `gorm:"-" json:"-"`
+	Section    *LessonSection    `gorm:"->;foreignKey:SectionID;references:ID" json:"section,omitempty"`
+	Activities []*LessonActivity `gorm:"->;foreignKey:LessonID;references:ID" json:"activities,omitempty"`
+	CreatedAt  time.Time         `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt  time.Time         `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (Lesson) TableName() string { return "lessons" }
