@@ -130,6 +130,8 @@ export const API_ROUTES = {
 			`/lesson-activities/${activityId}/pronounce`,
 		REDACT_WRITING: (attemptId: ApiId) =>
 			`/lesson-activities/attempts/${attemptId}/writing`,
+		WRITING_STATE: (activityId: ApiId, attemptId: ApiId) =>
+			`/lesson-activities/${activityId}/attempts/${attemptId}/writing`,
 	},
 	PROGRESS: {
 		SUMMARY: "/progress",

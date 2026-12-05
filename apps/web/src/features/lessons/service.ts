@@ -9,9 +9,10 @@ import type {
 	RespeakResponse,
 	UnitSection,
 	WritingScoreResponse,
+	WritingStateResponse,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
-import { api } from "#/lib/api/api";
+import { ApiError, api } from "#/lib/api/api";
 import { explanationLanguage } from "#/lib/language/explanation-language";
 
 /** Whole path, unpaginated: sections arrive with units attached. */
@@ -129,6 +130,20 @@ export function redactWriting(attemptId: string): Promise<void> {
 	});
 }
 
+/** Owner-only rehydration of one writing part. A 404 means the part was never
+ *  scored, which the activity renders as an empty history, not an error. */
+export function getWritingState(
+	activityId: string,
+	attemptId: string,
+): Promise<WritingStateResponse | null> {
+	return api<WritingStateResponse>(
+		API_ROUTES.LESSONS.WRITING_STATE(activityId, attemptId),
+	).catch((error) => {
+		if (error instanceof ApiError && error.status === 404) return null;
+		throw error;
+	});
+}
+
 export type {
 	Attempt,
 	AttemptProgress,
@@ -140,4 +155,5 @@ export type {
 	RespeakResponse,
 	UnitSection,
 	WritingScoreResponse,
+	WritingStateResponse,
 };

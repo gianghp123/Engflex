@@ -17,7 +17,7 @@ export function WritingEditorCard({
 	submitted = false,
 	pending = false,
 	deletePending = false,
-	canDelete = false,
+	hasStoredText = false,
 }: {
 	value: string;
 	onChange: (next: string) => void;
@@ -29,7 +29,9 @@ export function WritingEditorCard({
 	submitted?: boolean;
 	pending?: boolean;
 	deletePending?: boolean;
-	canDelete?: boolean;
+	/** True once this activity has stored prose server-side. The footer then
+	 *  offers the server delete instead of the local clear — never both. */
+	hasStoredText?: boolean;
 }) {
 	const words = value.trim() ? value.trim().split(/\s+/).length : 0;
 	const overLimit = words > maxWords;
@@ -62,22 +64,12 @@ export function WritingEditorCard({
 			</div>
 			<div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="btn btn-outline w-full sm:w-auto"
-						onClick={onClear}
-						disabled={pending}
-					>
-						{m["common.actions.clear"]()}
-					</Button>
-					{canDelete && onDelete ? (
+					{hasStoredText && onDelete ? (
 						<SubmitButton
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="btn btn-outline w-full sm:w-auto text-ai-coral"
+							className="btn btn-outline w-full text-ai-coral sm:w-auto"
 							pending={deletePending}
 							disabled={pending}
 							onClick={onDelete}
@@ -85,7 +77,18 @@ export function WritingEditorCard({
 							<Trash2 data-icon="inline-start" />
 							{m["lessons.writing.deleteText"]()}
 						</SubmitButton>
-					) : null}
+					) : (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="btn btn-outline w-full sm:w-auto"
+							onClick={onClear}
+							disabled={pending}
+						>
+							{m["common.actions.clear"]()}
+						</Button>
+					)}
 				</div>
 				{submitted && !pending ? (
 					<Button

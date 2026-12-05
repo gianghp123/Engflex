@@ -47,6 +47,7 @@ type LessonActivityService interface {
 	GetLatestSummary(ctx context.Context, userID, lessonID string) (*responses.LessonRunSummary, error)
 	AttachPartResult(ctx context.Context, userID, attemptID, activityID string, entry PartEntry) (*models.Attempt, error)
 	ScoreWriting(ctx context.Context, userID, id, attemptID, text, language string) (*responses.WritingScoreResponse, error)
+	GetWritingState(ctx context.Context, userID, id, attemptID string) (*responses.WritingStateResponse, error)
 	RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error)
 	Create(ctx context.Context, req requests.CreateLessonActivity) (*models.LessonActivity, error)
 	Update(ctx context.Context, id string, req requests.UpdateLessonActivity) (*models.LessonActivity, error)
@@ -427,10 +428,16 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 
 // mergeWritingUnavailable merges an ai_unavailable marker into an
 // already-loaded attempt so the lesson can still finalize; a later retry
-// overwrites the same part.
+// overwrites the same part. Earlier archived tries stay readable.
 func (s *lessonActivityService) mergeWritingUnavailable(ctx context.Context, m *models.Attempt, activityID string) (*models.Attempt, error) {
 	parts := decodePartMap(m)
-	parts[activityID] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusAIUnavailable, Score: 0, Detail: nil}
+	var detail any
+	if entry, ok := parts[activityID]; ok {
+		if prev, ok := decodeWritingDetail(entry); ok && len(prev.Tries) > 0 {
+			detail = WritingPartDetail{Tries: prev.Tries}
+		}
+	}
+	parts[activityID] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusAIUnavailable, Score: 0, Detail: detail}
 	return s.attachWithMap(ctx, m, parts)
 }
 
@@ -689,15 +696,12 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	promptHash := hex.EncodeToString(promptDigest[:])
 	parts := decodePartMap(am)
 	if entry, ok := parts[id]; ok && entry.Status == PartStatusScored {
-		if raw, merr := json.Marshal(entry.Detail); merr == nil {
-			var stored WritingPartDetail
-			if json.Unmarshal(raw, &stored) == nil &&
-				stored.RawHash == hash &&
-				stored.Language == llm.LanguageKey(languageName) &&
-				stored.PromptHash == promptHash {
-				slog.InfoContext(ctx, "writing score cache hit", "activityID", id, "attemptID", attemptID)
-				return s.writingResponse(ctx, stored, am, coverageScore(stored.Feedback.Task.Verdicts), cfg, id)
-			}
+		if stored, ok := decodeWritingDetail(entry); ok &&
+			stored.RawHash == hash &&
+			stored.Language == llm.LanguageKey(languageName) &&
+			stored.PromptHash == promptHash {
+			slog.InfoContext(ctx, "writing score cache hit", "activityID", id, "attemptID", attemptID)
+			return s.writingResponse(ctx, stored, am, coverageScore(stored.Feedback.Task.Verdicts), cfg, id)
 		}
 	}
 	if !s.writing.allow(userID, time.Now()) {
@@ -725,6 +729,16 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 	detail := WritingPartDetail{
 		Feedback: scored, RawHash: hash, WordCount: words, RawText: trimmed,
 		Language: llm.LanguageKey(languageName), PromptHash: promptHash,
+		ScoredAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	if prev, ok := parts[id]; ok {
+		if prevDetail, ok := decodeWritingDetail(prev); ok {
+			if prev.Status == PartStatusScored && prevDetail.RawHash != "" {
+				detail.Tries = prevDetail.withTry()
+			} else {
+				detail.Tries = prevDetail.Tries
+			}
+		}
 	}
 	parts[id] = PartEntry{Type: enums.AttemptTypeWriting, Status: PartStatusScored, Score: score, Detail: detail}
 	attached, err := s.attachWithMap(ctx, am, parts)
@@ -737,10 +751,21 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 // writingResponse assembles the wire DTO from a stored or freshly scored
 // detail. Both paths share it so the shapes cannot drift.
 func (s *lessonActivityService) writingResponse(ctx context.Context, detail WritingPartDetail, am *models.Attempt, score float64, cfg activityconfig.WritingConfig, id string) (*responses.WritingScoreResponse, error) {
-	var dto responses.WritingScoreResponse
-	if err := utils.Map(&dto, detail.Feedback); err != nil {
+	dto, err := writingScoreResponse(detail, am, score, cfg)
+	if err != nil {
 		logger.Report(ctx, "writing map failed", common.Internal(), "id", id)
 		return nil, common.Internal()
+	}
+	slog.InfoContext(ctx, "writing score resolved", "activityID", id, "score", score)
+	return dto, nil
+}
+
+// writingScoreResponse is the pure mapper behind writingResponse; the state
+// read path reuses it without emitting the score-resolved log line.
+func writingScoreResponse(detail WritingPartDetail, am *models.Attempt, score float64, cfg activityconfig.WritingConfig) (*responses.WritingScoreResponse, error) {
+	var dto responses.WritingScoreResponse
+	if err := utils.Map(&dto, detail.Feedback); err != nil {
+		return nil, err
 	}
 	dto.Summary = responses.ScoreSummary{
 		PointsCovered: countCovered(detail.Feedback.Task.Verdicts),
@@ -752,14 +777,99 @@ func (s *lessonActivityService) writingResponse(ctx context.Context, detail Writ
 	}
 	dto.Language = llm.LanguageKey(detail.Language)
 	dto.Attempt = responses.AttemptSummary{ID: am.ID, Status: string(am.Status), Score: am.Score}
-	slog.InfoContext(ctx, "writing score resolved", "activityID", id, "score", score)
 	return &dto, nil
 }
 
+// writingTryResponse maps one archived try, computing its summary from the
+// stored feedback with the activity's current word window.
+func writingTryResponse(try WritingTryDetail, cfg activityconfig.WritingConfig) (*responses.WritingTry, error) {
+	var dto responses.WritingTry
+	if err := utils.Map(&dto, try.Feedback); err != nil {
+		return nil, err
+	}
+	dto.Summary = responses.ScoreSummary{
+		PointsCovered: countCovered(try.Feedback.Task.Verdicts),
+		PointsTotal:   len(try.Feedback.Task.Verdicts),
+		Score:         coverageScore(try.Feedback.Task.Verdicts),
+		WordCount:     try.WordCount,
+		MinWords:      cfg.MinWords,
+		MaxWords:      cfg.MaxWords,
+	}
+	dto.Text = try.RawText
+	dto.ScoredAt = try.ScoredAt
+	dto.ID = try.ID
+	return &dto, nil
+}
+
+// decodeWritingDetail unmarshals a stored part detail. A nil or malformed
+// detail reads as absent; callers that must keep the entry alive (redaction)
+// skip it instead of failing the whole request.
+func decodeWritingDetail(entry PartEntry) (WritingPartDetail, bool) {
+	if entry.Detail == nil {
+		return WritingPartDetail{}, false
+	}
+	raw, err := json.Marshal(entry.Detail)
+	if err != nil {
+		return WritingPartDetail{}, false
+	}
+	var detail WritingPartDetail
+	if err := json.Unmarshal(raw, &detail); err != nil {
+		return WritingPartDetail{}, false
+	}
+	return detail, true
+}
+
+// GetWritingState rehydrates one writing activity for its owner: the saved
+// draft, the latest scored feedback, and the archived tries. A missing part
+// is 404; an AI-unavailable part still returns its archive. Closed attempts
+// are readable — the state is a receipt, not an edit.
+func (s *lessonActivityService) GetWritingState(ctx context.Context, userID, id, attemptID string) (*responses.WritingStateResponse, error) {
+	m, err := s.loadActivity(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if m.Type != enums.ActivityTypeWriting {
+		return nil, common.UnprocessableEntity("activity is not a writing exercise")
+	}
+	cfg, perr := activityconfig.ParseWritingConfig(m.Config)
+	if perr != nil {
+		logger.Report(ctx, "writing config failed", common.Internal(), "id", id)
+		return nil, common.Internal()
+	}
+	am, err := s.loadRetryableAttempt(ctx, userID, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	entry, ok := decodePartMap(am)[id]
+	if !ok {
+		return nil, common.NotFound("writing state not found")
+	}
+	detail, _ := decodeWritingDetail(entry)
+	out := &responses.WritingStateResponse{Text: detail.RawText, Tries: []responses.WritingTry{}}
+	if entry.Status == PartStatusScored {
+		latest, lerr := writingScoreResponse(detail, am, coverageScore(detail.Feedback.Task.Verdicts), cfg)
+		if lerr != nil {
+			logger.Report(ctx, "writing state map failed", common.Internal(), "id", id)
+			return nil, common.Internal()
+		}
+		out.Latest = latest
+	}
+	for _, try := range detail.Tries {
+		dto, terr := writingTryResponse(try, cfg)
+		if terr != nil {
+			logger.Report(ctx, "writing try map failed", common.Internal(), "id", id)
+			return nil, common.Internal()
+		}
+		out.Tries = append(out.Tries, *dto)
+	}
+	slog.InfoContext(ctx, "writing state loaded", "activityID", id, "attemptID", attemptID, "tries", len(out.Tries))
+	return out, nil
+}
+
 // RedactWriting clears stored learner prose from every writing part on the
-// attempt, keeping the feedback and hash so aggregates still work. The
-// attempt must be owned by the caller; closed attempts redact too (a delete
-// is a delete, whatever the run state).
+// attempt, current detail and archived tries alike, keeping the feedback and
+// hash so aggregates still work. The attempt must be owned by the caller;
+// closed attempts redact too (a delete is a delete, whatever the run state).
 func (s *lessonActivityService) RedactWriting(ctx context.Context, userID, attemptID string) (*models.Attempt, error) {
 	if _, err := uuid.Parse(attemptID); err != nil {
 		return nil, common.BadRequest("invalid attempt id")
@@ -779,19 +889,22 @@ func (s *lessonActivityService) RedactWriting(ctx context.Context, userID, attem
 		if entry.Type != enums.AttemptTypeWriting {
 			continue
 		}
-		raw, merr := json.Marshal(entry.Detail)
-		if merr != nil {
+		detail, ok := decodeWritingDetail(entry)
+		if !ok {
 			continue
 		}
-		var detail WritingPartDetail
-		if uerr := json.Unmarshal(raw, &detail); uerr != nil {
-			continue
-		}
-		if detail.RawText == "" {
-			continue
-		}
+		changed := detail.RawText != ""
 		detail.RawText = ""
-		parts[activityID] = PartEntry{Type: entry.Type, Score: entry.Score, Detail: detail}
+		for i := range detail.Tries {
+			if detail.Tries[i].RawText != "" {
+				detail.Tries[i].RawText = ""
+				changed = true
+			}
+		}
+		if !changed {
+			continue
+		}
+		parts[activityID] = PartEntry{Type: entry.Type, Status: entry.Status, Score: entry.Score, Detail: detail}
 		redacted = true
 	}
 	if !redacted {
