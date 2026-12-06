@@ -36,6 +36,9 @@ func TestStoryPublishFilterIntegration(t *testing.T) {
 	}
 	draftStory := mk("draft", enums.PublishStatusDraft)
 	publishedStory := mk("published", enums.PublishStatusPublished)
+	require.NoError(t, tx.Create(&models.StorySentence{
+		StoryID: publishedStory.ID, Sequence: 1, EnglishText: "seeded line",
+	}).Error)
 
 	repo := repositories.NewStoryRepository(tx)
 	draft, err := repo.List(ctx, repositories.StoryFilter{
@@ -78,4 +81,9 @@ func TestStoryPublishFilterIntegration(t *testing.T) {
 	emptyBatch, err := repo.ListByIDs(ctx, nil, true)
 	require.NoError(t, err)
 	assert.Empty(t, emptyBatch)
+
+	// The detail read still owns the timeline; the batch intentionally does not.
+	full, err := repo.GetByID(ctx, publishedStory.ID)
+	require.NoError(t, err)
+	require.Len(t, full.Sentences, 1)
 }

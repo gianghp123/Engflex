@@ -13,11 +13,11 @@ import (
 // catalog entry: MaxDuration is the fixed session cap in minutes and Details
 // carries the rich detail-page content.
 //
-// Topic and Persona are belongs-to associations inferred from TopicID and
-// PersonaID by naming convention (no tags needed). They are nil unless
-// loaded with Joins — List-style reads never touch them, so existing
-// mappings are unaffected. Persona stays a pointer: scenarios without one
-// come back nil, not zero-valued.
+// Topic and Persona are read-only belongs-to associations filled by
+// Joins on list/detail reads. "->" keeps them registered for the join while
+// excluding them from create/update, so a read-then-write round-trip cannot
+// auto-save the shared catalog rows. Persona stays a pointer: scenarios
+// without one come back nil, not zero-valued.
 type Scenario struct {
 	ID          string                   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	Slug        string                   `gorm:"type:text;not null" json:"slug"`
@@ -30,8 +30,8 @@ type Scenario struct {
 	Details     ScenarioDetail           `gorm:"type:jsonb;not null" json:"details"`
 	Objectives  datatypes.JSON           `gorm:"type:jsonb;not null;default:'[]'" json:"objectives"`
 	Status      enums.PublishStatus      `gorm:"not null;default:draft" json:"status"`
-	Topic       *ScenarioTopic           `json:"topic,omitempty"`
-	Persona     *Persona                 `json:"persona,omitempty"`
+	Topic       *ScenarioTopic           `gorm:"->;foreignKey:TopicID;references:ID" json:"topic,omitempty"`
+	Persona     *Persona                 `gorm:"->;foreignKey:PersonaID;references:ID" json:"persona,omitempty"`
 	CreatedAt   time.Time                `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt   time.Time                `gorm:"autoUpdateTime" json:"updatedAt"`
 }
