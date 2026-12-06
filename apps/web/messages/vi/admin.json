@@ -15,7 +15,8 @@
         "learning": "Nội dung học",
         "practice": "Nội dung luyện tập",
         "billing": "Người dùng & thanh toán"
-      }
+      },
+      "reports": "Báo cáo"
     },
     "overview": {
       "title": "Bảng quản trị",
@@ -237,6 +238,36 @@
         "inlineType": "Loại thành phần trong dòng",
         "questionId": "Mã câu hỏi"
       }
+    },
+    "reports": {
+      "title": "Báo cáo phiên",
+      "description": "Xem báo cáo của người dùng và hoàn credit cho các phiên bị trừ.",
+      "tabs": {
+        "all": "Tất cả"
+      },
+      "status": {
+        "open": "Mở",
+        "resolved": "Đã xử lý",
+        "dismissed": "Đã bỏ qua"
+      },
+      "columns": {
+        "created": "Thời gian",
+        "user": "Người dùng",
+        "conversation": "Phiên",
+        "category": "Loại",
+        "message": "Nội dung",
+        "status": "Trạng thái",
+        "refunded": "Đã hoàn"
+      },
+      "resolve": "Xử lý",
+      "adminNote": "Ghi chú của admin",
+      "refundLabel": "Hoàn credit AI đã trừ",
+      "refundedCredits": "Đã hoàn {credits} credit",
+      "directTitle": "Hoàn credit theo mã phiên",
+      "directDescription": "Dùng cho trường hợp hỗ trợ không có báo cáo.",
+      "conversationId": "Mã phiên",
+      "reason": "Lý do",
+      "refundSubmit": "Hoàn credit phiên"
     }
   }
 }
