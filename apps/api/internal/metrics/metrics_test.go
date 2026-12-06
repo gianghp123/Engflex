@@ -74,6 +74,10 @@ func (f *fakeVoiceClient) Start(context.Context, voice.StartRequest) (*voice.Sta
 	return &voice.StartResponse{SessionID: "eng-1"}, f.startErr
 }
 
+func (f *fakeVoiceClient) End(context.Context, string) error {
+	return f.offerErr
+}
+
 func (f *fakeVoiceClient) Offer(context.Context, string, string, []byte) ([]byte, int, error) {
 	return []byte(`{}`), f.offerStatus, f.offerErr
 }
@@ -123,6 +127,10 @@ func TestWrapVoiceClientRecordsOpsAndStatuses(t *testing.T) {
 				f.transcriptErr = &voice.TranscriptStatusError{Path: "/transcript", Status: http.StatusConflict}
 			},
 			call: func(c voice.VoiceClient) { _, _ = c.Transcript(context.Background(), "c", "send", "x") },
+		},
+		{
+			name: "end ok", op: "end", status: "ok",
+			call: func(c voice.VoiceClient) { _ = c.End(context.Background(), "s") },
 		},
 		{
 			name: "transcribe ok", op: "transcribe", status: "ok",

@@ -44,6 +44,10 @@ type UsageMeter interface {
 	Reserve(ctx context.Context, userID string, plan enums.PlanKey, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error)
 	Commit(ctx context.Context, reservationID string) error
 	CommitTx(ctx context.Context, tx *gorm.DB, reservationID string) error
+	CommitByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error)
 	Release(ctx context.Context, reservationID string) error
-	RefundCommitted(ctx context.Context, userID, idempotencyBase string) error
+	ReleaseByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) error
+	ReleaseByBase(ctx context.Context, userID, idempotencyBase string) error
+	RefundCommitted(ctx context.Context, userID, idempotencyBase string) (int, error)
+	RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error)
 }

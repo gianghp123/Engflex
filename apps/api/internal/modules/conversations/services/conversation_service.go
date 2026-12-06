@@ -33,6 +33,26 @@ import (
 const maxSummaryTranscriptChars = 4000
 
 var errEmptyAnswer = errors.New("voice engine returned an empty offer answer")
+var errOfferRaceLost = errors.New("offer race lost")
+var errOfferNoCharge = errors.New("offer settled no charge")
+
+func voiceChargeBase(conversationID string) string {
+	return "conversation:" + conversationID
+}
+
+// endEngineSession closes the engine's pending/live peer connection. It is
+// best-effort: the database state and the hold are already settled, and the
+// engine's on_client_disconnected handler is the fallback when this request
+// cannot land (e.g. a tab closed before fetch completed).
+func (s *ConversationService) endEngineSession(ctx context.Context, conversationID, engineSessionID string) {
+	if engineSessionID == "" || s.voice == nil {
+		return
+	}
+	if err := s.voice.End(ctx, engineSessionID); err != nil {
+		logger.Report(ctx, "voice engine end failed", err,
+			"conversationID", conversationID, "engineSessionID", engineSessionID)
+	}
+}
 
 // ConversationService owns the conversation lifecycle rules.
 type ConversationService struct {
@@ -70,12 +90,29 @@ func NewConversationServiceForTest(conversations repositories.ConversationReposi
 // non-terminal conversations and the insert run atomically inside the
 // repository (CreateClosingActive), so concurrent creates cannot both slip
 // through — the row lock serializes them.
-func (s *ConversationService) Create(ctx context.Context, userID string, req requests.StartConversation) (*models.Conversation, error) {
+func (s *ConversationService) Create(ctx context.Context, userID string, isAdmin bool, req requests.StartConversation) (*models.Conversation, error) {
 	if req.Mode == enums.ConversationModeRoleplay && (req.ScenarioID == nil || *req.ScenarioID == "") {
 		return nil, common.BadRequest("scenarioId is required for roleplay")
 	}
 	if req.Mode == enums.ConversationModeFreeTalk && req.ScenarioID != nil && *req.ScenarioID != "" {
 		return nil, common.BadRequest("scenarioId is not allowed for free talk")
+	}
+
+	// Advisory create-time preflight: deny before inserting a pending row, so
+	// the room never opens for a user the meter will refuse. /start still
+	// reserves authoritatively; this is the UX gate only.
+	if s.access != nil && s.access.Policy != nil {
+		action := accessservices.ActionFreeTalkStart
+		if req.Mode == enums.ConversationModeRoleplay {
+			action = accessservices.ActionScenarioStart
+		}
+		if err := accessservices.Preflight(ctx, s.access.Policy, userID, isAdmin, action); err != nil {
+			if appErr, ok := err.(*common.AppError); ok && appErr.Status >= 500 {
+				logger.Report(ctx, "create conversation preflight failed", appErr,
+					"userID", userID, "mode", string(req.Mode))
+			}
+			return nil, err
+		}
 	}
 
 	m := &models.Conversation{}
@@ -166,13 +203,16 @@ func (s *ConversationService) List(ctx context.Context, userID string, req reque
 // winner's cached start outside, releasing its own hold.
 var errStartRaceLost = errors.New("start race lost")
 
-// Start provisions the engine session (idempotent) and returns the ICE config.
+// Start reserves the voice charge and leaves it held; Offer commits it when
+// the session goes live (2026-12-06 billing design). It provisions the engine
+// session (idempotent) and returns the ICE config.
 //
-// Metering (spec §8.1): a cached start replays free and never charges; a
-// fresh start reserves both counters before the engine call, releases the
-// hold when the engine fails, and settles the cache write together with the
-// charge in ONE transaction (spec §7.1). Metering is always enforced (no
-// shadow mode): a policy store failure or a denial fails the start closed.
+// Metering: a cached start replays free and never charges; a fresh start
+// reserves the charge before the engine call and releases the hold when the
+// engine fails. The hold stays reserved across the start; Offer commits it in
+// the same transaction as pending -> live, and Offer/End or the sweeper
+// release it when the session never reaches live. Metering is always enforced
+// (no shadow mode): a policy store failure or a denial fails the start closed.
 // An admin bypasses metering entirely: after Principal, Decide denials are
 // ignored and no hold is ever reserved or committed.
 func (s *ConversationService) Start(ctx context.Context, userID, id string, isAdmin bool) (*models.Conversation, *responses.IceConfig, error) {
@@ -256,6 +296,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 
 	raw, err := json.Marshal(res)
 	if err != nil {
+		s.endEngineSession(ctx, conv.ID, res.SessionID)
 		if reservation != nil {
 			_ = s.access.Usage.Release(ctx, reservation.ID)
 		}
@@ -263,13 +304,16 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		return nil, nil, common.Internal()
 	}
 	if reservation != nil {
-		// The cache write and its settlement commit atomically (spec §7.1):
-		// a cached session is never uncharged, and a charge never lands
-		// without the cache row. A lost race rolls back and replays the
-		// winner; any other tx error rolls back, releases the hold, and
-		// fails closed — the engine session is orphaned but the user is not
-		// charged for a session the API cannot serve.
+		// The hold stays reserved: Offer commits it in the same transaction
+		// as pending -> live. A start that never reaches live is released by
+		// Offer/End or the sweeper (spec 2026-12-06 billing design).
+		//
+		// A lost race rolls back and replays the winner; any other tx error
+		// rolls back, releases the hold, and fails closed — the engine
+		// session is orphaned but the user is not charged for a session the
+		// API cannot serve.
 		if s.access.Tx == nil {
+			s.endEngineSession(ctx, conv.ID, res.SessionID)
 			_ = s.access.Usage.Release(ctx, reservation.ID)
 			appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 			logger.Report(ctx, "voice start miswired: transaction manager missing", appErr, "conversationID", conv.ID)
@@ -283,9 +327,12 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 			if affected == 0 {
 				return errStartRaceLost
 			}
-			return s.access.Usage.CommitTx(ctx, tx, reservation.ID)
+			return nil
 		})
 		if txErr != nil {
+			// The engine session is never handed out on a failed cache
+			// write; close it instead of leaving a live peer connection.
+			s.endEngineSession(ctx, conv.ID, res.SessionID)
 			_ = s.access.Usage.Release(ctx, reservation.ID)
 			if errors.Is(txErr, errStartRaceLost) {
 				return s.replayRaceWinner(ctx, conv)
@@ -297,6 +344,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 	} else {
 		affected, err := s.conversations.SetSpeechStart(ctx, conv.ID, res.SessionID, maxDurationSec, raw)
 		if err != nil {
+			s.endEngineSession(ctx, conv.ID, res.SessionID)
 			appErr := common.FromDBError(err, "conversation")
 			logger.Report(ctx, "cache voice start failed", appErr, "conversationID", conv.ID)
 			return nil, nil, appErr
@@ -304,6 +352,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		if affected == 0 {
 			// Another request won the conditional update: replay the
 			// winner's cached start (unmetered paths hold nothing).
+			s.endEngineSession(ctx, conv.ID, res.SessionID)
 			return s.replayRaceWinner(ctx, conv)
 		}
 	}
@@ -363,7 +412,7 @@ func (s *ConversationService) replayRaceWinner(ctx context.Context, conv *models
 }
 
 // Offer proxies SDP/ICE to the engine and applies the state transition on POST.
-func (s *ConversationService) Offer(ctx context.Context, userID, id, method string, body []byte) ([]byte, int, error) {
+func (s *ConversationService) Offer(ctx context.Context, userID, id, method string, body []byte, isAdmin bool) ([]byte, int, error) {
 	conv, err := s.getOwned(ctx, userID, id)
 	if err != nil {
 		return nil, 0, err
@@ -377,16 +426,18 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 
 	respBody, status, err := s.voice.Offer(ctx, conv.SpeechSessionID, method, body)
 	if err != nil {
+		// A timeout may still have reached the engine. Close it; the
+		// reservation is left for a retry/sweeper, but the peer connection
+		// must not outlive the failed request.
+		s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
 		logger.Report(ctx, "voice engine offer failed", err, "conversationID", conv.ID)
 		return nil, 0, common.ServiceUnavailable("voice service unavailable")
 	}
 
 	// The engine forgot this session (dispatcher restart, pending TTL): the
-	// cached start reply is now poison — a retry would replay the dead id
-	// forever. Clear it while the row is still pending and tell the client
-	// to start again, before any status transition records the attempt.
-	// The session was already settled, so its charge is refunded best-effort
-	// (spec §8.1 engine-loss refund): the next /start re-reserves cleanly.
+	// cached start reply is poison. A pending conversation still holds its
+	// charge (release it); a live one already committed (refund it). Both
+	// calls are idempotent and no-op in the wrong state.
 	if status == http.StatusNotFound {
 		if _, err := s.conversations.ClearSpeechStart(ctx, conv.ID); err != nil {
 			appErr := common.FromDBError(err, "conversation")
@@ -394,7 +445,10 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 			return nil, 0, appErr
 		}
 		if s.access != nil && s.access.Usage != nil {
-			if rerr := s.access.Usage.RefundCommitted(ctx, userID, "conversation:"+conv.ID); rerr != nil {
+			if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
+				logger.Report(ctx, "release pending voice charge failed", rerr, "conversationID", conv.ID)
+			}
+			if _, rerr := s.access.Usage.RefundCommitted(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
 				logger.Report(ctx, "refund committed session failed", rerr, "conversationID", conv.ID)
 			}
 		}
@@ -408,21 +462,40 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 	}
 
 	ok := status >= 200 && status < 300 && len(bytes.TrimSpace(respBody)) > 0
-	to := enums.ConversationStatusLive
-	if !ok {
-		to = enums.ConversationStatusFailed
-	}
-	if conv.Status == enums.ConversationStatusPending {
-		if _, err := s.conversations.SetStatus(ctx, conv.ID, enums.ConversationStatusPending, to); err != nil {
-			// The engine already answered, but we could not record it.
-			// Fail loudly so the client retries instead of proceeding
-			// on a state the database does not reflect. Retry is safe:
-			// Start replays the cache and Offer re-applies the transition.
-			appErr := common.FromDBError(err, "conversation")
-			logger.Report(ctx, "update conversation status failed", appErr, "conversationID", conv.ID)
-			return nil, 0, appErr
+	if ok && conv.Status == enums.ConversationStatusPending {
+		if err := s.confirmLive(ctx, userID, conv, isAdmin); err != nil {
+			if errors.Is(err, errOfferRaceLost) {
+				if rerr := s.reconcileOfferRace(ctx, conv); rerr != nil {
+					s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
+					return nil, 0, rerr
+				}
+			} else {
+				s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
+				return nil, 0, err
+			}
+		}
+	} else if !ok && status == http.StatusConflict && conv.Status == enums.ConversationStatusPending {
+		// The engine says a live session already exists while Go still sees
+		// pending: a previous offer's commit transaction failed, or a
+		// concurrent offer won. Reconcile to live and commit the hold; the
+		// conditional status write makes this safe against the winner.
+		if err := s.confirmLive(ctx, userID, conv, isAdmin); err != nil {
+			if errors.Is(err, errOfferRaceLost) {
+				if rerr := s.reconcileOfferRace(ctx, conv); rerr != nil {
+					s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
+					return nil, 0, rerr
+				}
+			} else {
+				s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
+				return nil, 0, err
+			}
+		}
+	} else if !ok && conv.Status == enums.ConversationStatusPending {
+		if s.failPending(ctx, userID, conv) {
+			s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
 		}
 	}
+
 	if !ok {
 		if status >= 200 && status < 300 {
 			logger.Report(ctx, "voice engine returned an empty answer", errEmptyAnswer, "conversationID", conv.ID)
@@ -431,6 +504,118 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 		return respBody, status, nil
 	}
 	return respBody, status, nil
+}
+
+// confirmLive commits the conversation's reserved voice charge in the same
+// transaction as pending -> live. A conditional status write means only one
+// offer can settle; the loser returns nil and leaves the winner's charge
+// alone. A 409 reconcile reaches this path too: the engine already has the
+// live session, so the hold must settle rather than expire into a free
+// session.
+func (s *ConversationService) confirmLive(ctx context.Context, userID string, conv *models.Conversation, isAdmin bool) error {
+	if s.access == nil || s.access.Usage == nil || s.access.Tx == nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "voice offer settle miswired", appErr, "conversationID", conv.ID)
+		return appErr
+	}
+	txErr := s.access.Tx.Run(ctx, func(tx *gorm.DB) error {
+		affected, err := s.conversations.WithTx(tx).SetStatus(ctx, conv.ID, enums.ConversationStatusPending, enums.ConversationStatusLive)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return errOfferRaceLost
+		}
+		if isAdmin {
+			return nil
+		}
+		if s.usageEvents == nil {
+			return errOfferNoCharge
+		}
+		settled, err := s.access.Usage.CommitByBaseTx(ctx, tx, userID, voiceChargeBase(conv.ID))
+		if err != nil {
+			return err
+		}
+		if settled > 0 {
+			return nil
+		}
+		// A duplicate 409/replay can find the row already committed. A live
+		// conversation with neither a settlement nor a committed row is a
+		// free session: fail closed and let the status write roll back.
+		committed, err := s.usageEvents.WithTx(tx).HasCommitted(ctx, userID,
+			[]string{voiceChargeBase(conv.ID) + ":" + string(enums.CounterKindAICredit)})
+		if err != nil {
+			return err
+		}
+		if !committed {
+			return errOfferNoCharge
+		}
+		return nil
+	})
+	if errors.Is(txErr, errOfferRaceLost) {
+		slog.InfoContext(ctx, "voice offer race lost; winner settles", "conversationID", conv.ID)
+		return errOfferRaceLost
+	}
+	if errors.Is(txErr, errOfferNoCharge) {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "voice offer settled without a charge", appErr, "conversationID", conv.ID)
+		return appErr
+	}
+	if txErr != nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "voice offer settle failed", appErr, "conversationID", conv.ID, "cause", txErr.Error())
+		return appErr
+	}
+	slog.InfoContext(ctx, "voice session live and charged", "conversationID", conv.ID)
+	return nil
+}
+
+// reconcileOfferRace distinguishes the two ways the pending -> live
+// conditional write can lose: another offer made the conversation live (safe
+// to return its SDP), or End/Finalize closed it (the engine session is an
+// orphan; never hand its SDP to a client as if the conversation were live).
+func (s *ConversationService) reconcileOfferRace(ctx context.Context, conv *models.Conversation) error {
+	refreshed, err := s.conversations.GetByID(ctx, conv.ID)
+	if err != nil {
+		appErr := common.FromDBError(err, "conversation")
+		logger.Report(ctx, "voice offer race recheck failed", appErr, "conversationID", conv.ID)
+		return appErr
+	}
+	if refreshed.Status == enums.ConversationStatusLive {
+		slog.InfoContext(ctx, "voice offer race won by a live settlement", "conversationID", conv.ID)
+		return nil
+	}
+	appErr := common.Conflict("conversation is closed")
+	logger.Report(ctx, "voice offer race lost to a closed conversation", appErr,
+		"conversationID", conv.ID, "status", string(refreshed.Status))
+	return appErr
+}
+
+// failPending marks a never-live offer failed and releases its hold in one
+// transaction. Best-effort: the engine response is still the client's source
+// of truth, and an expired hold is released by the sweeper anyway.
+func (s *ConversationService) failPending(ctx context.Context, userID string, conv *models.Conversation) bool {
+	if s.access == nil || s.access.Usage == nil || s.access.Tx == nil {
+		return false
+	}
+	transitioned := false
+	txErr := s.access.Tx.Run(ctx, func(tx *gorm.DB) error {
+		affected, err := s.conversations.WithTx(tx).SetStatus(ctx, conv.ID, enums.ConversationStatusPending, enums.ConversationStatusFailed)
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			// Another offer made the conversation live; never release its hold.
+			return nil
+		}
+		transitioned = true
+		return s.access.Usage.ReleaseByBaseTx(ctx, tx, userID, voiceChargeBase(conv.ID))
+	})
+	if txErr != nil {
+		logger.Report(ctx, "voice offer release failed", common.ServiceUnavailable("policy unavailable"), "conversationID", conv.ID, "cause", txErr.Error())
+		return false
+	}
+	return transitioned
 }
 
 // End closes a conversation; idempotent for terminal rows.
@@ -444,6 +629,15 @@ func (s *ConversationService) End(ctx context.Context, userID, id string) (*mode
 		logger.Report(ctx, "end conversation failed", appErr, "conversationID", conv.ID)
 		return nil, appErr
 	}
+	if conv.Status != enums.ConversationStatusLive && s.access != nil && s.access.Usage != nil {
+		if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
+			logger.Report(ctx, "release pending charge on end failed", rerr, "conversationID", conv.ID)
+		}
+	}
+	// End is the user's explicit leave. Close the engine peer connection now
+	// instead of relying on the max-duration timer or the browser's
+	// disconnect event.
+	s.endEngineSession(ctx, conv.ID, conv.SpeechSessionID)
 	updated, err := s.conversations.GetByID(ctx, conv.ID)
 	if err != nil {
 		appErr := common.FromDBError(err, "conversation")
@@ -462,10 +656,16 @@ func (s *ConversationService) Finalize(ctx context.Context, id string, durationS
 	if durationSec < 0 {
 		return common.BadRequest("durationSec must be >= 0")
 	}
-	if _, err := s.conversations.GetByID(ctx, id); err != nil {
+	conv, err := s.conversations.GetByID(ctx, id)
+	if err != nil {
 		appErr := common.FromDBError(err, "conversation")
 		logger.Report(ctx, "finalize conversation lookup failed", appErr, "conversationID", id)
 		return appErr
+	}
+	if conv.Status == enums.ConversationStatusPending && s.access != nil && s.access.Usage != nil {
+		if rerr := s.access.Usage.ReleaseByBase(ctx, conv.UserID, voiceChargeBase(id)); rerr != nil {
+			logger.Report(ctx, "release pending charge on finalize failed", rerr, "conversationID", id)
+		}
 	}
 	// Zero turns at finalize is definitive: the engine posts its turn batch
 	// (awaited) before this callback, so nothing can arrive later. Discard

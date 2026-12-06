@@ -82,6 +82,36 @@ def _wait_for(predicate, timeout: float = 2.0) -> None:
     assert predicate()
 
 
+def test_end_pending_drops_the_lease(client):
+    session_id = _start(client)
+    registry = client.app.state.registry
+    assert registry.get_pending(session_id) is not None
+    resp = client.post(f"/sessions/{session_id}/end", headers=_auth())
+    assert resp.status_code == 204
+    assert registry.get_pending(session_id) is None
+    assert registry.pending_count() == 0
+
+
+def test_end_live_cancels_the_pipeline(client, captured):
+    session_id = _start(client)
+    resp = client.post(
+        f"/sessions/{session_id}/api/offer", json=_offer_payload(), headers=_auth()
+    )
+    assert resp.status_code == 200, resp.text
+    _wait_for(lambda: len(captured) == 1)
+    registry = client.app.state.registry
+    assert registry.get_live(session_id) is not None
+
+    resp = client.post(f"/sessions/{session_id}/end", headers=_auth())
+    assert resp.status_code == 204
+    _wait_for(lambda: registry.get_live(session_id) is None)
+
+
+def test_end_unknown_is_idempotent(client):
+    resp = client.post("/sessions/nope/end", headers=_auth())
+    assert resp.status_code == 204
+
+
 def test_unknown_session_is_404(client):
     resp = client.post("/sessions/nope/api/offer", json=_offer_payload(), headers=_auth())
     assert resp.status_code == 404

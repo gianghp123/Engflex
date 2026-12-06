@@ -38,6 +38,7 @@ func NewConversationController(service *services.ConversationService) *Conversat
 // @Success      201 {object} common.ApiResponse{data=responses.Conversation}
 // @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
+// @Failure      429 {object} common.ApiResponse
 // @Router       /conversations [post]
 func (h *ConversationController) Create(c *gin.Context) {
 	var req requests.StartConversation
@@ -46,7 +47,7 @@ func (h *ConversationController) Create(c *gin.Context) {
 		return
 	}
 	userID := middleware.UserID(c)
-	m, err := h.service.Create(c.Request.Context(), userID, req)
+	m, err := h.service.Create(c.Request.Context(), userID, middleware.IsAdmin(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -156,7 +157,7 @@ func (h *ConversationController) Offer(c *gin.Context) {
 		common.Fail(c, common.BadRequest("unreadable request body"))
 		return
 	}
-	respBody, status, err := h.service.Offer(c.Request.Context(), userID, c.Param("id"), c.Request.Method, body)
+	respBody, status, err := h.service.Offer(c.Request.Context(), userID, c.Param("id"), c.Request.Method, body, middleware.IsAdmin(c))
 	if err != nil {
 		common.Fail(c, err)
 		return

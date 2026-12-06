@@ -116,6 +116,63 @@ func (_c *MockVoiceClient_AnalyzeTurn_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// End provides a mock function for the type MockVoiceClient
+func (_mock *MockVoiceClient) End(ctx context.Context, engineSessionID string) error {
+	ret := _mock.Called(ctx, engineSessionID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for End")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, engineSessionID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockVoiceClient_End_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'End'
+type MockVoiceClient_End_Call struct {
+	*mock.Call
+}
+
+// End is a helper method to define mock.On call
+//   - ctx context.Context
+//   - engineSessionID string
+func (_e *MockVoiceClient_Expecter) End(ctx any, engineSessionID any) *MockVoiceClient_End_Call {
+	return &MockVoiceClient_End_Call{Call: _e.mock.On("End", ctx, engineSessionID)}
+}
+
+func (_c *MockVoiceClient_End_Call) Run(run func(ctx context.Context, engineSessionID string)) *MockVoiceClient_End_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVoiceClient_End_Call) Return(err error) *MockVoiceClient_End_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockVoiceClient_End_Call) RunAndReturn(run func(ctx context.Context, engineSessionID string) error) *MockVoiceClient_End_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Offer provides a mock function for the type MockVoiceClient
 func (_mock *MockVoiceClient) Offer(ctx context.Context, engineSessionID string, method string, body []byte) ([]byte, int, error) {
 	ret := _mock.Called(ctx, engineSessionID, method, body)

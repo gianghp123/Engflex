@@ -34,12 +34,22 @@ type UsageEventRepository interface {
 	// semantics (via ListByIdempotencyKeysForUpdate) and the sweeper owns
 	// expiry through ReleaseExpired.
 	SettleReserved(ctx context.Context, reservationID string, status enums.UsageEventStatus) ([]*models.UsageEvent, error)
+	// SettleReservedByKeys settles one user's reserved rows matched by
+	// idempotency key. The voice charge is committed at the live
+	// transition, where only the conversation base is known — not the
+	// reservation id — so this is the by-base counterpart of SettleReserved.
+	// It only moves rows still in 'reserved', making a duplicate call a
+	// no-op. Returns the settled rows so the caller adjusts counters.
+	SettleReservedByKeys(ctx context.Context, userID string, keys []string, status enums.UsageEventStatus) ([]*models.UsageEvent, error)
 	// ReleaseExpired transitions expired reserved rows to expired (SKIP
 	// LOCKED, batched), returning them for the counter decrement.
 	ReleaseExpired(ctx context.Context, before time.Time, limit int) ([]*models.UsageEvent, error)
 	// HasCommitted reports whether any of the keys has a committed event —
 	// the AnalyzeTurn "was this session paid" guard.
 	HasCommitted(ctx context.Context, userID string, keys []string) (bool, error)
+	// GetByRef returns the newest event for one reference (the voice
+	// conversation ledger survives Finalize deleting an empty conversation).
+	GetByRef(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error)
 	// RefundCommitted releases committed rows for the given idempotency keys
 	// (spec §8.1 engine-loss refund): the engine forgot a session the meter
 	// already settled, so the charge is returned without deleting the audit
@@ -110,6 +120,22 @@ RETURNING *`, string(status), reservationID).Scan(&out).Error
 	return out, nil
 }
 
+func (r *usageEventRepository) SettleReservedByKeys(ctx context.Context, userID string, keys []string, status enums.UsageEventStatus) ([]*models.UsageEvent, error) {
+	out := make([]*models.UsageEvent, 0)
+	if len(keys) == 0 {
+		return out, nil
+	}
+	err := r.db.WithContext(ctx).Raw(`
+UPDATE usage_events
+SET status = ?, settled_at = now()
+WHERE user_id = ? AND idempotency_key IN ? AND status = 'reserved'
+RETURNING *`, string(status), userID, keys).Scan(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *usageEventRepository) ReleaseExpired(ctx context.Context, before time.Time, limit int) ([]*models.UsageEvent, error) {
 	out := make([]*models.UsageEvent, 0)
 	err := r.db.WithContext(ctx).Raw(`
@@ -141,6 +167,17 @@ func (r *usageEventRepository) HasCommitted(ctx context.Context, userID string, 
 		return false, err
 	}
 	return n > 0, nil
+}
+
+func (r *usageEventRepository) GetByRef(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error) {
+	var m models.UsageEvent
+	if err := r.db.WithContext(ctx).
+		Where("ref_type = ? AND ref_id = ?", refType, refID).
+		Order("created_at DESC").
+		First(&m).Error; err != nil {
+		return nil, err
+	}
+	return &m, nil
 }
 
 func (r *usageEventRepository) RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error) {

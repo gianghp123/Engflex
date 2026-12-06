@@ -37,12 +37,18 @@ func requireAppError(t *testing.T, err error, status int) {
 
 func newService(t *testing.T) (*services.ConversationService, *repomocks.MockConversationRepository, *repomocks.MockConversationTurnRepository, *voicemocks.MockVoiceClient, *repomocks.MockScenarioRepository) {
 	t.Helper()
+	return newServiceWithAccess(t, meteredAccessBundle(t))
+}
+
+func newServiceWithAccess(t *testing.T, access *services.AccessDependencies) (*services.ConversationService, *repomocks.MockConversationRepository, *repomocks.MockConversationTurnRepository, *voicemocks.MockVoiceClient, *repomocks.MockScenarioRepository) {
+	t.Helper()
 	repo := repomocks.NewMockConversationRepository(t)
-	// Metered starts settle SetSpeechStart and the charge in one transaction;
-	// tests that never start a session skip this stub (Maybe).
+	// Metered starts cache the engine session in one transaction; tests that
+	// never start a session skip this stub (Maybe).
 	repo.On("WithTx", mock.Anything).Return(repo).Maybe()
 	turns := repomocks.NewMockConversationTurnRepository(t)
 	engine := voicemocks.NewMockVoiceClient(t)
+	engine.EXPECT().End(mock.Anything, mock.Anything).Return(nil).Maybe()
 	pronounce := voicemocks.NewMockPronounceEngine(t)
 	scenarios := repomocks.NewMockScenarioRepository(t)
 	profiles := repomocks.NewMockUserProfileRepository(t)
@@ -51,7 +57,7 @@ func newService(t *testing.T) (*services.ConversationService, *repomocks.MockCon
 	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
 	return services.NewConversationService(repo, turns, engine, pronounce, llmmocks.NewMockLLMClient(t), common.MaxVoiceDurationSec,
 		repomocks.NewMockFeedbackRepository(t), scenarios, repomocks.NewMockPersonaRepository(t),
-		profiles, settings, repomocks.NewMockUsageEventRepository(t), meteredAccessBundle(t)), repo, turns, engine, scenarios
+		profiles, settings, repomocks.NewMockUsageEventRepository(t), access), repo, turns, engine, scenarios
 }
 
 func pendingConv() *models.Conversation {
@@ -120,7 +126,7 @@ func TestCreate(t *testing.T) {
 			svc, repo, _, _, scenarios := newService(t)
 			tt.setup(repo, scenarios)
 
-			m, err := svc.Create(context.Background(), userID, tt.req)
+			m, err := svc.Create(context.Background(), userID, false, tt.req)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)
 				return
@@ -289,14 +295,14 @@ func TestOfferTransitions(t *testing.T) {
 			wantHTTP:   http.StatusOK,
 		},
 		{
-			name:       "post 2xx with failing transition surfaces 500",
+			name:       "post 2xx with failing transition surfaces 503",
 			method:     http.MethodPost,
 			engineBody: []byte(`{"sdp":"answer"}`),
 			engineCode: http.StatusOK,
 			setupRepo: func(repo *repomocks.MockConversationRepository) {
 				repo.On("SetStatus", mock.Anything, convID, enums.ConversationStatusPending, enums.ConversationStatusLive).Return(int64(0), errBoom()).Once()
 			},
-			wantStatus: http.StatusInternalServerError,
+			wantStatus: http.StatusServiceUnavailable,
 		},
 	}
 
@@ -306,11 +312,12 @@ func TestOfferTransitions(t *testing.T) {
 			repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{
 				ID: convID, UserID: userID, Status: enums.ConversationStatusPending, SpeechSessionID: "eng-1",
 			}, nil).Once()
+			repo.On("WithTx", mock.Anything).Return(repo).Maybe()
 			tt.setupRepo(repo)
 			engine.On("Offer", mock.Anything, "eng-1", tt.method, mock.Anything).
 				Return(tt.engineBody, tt.engineCode, tt.engineErr).Once()
 
-			body, status, err := svc.Offer(context.Background(), userID, convID, tt.method, []byte(`{}`))
+			body, status, err := svc.Offer(context.Background(), userID, convID, tt.method, []byte(`{}`), false)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)
 				return
@@ -462,7 +469,7 @@ func TestOfferEngine404ClearsPoisonedStart(t *testing.T) {
 			engine.On("Offer", mock.Anything, "eng-dead", tt.method, mock.Anything).
 				Return([]byte(`{"detail":"unknown or expired session"}`), http.StatusNotFound, nil).Once()
 
-			_, _, err := svc.Offer(context.Background(), userID, convID, tt.method, []byte(`{}`))
+			_, _, err := svc.Offer(context.Background(), userID, convID, tt.method, []byte(`{}`), false)
 			requireAppError(t, err, tt.wantStatus)
 			// The status transition must NOT have run: the row stays pending,
 			// so the client's retry goes through Start against a live engine.

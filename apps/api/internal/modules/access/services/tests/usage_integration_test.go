@@ -323,7 +323,9 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 	require.NoError(t, svc.Commit(ctx, res.ID))
 
 	// The engine forgot the session: refund the settled charge.
-	require.NoError(t, svc.RefundCommitted(ctx, user, base))
+	refunded, err := svc.RefundCommitted(ctx, user, base)
+	require.NoError(t, err)
+	require.Equal(t, 1, refunded)
 
 	var released int64
 	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ? AND status = 'released'", user, base+":%").Scan(&released).Error)
