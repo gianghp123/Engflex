@@ -20,6 +20,8 @@ type_mappings:
   "enums.CEFR": "CEFR"
   "enums.ConversationMode": "ConversationMode"
   "enums.ConversationStatus": "ConversationStatus"
+  "enums.ConversationReportCategory": "ConversationReportCategory"
+  "enums.ConversationReportStatus": "ConversationReportStatus"
   "enums.Goal": "Goal"
   "enums.Gender": "Gender"
   "enums.InterestTopic": "InterestTopic"

@@ -189,6 +189,35 @@ export interface IceConfig {
 }
 
 //////////
+// source: report.go
+
+export interface ConversationReport {
+  id: string;
+  userId: string;
+  conversationId: string;
+  category: ConversationReportCategory;
+  message: string;
+  clientErrorCode: string;
+  status: ConversationReportStatus;
+  adminNote: string;
+  refundedCredits: number /* int */;
+  resolvedBy?: string;
+  resolvedAt?: string /* RFC3339 */;
+  createdAt: string /* RFC3339 */;
+}
+export interface RefundResult {
+  refundedCredits: number /* int */;
+}
+export interface SessionAttention {
+  id: string;
+  userId: string;
+  mode: ConversationMode;
+  status: ConversationStatus;
+  startedAt: string /* RFC3339 */;
+  maxDurationSec: number /* int */;
+}
+
+//////////
 // source: transcript.go
 
 /**

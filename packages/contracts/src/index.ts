@@ -25,6 +25,8 @@ declare global {
   type CEFR = Enums.CEFR;
   type ConversationMode = Enums.ConversationMode;
   type ConversationStatus = Enums.ConversationStatus;
+  type ConversationReportCategory = Enums.ConversationReportCategory;
+  type ConversationReportStatus = Enums.ConversationReportStatus;
   type Goal = Enums.Goal;
   type Gender = Enums.Gender;
   type InterestTopic = Enums.InterestTopic;

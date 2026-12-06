@@ -91,3 +91,24 @@ export interface CreateTurn {
   text: string;
   feedback?: TurnFeedbackInput;
 }
+
+//////////
+// source: report.go
+
+export interface CreateConversationReport {
+  category: ConversationReportCategory;
+  message: string;
+  clientEventId: string;
+  clientErrorCode: string;
+}
+export interface ListConversationReports {
+  status: ConversationReportStatus;
+}
+export interface ResolveConversationReport {
+  status: ConversationReportStatus;
+  adminNote: string;
+  refund: boolean;
+}
+export interface RefundConversation {
+  reason: string;
+}
