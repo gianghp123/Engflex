@@ -7,7 +7,10 @@ import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { TipCard } from "#/components/common/tip-card";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
-import { isInsufficientCredits } from "#/features/payments/entitlements";
+import {
+	isInsufficientCredits,
+	useEntitlements,
+} from "#/features/payments/entitlements";
 import { HistoryPreview } from "#/features/voice/components/history/history-preview";
 import {
 	ModeCard,
@@ -25,7 +28,11 @@ function VoiceModesPage() {
 	useBreadcrumbs([{ label: m["nav.item.voice"]() }]);
 	const navigate = useNavigate();
 	const createConversation = useCreateConversation();
+	const { data: entitlements } = useEntitlements();
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
+	const freeTalkCost =
+		entitlements?.costs.find((cost) => cost.action === "free_talk_start")
+			?.credits ?? 0;
 
 	async function startFreeTalk() {
 		if (createConversation.isPending) return;
@@ -69,6 +76,7 @@ function VoiceModesPage() {
 							}
 							navigate({ to: APP_ROUTES.VOICE.SCENARIOS });
 						}}
+						creditCost={mode === "spontaneous" ? freeTalkCost : undefined}
 					/>
 				))}
 			</div>

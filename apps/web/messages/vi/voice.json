@@ -186,6 +186,7 @@
           "description": "Luyện đối đáp mở không kịch bản định sẵn. AI thích ứng linh hoạt với mọi chủ đề, thách thức cách diễn đạt, nhịp ngắt và thành ngữ tự nhiên của bạn.",
           "meta": "Khuyên dùng: 10–15 phút mỗi ngày",
           "cta": "Bắt đầu nói tự do",
+          "ctaWithCost": "Bắt đầu nói tự do · {credits} credit",
           "feature0": "Chuyển chủ đề linh hoạt",
           "feature1": "Đo nhịp & tốc độ (mục tiêu 135 từ/phút)",
           "feature2": "Luyện phản xạ với độ trễ bằng không"

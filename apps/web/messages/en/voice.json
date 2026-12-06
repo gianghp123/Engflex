@@ -186,6 +186,7 @@
           "description": "Open-ended sparring with no predefined script. The AI dynamically adapts to any topic, challenging your phrasing, pausing cadence, and natural idioms.",
           "meta": "Recommended: 10–15 min daily session",
           "cta": "Start free talk",
+          "ctaWithCost": "Start free talk · {credits} credit",
           "feature0": "Dynamic topic switching",
           "feature1": "Cadence & tempo telemetry (target 135 wpm)",
           "feature2": "Zero-latency acoustic sparring engine"
