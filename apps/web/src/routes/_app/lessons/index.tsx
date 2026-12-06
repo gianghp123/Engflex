@@ -151,6 +151,10 @@ function LessonsPage() {
 	// masquerades every outage as "no lessons". Thrown after all hooks so
 	// hook order stays stable across renders.
 	if (sectionsQuery.isError) throw sectionsQuery.error;
+	// Progress is load-bearing for status and lock gating: missing progress
+	// looks like "all unstarted" and would disable later lessons. Surface the
+	// outage instead of rendering a false locked hub.
+	if (progressQuery.isError) throw progressQuery.error;
 
 	return (
 		<PageLayout

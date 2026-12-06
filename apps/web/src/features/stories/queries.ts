@@ -2,6 +2,7 @@ import { useAuth } from "@clerk/tanstack-react-start";
 import type { ListStories } from "@engflex/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "#/lib/api";
+import { isAdminClaims } from "#/lib/roles";
 import {
 	getStoryById,
 	getStoryBySlug,
@@ -51,10 +52,19 @@ export function storyTopicsQueryOptions() {
 	};
 }
 
-export function storiesByIdsQueryOptions(ids: string[]) {
+export function storiesByIdsQueryOptions(
+	ids: string[],
+	scope?: { userId?: string | null; isAdmin?: boolean },
+) {
 	const sorted = [...ids].sort();
+	// The batch endpoint is role-sensitive: learners receive published rows only,
+	// admins also receive drafts. Scope the cache by identity and role so a
+	// sign-out/sign-in or role change cannot reuse a previous admin's draft
+	// payload under the same story ids.
+	const userId = scope?.userId ?? "anonymous";
+	const role = scope?.isAdmin ? "admin" : "user";
 	return {
-		queryKey: [...storyKeys.batch(), sorted] as const,
+		queryKey: [...storyKeys.batch(), userId, role, sorted] as const,
 		queryFn: () => listStoriesByIdsChunked(sorted),
 		enabled: sorted.length > 0,
 		staleTime: 30_000,
@@ -95,11 +105,14 @@ export function useStoryTopics() {
 }
 
 export function useStoriesByIds(ids: string[]) {
-	const { isLoaded } = useAuth();
-	const options = storiesByIdsQueryOptions(ids);
+	const { isLoaded, userId, sessionClaims } = useAuth();
+	const options = storiesByIdsQueryOptions(ids, {
+		userId,
+		isAdmin: isAdminClaims(sessionClaims),
+	});
 	return useQuery({
 		...options,
-		enabled: isLoaded && options.enabled,
+		enabled: isLoaded && !!userId && options.enabled,
 		retry: retryStoryRead,
 	});
 }
