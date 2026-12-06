@@ -17,5 +17,8 @@
     "lib": "#/lib",
     "hooks": "#/hooks"
   },
-  "iconLibrary": "lucide"
+  "iconLibrary": "lucide",
+  "registries": {
+    "@pipecat": "https://ui.pipecat.ai/r/{name}.json"
+  }
 }

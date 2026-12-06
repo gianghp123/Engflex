@@ -118,8 +118,8 @@ function PersistedTranscriptView({
 /**
  * Finished-session review: one component for the room and the DEV preview.
  * TanStack hooks only — no Pipecat provider needed, so it mounts outside
- * PipecatAppBase. The room passes `conversationId`; the preview passes
- * `turns` fixtures (fetch skipped) plus a noop analyze control.
+ * the Pipecat client provider. The room passes `conversationId`; the preview
+ * passes `turns` fixtures (fetch skipped) plus a noop analyze control.
  */
 export function PersistedTranscript({
 	conversationId,

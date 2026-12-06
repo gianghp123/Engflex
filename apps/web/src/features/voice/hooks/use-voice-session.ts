@@ -53,13 +53,11 @@ export function useVoiceSession(
 		return () => window.removeEventListener("beforeunload", beforeUnload);
 	}, []);
 
-	// Both values feed PipecatAppBase's startBot callback, which sits in the
-	// dependency chain of the effect that CREATES the transport + client: a
-	// fresh identity per render makes the kit disconnect and rebuild on every
-	// re-render. Each rebuild re-runs /start and stacks another listener on
-	// the shared Daily device emitters (10+ trips Node's
-	// MaxListenersExceededWarning). Stable for the room's life: `authHeaders`
-	// is set once, before the `ready` gate mounts the kit at all.
+	// Read by usePipecatApp's startBot callback. The hook reads options
+	// through a ref, so a fresh identity cannot rebuild the client; keeping
+	// them stable still makes the connect inputs coherent for the room's
+	// life (`authHeaders` resolves once, before the ready gate mounts the
+	// client at all).
 	const startBotParams = useMemo(
 		() => ({
 			endpoint: APP_ROUTES.VOICE.SIGNAL_START.replace(

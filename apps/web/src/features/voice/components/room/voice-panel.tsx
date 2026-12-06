@@ -19,7 +19,7 @@ import { m } from "#/paraglide/messages";
  * The call surface view: pure rendering over a resolved audio track and an
  * injected mic control. The container below injects the live track and
  * toggle; the DEV preview renders the same container inside an idle
- * PipecatAppBase shell (no connect, no devices), so the track is simply
+ * Pipecat client shell (no connect, no devices), so the track is simply
  * absent and the visual idles. Tweak layout here.
  *
  * The kit visualizer renders inside .vkui-root only — the kit scoped
