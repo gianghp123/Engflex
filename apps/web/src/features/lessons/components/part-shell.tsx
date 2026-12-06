@@ -1,33 +1,32 @@
-import type { ActivityType } from "@engflex/contracts";
+import type { ActivityType, LessonDetail } from "@engflex/contracts";
 import type { ReactNode } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { BackButton } from "#/components/common/back-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
-import { useLessonDetail } from "#/features/lessons/queries";
 import { m } from "#/paraglide/messages";
 import { LessonStepNavigator } from "./lesson-step-navigator";
 
-/** Stitch practice shell: step pills + level meta, no header card. */
+/** Stitch practice shell: step pills + level meta, no header card. The
+ *  practice route already loaded the detail by slug, so it passes straight
+ *  in — no second id-keyed fetch. */
 export function PartShell({
 	lessonId,
+	detail,
 	part,
 	onSelect,
 	headerExtra,
 	children,
 }: {
 	lessonId: string;
+	detail: LessonDetail;
 	part: ActivityType;
 	onSelect: (part: ActivityType) => void;
 	/** Rendered at the end of the step row — page-level help actions. */
 	headerExtra?: ReactNode;
 	children: ReactNode;
 }) {
-	const detailQuery = useLessonDetail(lessonId);
-	const detail = detailQuery.data;
-	if (!detail) return null;
-
 	return (
 		<PageLayout
 			hero={{

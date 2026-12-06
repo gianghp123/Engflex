@@ -169,6 +169,69 @@ func (_c *MockAttemptActivityStateRepository_DeleteByAttemptAndActivity_Call) Ru
 	return _c
 }
 
+// DeleteByAttemptAndActivityIDs provides a mock function for the type MockAttemptActivityStateRepository
+func (_mock *MockAttemptActivityStateRepository) DeleteByAttemptAndActivityIDs(ctx context.Context, attemptID string, activityIDs []string) error {
+	ret := _mock.Called(ctx, attemptID, activityIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteByAttemptAndActivityIDs")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) error); ok {
+		r0 = returnFunc(ctx, attemptID, activityIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteByAttemptAndActivityIDs'
+type MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call struct {
+	*mock.Call
+}
+
+// DeleteByAttemptAndActivityIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - attemptID string
+//   - activityIDs []string
+func (_e *MockAttemptActivityStateRepository_Expecter) DeleteByAttemptAndActivityIDs(ctx any, attemptID any, activityIDs any) *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call {
+	return &MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call{Call: _e.mock.On("DeleteByAttemptAndActivityIDs", ctx, attemptID, activityIDs)}
+}
+
+func (_c *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call) Run(run func(ctx context.Context, attemptID string, activityIDs []string)) *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call) Return(err error) *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call) RunAndReturn(run func(ctx context.Context, attemptID string, activityIDs []string) error) *MockAttemptActivityStateRepository_DeleteByAttemptAndActivityIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListByAttempt provides a mock function for the type MockAttemptActivityStateRepository
 func (_mock *MockAttemptActivityStateRepository) ListByAttempt(ctx context.Context, attemptID string) ([]*models.AttemptActivityState, error) {
 	ret := _mock.Called(ctx, attemptID)

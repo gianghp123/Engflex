@@ -22,11 +22,19 @@ type Section struct {
 	Position    int        `json:"position"`
 }
 
+// LessonActivityRef is one ordered activity reference on a unit card: the
+// identity a learner needs to render order and entry points without a
+// per-card detail fetch. Full payloads stay in LessonDetail.Activities.
+type LessonActivityRef struct {
+	ID         string             `json:"id"`
+	PartNumber int                `json:"partNumber"`
+	Type       enums.ActivityType `json:"type"`
+}
+
 // Lesson is a unit card and the unit detail header. Section repeats per
 // unit so a card renders without wrapper context; the hub groups on it.
-// Part totals are not stored here: the web derives them from the activity
-// list it already fetches per card (a server-side count field is a cache
-// that lies the moment the activities change).
+// List reads carry a live activity summary (count + ordered refs); full
+// payloads remain detail-only. Mutation responses leave the summary empty.
 type Lesson struct {
 	ID          string              `json:"id"`
 	Slug        string              `json:"slug"`
@@ -36,6 +44,8 @@ type Lesson struct {
 	Description string              `json:"description"`
 	Details     LessonDetails       `json:"details"`
 	Status      enums.PublishStatus `json:"status"`
+	PartsTotal  int                 `json:"partsTotal"`
+	Activities  []LessonActivityRef `json:"activities"`
 }
 
 // UnitSection mirrors models.LessonSection field for field, with Units

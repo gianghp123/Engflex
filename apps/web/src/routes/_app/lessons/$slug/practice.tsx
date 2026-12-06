@@ -227,7 +227,12 @@ function PracticeInner({
 
 	if (attemptId === null && !openQuery.isPending) {
 		return (
-			<PartShell lessonId={lessonId} part={currentPart} onSelect={selectPart}>
+			<PartShell
+				lessonId={lessonId}
+				detail={detail}
+				part={currentPart}
+				onSelect={selectPart}
+			>
 				<NoOpenRunCard
 					lessonId={lessonId}
 					onStarted={(id) => {
@@ -244,6 +249,7 @@ function PracticeInner({
 		<SelectionActions source={{ type: "lesson", id: lessonId }}>
 			<PartShell
 				lessonId={lessonId}
+				detail={detail}
 				part={currentPart}
 				onSelect={selectPart}
 				headerExtra={

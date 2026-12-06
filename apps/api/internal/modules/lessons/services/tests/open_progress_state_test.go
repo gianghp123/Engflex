@@ -46,7 +46,7 @@ func TestGetOpenProgressState(t *testing.T) {
 	states := mocks.NewMockAttemptActivityStateRepository(t)
 	attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(attempt, nil).Once()
 	states.EXPECT().ListByAttempt(mock.Anything, attemptID).Return(stateRows, nil).Once()
-	repo.EXPECT().GetByID(mock.Anything, activityID).Return(activity, nil).Twice()
+	repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{activity}, nil).Once()
 	svc := services.NewLessonActivityService(
 		repo,
 		pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)),

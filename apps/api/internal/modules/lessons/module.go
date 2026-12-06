@@ -24,15 +24,17 @@ import (
 // limiter precedes auth because the userID is unavailable pre-auth).
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
 	attemptRepo := repositories.NewAttemptRepository(db)
+	activityRepo := repositories.NewLessonActivityRepository(db)
 	lessonSvc := services.NewLessonService(
 		repositories.NewLessonSectionRepository(db),
 		repositories.NewLessonRepository(db),
 		attemptRepo,
+		activityRepo,
 	)
 	lessonCtl := controllers.NewLessonController(lessonSvc, media)
 
 	activitySvc := services.NewLessonActivityService(
-		repositories.NewLessonActivityRepository(db),
+		activityRepo,
 		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
 		llm.NewHTTPLLMClient(llmCfg),
 		attemptRepo,

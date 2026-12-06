@@ -13,7 +13,6 @@ import { CefrBadge } from "#/components/common/cefr-badge";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
-import { useLessonDetail } from "#/features/lessons/queries";
 import {
 	getFirstIncompleteActivity,
 	lessonsStore,
@@ -45,17 +44,15 @@ export function LessonCard({
 	recommended?: boolean;
 	pending?: boolean;
 }) {
-	const detailQuery = useLessonDetail(lesson.id);
-	const detail = detailQuery.data;
-	const activities = detail?.activities ?? [];
-	// The card already fetches the detail for its activity chips, so the real
-	// part count feeds the progress math here — no server-side count field.
+	const activities = lesson.activities ?? [];
 	const storeState = useStore(lessonsStore);
+	// The list summary carries the refs, so the part count and chips need
+	// no per-card detail fetch.
 	const serverParts = partNumbersFor(
 		activities,
 		server?.completedActivityIds ?? [],
 	);
-	const progress = progressFrom(storeState, lesson.id, activities.length, {
+	const progress = progressFrom(storeState, lesson.id, lesson.partsTotal, {
 		count: serverParts.length,
 		completed: server?.status === "completed",
 		inProgress: server?.status === "in_progress",
@@ -66,7 +63,7 @@ export function LessonCard({
 		serverParts,
 	)?.type;
 
-	if (pending || detailQuery.isPending) return <LessonCardSkeleton />;
+	if (pending) return <LessonCardSkeleton />;
 
 	return (
 		<article

@@ -15,6 +15,10 @@ type AttemptActivityStateRepository interface {
 	Upsert(ctx context.Context, m *models.AttemptActivityState) error
 	DeleteByAttempt(ctx context.Context, attemptID string) error
 	DeleteByAttemptAndActivity(ctx context.Context, attemptID, activityID string) error
+	// DeleteByAttemptAndActivityIDs clears one attempt's state rows for the
+	// given activities in a single statement. RedactWriting uses this (one
+	// call for every writing part) instead of one delete per activity.
+	DeleteByAttemptAndActivityIDs(ctx context.Context, attemptID string, activityIDs []string) error
 	WithTx(tx *gorm.DB) AttemptActivityStateRepository
 }
 
@@ -60,5 +64,14 @@ func (r *attemptActivityStateRepository) DeleteByAttempt(ctx context.Context, at
 func (r *attemptActivityStateRepository) DeleteByAttemptAndActivity(ctx context.Context, attemptID, activityID string) error {
 	return r.db.WithContext(ctx).
 		Where("attempt_id = ? AND activity_id = ?", attemptID, activityID).
+		Delete(&models.AttemptActivityState{}).Error
+}
+
+func (r *attemptActivityStateRepository) DeleteByAttemptAndActivityIDs(ctx context.Context, attemptID string, activityIDs []string) error {
+	if len(activityIDs) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).
+		Where("attempt_id = ? AND activity_id IN ?", attemptID, activityIDs).
 		Delete(&models.AttemptActivityState{}).Error
 }

@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"context"
+
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/modules/videos/dtos/requests"
@@ -12,12 +14,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type VideoExerciseController struct {
-	service services.VideoExerciseService
+type PracticeStatusAttacher interface {
+	AttachPracticeStatus(ctx context.Context, userID string, videos []*responses.VideoExerciseResponse) error
 }
 
-func NewVideoExerciseController(service services.VideoExerciseService) *VideoExerciseController {
-	return &VideoExerciseController{service: service}
+type VideoExerciseController struct {
+	service  services.VideoExerciseService
+	practice PracticeStatusAttacher
+}
+
+func NewVideoExerciseController(service services.VideoExerciseService, practice PracticeStatusAttacher) *VideoExerciseController {
+	return &VideoExerciseController{service: service, practice: practice}
 }
 
 // Create godoc
@@ -173,7 +180,13 @@ func (h *VideoExerciseController) List(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	var dtos []responses.VideoExerciseResponse
+	var dtos []*responses.VideoExerciseResponse
 	_ = utils.MapSlice(&dtos, lessons)
+	// Practice status fills in one batched read on the page ids; a failure
+	// fails the page rather than rendering cards with a silent empty status.
+	if err := h.practice.AttachPracticeStatus(c.Request.Context(), middleware.UserID(c), dtos); err != nil {
+		common.Fail(c, err)
+		return
+	}
 	common.Paginated(c, "video exercises retrieved", dtos, page, pageSize, total)
 }

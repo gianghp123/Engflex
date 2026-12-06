@@ -5,7 +5,6 @@ import {
 	checkAnswer,
 	getLessonAttemptHistory,
 	getLessonAttemptSummary,
-	getLessonDetail,
 	getLessonDetailBySlug,
 	getLessonLatestSummary,
 	getOpenAttempt,
@@ -26,7 +25,6 @@ import { m } from "#/paraglide/messages";
 export const lessonKeys = {
 	sections: ["lesson-sections"] as const,
 	progress: ["lessons", "progress"] as const,
-	detail: (id: string) => ["lesson", id] as const,
 	detailBySlug: (slug: string) => ["lesson", "slug", slug] as const,
 	openAttempt: (id: string) => ["lesson", id, "open-attempt"] as const,
 	writingState: (activityId: string, attemptId: string) =>
@@ -41,15 +39,8 @@ export function useLessonSections() {
 	return useQuery(lessonSectionsQueryOptions());
 }
 
-/** Shared config so hub-level aggregates can `useQueries` the same objects
- *  the cards fetch (React Query dedupes identical keys). */
-export function lessonDetailQueryOptions(id: string) {
-	return {
-		queryKey: lessonKeys.detail(id),
-		queryFn: () => getLessonDetail(id),
-	};
-}
-
+/** Shared config so the detail route preloads the same object the page
+ *  renders (loader + component share one key). */
 export function lessonDetailBySlugQueryOptions(slug: string) {
 	return {
 		queryKey: lessonKeys.detailBySlug(slug),
@@ -73,13 +64,6 @@ export function lessonProgressQueryOptions() {
 
 export function useLessonProgress() {
 	return useQuery(lessonProgressQueryOptions());
-}
-
-export function useLessonDetail(id: string | undefined) {
-	return useQuery({
-		...lessonDetailQueryOptions(id ?? "none"),
-		enabled: !!id,
-	});
 }
 
 export function useLessonDetailBySlug(slug: string | undefined) {

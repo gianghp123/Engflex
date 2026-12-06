@@ -252,11 +252,20 @@ export interface Section {
   position: number /* int */;
 }
 /**
+ * LessonActivityRef is one ordered activity reference on a unit card: the
+ * identity a learner needs to render order and entry points without a
+ * per-card detail fetch. Full payloads stay in LessonDetail.Activities.
+ */
+export interface LessonActivityRef {
+  id: string;
+  partNumber: number /* int */;
+  type: ActivityType;
+}
+/**
  * Lesson is a unit card and the unit detail header. Section repeats per
  * unit so a card renders without wrapper context; the hub groups on it.
- * Part totals are not stored here: the web derives them from the activity
- * list it already fetches per card (a server-side count field is a cache
- * that lies the moment the activities change).
+ * List reads carry a live activity summary (count + ordered refs); full
+ * payloads remain detail-only. Mutation responses leave the summary empty.
  */
 export interface Lesson {
   id: string;
@@ -267,6 +276,8 @@ export interface Lesson {
   description: string;
   details: LessonDetails;
   status: PublishStatus;
+  partsTotal: number /* int */;
+  activities: LessonActivityRef[];
 }
 /**
  * UnitSection mirrors models.LessonSection field for field, with Units

@@ -1,5 +1,4 @@
 import type { Lesson, LessonStatus } from "@engflex/contracts";
-import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { APP_ROUTES } from "#/app/app-route";
 import { CardShell } from "#/components/common/card-shell";
@@ -7,7 +6,6 @@ import { MoMascot } from "#/components/common/mo-mascot";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
-import { lessonDetailQueryOptions } from "#/features/lessons/queries";
 import type { LessonProgress } from "#/features/lessons/store";
 import { m } from "#/paraglide/messages";
 
@@ -28,12 +26,9 @@ export function HubHeroCard({
 	targetStatus: LessonStatus;
 	pending?: boolean;
 }) {
-	// Totals come from the same detail queries the cards below already run
-	// (identical keys dedupe), so untouched lessons still count their parts.
-	const detailQueries = useQueries({
-		queries: lessons.map((lesson) => lessonDetailQueryOptions(lesson.id)),
-	});
-	if (pending || detailQueries.some((query) => query.isPending)) {
+	// Totals come from the list summary (`partsTotal`), so untouched lessons
+	// still count their parts with no extra fetch.
+	if (pending) {
 		return (
 			<CardShell
 				pending
@@ -69,8 +64,8 @@ export function HubHeroCard({
 			/>
 		);
 	}
-	const totalParts = detailQueries.reduce(
-		(sum, query) => sum + (query.data?.activities.length ?? 0),
+	const totalParts = lessons.reduce(
+		(sum, lesson) => sum + lesson.partsTotal,
 		0,
 	);
 	const doneParts = lessons.reduce(
@@ -78,7 +73,9 @@ export function HubHeroCard({
 		0,
 	);
 	const percent =
-		totalParts === 0 ? 0 : Math.round((doneParts / totalParts) * 100);
+		totalParts === 0
+			? 0
+			: Math.min(100, Math.round((doneParts / totalParts) * 100));
 	const chipLabel =
 		targetStatus === "in_progress"
 			? m["lessons.hub.inFlight"]()

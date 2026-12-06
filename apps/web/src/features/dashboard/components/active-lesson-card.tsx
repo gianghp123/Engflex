@@ -9,11 +9,14 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import {
-	useLessonDetail,
 	useLessonProgress,
 	useLessonSections,
 } from "#/features/lessons/queries";
-import { lessonsStore, progressFrom } from "#/features/lessons/store";
+import {
+	lessonsStore,
+	partNumbersFor,
+	progressFrom,
+} from "#/features/lessons/store";
 import { m } from "#/paraglide/messages";
 
 export function ActiveLessonCard() {
@@ -29,21 +32,32 @@ export function ActiveLessonCard() {
 	const lesson =
 		units.find((unit) => {
 			const server = serverById[unit.id];
+			// Filter through the summary refs so a stale server id cannot
+			// inflate the count (a removed activity must not count).
+			const count = partNumbersFor(
+				unit.activities ?? [],
+				server?.completedActivityIds ?? [],
+			).length;
 			return (
-				progressFrom(storeState, unit.id, undefined, {
-					count: server?.completedActivityIds.length ?? 0,
+				progressFrom(storeState, unit.id, unit.partsTotal, {
+					count,
 					completed: server?.status === "completed",
 					inProgress: server?.status === "in_progress",
 				}).status === "in_progress"
 			);
 		}) ?? units[0];
-	// Only the picked lesson needs its activity total; the store already knows
-	// the totals of any lesson practiced this session.
-	const detailQuery = useLessonDetail(lesson?.id);
+	// The section list already returns the activity summary, so no detail
+	// fetch is needed. A zero total renders a 0% card, not an empty state.
 	const server = lesson ? serverById[lesson.id] : undefined;
+	const serverParts = lesson
+		? partNumbersFor(
+				lesson.activities ?? [],
+				server?.completedActivityIds ?? [],
+			).length
+		: 0;
 	const progress = lesson
-		? progressFrom(storeState, lesson.id, detailQuery.data?.activities.length, {
-				count: server?.completedActivityIds.length ?? 0,
+		? progressFrom(storeState, lesson.id, lesson.partsTotal, {
+				count: serverParts,
 				completed: server?.status === "completed",
 				inProgress: server?.status === "in_progress",
 			})

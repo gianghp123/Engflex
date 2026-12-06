@@ -18,7 +18,11 @@ import {
 	useLessonProgress,
 	useLessonSections,
 } from "#/features/lessons/queries";
-import { lessonsStore, progressFrom } from "#/features/lessons/store";
+import {
+	lessonsStore,
+	partNumbersFor,
+	progressFrom,
+} from "#/features/lessons/store";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/lessons/")({
@@ -53,10 +57,16 @@ function LessonsPage() {
 		return Object.fromEntries(
 			units.map((lesson) => {
 				const server = serverById[lesson.id];
+				// Filter through the summary refs so a completed attempt that
+				// references a removed activity cannot inflate the count.
+				const count = partNumbersFor(
+					lesson.activities ?? [],
+					server?.completedActivityIds ?? [],
+				).length;
 				return [
 					lesson.id,
-					progressFrom(storeState, lesson.id, undefined, {
-						count: server?.completedActivityIds.length ?? 0,
+					progressFrom(storeState, lesson.id, lesson.partsTotal, {
+						count,
 						completed: server?.status === "completed",
 						inProgress: server?.status === "in_progress",
 					}),
@@ -141,6 +151,10 @@ function LessonsPage() {
 	// masquerades every outage as "no lessons". Thrown after all hooks so
 	// hook order stays stable across renders.
 	if (sectionsQuery.isError) throw sectionsQuery.error;
+	// Progress is load-bearing for status and lock gating: missing progress
+	// looks like "all unstarted" and would disable later lessons. Surface the
+	// outage instead of rendering a false locked hub.
+	if (progressQuery.isError) throw progressQuery.error;
 
 	return (
 		<PageLayout

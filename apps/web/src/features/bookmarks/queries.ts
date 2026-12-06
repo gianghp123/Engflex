@@ -1,5 +1,6 @@
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { storyKeys } from "#/features/stories/queries";
 import { vocabularyKeys } from "#/features/vocabulary/queries";
 import { unsaveUserVocabulary } from "#/features/vocabulary/service";
 import { ApiError } from "#/lib/api";
@@ -49,9 +50,12 @@ export function useToggleStoryBookmark() {
 					return saved || !bookmark ? remaining : [bookmark, ...remaining];
 				},
 			);
-			return client.invalidateQueries({
-				queryKey: bookmarkKeys.stories(userId),
-			});
+			return Promise.all([
+				client.invalidateQueries({
+					queryKey: bookmarkKeys.stories(userId),
+				}),
+				client.invalidateQueries({ queryKey: storyKeys.batch() }),
+			]);
 		},
 	});
 }
@@ -88,6 +92,7 @@ export function useSaveContentBookmark() {
 			await Promise.all([
 				client.invalidateQueries({ queryKey: ["bookmarks"] }),
 				client.invalidateQueries({ queryKey: savedLibraryKey }),
+				client.invalidateQueries({ queryKey: storyKeys.batch() }),
 			]);
 		},
 	});
@@ -107,6 +112,7 @@ export function useRemoveSavedItem() {
 						"vocabId" in target ? vocabularyKeys.userVocabulary : ["bookmarks"],
 				}),
 				client.invalidateQueries({ queryKey: savedLibraryKey }),
+				client.invalidateQueries({ queryKey: storyKeys.batch() }),
 			]);
 		},
 	});

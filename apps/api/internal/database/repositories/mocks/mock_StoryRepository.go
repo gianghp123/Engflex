@@ -433,6 +433,80 @@ func (_c *MockStoryRepository_List_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// ListByIDs provides a mock function for the type MockStoryRepository
+func (_mock *MockStoryRepository) ListByIDs(ctx context.Context, ids []string, onlyPublished bool) ([]*models.Story, error) {
+	ret := _mock.Called(ctx, ids, onlyPublished)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListByIDs")
+	}
+
+	var r0 []*models.Story
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, bool) ([]*models.Story, error)); ok {
+		return returnFunc(ctx, ids, onlyPublished)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, bool) []*models.Story); ok {
+		r0 = returnFunc(ctx, ids, onlyPublished)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Story)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, bool) error); ok {
+		r1 = returnFunc(ctx, ids, onlyPublished)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStoryRepository_ListByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByIDs'
+type MockStoryRepository_ListByIDs_Call struct {
+	*mock.Call
+}
+
+// ListByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []string
+//   - onlyPublished bool
+func (_e *MockStoryRepository_Expecter) ListByIDs(ctx any, ids any, onlyPublished any) *MockStoryRepository_ListByIDs_Call {
+	return &MockStoryRepository_ListByIDs_Call{Call: _e.mock.On("ListByIDs", ctx, ids, onlyPublished)}
+}
+
+func (_c *MockStoryRepository_ListByIDs_Call) Run(run func(ctx context.Context, ids []string, onlyPublished bool)) *MockStoryRepository_ListByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStoryRepository_ListByIDs_Call) Return(storys []*models.Story, err error) *MockStoryRepository_ListByIDs_Call {
+	_c.Call.Return(storys, err)
+	return _c
+}
+
+func (_c *MockStoryRepository_ListByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []string, onlyPublished bool) ([]*models.Story, error)) *MockStoryRepository_ListByIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListTopics provides a mock function for the type MockStoryRepository
 func (_mock *MockStoryRepository) ListTopics(ctx context.Context) ([]string, error) {
 	ret := _mock.Called(ctx)

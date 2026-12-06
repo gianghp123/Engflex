@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
@@ -77,6 +78,7 @@ func TestRedactWriting(t *testing.T) {
 		userID     string
 		wantUpdate bool
 		wantStatus int
+		bulkErr    error
 		check      func(*testing.T, *models.Attempt)
 	}{
 		{
@@ -130,6 +132,13 @@ func TestRedactWriting(t *testing.T) {
 				assert.NotContains(t, string(got.Result), "rawText")
 			},
 		},
+		{
+			name:       "bulk state delete error is 500",
+			attempt:    writingAttempt("user-1", "my private draft"),
+			userID:     "user-1",
+			bulkErr:    gorm.ErrInvalidDB,
+			wantStatus: http.StatusInternalServerError,
+		},
 	}
 
 	for _, tt := range tests {
@@ -138,9 +147,15 @@ func TestRedactWriting(t *testing.T) {
 			attempts := mocks.NewMockAttemptRepository(t)
 			states := mocks.NewMockAttemptActivityStateRepository(t)
 			attempts.EXPECT().GetByID(mock.Anything, redactAttemptID).Return(tt.attempt, nil).Once()
-			if tt.wantStatus == 0 {
-				repo.EXPECT().ListByLesson(mock.Anything, redactLessonID).Return([]*models.LessonActivity{redactWritingActivity()}, nil).Once()
-				states.EXPECT().DeleteByAttemptAndActivity(mock.Anything, redactAttemptID, redactWritingActID).Return(nil).Once()
+			if tt.wantStatus == 0 || tt.bulkErr != nil {
+				// A reading part rides the lesson so the bulk call proves it
+				// carries exactly the writing ids — one call, no per-activity
+				// delete.
+				repo.EXPECT().ListByLesson(mock.Anything, redactLessonID).Return([]*models.LessonActivity{
+					redactWritingActivity(),
+					{ID: "cccccccc-cccc-cccc-cccc-cccccccccccc", LessonID: redactLessonID, Type: enums.ActivityTypeReading},
+				}, nil).Once()
+				states.EXPECT().DeleteByAttemptAndActivityIDs(mock.Anything, redactAttemptID, []string{redactWritingActID}).Return(tt.bulkErr).Once()
 			}
 			if tt.wantUpdate {
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
