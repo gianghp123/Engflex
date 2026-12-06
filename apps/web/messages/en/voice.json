@@ -148,6 +148,26 @@
         "paceFast": "Too fast",
         "submit": "Done",
         "done": "Mo's taking notes!"
+      },
+      "report": {
+        "action": "Report a problem",
+        "title": "Report a problem",
+        "description": "Tell us what went wrong. Your report includes the session reference, not your transcript.",
+        "categoryLabel": "What went wrong?",
+        "category": {
+          "sessionError": "The session failed or ended unexpectedly",
+          "audioProblem": "Audio or microphone problem",
+          "billing": "I was charged but no session worked",
+          "other": "Something else"
+        },
+        "messageLabel": "What happened?",
+        "messagePlaceholder": "A short description helps us investigate.",
+        "submit": "Send report",
+        "sent": "Report sent. We will review it.",
+        "queued": "Saved. We will send it when you are back online.",
+        "failed": "Could not save or send the report. Use the support link below.",
+        "support": "Contact support",
+        "reference": "Session reference: {id}"
       }
     },
     "connection": {

@@ -76,6 +76,11 @@ export const API_ROUTES = {
 		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
 		VOICE_SETTINGS: "/admin/voice-settings",
+		CONVERSATION_REPORTS: "/admin/conversation-reports",
+		CONVERSATION_REPORT_RESOLVE: (id: ApiId) =>
+			`/admin/conversation-reports/${id}/resolve`,
+		CONVERSATION_REFUND: (id: ApiId) => `/admin/conversations/${id}/refund`,
+		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {
 		PLANS: "/payments/vnpay/plans",
@@ -115,6 +120,7 @@ export const API_ROUTES = {
 		TRANSCRIPT: (id: ApiId) => `/conversations/${id}/transcript`,
 		TRANSCRIBE: (id: ApiId) => `/conversations/${id}/transcribe`,
 		SUMMARIZE: (id: ApiId) => `/conversations/${id}/summarize`,
+		REPORT: (id: ApiId) => `/conversations/${id}/report`,
 	},
 	LESSONS: {
 		LIST: "/lessons",

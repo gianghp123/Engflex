@@ -7,9 +7,10 @@
  * Installed with:
  *   pnpm dlx shadcn@latest add @pipecat/use-pipecat-app
  *
- * Local changes only: the `#/lib/transports` import alias, an explicit
- * `Transport` annotation on `let transport` (Biome noImplicitAnyLet), and
- * formatting. Keep this file in sync with the registry item.
+ * Local changes: the `#/lib/transports` import alias, an explicit
+ * `Transport` annotation on `let transport` (Biome noImplicitAnyLet), an
+ * `errorCause` for typed start failures, and formatting. Keep this file in
+ * sync with the registry item.
  */
 
 import type {
@@ -20,7 +21,7 @@ import type {
 } from "@pipecat-ai/client-js";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { useCallback, useEffect, useRef, useState } from "react";
-
+import { ApiError } from "#/lib/api";
 import {
 	createTransport,
 	type TransportFactory,
@@ -30,6 +31,30 @@ import {
 
 /** Client states from which a new connection attempt may start. */
 const CONNECTABLE_STATES: string[] = ["initialized", "disconnected", "error"];
+
+/** Pipecat's StartBotError keeps only `info`/`detail`; the signal proxy
+ *  encodes a typed credit denial there so the room can rebuild it. */
+function startErrorCause(err: unknown): unknown {
+	if (err instanceof Error && err.message.startsWith("{")) {
+		try {
+			const parsed = JSON.parse(err.message) as {
+				code?: string;
+				data?: Record<string, unknown>;
+			};
+			if (parsed.code === "insufficient_credits") {
+				return new ApiError(
+					429,
+					"insufficient AI credits",
+					parsed.code,
+					parsed.data,
+				);
+			}
+		} catch {
+			// Not our encoded envelope; keep the original error.
+		}
+	}
+	return err;
+}
 
 export interface UsePipecatAppOptions {
 	/** Defaults to smallwebrtc; changing this rebuilds the client. */
@@ -70,6 +95,8 @@ export interface UsePipecatAppReturn {
 	 * null while healthy. Cleared automatically when connect() retries.
 	 */
 	error: string | null;
+	/** The original error behind `error` (e.g. ApiError), for typed handling. */
+	errorCause: unknown;
 	clearError: () => void;
 	/** Raw client.startBot() response from the most recent connect. */
 	rawStartBotResponse: unknown;
@@ -93,6 +120,7 @@ export function usePipecatApp(
 
 	const [client, setClient] = useState<PipecatClient | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [errorCause, setErrorCause] = useState<unknown>(null);
 	const [rawStartBotResponse, setRawStartBotResponse] = useState<unknown>(null);
 	const [transformedStartBotResponse, setTransformedStartBotResponse] =
 		useState<unknown>(null);
@@ -171,6 +199,7 @@ export function usePipecatApp(
 			}
 		} catch (err) {
 			if (!isCurrent()) return;
+			setErrorCause(startErrorCause(err));
 			setError(
 				`Failed to start session: ${err instanceof Error ? err.message : String(err)}`,
 			);
@@ -194,6 +223,7 @@ export function usePipecatApp(
 					: await createTransport(transportType, transportOptions);
 			} catch (err) {
 				if (!cancelled) {
+					setErrorCause(err);
 					setError(err instanceof Error ? err.message : String(err));
 				}
 				return;
@@ -232,6 +262,7 @@ export function usePipecatApp(
 				}
 			} catch (err) {
 				if (!cancelled) {
+					setErrorCause(err);
 					setError(err instanceof Error ? err.message : String(err));
 					await createdClient?.disconnect().catch(() => {});
 				}
@@ -249,6 +280,7 @@ export function usePipecatApp(
 			void createdClient?.disconnect().catch(() => {});
 			setClient(null);
 			setError(null);
+			setErrorCause(null);
 			setRawStartBotResponse(null);
 			setTransformedStartBotResponse(null);
 		};
@@ -257,6 +289,7 @@ export function usePipecatApp(
 	const connect = useCallback(async () => {
 		if (!client || !CONNECTABLE_STATES.includes(client.state)) return;
 		setError(null);
+		setErrorCause(null);
 		await startAndConnect(client);
 	}, [client, startAndConnect]);
 
@@ -276,6 +309,7 @@ export function usePipecatApp(
 
 	const clearError = useCallback(() => {
 		setError(null);
+		setErrorCause(null);
 	}, []);
 
 	return {
@@ -283,6 +317,7 @@ export function usePipecatApp(
 		connect,
 		disconnect,
 		error,
+		errorCause,
 		clearError,
 		rawStartBotResponse,
 		transformedStartBotResponse,

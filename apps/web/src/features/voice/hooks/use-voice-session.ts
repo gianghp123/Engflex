@@ -53,6 +53,28 @@ export function useVoiceSession(
 		return () => window.removeEventListener("beforeunload", beforeUnload);
 	}, []);
 
+	// A reload or tab close can bypass the in-app End button. A keepalive
+	// beacon reaches the Go end route (which now also closes the engine
+	// session); if even that is dropped, the engine's
+	// on_client_disconnected handler remains the fallback.
+	useEffect(() => {
+		function onPageHide() {
+			if (
+				userDisconnecting.current ||
+				typeof navigator.sendBeacon !== "function"
+			) {
+				return;
+			}
+			const url = APP_ROUTES.VOICE.SIGNAL_END.replace(
+				"$conversationId",
+				conversationId,
+			);
+			navigator.sendBeacon(url);
+		}
+		window.addEventListener("pagehide", onPageHide);
+		return () => window.removeEventListener("pagehide", onPageHide);
+	}, [conversationId]);
+
 	// Read by usePipecatApp's startBot callback. The hook reads options
 	// through a ref, so a fresh identity cannot rebuild the client; keeping
 	// them stable still makes the connect inputs coherent for the room's
@@ -73,10 +95,10 @@ export function useVoiceSession(
 
 	const transformStartResponse = useCallback(
 		(response: unknown) => {
-			// /start commits the credit + voice-session charge before it returns,
-			// and the browser only sees this proxy response — no mutation of ours
-			// runs. This callback is the one client-side signal that the counters
-			// moved, so refresh them before the room settles into the session.
+			// /start reserves the voice charge before it returns; the offer
+			// commits it when the session goes live. The browser only sees this
+			// proxy response — no mutation of ours runs — so refresh the
+			// counters here rather than waiting for a later screen.
 			void invalidateEntitlements(queryClient);
 			const data = (
 				response as { data?: ConversationSession } | null | undefined

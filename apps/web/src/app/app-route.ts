@@ -40,6 +40,7 @@ export const APP_ROUTES = {
 		},
 		SIGNAL_START: "/api/voice/$conversationId/start",
 		SIGNAL_OFFER: "/api/voice/$conversationId/offer",
+		SIGNAL_END: "/api/voice/$conversationId/end",
 	},
 	VIDEOS: {
 		LIST: "/videos",
@@ -101,6 +102,7 @@ export const APP_ROUTES = {
 		STORIES: "/admin/stories",
 		USERS: "/admin/users",
 		PREMIUM: "/admin/premium",
+		REPORTS: "/admin/reports",
 	},
 	PAYMENTS: {
 		PRICING: "/payments/pricing",

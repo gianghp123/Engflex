@@ -148,6 +148,26 @@
         "paceFast": "Hơi nhanh",
         "submit": "Xong",
         "done": "Mo ghi chép đây!"
+      },
+      "report": {
+        "action": "Báo cáo sự cố",
+        "title": "Báo cáo sự cố",
+        "description": "Cho chúng tôi biết điều gì đã xảy ra. Báo cáo chỉ gửi mã phiên, không gửi bản ghi lời nói của bạn.",
+        "categoryLabel": "Sự cố là gì?",
+        "category": {
+          "sessionError": "Phiên bị lỗi hoặc kết thúc bất thường",
+          "audioProblem": "Lỗi âm thanh hoặc micro",
+          "billing": "Tôi bị trừ credit nhưng phiên không hoạt động",
+          "other": "Vấn đề khác"
+        },
+        "messageLabel": "Đã xảy ra chuyện gì?",
+        "messagePlaceholder": "Mô tả ngắn giúp chúng tôi điều tra.",
+        "submit": "Gửi báo cáo",
+        "sent": "Đã gửi báo cáo. Chúng tôi sẽ xem xét.",
+        "queued": "Đã lưu. Chúng tôi sẽ gửi khi bạn trực tuyến trở lại.",
+        "failed": "Không thể lưu hoặc gửi báo cáo. Hãy dùng liên kết hỗ trợ bên dưới.",
+        "support": "Liên hệ hỗ trợ",
+        "reference": "Mã phiên: {id}"
       }
     },
     "connection": {

@@ -3,6 +3,7 @@ import { BackButton } from "#/components/common/back-button";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageSplit } from "#/components/common/page-layout";
 import { Button } from "#/components/ui/button";
+import { ReportProblemDialog } from "#/features/voice/components/room/report-problem-dialog";
 import { SurveyCard } from "#/features/voice/components/room/survey-card";
 import { SessionSummaryCard } from "#/features/voice/components/session-summary-card";
 import { PersistedTranscript } from "#/features/voice/components/transcript/persisted-transcript";
@@ -160,6 +161,17 @@ export function EndedReview({
 						>
 							{backText}
 						</Button>
+						{conversationId ? (
+							<ReportProblemDialog
+								conversationId={conversationId}
+								clientErrorCode="review_empty"
+								trigger={
+									<Button type="button" variant="outline" className="w-fit">
+										{m["voice.room.report.action"]()}
+									</Button>
+								}
+							/>
+						) : null}
 					</div>
 				</div>
 			</div>
@@ -262,6 +274,17 @@ export function EndedReview({
 								regenerating={regenerate.isPending}
 							/>
 						)}
+						{conversationId ? (
+							<ReportProblemDialog
+								conversationId={conversationId}
+								clientErrorCode="review"
+								trigger={
+									<Button type="button" variant="outline" className="w-full">
+										{m["voice.room.report.action"]()}
+									</Button>
+								}
+							/>
+						) : null}
 						{history ? null : <SurveyCard />}
 					</div>
 				}

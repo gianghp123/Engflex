@@ -11,7 +11,10 @@ import {
 } from "#/features/exams/queries";
 import { generateAiReview, generateStudyPlan } from "#/features/exams/service";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
-import { invalidateEntitlements } from "#/features/payments/entitlements";
+import {
+	invalidateEntitlements,
+	isInsufficientCredits,
+} from "#/features/payments/entitlements";
 import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api";
 import { setExplanationLanguage } from "#/lib/language/explanation-language";
@@ -110,10 +113,6 @@ function cachedRetry(count: number, error: unknown): boolean {
 		!(error instanceof ApiError && [403, 404, 429].includes(error.status)) &&
 		count < 2
 	);
-}
-
-function isQuotaError(error: unknown): error is ApiError {
-	return error instanceof ApiError && error.code === "insufficient_credits";
 }
 
 function isMissing(error: unknown): boolean {
@@ -245,7 +244,7 @@ function ReviewSection({
 			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) {
+			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
 				// A denial is the server's counter talking: the local cache is
 				// already behind, so resync it rather than keep showing credits.
@@ -296,7 +295,7 @@ function ReviewSection({
 						<p className="text-sm text-muted-foreground">
 							{m["exams.result.aiReview.hint"]({ credits: examReviewCost })}
 						</p>
-						{generate.isError && !isQuotaError(generate.error) ? (
+						{generate.isError && !isInsufficientCredits(generate.error) ? (
 							<p className="text-sm text-destructive">
 								{m["exams.result.aiReview.failed"]()}
 							</p>
@@ -354,7 +353,7 @@ function PlanSection({
 			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) {
+			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
 				// A denial is the server's counter talking: the local cache is
 				// already behind, so resync it rather than keep showing credits.
@@ -405,7 +404,7 @@ function PlanSection({
 						<p className="text-sm text-muted-foreground">
 							{m["exams.result.studyPlan.hint"]({ credits: studyPlanCost })}
 						</p>
-						{generate.isError && !isQuotaError(generate.error) ? (
+						{generate.isError && !isInsufficientCredits(generate.error) ? (
 							<p className="text-sm text-destructive">
 								{m["exams.result.studyPlan.failed"]()}
 							</p>
