@@ -9,7 +9,7 @@ export const CHAT_STREAM_URL = APP_ROUTES.CHAT.STREAM;
 
 /** Newest first. `before` pages backwards with the oldest loaded
  *  message's createdAt as the cursor. */
-export function listChatHistory(before?: string, limit = 50) {
+export function listChatHistory(before?: string, limit = 20) {
 	return api<ChatMessage[]>(API_ROUTES.CHAT.MESSAGES, undefined, {
 		query: before ? { before, limit } : { limit },
 	});

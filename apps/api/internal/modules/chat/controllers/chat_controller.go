@@ -32,7 +32,7 @@ const (
 	// eventually gives up.
 	writeDeadline = 10 * time.Second
 	// defaultHistoryLimit is the scrollback page size.
-	defaultHistoryLimit = 50
+	defaultHistoryLimit = 20
 )
 
 type ChatController struct {
