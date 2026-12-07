@@ -35,9 +35,9 @@ func TestLandingCatalogComposition(t *testing.T) {
 			}},
 		}, nil).Once()
 	activities.EXPECT().CountCheckableQuestions(mock.Anything).Return(int64(42), nil).Once()
-	topics.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopic{
-		{Slug: "food", Name: "Food & Drink", ShortName: "Food & drink", ScenarioCount: 2},
-		{Slug: "empty", Name: "Empty", ShortName: "Empty", ScenarioCount: 0},
+	topics.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopicCatalog{
+		{ScenarioTopic: models.ScenarioTopic{Slug: "food", Name: "Food & Drink", ShortName: "Food & drink"}, ScenarioCount: 2},
+		{ScenarioTopic: models.ScenarioTopic{Slug: "empty", Name: "Empty", ShortName: "Empty"}, ScenarioCount: 0},
 	}, nil).Once()
 	scenarios.EXPECT().ListPublishedLevels(mock.Anything).
 		Return([]enums.ScenarioDifficulty{enums.ScenarioDifficultyA1, enums.ScenarioDifficultyB1}, nil).Once()
@@ -72,7 +72,7 @@ func TestLandingCatalogEmptyIsNotNil(t *testing.T) {
 	sections.EXPECT().ListWithUnits(mock.Anything, repositories.LessonUnitFilter{}, false).
 		Return([]*models.LessonSection{}, nil).Once()
 	activities.EXPECT().CountCheckableQuestions(mock.Anything).Return(int64(0), nil).Once()
-	topics.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopic{}, nil).Once()
+	topics.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopicCatalog{}, nil).Once()
 	scenarios.EXPECT().ListPublishedLevels(mock.Anything).Return([]enums.ScenarioDifficulty{}, nil).Once()
 
 	svc := services.NewLandingService(sections, activities, topics, scenarios)
@@ -119,7 +119,7 @@ func TestLandingCatalogFailuresAre503(t *testing.T) {
 			setup: func(s *repomocks.MockLessonSectionRepository, a *repomocks.MockLessonActivityRepository, t *repomocks.MockScenarioTopicRepository, r *repomocks.MockScenarioRepository) {
 				s.EXPECT().ListWithUnits(mock.Anything, repositories.LessonUnitFilter{}, false).Return([]*models.LessonSection{}, nil).Once()
 				a.EXPECT().CountCheckableQuestions(mock.Anything).Return(int64(0), nil).Once()
-				t.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopic{}, nil).Once()
+				t.EXPECT().ListWithCounts(mock.Anything).Return([]*models.ScenarioTopicCatalog{}, nil).Once()
 				r.EXPECT().ListPublishedLevels(mock.Anything).Return(nil, boom).Once()
 			},
 		},

@@ -51,6 +51,63 @@ func (_m *MockAttemptRepository) EXPECT() *MockAttemptRepository_Expecter {
 	return &MockAttemptRepository_Expecter{mock: &_m.Mock}
 }
 
+// AbandonLessonAttempt provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) AbandonLessonAttempt(ctx context.Context, attemptID string) error {
+	ret := _mock.Called(ctx, attemptID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AbandonLessonAttempt")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, attemptID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAttemptRepository_AbandonLessonAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AbandonLessonAttempt'
+type MockAttemptRepository_AbandonLessonAttempt_Call struct {
+	*mock.Call
+}
+
+// AbandonLessonAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - attemptID string
+func (_e *MockAttemptRepository_Expecter) AbandonLessonAttempt(ctx any, attemptID any) *MockAttemptRepository_AbandonLessonAttempt_Call {
+	return &MockAttemptRepository_AbandonLessonAttempt_Call{Call: _e.mock.On("AbandonLessonAttempt", ctx, attemptID)}
+}
+
+func (_c *MockAttemptRepository_AbandonLessonAttempt_Call) Run(run func(ctx context.Context, attemptID string)) *MockAttemptRepository_AbandonLessonAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_AbandonLessonAttempt_Call) Return(err error) *MockAttemptRepository_AbandonLessonAttempt_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_AbandonLessonAttempt_Call) RunAndReturn(run func(ctx context.Context, attemptID string) error) *MockAttemptRepository_AbandonLessonAttempt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountCompleted provides a mock function for the type MockAttemptRepository
 func (_mock *MockAttemptRepository) CountCompleted(ctx context.Context, userID string) (int64, error) {
 	ret := _mock.Called(ctx, userID)
@@ -526,6 +583,80 @@ func (_c *MockAttemptRepository_GetExamStatistics_Call) Return(examStatistics *m
 }
 
 func (_c *MockAttemptRepository_GetExamStatistics_Call) RunAndReturn(run func(ctx context.Context, userID string) (*models.ExamStatistics, error)) *MockAttemptRepository_GetExamStatistics_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetLatestCompletedLessonAttempt provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) GetLatestCompletedLessonAttempt(ctx context.Context, userID string, lessonID string) (*models.Attempt, error) {
+	ret := _mock.Called(ctx, userID, lessonID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetLatestCompletedLessonAttempt")
+	}
+
+	var r0 *models.Attempt
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*models.Attempt, error)); ok {
+		return returnFunc(ctx, userID, lessonID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *models.Attempt); ok {
+		r0 = returnFunc(ctx, userID, lessonID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Attempt)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, userID, lessonID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_GetLatestCompletedLessonAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetLatestCompletedLessonAttempt'
+type MockAttemptRepository_GetLatestCompletedLessonAttempt_Call struct {
+	*mock.Call
+}
+
+// GetLatestCompletedLessonAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - lessonID string
+func (_e *MockAttemptRepository_Expecter) GetLatestCompletedLessonAttempt(ctx any, userID any, lessonID any) *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call {
+	return &MockAttemptRepository_GetLatestCompletedLessonAttempt_Call{Call: _e.mock.On("GetLatestCompletedLessonAttempt", ctx, userID, lessonID)}
+}
+
+func (_c *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call) Run(run func(ctx context.Context, userID string, lessonID string)) *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call) Return(attempt *models.Attempt, err error) *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call {
+	_c.Call.Return(attempt, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call) RunAndReturn(run func(ctx context.Context, userID string, lessonID string) (*models.Attempt, error)) *MockAttemptRepository_GetLatestCompletedLessonAttempt_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1054,6 +1185,86 @@ func (_c *MockAttemptRepository_ListLessonAttempts_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// ListLessonRuns provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) ListLessonRuns(ctx context.Context, userID string, lessonID string, limit int) ([]*models.Attempt, error) {
+	ret := _mock.Called(ctx, userID, lessonID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLessonRuns")
+	}
+
+	var r0 []*models.Attempt
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) ([]*models.Attempt, error)); ok {
+		return returnFunc(ctx, userID, lessonID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int) []*models.Attempt); ok {
+		r0 = returnFunc(ctx, userID, lessonID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Attempt)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int) error); ok {
+		r1 = returnFunc(ctx, userID, lessonID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_ListLessonRuns_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLessonRuns'
+type MockAttemptRepository_ListLessonRuns_Call struct {
+	*mock.Call
+}
+
+// ListLessonRuns is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - lessonID string
+//   - limit int
+func (_e *MockAttemptRepository_Expecter) ListLessonRuns(ctx any, userID any, lessonID any, limit any) *MockAttemptRepository_ListLessonRuns_Call {
+	return &MockAttemptRepository_ListLessonRuns_Call{Call: _e.mock.On("ListLessonRuns", ctx, userID, lessonID, limit)}
+}
+
+func (_c *MockAttemptRepository_ListLessonRuns_Call) Run(run func(ctx context.Context, userID string, lessonID string, limit int)) *MockAttemptRepository_ListLessonRuns_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_ListLessonRuns_Call) Return(attempts []*models.Attempt, err error) *MockAttemptRepository_ListLessonRuns_Call {
+	_c.Call.Return(attempts, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_ListLessonRuns_Call) RunAndReturn(run func(ctx context.Context, userID string, lessonID string, limit int) ([]*models.Attempt, error)) *MockAttemptRepository_ListLessonRuns_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRecentByUser provides a mock function for the type MockAttemptRepository
 func (_mock *MockAttemptRepository) ListRecentByUser(ctx context.Context, userID string, limit int) ([]*models.Attempt, error) {
 	ret := _mock.Called(ctx, userID, limit)
@@ -1187,6 +1398,69 @@ func (_c *MockAttemptRepository_SaveExamAttempt_Call) Return(err error) *MockAtt
 }
 
 func (_c *MockAttemptRepository_SaveExamAttempt_Call) RunAndReturn(run func(context1 context.Context, attempt *models.Attempt, n int) error) *MockAttemptRepository_SaveExamAttempt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetCurrentActivity provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) SetCurrentActivity(ctx context.Context, attemptID string, activityID string) error {
+	ret := _mock.Called(ctx, attemptID, activityID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetCurrentActivity")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, attemptID, activityID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAttemptRepository_SetCurrentActivity_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetCurrentActivity'
+type MockAttemptRepository_SetCurrentActivity_Call struct {
+	*mock.Call
+}
+
+// SetCurrentActivity is a helper method to define mock.On call
+//   - ctx context.Context
+//   - attemptID string
+//   - activityID string
+func (_e *MockAttemptRepository_Expecter) SetCurrentActivity(ctx any, attemptID any, activityID any) *MockAttemptRepository_SetCurrentActivity_Call {
+	return &MockAttemptRepository_SetCurrentActivity_Call{Call: _e.mock.On("SetCurrentActivity", ctx, attemptID, activityID)}
+}
+
+func (_c *MockAttemptRepository_SetCurrentActivity_Call) Run(run func(ctx context.Context, attemptID string, activityID string)) *MockAttemptRepository_SetCurrentActivity_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_SetCurrentActivity_Call) Return(err error) *MockAttemptRepository_SetCurrentActivity_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_SetCurrentActivity_Call) RunAndReturn(run func(ctx context.Context, attemptID string, activityID string) error) *MockAttemptRepository_SetCurrentActivity_Call {
 	_c.Call.Return(run)
 	return _c
 }

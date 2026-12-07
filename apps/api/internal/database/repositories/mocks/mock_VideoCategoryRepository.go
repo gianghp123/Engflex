@@ -366,23 +366,23 @@ func (_c *MockVideoCategoryRepository_List_Call) RunAndReturn(run func(ctx conte
 }
 
 // ListWithPreview provides a mock function for the type MockVideoCategoryRepository
-func (_mock *MockVideoCategoryRepository) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategory, error) {
+func (_mock *MockVideoCategoryRepository) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error) {
 	ret := _mock.Called(ctx, previewK)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListWithPreview")
 	}
 
-	var r0 []*models.VideoCategory
+	var r0 []*models.VideoCategoryCatalog
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]*models.VideoCategory, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]*models.VideoCategoryCatalog, error)); ok {
 		return returnFunc(ctx, previewK)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []*models.VideoCategory); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []*models.VideoCategoryCatalog); ok {
 		r0 = returnFunc(ctx, previewK)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*models.VideoCategory)
+			r0 = ret.Get(0).([]*models.VideoCategoryCatalog)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
@@ -423,12 +423,12 @@ func (_c *MockVideoCategoryRepository_ListWithPreview_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockVideoCategoryRepository_ListWithPreview_Call) Return(videoCategorys []*models.VideoCategory, err error) *MockVideoCategoryRepository_ListWithPreview_Call {
-	_c.Call.Return(videoCategorys, err)
+func (_c *MockVideoCategoryRepository_ListWithPreview_Call) Return(videoCategoryCatalogs []*models.VideoCategoryCatalog, err error) *MockVideoCategoryRepository_ListWithPreview_Call {
+	_c.Call.Return(videoCategoryCatalogs, err)
 	return _c
 }
 
-func (_c *MockVideoCategoryRepository_ListWithPreview_Call) RunAndReturn(run func(ctx context.Context, previewK int) ([]*models.VideoCategory, error)) *MockVideoCategoryRepository_ListWithPreview_Call {
+func (_c *MockVideoCategoryRepository_ListWithPreview_Call) RunAndReturn(run func(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error)) *MockVideoCategoryRepository_ListWithPreview_Call {
 	_c.Call.Return(run)
 	return _c
 }

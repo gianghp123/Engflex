@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -32,7 +34,7 @@ func TestAttemptLifecycle(t *testing.T) {
 
 	newSvc := func(t *testing.T, repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) services.LessonActivityService {
 		t.Helper()
-		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 	}
 
 	openAttempt := func() *models.Attempt {
@@ -98,6 +100,7 @@ func TestAttemptLifecycle(t *testing.T) {
 				attempts := mocks.NewMockAttemptRepository(t)
 				open := openAttempt()
 				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(open, nil).Once()
+				attempts.EXPECT().GetLatestCompletedLessonAttempt(mock.Anything, userID, lessonID).Return(nil, gorm.ErrRecordNotFound).Once()
 				svc := newSvc(t, repo, attempts)
 
 				got, err := svc.StartAttempt(context.Background(), userID, lessonID)
@@ -233,4 +236,71 @@ func TestAttemptLifecycle(t *testing.T) {
 			tt.run(t)
 		})
 	}
+}
+
+func TestStartAttemptOneOpenInvariant(t *testing.T) {
+	const (
+		userID   = "user_123"
+		lessonID = "11111111-1111-1111-1111-111111111111"
+		openID   = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	)
+
+	newSvc := func(t *testing.T, repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) services.LessonActivityService {
+		t.Helper()
+		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
+	}
+
+	t.Run("create race returns existing open", func(t *testing.T) {
+		repo := mocks.NewMockLessonActivityRepository(t)
+		attempts := mocks.NewMockAttemptRepository(t)
+		open := &models.Attempt{
+			ID: openID, UserID: userID, LessonID: &[]string{lessonID}[0],
+			Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusInProgress,
+			Result: []byte(`{}`),
+		}
+		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(nil, gorm.ErrRecordNotFound).Once()
+		attempts.EXPECT().Create(mock.Anything, mock.Anything).Return(&pgconn.PgError{Code: "23505"}).Once()
+		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(open, nil).Once()
+		svc := newSvc(t, repo, attempts)
+
+		got, err := svc.StartAttempt(context.Background(), userID, lessonID)
+
+		require.NoError(t, err)
+		assert.Same(t, open, got)
+	})
+
+	t.Run("older open plus newer completed abandons and restarts", func(t *testing.T) {
+		repo := mocks.NewMockLessonActivityRepository(t)
+		attempts := mocks.NewMockAttemptRepository(t)
+		older := time.Now().UTC().Add(-2 * time.Hour)
+		newer := time.Now().UTC()
+		open := &models.Attempt{
+			ID: openID, UserID: userID, LessonID: &[]string{lessonID}[0],
+			Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusInProgress,
+			CreatedAt: older, Result: []byte(`{}`),
+		}
+		doneScore := 90.0
+		done := &models.Attempt{
+			ID: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", UserID: userID, LessonID: &[]string{lessonID}[0],
+			Type: enums.AttemptTypeLesson, Status: enums.AttemptStatusCompleted,
+			Score: &doneScore, CreatedAt: newer, SubmittedAt: &newer,
+			Result: []byte(`{}`),
+		}
+		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(open, nil).Once()
+		attempts.EXPECT().GetLatestCompletedLessonAttempt(mock.Anything, userID, lessonID).Return(done, nil).Once()
+		attempts.EXPECT().AbandonLessonAttempt(mock.Anything, openID).Return(nil).Once()
+		var created *models.Attempt
+		attempts.EXPECT().Create(mock.Anything, mock.Anything).
+			Run(func(ctx context.Context, m *models.Attempt) { created = m }).
+			Return(nil).Once()
+		svc := newSvc(t, repo, attempts)
+
+		got, err := svc.StartAttempt(context.Background(), userID, lessonID)
+
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		require.NotNil(t, created)
+		assert.Same(t, created, got)
+		assert.Equal(t, enums.AttemptStatusInProgress, got.Status)
+	})
 }

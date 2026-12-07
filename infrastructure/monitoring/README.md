@@ -52,6 +52,10 @@ points Prometheus at `targets/local/`, whose files scrape the host ports.
 5. Verify: `curl localhost:9091/metrics`, `curl localhost:7860/metrics`, then
    Prometheus → Status → Targets. `api`, `voice-dispatcher`, `prometheus`, and
    `cadvisor` should all be `UP`.
+6. Platform → Voice container memory (working set)/CPU only populate for
+   containerized voice (production). In this host-process mode cAdvisor has no
+   voice container, so those two panels stay empty; application metrics are
+   unaffected.
 
 Docker Desktop already resolves `host.docker.internal`; the extra host entry
 is harmless there.
@@ -75,7 +79,7 @@ reloads `file_sd` files within 30 s; no restart needed.
 
 | Alert | First action |
 |---|---|
-| `VoiceWorkerSaturated` | Check Container RSS and rejection rate; only raise `MAX_SESSIONS` after measuring; otherwise plan worker #2. |
+| `VoiceWorkerSaturated` | Check container memory and rejection rate; only raise `MAX_SESSIONS` after measuring; otherwise plan worker #2. |
 | `VoiceWorkerExhausted` | Expect 429s now; shed load or scale capacity; verify `voice_sessions_rejected_total{reason="max_sessions"}`. |
 | `VoiceRejectionsSustained` | Split by `reason`: `max_sessions` → capacity; `max_pending` → starts not converting (check offer latency and clients). |
 | `VoiceLeaseInvariantBroken` | A lease leaked. Correlate `session_start`/`session_end`/`session_expired` logs for the same window; file a bug with the delta. |
@@ -85,7 +89,7 @@ reloads `file_sd` files within 30 s; no restart needed.
 | `VoiceUserBotLatencyP95High` | Look at TTFB/TTFAT/TTFA panels; check provider status pages. |
 | `VoiceSweepFailing` | Search `sweep pass failed` in voice logs; fix before sessions leak. |
 | `VoiceTargetDown` | Container down/restarting: `docker ps`, Coolify events, voice logs. |
-| `VoiceContainerMemoryHigh` | Watch the RSS trend; drain/restart reclaims; investigate a leak before raising caps. |
+| `VoiceContainerMemoryHigh` | Watch the working-set trend; drain/restart reclaims; investigate a leak before raising caps. |
 | `ApiTargetDown` | Check the API container and `METRICS_ADDR` (default `:9091`). |
 | `CadvisorDown` | Container stats are blind; restart cAdvisor. |
 | `Api5xxRateHigh` | Sentry + API logs for the failing route. |
@@ -108,5 +112,5 @@ and `docker compose config`; watch targets for 10 minutes after.
 ## Capacity tuning
 
 Use the load script from the dispatcher spec (N `/start` + N offers). Measure
-RSS/CPU from the Platform dashboard, then set `MAX_SESSIONS` to ~70 % of the
+working-set/CPU from the Platform dashboard, then set `MAX_SESSIONS` to ~70 % of the
 measured capacity; keep `MAX_PENDING = max(1, MAX_SESSIONS // 4)`.

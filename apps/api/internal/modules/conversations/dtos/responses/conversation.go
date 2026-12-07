@@ -27,7 +27,8 @@ type Turn struct {
 // instead (turn.feedback.tip) would break utils.Map silently — copier
 // matches field names, and models.Feedback has no Corrected field.
 type Feedback struct {
-	Payload TurnFeedback `json:"payload"`
+	Payload  TurnFeedback `json:"payload"`
+	Language string       `json:"language"`
 }
 
 // Conversation is a voice session with its transcript.
@@ -63,7 +64,9 @@ type ObjectiveResult struct {
 
 // ConversationSummaryDTO is the stored post-session analysis.
 type ConversationSummaryDTO struct {
-	Takeaways  []string          `json:"takeaways"`
-	Objectives []ObjectiveResult `json:"objectives"`
-	LevelNote  string            `json:"levelNote"`
+	Takeaways     []string          `json:"takeaways"`
+	Objectives    []ObjectiveResult `json:"objectives"`
+	LevelNote     string            `json:"levelNote"`
+	Language      string            `json:"language,omitempty"`
+	PromptVersion int               `json:"promptVersion,omitempty"`
 }

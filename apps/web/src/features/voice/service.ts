@@ -21,20 +21,25 @@ import { explanationLanguage } from "#/lib/language/explanation-language";
 export type { ConversationObjective, ConversationSummaryDTO };
 
 /**
- * Generate (or return the stored) post-session summary. Idempotent:
- * the first view computes it from turns and stores it, later views read
- * the stored column (`POST /conversations/:id/summarize`). The language is
- * read at request time, so a new recap is generated in the chosen
- * explanation language; an already-stored recap keeps its language.
+ * Generate (or return the stored) post-session summary. The first view
+ * computes it from turns and stores it; later views read the stored column
+ * (`POST /conversations/:id/summarize`). The language is read at request
+ * time, so a new recap is generated in the chosen explanation language; an
+ * already-stored recap keeps its language unless `regenerate` explicitly
+ * replaces it.
  */
 export function summarizeConversation(
 	id: string,
+	regenerate = false,
 ): Promise<ConversationSummaryDTO> {
 	return api<ConversationSummaryDTO>(
 		API_ROUTES.CONVERSATIONS.SUMMARIZE(id),
 		{
 			method: "POST",
-			body: JSON.stringify({ language: explanationLanguage() }),
+			body: JSON.stringify({
+				language: explanationLanguage(),
+				...(regenerate ? { regenerate: true } : {}),
+			}),
 		},
 		{ withCredentials: true },
 	);

@@ -32,6 +32,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, minioCfg config.MinioConfi
 	g := rg.Group("/stories")
 	g.GET("", middleware.RequireAuth(), ctl.List)
 	g.GET("/topics", middleware.RequireAuth(), ctl.ListTopics)
+	// Batch is static and must precede /:id so the id param never captures it.
+	g.POST("/batch", middleware.RequireAuth(), ctl.Batch)
 	g.GET("/:id", middleware.RequireAuth(), ctl.GetByID)
 	g.GET("/by-slug/:slug", middleware.RequireAuth(), ctl.GetBySlug)
 	g.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.Create)

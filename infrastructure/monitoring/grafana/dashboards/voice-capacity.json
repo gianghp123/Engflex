@@ -1,6 +1,7 @@
 {
   "uid": "voice-capacity",
   "title": "Voice — Capacity",
+  "description": "Voice worker admission, capacity headroom, and the session-lease invariant. Counts are sessions; rates are sessions/sec.",
   "tags": ["engflex", "voice"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -13,12 +14,15 @@
       "id": 1,
       "type": "stat",
       "title": "Utilization (max over instances)",
+      "description": "Highest active/MAX_SESSIONS ratio across workers. 80% warning, 95% critical.",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [{ "refId": "A", "expr": "max(voice_sessions_active / clamp_min(voice_sessions_capacity, 1))" }],
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "min": 0,
+          "max": 1,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -35,11 +39,16 @@
       "id": 2,
       "type": "stat",
       "title": "Draining",
+      "description": "1 while the worker is draining, else 0.",
       "gridPos": { "h": 6, "w": 4, "x": 6, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [{ "refId": "A", "expr": "max(voice_draining)" }],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
           "mappings": [
             { "type": "value", "options": { "0": { "text": "no" }, "1": { "text": "yes" } } }
           ]
@@ -51,16 +60,43 @@
       "id": 3,
       "type": "stat",
       "title": "Rejections (1h)",
+      "description": "Admission rejections over the last hour, all causes. Any nonzero value deserves a look.",
       "gridPos": { "h": 6, "w": 4, "x": 10, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "sum(increase(voice_sessions_rejected_total[1h]))" }]
+      "targets": [{ "refId": "A", "expr": "sum(increase(voice_sessions_rejected_total[1h]))" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        },
+        "overrides": []
+      }
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "Sessions vs capacity",
+      "description": "Active and pending sessions against the configured MAX_SESSIONS and MAX_PENDING limits.",
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": { "axisLabel": "Sessions" }
+        },
+        "overrides": []
+      },
       "targets": [
         { "refId": "A", "expr": "sum(voice_sessions_active)", "legendFormat": "active" },
         { "refId": "B", "expr": "sum(voice_sessions_pending)", "legendFormat": "pending" },
@@ -72,29 +108,60 @@
       "id": 5,
       "type": "timeseries",
       "title": "Admission rejections by reason",
+      "description": "Admission rejection rate split by cause: max_sessions (capacity) or max_pending (starts not converting).",
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cps",
+          "min": 0,
+          "custom": { "axisLabel": "Rejections/sec" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "sum by (reason) (rate(voice_sessions_rejected_total[5m]))", "legendFormat": "{{reason}}" }
+        {
+          "refId": "A",
+          "expr": "sum by (reason) (rate(voice_sessions_rejected_total[$__rate_interval]))",
+          "legendFormat": "{{reason}}"
+        }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
       "title": "Starts and completions",
+      "description": "Session admission and completion rate. A persistent gap between the two means leases are accumulating.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": { "axisLabel": "Sessions/sec" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(rate(voice_sessions_started_total[5m]))", "legendFormat": "starts/s" },
-        { "refId": "B", "expr": "sum(rate(voice_sessions_completed_total[5m]))", "legendFormat": "completions/s" }
+        { "refId": "A", "expr": "sum(rate(voice_sessions_started_total[$__rate_interval]))", "legendFormat": "starts/s" },
+        { "refId": "B", "expr": "sum(rate(voice_sessions_completed_total[$__rate_interval]))", "legendFormat": "completions/s" }
       ]
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Lease invariant delta (must stay 0)",
+      "description": "started − completed − expired − dropped − drain_cancelled − (active + pending). Any nonzero value is a leaked lease or a broken counter path.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": { "axisLabel": "Lease delta" }
+        },
+        "overrides": []
+      },
       "targets": [
         {
           "refId": "A",

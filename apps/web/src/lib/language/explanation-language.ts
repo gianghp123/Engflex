@@ -42,6 +42,21 @@ export function storedExplanationLanguage(): string | null {
 	return isOffered(raw) ? raw : null;
 }
 
+type ExplanationLanguageListener = () => void;
+const explanationLanguageListeners = new Set<ExplanationLanguageListener>();
+
+/**
+ * Subscribe to explicit language changes. The value is device-local and lives
+ * outside React, so surfaces read it through `useSyncExternalStore` rather
+ * than mirroring it into component state.
+ */
+export function subscribeExplanationLanguage(
+	listener: ExplanationLanguageListener,
+): () => void {
+	explanationLanguageListeners.add(listener);
+	return () => explanationLanguageListeners.delete(listener);
+}
+
 /**
  * The code every LLM request sends: the explicit choice, else the UI locale.
  * The server resolves the code and treats an empty or unusable value as its
@@ -54,6 +69,7 @@ export function explanationLanguage(): string {
 
 export function setExplanationLanguage(code: string): void {
 	writePreference("value", code);
+	for (const listener of explanationLanguageListeners) listener();
 }
 
 /**

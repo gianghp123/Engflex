@@ -1,6 +1,7 @@
 import path from "node:path";
 import { clerk, clerkSetup } from "@clerk/testing/playwright";
 import { test as setup } from "@playwright/test";
+import { apiToken } from "./helpers";
 
 // Must run serially: clerkSetup() exports env (CLERK_FAPI,
 // CLERK_TESTING_TOKEN) into this worker's process only.
@@ -33,6 +34,26 @@ setup("authenticate and save state to storage", async ({ page }) => {
 	// suppresses all Clerk email delivery.
 	await page.goto("/");
 	await clerk.signIn({ page, emailAddress: email });
+	// Every authed route redirects to /onboarding until this is set. Do it
+	// through the API so the setup does not have to drive the onboarding UI.
+	const apiBase = `http://localhost:${process.env.E2E_API_PORT ?? 8001}/api/v1`;
+	const token = await apiToken();
+	const onboard = await fetch(`${apiBase}/profiles/me`, {
+		method: "PUT",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${token}`,
+		},
+		body: JSON.stringify({
+			level: "intermediate",
+			goals: ["travel"],
+			dailyCommitmentMin: 10,
+			topics: ["travel", "food"],
+		}),
+	});
+	if (!onboard.ok) {
+		throw new Error(`e2e: profile setup failed (${onboard.status})`);
+	}
 	// Prove the session works against a real authed route, not just /.
 	await page.goto("/voice");
 	await page.waitForURL("**/voice");

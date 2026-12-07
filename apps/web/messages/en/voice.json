@@ -12,6 +12,7 @@
     "room": {
       "sessionEnded": "This session has ended.",
       "backToScenarios": "Back to scenarios",
+      "backToModes": "Back to modes",
       "chooseMode": "Pick another mode",
       "controls": {
         "spaceHint": "Press Space to toggle the microphone",
@@ -34,7 +35,8 @@
         },
         "analyzing": "Analyzing…",
         "analyzeFailed": "Analysis failed. Try again.",
-        "reanalyze": "Analyze again"
+        "reanalyze": "Analyze again",
+        "staleLanguage": "This analysis is in another language. Analyze again for {language}."
       },
       "guide": {
         "eyebrow": "Before you start",
@@ -127,6 +129,7 @@
         "title": "Session recap",
         "takeaways": "Takeaways",
         "evidence": "You said: “{quote}”",
+        "regenerate": "Regenerate in {language}",
         "empty": "Mo is still writing up this session — check back in a moment."
       },
       "scene": {
@@ -145,6 +148,26 @@
         "paceFast": "Too fast",
         "submit": "Done",
         "done": "Mo's taking notes!"
+      },
+      "report": {
+        "action": "Report a problem",
+        "title": "Report a problem",
+        "description": "Tell us what went wrong. Your report includes the session reference, not your transcript.",
+        "categoryLabel": "What went wrong?",
+        "category": {
+          "sessionError": "The session failed or ended unexpectedly",
+          "audioProblem": "Audio or microphone problem",
+          "billing": "I was charged but no session worked",
+          "other": "Something else"
+        },
+        "messageLabel": "What happened?",
+        "messagePlaceholder": "A short description helps us investigate.",
+        "submit": "Send report",
+        "sent": "Report sent. We will review it.",
+        "queued": "Saved. We will send it when you are back online.",
+        "failed": "Could not save or send the report. Use the support link below.",
+        "support": "Contact support",
+        "reference": "Session reference: {id}"
       }
     },
     "connection": {
@@ -163,6 +186,7 @@
           "description": "Open-ended sparring with no predefined script. The AI dynamically adapts to any topic, challenging your phrasing, pausing cadence, and natural idioms.",
           "meta": "Recommended: 10–15 min daily session",
           "cta": "Start free talk",
+          "ctaWithCost": "Start free talk · {credits} credit",
           "feature0": "Dynamic topic switching",
           "feature1": "Cadence & tempo telemetry (target 135 wpm)",
           "feature2": "Zero-latency acoustic sparring engine"

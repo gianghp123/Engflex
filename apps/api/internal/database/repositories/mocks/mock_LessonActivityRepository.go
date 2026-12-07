@@ -359,6 +359,74 @@ func (_c *MockLessonActivityRepository_ListByLesson_Call) RunAndReturn(run func(
 	return _c
 }
 
+// ListRefsByLessonIDs provides a mock function for the type MockLessonActivityRepository
+func (_mock *MockLessonActivityRepository) ListRefsByLessonIDs(ctx context.Context, lessonIDs []string) ([]*models.LessonActivity, error) {
+	ret := _mock.Called(ctx, lessonIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRefsByLessonIDs")
+	}
+
+	var r0 []*models.LessonActivity
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]*models.LessonActivity, error)); ok {
+		return returnFunc(ctx, lessonIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []*models.LessonActivity); ok {
+		r0 = returnFunc(ctx, lessonIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.LessonActivity)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, lessonIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockLessonActivityRepository_ListRefsByLessonIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRefsByLessonIDs'
+type MockLessonActivityRepository_ListRefsByLessonIDs_Call struct {
+	*mock.Call
+}
+
+// ListRefsByLessonIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - lessonIDs []string
+func (_e *MockLessonActivityRepository_Expecter) ListRefsByLessonIDs(ctx any, lessonIDs any) *MockLessonActivityRepository_ListRefsByLessonIDs_Call {
+	return &MockLessonActivityRepository_ListRefsByLessonIDs_Call{Call: _e.mock.On("ListRefsByLessonIDs", ctx, lessonIDs)}
+}
+
+func (_c *MockLessonActivityRepository_ListRefsByLessonIDs_Call) Run(run func(ctx context.Context, lessonIDs []string)) *MockLessonActivityRepository_ListRefsByLessonIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []string
+		if args[1] != nil {
+			arg1 = args[1].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockLessonActivityRepository_ListRefsByLessonIDs_Call) Return(lessonActivitys []*models.LessonActivity, err error) *MockLessonActivityRepository_ListRefsByLessonIDs_Call {
+	_c.Call.Return(lessonActivitys, err)
+	return _c
+}
+
+func (_c *MockLessonActivityRepository_ListRefsByLessonIDs_Call) RunAndReturn(run func(ctx context.Context, lessonIDs []string) ([]*models.LessonActivity, error)) *MockLessonActivityRepository_ListRefsByLessonIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockLessonActivityRepository
 func (_mock *MockLessonActivityRepository) Update(ctx context.Context, a *models.LessonActivity) error {
 	ret := _mock.Called(ctx, a)

@@ -21,7 +21,7 @@ export function IeltsPassagePane({
 			className="flex h-full flex-col overflow-hidden"
 			aria-label={m["exams.ielts.take.passageTitle"]()}
 		>
-			<div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2 text-sm font-semibold">
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm font-semibold">
 				<span className="flex items-center gap-2">
 					<Highlighter className="size-4" />
 					{m["exams.ielts.take.passageTitle"]()}

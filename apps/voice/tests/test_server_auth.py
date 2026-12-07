@@ -17,6 +17,7 @@ DATA_ROUTES = [
     ("post", "/start"),
     ("post", "/sessions/any/api/offer"),
     ("patch", "/sessions/any/api/offer"),
+    ("post", "/sessions/any/end"),
     ("post", "/transcript"),
     ("post", "/transcribe"),
     ("post", "/analyze"),

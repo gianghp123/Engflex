@@ -67,10 +67,12 @@ resource "coolify_service" "this" {
         command:
           - |
             until mc alias set local http://minio:9000 $SERVICE_USER_MINIO $SERVICE_PASSWORD_MINIO; do sleep 1; done;
-            mc mb -p local/${var.bucket};
-            mc anonymous set download local/${var.bucket} &&
-            mc mb -p local/stories &&
-            mc anonymous set download local/stories
+            mc mb --ignore-existing local/${var.bucket};
+            mc mb --ignore-existing local/stories;
+            mc mb --ignore-existing local/toeic;
+            mc mb --ignore-existing local/ielts;
+            mc mb --ignore-existing local/engflex-seed;
+            mc version enable local/engflex-seed
         networks:
           - coolify
     networks:

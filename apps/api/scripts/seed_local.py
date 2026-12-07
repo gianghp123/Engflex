@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -58,22 +59,6 @@ IELTS_SEED = DATA_DIR / "exams" / "gt-reading-1.json"
 STORY_SOURCE = DATA_DIR / "stories" / "source_stories.json"
 STORY_TRANSLATIONS = DATA_DIR / "stories" / "translations_vi.json"
 
-TOEIC_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "ToeicMediaRead",
-            "Effect": "Allow",
-            "Principal": {"AWS": ["*"]},
-            "Action": ["s3:GetObject"],
-            "Resource": [
-                "arn:aws:s3:::toeic/*/*/audio/*",
-                "arn:aws:s3:::toeic/*/*/images/*",
-            ],
-        }
-    ],
-}
-
 
 def load_env() -> None:
     from dotenv import load_dotenv
@@ -84,6 +69,8 @@ def load_env() -> None:
 def connect():
     import psycopg
 
+    if os.getenv("DATABASE_URL"):
+        return psycopg.connect(os.environ["DATABASE_URL"], autocommit=True)
     if os.getenv("DB_HOST") or os.getenv("DB_NAME"):
         return psycopg.connect(
             host=os.getenv("DB_HOST", "localhost"),
@@ -93,7 +80,7 @@ def connect():
             dbname=os.getenv("DB_NAME", "engflex"),
             autocommit=True,
         )
-    return psycopg.connect(os.environ["DATABASE_URL"], autocommit=True)
+    raise SystemExit("DATABASE_URL or DB_* is required")
 
 
 def sha256_bytes(value: bytes) -> str:
@@ -276,77 +263,6 @@ def ensure_category(conn, category: dict, apply: bool) -> str | None:
     return row[3]
 
 
-def normalize_policy(policy: dict) -> dict:
-    policy = json.loads(json.dumps(policy))
-    for statement in policy.get("Statement", []):
-        for key in ("Action", "Resource"):
-            if isinstance(statement.get(key), list):
-                statement[key] = sorted(statement[key])
-    return policy
-
-
-def ensure_toeic_policy(client, apply: bool) -> None:
-    from minio.error import S3Error
-
-    try:
-        existing = json.loads(client.get_bucket_policy("toeic"))
-    except S3Error as error:
-        if error.code != "NoSuchBucketPolicy":
-            raise
-        if apply:
-            client.set_bucket_policy("toeic", json.dumps(TOEIC_POLICY))
-            print("minio: set toeic media-only policy")
-        else:
-            print("minio: would set toeic media-only policy")
-        return
-    if normalize_policy(existing) == normalize_policy(TOEIC_POLICY):
-        return
-    resources = {
-        resource
-        for statement in existing.get("Statement", [])
-        for resource in statement.get("Resource", [])
-        if isinstance(resource, str)
-    }
-    if resources and all(resource.startswith("arn:aws:s3:::toeic") for resource in resources):
-        if apply:
-            client.set_bucket_policy("toeic", json.dumps(TOEIC_POLICY))
-            print("minio: normalized toeic bucket policy to media-only")
-        else:
-            print("minio: would normalize toeic bucket policy to media-only")
-        return
-    raise SystemExit("toeic bucket has a custom policy; refusing to overwrite")
-
-
-def ensure_stories_policy(client, apply: bool) -> None:
-    from minio.error import S3Error
-
-    try:
-        client.get_bucket_policy("stories")
-    except S3Error as error:
-        if error.code != "NoSuchBucketPolicy":
-            raise
-        if not apply:
-            print("minio: would set stories public-read policy")
-            return
-        client.set_bucket_policy(
-            "stories",
-            json.dumps(
-                {
-                    "Version": "2012-10-17",
-                    "Statement": [
-                        {
-                            "Effect": "Allow",
-                            "Principal": {"AWS": ["*"]},
-                            "Action": ["s3:GetObject"],
-                            "Resource": ["arn:aws:s3:::stories/*"],
-                        }
-                    ],
-                }
-            ),
-        )
-        print("minio: set stories public-read policy")
-
-
 def preflight(conn, apply: bool) -> None:
     required = ("exam_categories", "exam_tests", "stories", "story_sentences")
     for table in required:
@@ -356,13 +272,11 @@ def preflight(conn, apply: bool) -> None:
     from toeic_storage import minio_client
 
     client = minio_client()
-    for bucket in ("toeic", "stories"):
-        if not client.bucket_exists(bucket):
-            raise SystemExit(
-                f"minio bucket {bucket!r} is missing; run `docker compose up -d minio minio-init`"
-            )
-    ensure_toeic_policy(client, apply)
-    ensure_stories_policy(client, apply)
+    if apply:
+        from apply_media_policies import apply_all
+        apply_all(client, "engflex-seed")
+    else:
+        print("minio: would apply media policies")
 
     counts = conn.execute(
         """
@@ -389,11 +303,11 @@ def run_study4_import(test_ids: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def seed_ielts(conn, apply: bool) -> None:
-    if not IELTS_SEED.is_file():
-        print(f"ielts: seed missing at {IELTS_SEED}")
+def seed_ielts(conn, apply: bool, seed_path: Path = IELTS_SEED) -> None:
+    if not seed_path.is_file():
+        print(f"ielts: seed missing at {seed_path}")
         return
-    content = json.loads(IELTS_SEED.read_text(encoding="utf-8"))
+    content = json.loads(seed_path.read_text(encoding="utf-8"))
     slug = content["testId"]
     source_key = "seed_gt-reading-1"
     existing = conn.execute(
@@ -655,6 +569,127 @@ async def seed_stories(conn, apply: bool, voice: str) -> None:
                         ),
                     )
         print(f"stories: seeded {slug} -> {story_id}")
+
+
+def published_story_rows(published: dict) -> tuple[dict, list[dict]]:
+    if not isinstance(published, dict):
+        raise ValueError("published story must be an object")
+    slug = published.get("slug")
+    title = published.get("title")
+    if not isinstance(slug, str) or not slug.strip():
+        raise ValueError("published story needs slug")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("published story needs title")
+    sentences = published.get("sentences")
+    if not isinstance(sentences, list) or not sentences:
+        raise ValueError("published story needs at least one sentence")
+    duration = published.get("duration")
+    if (
+        isinstance(duration, bool)
+        or not isinstance(duration, (int, float))
+        or not math.isfinite(duration)
+        or duration <= 0
+    ):
+        raise ValueError("published story needs a positive duration")
+    audio_url = published.get("audioUrl")
+    if not isinstance(audio_url, str) or not audio_url:
+        raise ValueError("published story needs audioUrl")
+    story = {
+        "slug": slug.strip(),
+        "title": title.strip(),
+        "title_vietnamese": published.get("titleVietnamese"),
+        "cefr_level": published.get("cefrLevel"),
+        "topic": published.get("topic", "general"),
+        "thumbnail_url": published.get("thumbnailUrl"),
+        "audio_url": audio_url,
+        "duration": duration,
+        "status": "published",
+    }
+    rows = []
+    for index, sentence in enumerate(sentences, start=1):
+        if not isinstance(sentence, dict):
+            raise ValueError(f"published story sentence {index} must be an object")
+        english_text = sentence.get("englishText")
+        if not isinstance(english_text, str) or not english_text:
+            raise ValueError(f"published story sentence {index} needs englishText")
+        start = sentence.get("startTimestamp")
+        end = sentence.get("endTimestamp")
+        for name, value in (("startTimestamp", start), ("endTimestamp", end)):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise ValueError(f"published story sentence {index} needs numeric {name}")
+        if end <= start:
+            raise ValueError(f"published story sentence {index} needs endTimestamp > startTimestamp")
+        rows.append(
+            {
+                "sequence": index,
+                "english_text": english_text,
+                "vietnamese_text": sentence.get("vietnameseText", "") or "",
+                "image_url": sentence.get("imageUrl"),
+                "start_timestamp": start,
+                "end_timestamp": end,
+            }
+        )
+    return story, rows
+
+
+def seed_story_from_published(conn, story_json_path: Path, apply: bool) -> str | None:
+    published = json.loads(story_json_path.read_text(encoding="utf-8"))
+    story, sentences = published_story_rows(published)
+    existing = conn.execute(
+        """
+        SELECT id, audio_url, duration, title,
+               (SELECT count(*) FROM story_sentences WHERE story_id = stories.id)
+        FROM stories WHERE slug = %s
+        """,
+        (story["slug"],),
+    ).fetchone()
+    if existing is not None:
+        same = (
+            existing[1] == story["audio_url"]
+            and abs(existing[2] - story["duration"]) < 0.01
+            and existing[3] == story["title"]
+            and existing[4] == len(sentences)
+        )
+        if same:
+            print(f"stories: {story['slug']} already present")
+            return str(existing[0])
+        raise SystemExit(f"stories: {story['slug']} exists with different content; refusing to overwrite")
+    if not apply:
+        print(f"stories: would import {story['slug']}")
+        return None
+    with conn.transaction():
+        story_id = conn.execute(
+            """
+            INSERT INTO stories (
+                slug, title, title_vietnamese, cefr_level, topic,
+                thumbnail_url, audio_url, duration, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                story["slug"], story["title"], story["title_vietnamese"], story["cefr_level"],
+                story["topic"], story["thumbnail_url"], story["audio_url"], story["duration"], story["status"],
+            ),
+        ).fetchone()[0]
+        for row in sentences:
+            conn.execute(
+                """
+                INSERT INTO story_sentences (
+                    story_id, sequence, english_text, vietnamese_text,
+                    image_url, start_timestamp, end_timestamp
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    story_id, row["sequence"], row["english_text"], row["vietnamese_text"],
+                    row["image_url"], row["start_timestamp"], row["end_timestamp"],
+                ),
+            )
+    print(f"stories: imported {story['slug']} -> {story_id}")
+    return str(story_id)
 
 
 def print_summary(conn) -> None:

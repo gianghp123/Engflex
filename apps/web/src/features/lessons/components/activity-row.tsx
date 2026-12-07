@@ -4,10 +4,12 @@ import { m } from "#/paraglide/messages";
 
 export function ActivityRow({
 	activity,
+	done,
 	onStart,
 	startPending,
 }: {
 	activity: Activity;
+	done: boolean;
 	onStart: () => void;
 	startPending: boolean;
 }) {
@@ -26,6 +28,11 @@ export function ActivityRow({
 							minutes: activity.durationMin,
 						})}
 					</span>
+					{done ? (
+						<span className="chip bg-accuracy/10 px-2 py-0 text-[11px] text-accuracy">
+							{m["lessons.step.done"]()}
+						</span>
+					) : null}
 				</div>
 				<p className="text-[15px] font-medium text-muted-foreground">
 					{activity.description}

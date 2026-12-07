@@ -7,7 +7,10 @@ import { CardShell } from "#/components/common/card-shell";
 import { QueryErrorCard } from "#/components/common/query-error-card";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
+import { isInsufficientCredits } from "#/features/payments/entitlements";
 import { useCreateConversation, useScenarios } from "#/features/voice/queries";
+import type { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import { ScenarioSelectorRow } from "./scenario-selector-row";
 
@@ -19,6 +22,7 @@ export function LiveVoicePartnerCard() {
 	// Two random partners each fetch; the picked row stays selected until a
 	// refetch replaces the pair, then the first row is the effective pick.
 	const [pickedId, setPickedId] = useState<string | null>(null);
+	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
 	const selectedId = rows.some((row) => row.id === pickedId)
 		? pickedId
 		: (rows[0]?.id ?? null);
@@ -44,7 +48,11 @@ export function LiveVoicePartnerCard() {
 				to: APP_ROUTES.VOICE.ROOM,
 				params: { conversationId: conversation.id },
 			});
-		} catch {
+		} catch (error) {
+			if (isInsufficientCredits(error)) {
+				setQuotaError(error);
+				return;
+			}
 			toast.error(m["voice.create.failed"]());
 		}
 	}
@@ -110,6 +118,10 @@ export function LiveVoicePartnerCard() {
 				<Mic data-icon="inline-start" />
 				{m["dashboard.voicePartner.start"]()}
 			</SubmitButton>
+			<OutOfCreditsModal
+				error={quotaError}
+				onClose={() => setQuotaError(null)}
+			/>
 		</CardShell>
 	);
 }

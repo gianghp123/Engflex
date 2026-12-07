@@ -23,8 +23,8 @@ export function CreditsPill() {
 				aria-hidden
 				className="size-3.5 shrink-0 text-muted-foreground"
 			/>
-			<span className="tabular-nums md:hidden">{data.credits.remaining}</span>
-			<span className="hidden tabular-nums md:inline">{label}</span>
+			<span className="tabular-nums sm:hidden">{data.credits.remaining}</span>
+			<span className="hidden tabular-nums sm:inline">{label}</span>
 		</Link>
 	);
 }

@@ -42,51 +42,71 @@ func NewAIReviewService(attempts repositories.AttemptRepository, tests repositor
 	return &AIReviewService{attempts: attempts, tests: tests, outputs: outputs, llm: llm, policy: policy, usage: usage, tx: tx}
 }
 
-// GetExamReview is the free cached read (owner-only; 404 when absent).
-func (s *AIReviewService) GetExamReview(ctx context.Context, userID, attemptID string) (*models.AIOutput, error) {
-	return s.getCached(ctx, userID, attemptID, enums.AIOutputKindExamReview)
+// GetExamReview is the free cached read for one language (owner-only; 404
+// when absent).
+func (s *AIReviewService) GetExamReview(ctx context.Context, userID, attemptID, language string) (*models.AIOutput, error) {
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
+	}
+	return s.getCached(ctx, userID, attemptID, enums.AIOutputKindExamReview, llm.LanguageKey(languageName))
 }
 
-// GetStudyPlan is the free cached read for the plan.
-func (s *AIReviewService) GetStudyPlan(ctx context.Context, userID, attemptID string) (*models.AIOutput, error) {
-	return s.getCached(ctx, userID, attemptID, enums.AIOutputKindStudyPlan)
+// GetStudyPlan is the free cached read for the plan in one language.
+func (s *AIReviewService) GetStudyPlan(ctx context.Context, userID, attemptID, language string) (*models.AIOutput, error) {
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
+	}
+	return s.getCached(ctx, userID, attemptID, enums.AIOutputKindStudyPlan, llm.LanguageKey(languageName))
 }
 
-func (s *AIReviewService) getCached(ctx context.Context, userID, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
-	out, err := s.outputs.GetByAttempt(ctx, attemptID, kind)
+func (s *AIReviewService) getCached(ctx context.Context, userID, attemptID string, kind enums.AIOutputKind, language string) (*models.AIOutput, error) {
+	out, err := s.outputs.GetByAttempt(ctx, attemptID, kind, language)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, common.NotFound("review not generated")
 		}
 		appErr := common.FromDBError(err, "ai output")
-		logger.Report(ctx, "ai output read failed", appErr, "attemptID", attemptID, "kind", string(kind))
+		logger.Report(ctx, "ai output read failed", appErr, "attemptID", attemptID, "kind", string(kind), "language", language)
 		return nil, appErr
 	}
 	if out.UserID != userID {
 		// Owner-only: another user's cached output is a 404, never a leak.
 		return nil, common.NotFound("review not generated")
 	}
-	slog.InfoContext(ctx, "ai output read", "attemptID", attemptID, "kind", string(kind))
+	slog.InfoContext(ctx, "ai output read", "attemptID", attemptID, "kind", string(kind), "language", language)
 	return out, nil
 }
 
 // GenerateExamReview charges the configured credit cost and builds the
-// mistake review for a completed attempt (spec §8.3).
-func (s *AIReviewService) GenerateExamReview(ctx context.Context, userID, attemptID string, isAdmin bool) (*models.AIOutput, error) {
-	return s.generate(ctx, userID, attemptID, ActionExamReview,
-		enums.AIOutputKindExamReview, "exam_review:"+attemptID, enums.UsageRefTypeExamAttempt, isAdmin, buildReviewPrompt)
+// mistake review for a completed attempt (spec §8.3) in the requested
+// explanation language.
+func (s *AIReviewService) GenerateExamReview(ctx context.Context, userID, attemptID, language string, isAdmin bool) (*models.AIOutput, error) {
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
+	}
+	languageKey := llm.LanguageKey(languageName)
+	return s.generate(ctx, userID, attemptID, languageName, languageKey, ActionExamReview,
+		enums.AIOutputKindExamReview, "exam_review:"+attemptID+":"+languageKey, enums.UsageRefTypeExamAttempt, isAdmin, buildReviewPrompt)
 }
 
 // GenerateStudyPlan charges the configured credit cost and links free
-// lessons/videos.
-func (s *AIReviewService) GenerateStudyPlan(ctx context.Context, userID, attemptID string, isAdmin bool) (*models.AIOutput, error) {
-	return s.generate(ctx, userID, attemptID, ActionStudyPlan,
-		enums.AIOutputKindStudyPlan, "study_plan:"+attemptID, enums.UsageRefTypeExamAttempt, isAdmin, buildPlanPrompt)
+// lessons/videos in the requested explanation language.
+func (s *AIReviewService) GenerateStudyPlan(ctx context.Context, userID, attemptID, language string, isAdmin bool) (*models.AIOutput, error) {
+	languageName, ok := llm.ExplanationLanguage(language)
+	if !ok {
+		return nil, common.BadRequest("unsupported language")
+	}
+	languageKey := llm.LanguageKey(languageName)
+	return s.generate(ctx, userID, attemptID, languageName, languageKey, ActionStudyPlan,
+		enums.AIOutputKindStudyPlan, "study_plan:"+attemptID+":"+languageKey, enums.UsageRefTypeExamAttempt, isAdmin, buildPlanPrompt)
 }
 
-type promptBuilder func(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt) (string, any, string, map[string]any, error)
+type promptBuilder func(ctx context.Context, tests repositories.ExamTestRepository, m *models.Attempt, language string) (string, any, string, map[string]any, error)
 
-func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string, action Action, kind enums.AIOutputKind, idempotencyBase string, refType enums.UsageRefType, isAdmin bool, build promptBuilder) (*models.AIOutput, error) {
+func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, languageName, languageKey string, action Action, kind enums.AIOutputKind, idempotencyBase string, refType enums.UsageRefType, isAdmin bool, build promptBuilder) (*models.AIOutput, error) {
 	m, err := s.attempts.GetByID(ctx, attemptID)
 	if err != nil {
 		appErr := common.FromDBError(err, "attempt")
@@ -99,7 +119,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 	if m.Status != enums.AttemptStatusCompleted {
 		return nil, common.UnprocessableEntity("attempt is not completed")
 	}
-	if existing, err := s.getCached(ctx, userID, attemptID, kind); err == nil {
+	if existing, err := s.getCached(ctx, userID, attemptID, kind, languageKey); err == nil {
 		return existing, nil
 	} else if appErr, ok := err.(*common.AppError); !ok || appErr.Status != http.StatusNotFound {
 		// getCached only surfaces AppError: a non-404 is a store failure
@@ -145,7 +165,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 				}
 				if appErr.Code == "in_progress" {
 					// Committed by a concurrent/past request: replay the cache.
-					if existing, gerr := s.getCached(ctx, userID, attemptID, kind); gerr == nil {
+					if existing, gerr := s.getCached(ctx, userID, attemptID, kind, languageKey); gerr == nil {
 						return existing, nil
 					}
 				}
@@ -155,7 +175,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 				// A committed replay: another request already settled this
 				// item's hold — re-read and replay the cache without calling
 				// the LLM.
-				if existing, gerr := s.getCached(ctx, userID, attemptID, kind); gerr == nil {
+				if existing, gerr := s.getCached(ctx, userID, attemptID, kind, languageKey); gerr == nil {
 					return existing, nil
 				}
 				return nil, common.Conflict("a request for this item is already in progress").WithCode("in_progress")
@@ -163,7 +183,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 		}
 	}
 
-	prompt, output, schemaName, schema, err := build(ctx, s.tests, m)
+	prompt, output, schemaName, schema, err := build(ctx, s.tests, m, languageName)
 	if err != nil {
 		if reservation != nil {
 			_ = s.usage.Release(ctx, reservation.ID)
@@ -191,6 +211,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 		UserID:         userID,
 		AttemptID:      attemptID,
 		Kind:           kind,
+		Language:       languageKey,
 		SchemaVersion:  1,
 		Payload:        raw,
 		CreditsCharged: credits,
@@ -231,7 +252,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID string
 		logger.Report(ctx, "ai output store failed", appErr, "attemptID", attemptID, "kind", string(kind))
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "ai output generated", "attemptID", attemptID, "kind", string(kind), "credits", credits, "metered", reservation != nil)
+	slog.InfoContext(ctx, "ai output generated", "attemptID", attemptID, "kind", string(kind), "language", languageKey, "credits", credits, "metered", reservation != nil)
 	return out, nil
 }
 

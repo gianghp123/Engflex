@@ -198,7 +198,34 @@ export interface WritingScoreResponse {
   expressions: string[];
   suggested: string;
   tip: string;
+  language: string;
   attempt: AttemptSummary;
+}
+/**
+ * WritingTry is one archived submission: the same feedback body as the
+ * current score, plus the learner's text (blank after redaction) and when it
+ * was scored. No attempt echo — the parent state carries it once.
+ */
+export interface WritingTry {
+  id: string;
+  summary: ScoreSummary;
+  task: TaskCompletion;
+  grammar: Span[];
+  phrasing: Span[];
+  expressions: string[];
+  suggested: string;
+  tip: string;
+  text?: string;
+  scoredAt?: string;
+}
+/**
+ * WritingStateResponse rehydrates one writing activity for its owner: the
+ * saved draft, the latest score, and the archived tries (newest first).
+ */
+export interface WritingStateResponse {
+  text?: string;
+  latest?: WritingScoreResponse;
+  tries: WritingTry[];
 }
 
 //////////
@@ -225,11 +252,20 @@ export interface Section {
   position: number /* int */;
 }
 /**
+ * LessonActivityRef is one ordered activity reference on a unit card: the
+ * identity a learner needs to render order and entry points without a
+ * per-card detail fetch. Full payloads stay in LessonDetail.Activities.
+ */
+export interface LessonActivityRef {
+  id: string;
+  partNumber: number /* int */;
+  type: ActivityType;
+}
+/**
  * Lesson is a unit card and the unit detail header. Section repeats per
  * unit so a card renders without wrapper context; the hub groups on it.
- * Part totals are not stored here: the web derives them from the activity
- * list it already fetches per card (a server-side count field is a cache
- * that lies the moment the activities change).
+ * List reads carry a live activity summary (count + ordered refs); full
+ * payloads remain detail-only. Mutation responses leave the summary empty.
  */
 export interface Lesson {
   id: string;
@@ -240,6 +276,8 @@ export interface Lesson {
   description: string;
   details: LessonDetails;
   status: PublishStatus;
+  partsTotal: number /* int */;
+  activities: LessonActivityRef[];
 }
 /**
  * UnitSection mirrors models.LessonSection field for field, with Units
@@ -286,9 +324,19 @@ export interface CheckedQuestion {
   explanation: string;
 }
 /**
+ * WritingProgress is the owner-only stored prose for one writing part, so a
+ * reload can prefill the editor without asking the learner to retype.
+ */
+export interface WritingProgress {
+  text: string;
+  language: string;
+  redacted: boolean;
+}
+/**
  * AttemptProgress is the resume payload: run state, per-activity graded
- * questions keyed by activity id (checkable activities only), and the ids of
- * every part with a recorded result — writing and speaking included.
+ * questions keyed by activity id (checkable activities only), the ids of
+ * every part with a recorded result — writing and speaking included — and
+ * the stored writing prose for an open run.
  */
 export interface AttemptProgress {
   attempt: AttemptSummary;
@@ -301,6 +349,55 @@ export interface AttemptProgress {
    * the server's own finalize rule (any recorded entry covers a part).
    */
   completedParts: string[];
+  /**
+   * Writing carries stored prose keyed by writing activity id; omitted when
+   * the run has no writing part. Redacted text is empty and must not be
+   * resurrected.
+   */
+  writing?: { [key: string]: WritingProgress};
+  /**
+   * CurrentActivityID is the resume pointer for the open run.
+   */
+  currentActivityId?: string;
+  /**
+   * CurrentPartNumber is the part number of the resume pointer's activity.
+   */
+  currentPartNumber?: number /* int */;
+  /**
+   * ActivityStates carries the in-flight state documents keyed by activity
+   * id. Presence never marks the part complete.
+   */
+  activityStates: { [key: string]: ActivityState};
+  /**
+   * Speaking carries per-item pronunciation results keyed by speaking
+   * activity id, so a reload can render scored items without re-scoring.
+   */
+  speaking: { [key: string]: SpeakingPartState};
+}
+/**
+ * ActivityState is the in-flight state of one activity. Fields are optional
+ * by type: questionIndex/answers for checkable parts, draft for writing,
+ * itemIndex for speaking.
+ */
+export interface ActivityState {
+  questionIndex?: number /* int */;
+  answers?: { [key: string]: string};
+  draft?: string;
+  itemIndex?: number /* int */;
+}
+/**
+ * SpeakingItemState is one scored read-aloud item rehydrated for resume.
+ */
+export interface SpeakingItemState {
+  index: number /* int */;
+  result?: PronunciationResult;
+}
+/**
+ * SpeakingPartState carries every scored item of one speaking part, in item
+ * order.
+ */
+export interface SpeakingPartState {
+  items: SpeakingItemState[];
 }
 /**
  * LessonProgressSummary is one lesson's hub progress: the representative
@@ -311,19 +408,67 @@ export interface LessonProgressSummary {
   status: AttemptStatus;
   completedActivityIds: string[];
 }
+/**
+ * LessonPartSummary is one part of a finished lesson run: the activity's
+ * identity for rendering plus the score the server stored for that part.
+ */
+export interface LessonPartSummary {
+  activityId: string;
+  partNumber: number /* int */;
+  type: ActivityType;
+  title: string;
+  score: number /* float64 */;
+  /**
+   * Status is scored / skipped / ai_unavailable — a failed AI part must not
+   * read as a deliberate zero.
+   */
+  status: string;
+}
+/**
+ * LessonRunSummary is the post-lesson recap: the completed attempt's overall
+ * score (the mean of its parts) plus every attached part in lesson order.
+ */
+export interface LessonRunSummary {
+  attemptId: string;
+  status: AttemptStatus;
+  score?: number /* float64 */;
+  parts: LessonPartSummary[];
+  createdAt: string /* RFC3339 */;
+  completedAt?: string /* RFC3339 */;
+}
+export interface LessonAttemptRun {
+  attemptId: string;
+  status: AttemptStatus;
+  score?: number /* float64 */;
+  currentActivityId?: string;
+  currentPartNumber?: number /* int */;
+  partsCompleted: number /* int */;
+  partsTotal: number /* int */;
+  completedActivityIds: string[];
+  createdAt: string /* RFC3339 */;
+  completedAt?: string /* RFC3339 */;
+  durationSec?: number /* int */;
+}
+export interface LessonAttemptHistory {
+  open?: LessonAttemptRun;
+  completed: LessonAttemptRun[];
+}
 
 //////////
 // source: respeak.go
 
 /**
  * RespeakResponse is one targeted re-speak score. Nothing is persisted: the
- * panel shows the gated list plus the pre-gate count, and the top error's
- * coaching tip travels at the response level because the card does not render
- * a full word-by-word panel.
+ * panel shows the gated list plus the pre-gate count and the reference IPA so
+ * the shared word chips stay complete. The transcript is returned for clients
+ * that want to surface what the recognizer heard; the top error's coaching tip
+ * travels at the response level.
  */
 export interface RespeakResponse {
   score: number /* float64 */;
+  transcription: string;
   errors: MispronouncedWord[];
   totalErrors: number /* int */;
+  referencePhones: ReferencePhone[];
   tip: string;
 }

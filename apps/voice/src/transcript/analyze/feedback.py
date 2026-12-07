@@ -133,6 +133,22 @@ _LANGUAGE_RULE = (
     "learner's target-language content, not explanations.\n\n"
 )
 
+# The English rules and JSON schema sit between the top brief and the actual
+# reply, so the model sometimes mirrors their English for the nested reason
+# fields even when the top brief asks for another language. Repeat the rule as
+# the last thing it reads, naming every prose field.
+# Bump analysisPromptVersion in the Go analysis service when this changes; that
+# version is part of the feedback cache key.
+_LANGUAGE_REMINDER = (
+    "\n\nLanguage reminder: the field names above are English only to describe "
+    "the JSON shape. For this response, write every spans[].reason, the "
+    "relevance.reason, every alternatives.language.reason and "
+    "alternatives.contextual.reason, and the tip in {language} only. "
+    "Do not write those fields in English. Keep corrected, every span text and "
+    "correction, and every alternative text in English — they are the "
+    "learner's target-language content."
+)
+
 
 def language_brief(language: str) -> str:
     """The explanation-language directive, or "" for the default English brief.
@@ -146,20 +162,39 @@ def language_brief(language: str) -> str:
     return _LANGUAGE_RULE.format(language=name)
 
 
+def language_reminder(language: str) -> str:
+    """The final, structured-field-specific language override."""
+    name = (language or "").strip()
+    if not name or name.lower() == "english":
+        return ""
+    return _LANGUAGE_REMINDER.format(language=name)
+
+
 def build_feedback_prompt(req: AnalyzeRequest) -> str:
     context_lines = "\n".join(f"  {t.role}: {t.text}" for t in req.context) or "  (none)"
     return language_brief(req.language) + (
         "You are an English coach reviewing ONE learner utterance in a live "
-        "spoken conversation. Judge on two axes: (1) Language — span-level "
-        "problems in the utterance itself. (2) Conversation — whether the "
-        "utterance answers the preceding context.\n\n"
+        "spoken conversation. The utterance is a machine-generated speech "
+        "transcript, not typed text: capitalization, punctuation, and spacing "
+        "are transcription artefacts, not learner mistakes. Treat i and I as "
+        "the same word. Never flag a span whose only difference is "
+        "capitalization, punctuation, or spacing, and never use the error_type "
+        "spelling or punctuation. Judge grammar and word choice from the "
+        "spoken words. Never add, remove, or change a comma, period, question "
+        "mark, apostrophe, capitalization, or spacing in corrected; keep the "
+        "transcript's written form and change only words whose spoken grammar "
+        "or choice is wrong. If the words are already acceptable when spoken, "
+        "spans is [] and corrected is the original transcript — even when it "
+        "looks lowercase or unpunctuated. Judge on two axes: (1) Language — "
+        "span-level problems in what the learner said. (2) Conversation — "
+        "whether the utterance answers the preceding context.\n\n"
         "Conversation so far (most recent last):\n"
         f"{context_lines}\n\n"
         f"Utterance to review: {req.text}\n\n"
-        "Rules: spans hold the smallest meaningful problematic span; text "
-        "must be an EXACT substring of the utterance; occurrence is 1-based "
-        "(1 when it appears once); correction fixes only that span. status "
-        'is exactly "incorrect" for a grammar mistake or "awkward" for '
+        "Rules: spans hold the smallest meaningful spoken-language problem; "
+        "text must be an EXACT substring of the utterance; occurrence is "
+        "1-based (1 when it appears once); correction fixes only that span. "
+        'status is exactly "incorrect" for a grammar mistake or "awkward" for '
         'grammatical-but-unnatural phrasing — never "error", "grammar_error", '
         '"grammar", or any other value. relevance is relevant / '
         "partially_relevant / off_topic, or not_applicable when there is no "
@@ -167,21 +202,26 @@ def build_feedback_prompt(req: AnalyzeRequest) -> str:
         "alternatives.language is a better way to express what the learner "
         "already meant — the meaning MUST be preserved; null unless a genuine "
         "improvement exists beyond the span corrections, never a rewrite "
-        "merely to sound more sophisticated. alternatives.contextual is a "
-        "better answer to the conversation — ONLY when the response is weak, "
-        "partial, or off-topic; null when the answer is already relevant and "
-        "sufficient. tip is the single most useful lesson; do not repeat a "
-        "span reason. Never mention model names.\n\n"
+        "merely to sound more sophisticated or to add written punctuation. "
+        "alternatives.contextual is a better answer to the conversation — "
+        "ONLY when the response is weak, partial, or off-topic; null when the "
+        "answer is already relevant and sufficient. tip is the single most "
+        "useful spoken-language lesson; do not repeat a span reason and never "
+        "give a capitalization, punctuation, or spelling rule. When there are "
+        "no spoken-language errors, make the tip a positive or next-step "
+        "speaking tip instead. Never mention model names.\n\n"
         "Reply with a single JSON object and nothing else. No prose, no "
         "explanation, no code fences, no markdown. The object must have "
         "exactly these five keys:\n"
-        '  "corrected": the utterance with the learner\'s own words kept, '
-        "lightly corrected where it reads wrong;\n"
+        '  "corrected": the spoken utterance with the learner\'s own words '
+        "kept, corrected only where the spoken language is wrong; keep the "
+        "transcript's existing capitalization and punctuation instead of "
+        "rewriting it as written English;\n"
         '  "spans": [{"text": "<exact substring>", "occurrence": <1-based>, '
         '"status": "incorrect|awkward", "error_type": "<taxonomy>", "correction": "<fix>", '
         '"reason": "<why>"} where error_type is one of: verb_tense, subject_verb_agreement, article, preposition, '
-        "plural, word_order, spelling, punctuation, lexical_choice, collocation, other. Grammar errors get a specific "
-        "type; awkward-but-grammatical gets lexical_choice or collocation or other.];\n"
+        "plural, word_order, lexical_choice, collocation, other. Grammar errors get a specific type; "
+        "awkward-but-grammatical gets lexical_choice or collocation or other.];\n"
         '  "relevance": {"status": '
         '"relevant|partially_relevant|off_topic|not_applicable", '
         '"reason": "<why or null>"};\n'
@@ -190,7 +230,7 @@ def build_feedback_prompt(req: AnalyzeRequest) -> str:
         'answer>", "reason": "<why>"} or null};\n'
         '  "tip": one short sentence of coaching.\n'
         "Never mention model names."
-    )
+    ) + language_reminder(req.language)
 
 
 def extract_json_object(raw: str) -> str:

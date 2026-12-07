@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -274,6 +275,69 @@ func (s *UsageService) Release(ctx context.Context, reservationID string) error 
 	return nil
 }
 
+// voiceChargeKeys is the single-currency economy's charge key. Voice actions
+// charge only ai_credit (policy.go), so the by-base settle is complete.
+func voiceChargeKeys(idempotencyBase string) []string {
+	return []string{idempotencyBase + ":" + string(enums.CounterKindAICredit)}
+}
+
+// settleByBaseTx moves one base's still-reserved rows to status and adjusts
+// the counters in the caller's transaction. It returns the settled amount so
+// callers that need it (the engine-loss refund, admin refund) can report it.
+func (s *UsageService) settleByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string, status enums.UsageEventStatus) (int, error) {
+	events := s.events.WithTx(tx)
+	rows, err := events.SettleReservedByKeys(ctx, userID, voiceChargeKeys(idempotencyBase), status)
+	if err != nil {
+		return 0, err
+	}
+	counters := s.counters.WithTx(tx)
+	total := 0
+	for _, e := range rows {
+		switch status {
+		case enums.UsageEventStatusCommitted:
+			err = counters.Commit(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount)
+		case enums.UsageEventStatusReleased:
+			err = counters.Release(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount)
+		default:
+			return 0, fmt.Errorf("unsupported settle status %q", status)
+		}
+		if err != nil {
+			return 0, err
+		}
+		total += e.Amount
+	}
+	return total, nil
+}
+
+// CommitByBaseTx is CommitByBase's transactional body: the caller runs it in
+// the same transaction as the state write (pending -> live), so a live
+// conversation and its charge commit atomically.
+func (s *UsageService) CommitByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error) {
+	return s.settleByBaseTx(ctx, tx, userID, idempotencyBase, enums.UsageEventStatusCommitted)
+}
+
+// ReleaseByBaseTx releases one base's hold in the caller's transaction.
+func (s *UsageService) ReleaseByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) error {
+	_, err := s.settleByBaseTx(ctx, tx, userID, idempotencyBase, enums.UsageEventStatusReleased)
+	return err
+}
+
+// ReleaseByBase releases one base's hold in its own transaction. It is used
+// for best-effort cleanup (End, Finalize, a pending 404) where no state
+// write needs to share the transaction. A no-op when nothing is reserved.
+func (s *UsageService) ReleaseByBase(ctx context.Context, userID, idempotencyBase string) error {
+	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
+		return s.ReleaseByBaseTx(ctx, tx, userID, idempotencyBase)
+	})
+	if err != nil {
+		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "release by base failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
+		return appErr
+	}
+	slog.InfoContext(ctx, "usage released by base", "userID", userID, "base", idempotencyBase)
+	return nil
+}
+
 // SweepExpired releases every expired hold (spec §7.3): crash recovery for
 // reservations abandoned between Reserve and Commit/Release. The expiry
 // transition and every counter release run in ONE transaction — the count
@@ -309,33 +373,40 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 // §8.1 engine-loss refund): the engine forgot a session the meter already
 // settled, so the committed events move back to released and each used
 // amount is returned, in one transaction. A base with nothing committed is
-// a silent no-op.
-func (s *UsageService) RefundCommitted(ctx context.Context, userID, idempotencyBase string) error {
-	keys := []string{idempotencyBase + ":" + string(enums.CounterKindAICredit)}
-	var refunded []*models.UsageEvent
+// a silent no-op. Returns the total credits refunded.
+func (s *UsageService) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error) {
+	keys := voiceChargeKeys(idempotencyBase)
+	refunded, err := s.events.WithTx(tx).RefundCommitted(ctx, userID, keys)
+	if err != nil {
+		return 0, err
+	}
+	counters := s.counters.WithTx(tx)
+	total := 0
+	for _, e := range refunded {
+		if err := counters.Refund(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
+			return 0, err
+		}
+		total += e.Amount
+	}
+	return total, nil
+}
+
+func (s *UsageService) RefundCommitted(ctx context.Context, userID, idempotencyBase string) (int, error) {
+	var total int
 	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
 		var err error
-		refunded, err = s.events.WithTx(tx).RefundCommitted(ctx, userID, keys)
-		if err != nil {
-			return err
-		}
-		counters := s.counters.WithTx(tx)
-		for _, e := range refunded {
-			if err := counters.Refund(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
-				return err
-			}
-		}
-		return nil
+		total, err = s.RefundCommittedTx(ctx, tx, userID, idempotencyBase)
+		return err
 	})
 	if err != nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "refund committed failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
-		return appErr
+		return 0, appErr
 	}
-	if len(refunded) > 0 {
-		slog.InfoContext(ctx, "committed usage refunded", "userID", userID, "base", idempotencyBase, "count", len(refunded))
+	if total > 0 {
+		slog.InfoContext(ctx, "committed usage refunded", "userID", userID, "base", idempotencyBase, "credits", total)
 	}
-	return nil
+	return total, nil
 }
 
 // StartSweeper runs SweepExpired on the house cadence until the context is

@@ -1,5 +1,6 @@
 import { cn } from "cn";
-import { Copy, Send, Trash2 } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
+import { CopyButton } from "#/components/common/copy-button";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -16,7 +17,7 @@ export function WritingEditorCard({
 	submitted = false,
 	pending = false,
 	deletePending = false,
-	canDelete = false,
+	hasStoredText = false,
 }: {
 	value: string;
 	onChange: (next: string) => void;
@@ -28,7 +29,9 @@ export function WritingEditorCard({
 	submitted?: boolean;
 	pending?: boolean;
 	deletePending?: boolean;
-	canDelete?: boolean;
+	/** True once this activity has stored prose server-side. The footer then
+	 *  offers the server delete instead of the local clear — never both. */
+	hasStoredText?: boolean;
 }) {
 	const words = value.trim() ? value.trim().split(/\s+/).length : 0;
 	const overLimit = words > maxWords;
@@ -39,18 +42,7 @@ export function WritingEditorCard({
 				<h2 className="text-lg font-bold text-foreground">
 					{m["lessons.writing.responseTitle"]()}
 				</h2>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="btn btn-outline px-2"
-					onClick={() => {
-						void navigator.clipboard?.writeText(value).catch(() => {});
-					}}
-				>
-					<Copy data-icon="inline-start" />
-					{m["common.actions.copy"]()}
-				</Button>
+				<CopyButton value={value} />
 			</div>
 			<Textarea
 				value={value}
@@ -70,24 +62,14 @@ export function WritingEditorCard({
 					{m["lessons.writing.wordsCount"]({ count: words, max: maxWords })}
 				</span>
 			</div>
-			<div className="mt-auto flex items-center justify-between gap-2 pt-1">
+			<div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="btn btn-outline"
-						onClick={onClear}
-						disabled={pending}
-					>
-						{m["common.actions.clear"]()}
-					</Button>
-					{canDelete && onDelete ? (
+					{hasStoredText && onDelete ? (
 						<SubmitButton
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="btn btn-outline text-ai-coral"
+							className="btn btn-outline w-full text-ai-coral sm:w-auto"
 							pending={deletePending}
 							disabled={pending}
 							onClick={onDelete}
@@ -95,13 +77,24 @@ export function WritingEditorCard({
 							<Trash2 data-icon="inline-start" />
 							{m["lessons.writing.deleteText"]()}
 						</SubmitButton>
-					) : null}
+					) : (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="btn btn-outline w-full sm:w-auto"
+							onClick={onClear}
+							disabled={pending}
+						>
+							{m["common.actions.clear"]()}
+						</Button>
+					)}
 				</div>
 				{submitted && !pending ? (
 					<Button
 						type="button"
 						size="sm"
-						className="btn btn-primary"
+						className="btn btn-primary w-full sm:w-auto"
 						onClick={onRevise}
 					>
 						<Send data-icon="inline-start" />
@@ -111,7 +104,7 @@ export function WritingEditorCard({
 					<SubmitButton
 						type="button"
 						size="sm"
-						className="btn btn-primary"
+						className="btn btn-primary w-full sm:w-auto"
 						onClick={onSubmit}
 						disabled={words === 0}
 						pending={pending}

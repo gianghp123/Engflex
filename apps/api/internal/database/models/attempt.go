@@ -19,6 +19,7 @@ type Attempt struct {
 	ID                string              `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	UserID            string              `gorm:"not null" json:"userId"`
 	LessonID          *string             `gorm:"type:uuid" json:"lessonId"`
+	CurrentActivityID *string             `gorm:"type:uuid" json:"currentActivityId"`
 	VideoExerciseID   *string             `gorm:"type:uuid" json:"videoExerciseId"`
 	ExamTestID        *string             `gorm:"type:uuid" json:"examTestId"`
 	Type              enums.AttemptType   `gorm:"not null" json:"type"`

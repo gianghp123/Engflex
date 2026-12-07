@@ -87,44 +87,46 @@ function SepayQrDialog({
 						<img
 							src={session.qrUrl}
 							alt={m["payments.pricing.sepay.title"]()}
-							className="w-64 rounded-lg border"
+							className="h-auto w-full max-w-64 rounded-lg border"
 						/>
 						<div className="flex w-full flex-col gap-1 text-sm">
-							<div className="flex justify-between">
-								<span className="text-muted-foreground">
+							<div className="flex items-start justify-between gap-3">
+								<span className="shrink-0 text-muted-foreground">
 									{m["payments.pricing.sepay.bank"]()}
 								</span>
-								<span className="font-semibold">{session.bankShortName}</span>
+								<span className="min-w-0 break-all text-right font-semibold">
+									{session.bankShortName}
+								</span>
 							</div>
-							<div className="flex justify-between">
-								<span className="text-muted-foreground">
+							<div className="flex items-start justify-between gap-3">
+								<span className="shrink-0 text-muted-foreground">
 									{m["payments.pricing.sepay.account"]()}
 								</span>
-								<span className="font-semibold">
+								<span className="min-w-0 break-all text-right font-semibold">
 									{session.bankAccountNumber}
 								</span>
 							</div>
-							<div className="flex justify-between">
-								<span className="text-muted-foreground">
+							<div className="flex items-start justify-between gap-3">
+								<span className="shrink-0 text-muted-foreground">
 									{m["payments.pricing.sepay.holder"]()}
 								</span>
-								<span className="font-semibold">
+								<span className="min-w-0 break-all text-right font-semibold">
 									{session.accountHolderName}
 								</span>
 							</div>
-							<div className="flex justify-between">
-								<span className="text-muted-foreground">
+							<div className="flex items-start justify-between gap-3">
+								<span className="shrink-0 text-muted-foreground">
 									{m["payments.pricing.sepay.amount"]()}
 								</span>
-								<span className="font-semibold">
+								<span className="min-w-0 break-all text-right font-semibold">
 									{formatMoney(session.amount, "VND")}
 								</span>
 							</div>
-							<div className="flex justify-between">
-								<span className="text-muted-foreground">
+							<div className="flex items-start justify-between gap-3">
+								<span className="shrink-0 text-muted-foreground">
 									{m["payments.pricing.sepay.content"]()}
 								</span>
-								<span className="font-mono font-semibold">
+								<span className="min-w-0 break-all text-right font-mono font-semibold">
 									{session.reference}
 								</span>
 							</div>

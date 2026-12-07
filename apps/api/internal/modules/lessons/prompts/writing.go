@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/lessons/activityconfig"
 )
 
@@ -53,7 +54,11 @@ func BuildWritingScorePrompt(cfg activityconfig.WritingConfig, text string, word
 		"a span reason. Never mention model names.\n\n" +
 		"Reply with a single JSON object and nothing else, keys exactly: " +
 		"task, grammar, phrasing, expressions, suggested, tip.\n\n" +
-		writingScoreExamples
+		writingScoreExamples +
+		llm.LanguageReminder(language,
+			[]string{"task.answersNote", "every grammar[].reason", "every phrasing[].reason", "tip"},
+			[]string{"suggested", "expressions", "every grammar/phrasing text and correction"},
+		)
 }
 
 // languageBrief asks for the explanation prose in another language. Empty and

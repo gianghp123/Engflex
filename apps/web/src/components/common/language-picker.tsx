@@ -25,11 +25,17 @@ export function LanguagePicker({
 	open,
 	onOpenChange,
 	onConfirm,
+	triggerLabel,
+	showDontAsk = true,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	/** `askAgain` is the learner's answer to "Don't ask again", inverted. */
 	onConfirm: (code: string, askAgain: boolean) => void;
+	/** Label for the shared global control; omitted for the compact surface trigger. */
+	triggerLabel?: string;
+	/** The global control never asks per surface, so it hides the switch. */
+	showDontAsk?: boolean;
 }) {
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
@@ -37,18 +43,22 @@ export function LanguagePicker({
 				<Button
 					type="button"
 					variant="secondary"
-					size="icon-sm"
-					aria-label={m["common.language.trigger"]()}
+					size={triggerLabel ? "sm" : "icon-sm"}
+					aria-label={triggerLabel ?? m["common.language.trigger"]()}
 				>
 					<Languages />
+					{triggerLabel ? (
+						<span className="hidden sm:inline">{triggerLabel}</span>
+					) : null}
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent align="end" className="w-72">
+			<PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))]">
 				{/* key resets the draft on every open — the house pattern for
 				    resetting state on an entity change, instead of an effect. */}
 				<LanguagePickerForm
 					key={open ? "open" : "closed"}
 					onConfirm={onConfirm}
+					showDontAsk={showDontAsk}
 				/>
 			</PopoverContent>
 		</Popover>
@@ -57,8 +67,10 @@ export function LanguagePicker({
 
 function LanguagePickerForm({
 	onConfirm,
+	showDontAsk,
 }: {
 	onConfirm: (code: string, askAgain: boolean) => void;
+	showDontAsk: boolean;
 }) {
 	const [code, setCode] = useState(explanationLanguage);
 	const [dontAsk, setDontAsk] = useState(true);
@@ -76,17 +88,19 @@ function LanguagePickerForm({
 				/>
 				<FieldDescription>{m["common.language.hint"]()}</FieldDescription>
 			</div>
-			<label
-				htmlFor="explanation-language-dont-ask"
-				className="flex items-center justify-between gap-2 text-xs font-medium"
-			>
-				{m["common.language.dontAskAgain"]()}
-				<Switch
-					id="explanation-language-dont-ask"
-					checked={dontAsk}
-					onCheckedChange={setDontAsk}
-				/>
-			</label>
+			{showDontAsk ? (
+				<label
+					htmlFor="explanation-language-dont-ask"
+					className="flex items-center justify-between gap-2 text-xs font-medium"
+				>
+					{m["common.language.dontAskAgain"]()}
+					<Switch
+						id="explanation-language-dont-ask"
+						checked={dontAsk}
+						onCheckedChange={setDontAsk}
+					/>
+				</label>
+			) : null}
 			<SubmitButton
 				type="button"
 				size="sm"

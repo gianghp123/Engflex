@@ -12,13 +12,14 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/paraglide/messages";
 
 /**
  * The call surface view: pure rendering over a resolved audio track and an
  * injected mic control. The container below injects the live track and
  * toggle; the DEV preview renders the same container inside an idle
- * PipecatAppBase shell (no connect, no devices), so the track is simply
+ * Pipecat client shell (no connect, no devices), so the track is simply
  * absent and the visual idles. Tweak layout here.
  *
  * The kit visualizer renders inside .vkui-root only — the kit scoped
@@ -44,6 +45,7 @@ function VoicePanelView({
 	headerAction?: ReactNode;
 	timeLeft?: string | null;
 }) {
+	const isMobile = useIsMobile();
 	return (
 		<div className="surface-card flex h-full flex-col gap-6 py-6">
 			<div className="flex items-start justify-between gap-3 px-6">
@@ -67,7 +69,7 @@ function VoicePanelView({
 							audioTrack={audioTrack}
 							isThinking={false}
 							sensitivity={1.5}
-							size={240}
+							size={isMobile ? 200 : 240}
 						/>
 					</div>
 				</div>

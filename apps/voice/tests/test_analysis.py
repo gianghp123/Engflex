@@ -56,6 +56,27 @@ def test_prompt_demands_the_five_keys():
     assert "yesterday" in prompt
 
 
+def test_prompt_treats_the_transcript_as_spoken_not_written():
+    # The learner spoke; the transcript's casing and punctuation are machine
+    # artefacts. A real analysis flagged "i'm" -> "I'm" as an error and told
+    # the learner to "always write I as I", which is written-text coaching.
+    prompt = build_feedback_prompt(_request())
+    assert "machine-generated speech transcript" in prompt
+    assert "Treat i and I as the same word" in prompt
+    assert (
+        "Never flag a span whose only difference is capitalization, "
+        "punctuation, or spacing" in prompt
+    )
+    assert "never use the error_type spelling or punctuation" in prompt
+    assert (
+        "Never add, remove, or change a comma, period, question mark" in prompt
+    )
+    assert "If the words are already acceptable when spoken" in prompt
+    error_types = prompt.split("error_type is one of: ", 1)[1].split(".", 1)[0]
+    assert "spelling" not in error_types
+    assert "punctuation" not in error_types
+
+
 def test_prompt_never_asks_for_phonemes():
     # Spans are word-level language spans, never phonemes: nothing on this
     # route produces acoustic measurements, so the contract must not ask for
@@ -64,7 +85,11 @@ def test_prompt_never_asks_for_phonemes():
 
 
 def test_prompt_never_asks_for_a_speech_block():
-    assert "speech" not in build_feedback_prompt(_request()).lower()
+    # The prompt names the source as a speech transcript; it must still never
+    # request a separate acoustic/speech block from this text-only route.
+    prompt = build_feedback_prompt(_request()).lower()
+    assert "speech block" not in prompt
+    assert '"speech"' not in prompt
 
 
 def test_prompt_carries_no_level_or_objective():
@@ -90,7 +115,15 @@ def test_prompt_localizes_only_the_prose():
     prompt = build_feedback_prompt(req)
     assert "in Vietnamese only" in prompt
     assert "Keep corrected, every span text" in prompt
-    assert "in Vietnamese only" not in build_feedback_prompt(_request())
+    # The English rules and JSON schema are the last thing the model reads;
+    # without a final reminder it mirrors their English and writes the
+    # reasons/tip in English even though the top brief asked for Vietnamese.
+    assert "Language reminder:" in prompt
+    assert "every spans[].reason" in prompt
+    assert "every alternatives.language.reason" in prompt
+    assert "alternatives.contextual.reason" in prompt
+    assert prompt.rfind("Language reminder:") > prompt.rfind('"tip"')
+    assert "Language reminder:" not in build_feedback_prompt(_request())
 
 
 def test_extract_returns_a_bare_object():

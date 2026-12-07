@@ -20,9 +20,6 @@ import (
 // an optional IP-keyed throttle (nil = disabled) applied BEFORE auth on the
 // engine-costly pronounce route, same precedent as the lessons module.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, sessionLimiter gin.HandlerFunc) {
-	exerciseSvc := services.NewVideoExerciseService(repositories.NewVideoExerciseRepository(db))
-	exerciseCtl := controllers.NewVideoExerciseController(exerciseSvc)
-
 	attemptSvc := services.NewVideoAttemptService(
 		repositories.NewAttemptRepository(db),
 		repositories.NewVideoExerciseRepository(db),
@@ -31,6 +28,12 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
 	)
 	attemptCtl := controllers.NewVideoAttemptController(attemptSvc)
+
+	// The list controller fills card practice status through the attempt
+	// service (one batched read on the page ids), so no per-card attempt
+	// endpoint calls are needed.
+	exerciseSvc := services.NewVideoExerciseService(repositories.NewVideoExerciseRepository(db))
+	exerciseCtl := controllers.NewVideoExerciseController(exerciseSvc, attemptSvc)
 
 	transcriptSvc := services.NewVideoTranscriptService(
 		repositories.NewVideoTranscriptRepository(db),

@@ -12,6 +12,10 @@ import (
 // LessonActivityRepository is the DB access layer for the lesson_activities table.
 type LessonActivityRepository interface {
 	ListByLesson(ctx context.Context, lessonID string) ([]*models.LessonActivity, error)
+	// ListRefsByLessonIDs returns ordered id/lesson/part/type rows for the
+	// given lessons in one query (the hub summary path). It selects only the
+	// summary columns; never use it where full configs are needed.
+	ListRefsByLessonIDs(ctx context.Context, lessonIDs []string) ([]*models.LessonActivity, error)
 	GetByID(ctx context.Context, id string) (*models.LessonActivity, error)
 	// CountCheckableQuestions counts every question on a published
 	// reading/listening activity. Live JSONB aggregate, not a cached column.
@@ -42,6 +46,25 @@ func (r *lessonActivityRepository) ListByLesson(ctx context.Context, lessonID st
 	}
 	out := make([]*models.LessonActivity, 0)
 	if err := r.db.WithContext(ctx).Where("lesson_id = ?", lessonID).Order("part_number asc").Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListRefsByLessonIDs is the hub summary read: one query for every unit on
+// the page, ordered by lesson then part. Refs-only columns — full configs
+// remain detail-only via ListByLesson/GetByID.
+func (r *lessonActivityRepository) ListRefsByLessonIDs(ctx context.Context, lessonIDs []string) ([]*models.LessonActivity, error) {
+	out := make([]*models.LessonActivity, 0)
+	if len(lessonIDs) == 0 {
+		return out, nil
+	}
+	err := r.db.WithContext(ctx).
+		Select("id, lesson_id, part_number, type").
+		Where("lesson_id IN ?", lessonIDs).
+		Order("lesson_id ASC, part_number ASC").
+		Find(&out).Error
+	if err != nil {
 		return nil, err
 	}
 	return out, nil

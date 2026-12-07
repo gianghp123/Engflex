@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -39,6 +40,8 @@ type fakeVoice struct {
 	analyze    *voice.AnalyzeTurnResponse
 	analyzeErr error
 	startReq   **voice.StartRequest
+	endErr     error
+	ended      *[]string
 }
 
 func (f fakeVoice) Start(ctx context.Context, req voice.StartRequest) (*voice.StartResponse, error) {
@@ -50,6 +53,13 @@ func (f fakeVoice) Start(ctx context.Context, req voice.StartRequest) (*voice.St
 
 func (f fakeVoice) AnalyzeTurn(ctx context.Context, req voice.AnalyzeTurnRequest) (*voice.AnalyzeTurnResponse, error) {
 	return f.analyze, f.analyzeErr
+}
+
+func (f fakeVoice) End(ctx context.Context, engineSessionID string) error {
+	if f.ended != nil {
+		*f.ended = append(*f.ended, engineSessionID)
+	}
+	return f.endErr
 }
 
 func pendingConversation() *models.Conversation {
@@ -109,24 +119,21 @@ func expectVoicePrincipal(t *testing.T, policy *accessmocks.MockPolicyDecider) {
 		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, nil).Once()
 }
 
-// expectTxSettle wires the atomic settle: the conversation repo joins the tx
-// and the usage CommitTx settles the hold inside the same Run.
-func expectTxSettle(t *testing.T, conversations *repomocks.MockConversationRepository, usage *accessmocks.MockUsageMeter, sessionID string, rows int64, commitErr error) {
+// expectStartCache wires the Start cache write: the conversation repo joins
+// the tx and stores the engine session. Start must not settle the hold here;
+// the hold stays reserved until Offer commits it on the live transition.
+func expectStartCache(t *testing.T, conversations *repomocks.MockConversationRepository, sessionID string, rows int64) {
 	t.Helper()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
 	conversations.EXPECT().SetSpeechStart(mock.Anything, "00000000-0000-0000-0000-000000000101", sessionID, mock.Anything, mock.Anything).Return(rows, nil).Once()
-	if commitErr != nil {
-		usage.EXPECT().CommitTx(mock.Anything, mock.Anything, mock.Anything).Return(commitErr).Once()
-	} else {
-		usage.EXPECT().CommitTx(mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
-	}
 }
 
 // meteredAccessBundle wires permissive but fully metered access mocks for
 // tests that exercise Start without asserting the meter: Principal resolves
-// a free user, Decide allows the standard voice charges, Reserve holds, and
-// CommitTx settles. Maybe() keeps the stubs optional so tests that never
-// start a session still pass AssertExpectations.
+// a free user, Decide allows the standard voice charges, and Reserve holds.
+// Settlement happens at Offer, so only by-base stubs are optional here.
+// Maybe() keeps the stubs optional so tests that never start a session still
+// pass AssertExpectations.
 func meteredAccessBundle(t *testing.T) *services.AccessDependencies {
 	t.Helper()
 	policy := accessmocks.NewMockPolicyDecider(t)
@@ -138,9 +145,11 @@ func meteredAccessBundle(t *testing.T) *services.AccessDependencies {
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-stub", Status: accessservices.ReservationStatusReserved}, nil).Maybe()
-	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+	usage.EXPECT().CommitByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(5, nil).Maybe()
+	usage.EXPECT().ReleaseByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+	usage.EXPECT().ReleaseByBase(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	usage.EXPECT().Release(mock.Anything, mock.Anything).Return(nil).Maybe()
-	usage.EXPECT().RefundCommitted(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+	usage.EXPECT().RefundCommitted(mock.Anything, mock.Anything, mock.Anything).Return(0, nil).Maybe()
 	return &services.AccessDependencies{Policy: policy, Usage: usage, Tx: &trackingTx{}}
 }
 
@@ -153,7 +162,24 @@ func newTestService(t *testing.T, conversations *repomocks.MockConversationRepos
 	return services.NewConversationServiceForTest(conversations, usage, engine, deps, profiles, settings)
 }
 
-func TestStartChargesVoiceSession(t *testing.T) {
+func newOfferTestService(t *testing.T, conversations *repomocks.MockConversationRepository, engine voice.VoiceClient, deps *services.AccessDependencies) *services.ConversationService {
+	t.Helper()
+	return newOfferTestServiceWithEvents(t, conversations, repomocks.NewMockUsageEventRepository(t), engine, deps)
+}
+
+func newOfferTestServiceWithEvents(t *testing.T, conversations *repomocks.MockConversationRepository, events *repomocks.MockUsageEventRepository, engine voice.VoiceClient, deps *services.AccessDependencies) *services.ConversationService {
+	t.Helper()
+	return services.NewConversationServiceForTest(conversations, events, engine, deps,
+		repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t))
+}
+
+func liveReadyConversation() *models.Conversation {
+	conv := pendingConversation()
+	conv.SpeechSessionID = "engine-1"
+	return conv
+}
+
+func TestStartHoldsMeteredSession(t *testing.T) {
 	policy, usage, deps := newAccessMocks(t)
 	conv := pendingConversation()
 
@@ -161,16 +187,14 @@ func TestStartChargesVoiceSession(t *testing.T) {
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
-		[]accessservices.Charge{
-			{Counter: enums.CounterKindAICredit, Amount: 5},
-		},
+		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
 		"conversation:00000000-0000-0000-0000-000000000101", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-000000000101", common.VoiceLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-1", Status: accessservices.ReservationStatusReserved}, nil).Once()
 
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
-	expectTxSettle(t, conversations, usage, "engine-1", 1, nil)
+	expectStartCache(t, conversations, "engine-1", 1)
 
 	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-1"),
@@ -178,8 +202,10 @@ func TestStartChargesVoiceSession(t *testing.T) {
 	got, ice, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.NotNil(t, ice)
-	assert.Equal(t, 1, deps.Tx.(*trackingTx).runs, "cache write and settlement share one transaction")
+	require.NotNil(t, ice)
+	usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "CommitByBaseTx", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "Release", mock.Anything, mock.Anything)
 }
 
 func TestStartCachedNeverCharges(t *testing.T) {
@@ -251,7 +277,7 @@ func TestStartCacheWriteFailureReleases(t *testing.T) {
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-cache", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	usage.EXPECT().Release(mock.Anything, "res-cache").Return(nil).Once()
-	// No CommitTx expectation: mockery fails the test if CommitTx is called.
+	// No CommitByBaseTx expectation: mockery fails the test if Start settles.
 
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
@@ -261,35 +287,6 @@ func TestStartCacheWriteFailureReleases(t *testing.T) {
 
 	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
 		start: engineStartResponse("engine-1"),
-	}, deps)
-	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
-	appErr := &common.AppError{}
-	require.ErrorAs(t, err, &appErr)
-	require.Equal(t, 503, appErr.Status)
-	require.Equal(t, common.CodePolicyUnavailable, appErr.Code)
-}
-
-// TestStartSettleFailureRollsBackAndReleases pins the atomic-settlement
-// contract: when the tx covering the cache write and the charge fails, the
-// row rolls back, the hold is released, and the request fails closed (503
-// policy_unavailable) — a session the API cannot serve must not be charged.
-func TestStartSettleFailureRollsBackAndReleases(t *testing.T) {
-	policy, usage, deps := newAccessMocks(t)
-	conv := pendingConversation()
-	expectVoicePrincipal(t, policy)
-	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
-		Return(allowVoiceDecision(), nil).Once()
-	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return(&accessservices.Reservation{ID: "res-commit", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	usage.EXPECT().Release(mock.Anything, "res-commit").Return(nil).Once()
-
-	conversations := repomocks.NewMockConversationRepository(t)
-	conversations.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000101").Return(conv, nil).Once()
-	expectTxSettle(t, conversations, usage, "engine-9", 1, errors.New("settle down"))
-
-	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{
-		start: engineStartResponse("engine-9"),
 	}, deps)
 	_, _, err := svc.Start(context.Background(), "user_1", "00000000-0000-0000-0000-000000000101", false)
 	appErr := &common.AppError{}
@@ -569,7 +566,7 @@ func TestStartAdminBypassSkipsMetering(t *testing.T) {
 			require.NotNil(t, got)
 			require.NotNil(t, ice)
 			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-			usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
+			usage.AssertNotCalled(t, "CommitByBaseTx", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
 }
@@ -622,49 +619,255 @@ func TestStartFailsClosedOnStoreErrors(t *testing.T) {
 	}
 }
 
-// The dead-engine clear path refunds a committed session (spec §8.1): the
-// engine forgot the session, so the settled charge is returned best-effort
-// and the client still gets the 409 retry. A refund failure never masks the
-// retry signal.
-func TestOfferEngine404RefundsCommittedSession(t *testing.T) {
+func TestOfferLiveCommitsHold(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	tests := []struct {
-		name      string
-		refundErr error
+		name         string
+		rows         int64
+		settled      int
+		commitErr    error
+		secondStatus enums.ConversationStatus
+		wantStatus   int
+		wantErr      bool
+		wantCommit   bool
+		wantEvents   bool
+		committed    bool
+		wantEnd      bool
 	}{
-		{name: "refund succeeds, client retries", refundErr: nil},
-		{name: "refund failure still surfaces the retry", refundErr: errors.New("meter down")},
+		{name: "live transition commits", rows: 1, settled: 5, wantStatus: 200, wantCommit: true},
+		{name: "race lost to a live winner", rows: 0, secondStatus: enums.ConversationStatusLive, wantStatus: 200},
+		{name: "race lost to end returns 409 and stops the engine", rows: 0, secondStatus: enums.ConversationStatusEnded, wantStatus: 409, wantErr: true, wantEnd: true},
+		{name: "commit failure surfaces 503 and stops the engine", rows: 1, commitErr: errors.New("meter down"), wantStatus: 503, wantErr: true, wantCommit: true, wantEnd: true},
+		{name: "already committed replay passes", rows: 1, wantStatus: 200, wantCommit: true, wantEvents: true, committed: true},
+		{name: "live without a charge fails closed and stops the engine", rows: 1, wantStatus: 503, wantErr: true, wantCommit: true, wantEvents: true, wantEnd: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			policy := accessmocks.NewMockPolicyDecider(t)
-			usage := accessmocks.NewMockUsageMeter(t)
-			deps := &services.AccessDependencies{Policy: policy, Usage: usage, Tx: &trackingTx{}}
-			usage.EXPECT().RefundCommitted(mock.Anything, "user_1", "conversation:"+convID).Return(tt.refundErr).Once()
+			_, usage, deps := newAccessMocks(t)
+			conv := liveReadyConversation()
+			events := repomocks.NewMockUsageEventRepository(t)
+			conversations := repomocks.NewMockConversationRepository(t)
+			conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+			conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
+			conversations.EXPECT().SetStatus(mock.Anything, convID, enums.ConversationStatusPending, enums.ConversationStatusLive).
+				Return(tt.rows, nil).Once()
+			if tt.wantCommit {
+				usage.EXPECT().CommitByBaseTx(mock.Anything, mock.Anything, "user_1", "conversation:"+convID).
+					Return(tt.settled, tt.commitErr).Once()
+			}
+			if tt.wantEvents {
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().HasCommitted(mock.Anything, "user_1", []string{"conversation:" + convID + ":ai_credit"}).
+					Return(tt.committed, nil).Once()
+			}
+			if tt.secondStatus != "" {
+				refreshed := liveReadyConversation()
+				refreshed.Status = tt.secondStatus
+				conversations.EXPECT().GetByID(mock.Anything, convID).Return(refreshed, nil).Once()
+			}
+			engine := voicemocks.NewMockVoiceClient(t)
+			if tt.wantEnd {
+				engine.EXPECT().End(mock.Anything, "engine-1").Return(nil).Once()
+			} else {
+				engine.EXPECT().End(mock.Anything, mock.Anything).Return(nil).Maybe()
+			}
+			engine.EXPECT().Offer(mock.Anything, "engine-1", "POST", mock.Anything).
+				Return([]byte(`{"sdp":"answer"}`), 200, nil).Once()
+			svc := newOfferTestServiceWithEvents(t, conversations, events, engine, deps)
+			_, status, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`), false)
+			if tt.wantErr {
+				requireAppError(t, err, tt.wantStatus)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantStatus, status)
+		})
+	}
+}
+
+func TestOfferPreLiveFailureReleasesHold(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	tests := []struct {
+		name       string
+		status     int
+		body       string
+		rows       int64
+		wantErr    bool
+		wantStatus int
+	}{
+		{name: "engine 500 marks failed and releases", status: 500, body: `{"detail":"boom"}`, rows: 1, wantStatus: 500},
+		{name: "engine 400 marks failed and releases", status: 400, body: `{"detail":"bad"}`, rows: 1, wantStatus: 400},
+		{name: "race lost does not release", status: 500, body: `{"detail":"boom"}`, rows: 0, wantStatus: 500},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, usage, deps := newAccessMocks(t)
+			conv := liveReadyConversation()
+			conversations := repomocks.NewMockConversationRepository(t)
+			conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+			conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
+			conversations.EXPECT().SetStatus(mock.Anything, convID, enums.ConversationStatusPending, enums.ConversationStatusFailed).
+				Return(tt.rows, nil).Once()
+			if tt.rows == 1 {
+				usage.EXPECT().ReleaseByBaseTx(mock.Anything, mock.Anything, "user_1", "conversation:"+convID).
+					Return(nil).Once()
+			}
+			engine := voicemocks.NewMockVoiceClient(t)
+			if tt.rows == 1 {
+				engine.EXPECT().End(mock.Anything, "engine-1").Return(nil).Once()
+			} else {
+				engine.EXPECT().End(mock.Anything, mock.Anything).Return(nil).Maybe()
+			}
+			engine.EXPECT().Offer(mock.Anything, "engine-1", "POST", mock.Anything).
+				Return([]byte(tt.body), tt.status, nil).Once()
+			svc := newOfferTestService(t, conversations, engine, deps)
+			_, gotStatus, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`), false)
+			require.NoError(t, err)
+			require.Equal(t, tt.wantStatus, gotStatus)
+		})
+	}
+}
+
+func TestOfferPending409ReconcilesLiveAndCommits(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	_, usage, deps := newAccessMocks(t)
+	conv := liveReadyConversation()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
+	conversations.EXPECT().SetStatus(mock.Anything, convID, enums.ConversationStatusPending, enums.ConversationStatusLive).
+		Return(int64(1), nil).Once()
+	usage.EXPECT().CommitByBaseTx(mock.Anything, mock.Anything, "user_1", "conversation:"+convID).
+		Return(5, nil).Once()
+	engine := voicemocks.NewMockVoiceClient(t)
+	engine.EXPECT().End(mock.Anything, mock.Anything).Return(nil).Maybe()
+	engine.EXPECT().Offer(mock.Anything, "engine-1", "POST", mock.Anything).
+		Return([]byte(`{"detail":"session already live"}`), 409, nil).Once()
+	svc := newOfferTestService(t, conversations, engine, deps)
+	_, status, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`), false)
+	require.NoError(t, err)
+	require.Equal(t, 409, status)
+}
+
+// The dead-engine clear path releases a pending hold and refunds a committed
+// session (spec §8.1): the engine forgot the session, so the unsettled hold
+// is released and any settled charge is returned best-effort. The client
+// still gets the 409 retry; neither cleanup failure masks the retry signal.
+func TestOfferEngine404CleansUpBothLedgerStates(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	tests := []struct {
+		name       string
+		status     enums.ConversationStatus
+		refunded   int
+		releaseErr error
+		refundErr  error
+	}{
+		{name: "pending releases the hold", status: enums.ConversationStatusPending},
+		{name: "live refunds the committed charge", status: enums.ConversationStatusLive, refunded: 5},
+		{name: "cleanup failures do not mask the retry", status: enums.ConversationStatusLive, refunded: 5,
+			releaseErr: errors.New("release down"), refundErr: errors.New("refund down")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, usage, deps := newAccessMocks(t)
+			// Both calls are idempotent and no-op in the wrong state; calling
+			// both makes the 404 cleanup robust to a status/ledger mismatch.
+			usage.EXPECT().ReleaseByBase(mock.Anything, "user_1", "conversation:"+convID).
+				Return(tt.releaseErr).Once()
+			usage.EXPECT().RefundCommitted(mock.Anything, "user_1", "conversation:"+convID).
+				Return(tt.refunded, tt.refundErr).Once()
 
 			conversations := repomocks.NewMockConversationRepository(t)
 			conversations.EXPECT().GetByID(mock.Anything, convID).Return(&models.Conversation{
-				ID: convID, UserID: "user_1", Status: enums.ConversationStatusPending,
+				ID: convID, UserID: "user_1", Status: tt.status,
 				SpeechSessionID: "eng-dead",
 			}, nil).Once()
 			conversations.EXPECT().ClearSpeechStart(mock.Anything, convID).Return(int64(1), nil).Once()
 
 			engine := voicemocks.NewMockVoiceClient(t)
+			engine.EXPECT().End(mock.Anything, mock.Anything).Return(nil).Maybe()
 			engine.EXPECT().Offer(mock.Anything, "eng-dead", "POST", mock.Anything).
 				Return([]byte(`{"detail":"unknown or expired session"}`), 404, nil).Once()
 
-			turns := repomocks.NewMockConversationTurnRepository(t)
-			feedbacks := repomocks.NewMockFeedbackRepository(t)
-			svc := services.NewConversationService(conversations, turns, engine,
-				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
-				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
-				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
-				repomocks.NewMockUsageEventRepository(t), deps)
+			svc := newOfferTestService(t, conversations, engine, deps)
+			_, _, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`), false)
+			requireAppError(t, err, http.StatusConflict)
+		})
+	}
+}
 
-			_, _, err := svc.Offer(context.Background(), "user_1", convID, "POST", []byte(`{}`))
-			appErr := &common.AppError{}
-			require.ErrorAs(t, err, &appErr)
-			require.Equal(t, 409, appErr.Status)
+func TestEndReleasesPendingHold(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	_, usage, deps := newAccessMocks(t)
+	conv := pendingConversation()
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Twice()
+	conversations.EXPECT().SetEnded(mock.Anything, convID, (*int)(nil)).Return(int64(1), nil).Once()
+	usage.EXPECT().ReleaseByBase(mock.Anything, "user_1", "conversation:"+convID).Return(nil).Once()
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+	_, err := svc.End(context.Background(), "user_1", convID)
+	require.NoError(t, err)
+}
+
+func TestEndKeepsCommittedCharge(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	_, usage, deps := newAccessMocks(t)
+	conv := pendingConversation()
+	conv.Status = enums.ConversationStatusLive
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Twice()
+	conversations.EXPECT().SetEnded(mock.Anything, convID, (*int)(nil)).Return(int64(1), nil).Once()
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+	_, err := svc.End(context.Background(), "user_1", convID)
+	require.NoError(t, err)
+	usage.AssertNotCalled(t, "ReleaseByBase", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestEndStopsEngineSession(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	_, _, deps := newAccessMocks(t)
+	conv := pendingConversation()
+	conv.Status = enums.ConversationStatusLive
+	conv.SpeechSessionID = "engine-1"
+	conversations := repomocks.NewMockConversationRepository(t)
+	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Twice()
+	conversations.EXPECT().SetEnded(mock.Anything, convID, (*int)(nil)).Return(int64(1), nil).Once()
+	var ended []string
+	svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t),
+		fakeVoice{ended: &ended}, deps)
+	_, err := svc.End(context.Background(), "user_1", convID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"engine-1"}, ended)
+}
+
+func TestFinalizeReleasesPendingHold(t *testing.T) {
+	const convID = "00000000-0000-0000-0000-000000000101"
+	tests := []struct {
+		name        string
+		status      enums.ConversationStatus
+		deleted     bool
+		wantSet     bool
+		wantRelease bool
+	}{
+		{name: "pending non-empty releases and records duration", status: enums.ConversationStatusPending, wantSet: true, wantRelease: true},
+		{name: "pending empty releases and is discarded", status: enums.ConversationStatusPending, deleted: true, wantRelease: true},
+		{name: "live keeps the committed charge", status: enums.ConversationStatusLive, wantSet: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, usage, deps := newAccessMocks(t)
+			conv := &models.Conversation{ID: convID, UserID: "user_1", Status: tt.status}
+			conversations := repomocks.NewMockConversationRepository(t)
+			conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
+			conversations.EXPECT().DeleteIfEmpty(mock.Anything, convID).Return(tt.deleted, nil).Once()
+			if tt.wantRelease {
+				usage.EXPECT().ReleaseByBase(mock.Anything, "user_1", "conversation:"+convID).Return(nil).Once()
+			}
+			if tt.wantSet {
+				conversations.EXPECT().SetEnded(mock.Anything, convID, mock.Anything).Return(int64(1), nil).Once()
+			}
+			svc := newTestService(t, conversations, repomocks.NewMockUsageEventRepository(t), fakeVoice{}, deps)
+			require.NoError(t, svc.Finalize(context.Background(), convID, 60))
 		})
 	}
 }
@@ -878,7 +1081,7 @@ func TestStartScenarioChargesScenarioStart(t *testing.T) {
 	settings.EXPECT().Get(mock.Anything).Return(&models.VoiceSetting{ID: true, FreeTalkMaxDurationMin: 5}, nil).Maybe()
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
-	expectTxSettle(t, conversations, usage, "engine-scenario", 1, nil)
+	expectStartCache(t, conversations, "engine-scenario", 1)
 
 	svc := services.NewConversationService(
 		conversations, repomocks.NewMockConversationTurnRepository(t), fakeVoice{start: engineStartResponse("engine-scenario")},

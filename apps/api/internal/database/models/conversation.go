@@ -45,7 +45,9 @@ type ObjectiveResult struct {
 // ConversationSummary is the stored post-session analysis: takeaways,
 // per-objective verdicts joined on objective id, and a level note.
 type ConversationSummary struct {
-	Takeaways  []string          `json:"takeaways"`
-	Objectives []ObjectiveResult `json:"objectives"`
-	LevelNote  string            `json:"levelNote"`
+	Takeaways     []string          `json:"takeaways"`
+	Objectives    []ObjectiveResult `json:"objectives"`
+	LevelNote     string            `json:"levelNote"`
+	Language      string            `json:"language,omitempty"`
+	PromptVersion int               `json:"promptVersion,omitempty"`
 }

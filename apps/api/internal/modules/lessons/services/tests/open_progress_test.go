@@ -49,7 +49,7 @@ func TestGetOpenProgress(t *testing.T) {
 	}
 	twoOutcomes := `{"` + readID + `":{"type":"reading","score":50,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":1,"key":"A","correct":false}]}}}`
 	newSvc := func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) services.LessonActivityService {
-		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+		return services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 	}
 
 	tests := []struct {
@@ -83,11 +83,21 @@ func TestGetOpenProgress(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 		},
 		{
+			name:     "activities read error",
+			lessonID: lessonID,
+			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(twoOutcomes), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return(nil, gorm.ErrInvalidDB).Once()
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+		{
 			name:     "enriched outcomes with attempt summary",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
 				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(twoOutcomes), nil).Once()
-				repo.EXPECT().GetByID(mock.Anything, readID).Return(reading, nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{reading}, nil).Once()
+				// no repo.EXPECT().GetByID(...) — one batched read covers every part
 			},
 			want: &responses.AttemptProgress{
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
@@ -105,11 +115,32 @@ func TestGetOpenProgress(t *testing.T) {
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
 				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+writeID+`":{"type":"writing","score":80,"detail":{}}}`), nil).Once()
-				repo.EXPECT().GetByID(mock.Anything, writeID).Return(writing, nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{writing}, nil).Once()
+				// no repo.EXPECT().GetByID(...) — one batched read covers every part
 			},
 			want: &responses.AttemptProgress{
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
 				Checks:  map[string][]responses.CheckedQuestion{},
+				Writing: map[string]responses.WritingProgress{
+					writeID: {Text: "", Language: "English", Redacted: true},
+				},
+			},
+			wantCompleted: []string{writeID},
+		},
+		{
+			name:     "stored writing text is returned for the open attempt",
+			lessonID: lessonID,
+			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+writeID+`":{"type":"writing","score":80,"detail":{"feedback":{},"rawHash":"h","wordCount":12,"rawText":"Hello team","language":"Vietnamese"}}}`), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{writing}, nil).Once()
+				// no repo.EXPECT().GetByID(...) — one batched read covers every part
+			},
+			want: &responses.AttemptProgress{
+				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
+				Checks:  map[string][]responses.CheckedQuestion{},
+				Writing: map[string]responses.WritingProgress{
+					writeID: {Text: "Hello team", Language: "Vietnamese", Redacted: false},
+				},
 			},
 			wantCompleted: []string{writeID},
 		},
@@ -117,8 +148,9 @@ func TestGetOpenProgress(t *testing.T) {
 			name:     "stale index skipped",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
-				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","score":100,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":9,"key":"C","correct":false}]}}}`), nil).Once()
-				repo.EXPECT().GetByID(mock.Anything, readID).Return(reading, nil).Once()
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","status":"in_progress","score":50,"detail":{"outcomes":[{"index":0,"key":"A","correct":true},{"index":9,"key":"C","correct":false}]}}}`), nil).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{reading}, nil).Once()
+				// no repo.EXPECT().GetByID(...) — one batched read covers every part
 			},
 			want: &responses.AttemptProgress{
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
@@ -128,15 +160,16 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
-			wantCompleted: []string{readID},
+			wantCompleted: []string{},
 		},
 		{
 			name:     "missing activity skipped",
 			lessonID: lessonID,
 			setup: func(repo *mocks.MockLessonActivityRepository, attempts *mocks.MockAttemptRepository) {
-				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","score":100,"detail":{"outcomes":[{"index":1,"key":"B","correct":true}]}},"`+goneID+`":{"type":"reading","score":0,"detail":{"outcomes":[{"index":0,"key":"A","correct":false}]}}}`), nil).Once()
-				repo.EXPECT().GetByID(mock.Anything, readID).Return(reading, nil).Once()
-				repo.EXPECT().GetByID(mock.Anything, goneID).Return(nil, gorm.ErrRecordNotFound).Once()
+				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(openWith(`{"`+readID+`":{"type":"reading","status":"in_progress","score":50,"detail":{"outcomes":[{"index":1,"key":"B","correct":true}]}},"`+goneID+`":{"type":"reading","score":0,"detail":{"outcomes":[{"index":0,"key":"A","correct":false}]}}}`), nil).Once()
+				// goneID stays absent from the batch: stale ids skip without a fetch
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return([]*models.LessonActivity{reading}, nil).Once()
+				// no repo.EXPECT().GetByID(...) — one batched read covers every part
 			},
 			want: &responses.AttemptProgress{
 				Attempt: responses.AttemptSummary{ID: openID, Status: string(enums.AttemptStatusInProgress)},
@@ -146,7 +179,7 @@ func TestGetOpenProgress(t *testing.T) {
 					},
 				},
 			},
-			wantCompleted: []string{readID, goneID},
+			wantCompleted: []string{goneID},
 		},
 	}
 
@@ -166,6 +199,7 @@ func TestGetOpenProgress(t *testing.T) {
 			assert.Equal(t, tt.want.Attempt.ID, got.Attempt.ID)
 			assert.Equal(t, tt.want.Attempt.Status, got.Attempt.Status)
 			assert.Equal(t, tt.want.Checks, got.Checks)
+			assert.Equal(t, tt.want.Writing, got.Writing)
 			assert.Equal(t, tt.wantCompleted, got.CompletedParts)
 		})
 	}

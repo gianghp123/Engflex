@@ -1,6 +1,7 @@
 import { Copy, Languages, NotebookPen } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { CopyButton } from "#/components/common/copy-button";
 import { Button } from "#/components/ui/button";
 import {
 	ContextMenu,
@@ -186,7 +187,10 @@ export function SelectionActions({
 							}}
 						/>
 					</PopoverAnchor>
-					<PopoverContent align="start" className="w-80">
+					<PopoverContent
+						align="start"
+						className="w-[min(20rem,calc(100vw-2rem))]"
+					>
 						<div className="flex flex-col gap-2">
 							<p className="text-xs font-bold text-muted-foreground">
 								{m["selection.resultTitle"]()}
@@ -207,17 +211,10 @@ export function SelectionActions({
 								</p>
 							) : null}
 							<div className="flex justify-end gap-2">
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
+								<CopyButton
+									value={storedTranslation ?? translate.data?.translation ?? ""}
 									disabled={!(storedTranslation ?? translate.data)}
-									onClick={() =>
-										copy(storedTranslation ?? translate.data?.translation ?? "")
-									}
-								>
-									{m["selection.copy"]()}
-								</Button>
+								/>
 								<Button
 									type="button"
 									size="sm"

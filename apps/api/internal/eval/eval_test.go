@@ -81,7 +81,7 @@ func TestFeedbackGoldenNormalize(t *testing.T) {
 		fb := models.TurnFeedback{Corrected: "corrected", Spans: spans, Tip: "tip"}
 		raw, err := json.Marshal(fb)
 		require.NoError(t, err)
-		got, err := services.NormalizeLanguageFeedback(raw)
+		got, err := services.NormalizeLanguageFeedback(raw, g.Text)
 		require.NoError(t, err, "golden text: %q", g.Text)
 		require.Len(t, got.Spans, len(g.Expected))
 		for i, want := range g.Expected {

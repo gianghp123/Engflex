@@ -46,6 +46,11 @@ type ConversationRepository interface {
 	ListEndedDays(ctx context.Context, userID string, since time.Time) ([]string, error)
 
 	SumDurationSince(ctx context.Context, userID string, since time.Time) (int64, error)
+	// ListStaleLive returns conversations still marked live after their own
+	// max duration plus a five-minute grace, for admin review. The engine may
+	// have died before its finalize callback, so no automatic refund/status
+	// change happens here.
+	ListStaleLive(ctx context.Context, limit int) ([]*models.Conversation, error)
 	WithTx(tx *gorm.DB) ConversationRepository
 }
 
@@ -117,6 +122,20 @@ func (r *conversationRepository) CountByUser(ctx context.Context, userID string,
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *conversationRepository) ListStaleLive(ctx context.Context, limit int) ([]*models.Conversation, error) {
+	out := make([]*models.Conversation, 0)
+	err := r.db.WithContext(ctx).
+		Where("status = ?", enums.ConversationStatusLive).
+		Where("started_at + make_interval(secs => max_duration_sec) + interval '5 minutes' < now()").
+		Order("started_at ASC").
+		Limit(limit).
+		Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *conversationRepository) CreateClosingActive(ctx context.Context, m *models.Conversation) error {

@@ -108,8 +108,8 @@ func (_c *MockAIOutputRepository_Create_Call) RunAndReturn(run func(ctx context.
 }
 
 // GetByAttempt provides a mock function for the type MockAIOutputRepository
-func (_mock *MockAIOutputRepository) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
-	ret := _mock.Called(ctx, attemptID, kind)
+func (_mock *MockAIOutputRepository) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind, language string) (*models.AIOutput, error) {
+	ret := _mock.Called(ctx, attemptID, kind, language)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetByAttempt")
@@ -117,18 +117,18 @@ func (_mock *MockAIOutputRepository) GetByAttempt(ctx context.Context, attemptID
 
 	var r0 *models.AIOutput
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.AIOutputKind) (*models.AIOutput, error)); ok {
-		return returnFunc(ctx, attemptID, kind)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.AIOutputKind, string) (*models.AIOutput, error)); ok {
+		return returnFunc(ctx, attemptID, kind, language)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.AIOutputKind) *models.AIOutput); ok {
-		r0 = returnFunc(ctx, attemptID, kind)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.AIOutputKind, string) *models.AIOutput); ok {
+		r0 = returnFunc(ctx, attemptID, kind, language)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.AIOutput)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.AIOutputKind) error); ok {
-		r1 = returnFunc(ctx, attemptID, kind)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.AIOutputKind, string) error); ok {
+		r1 = returnFunc(ctx, attemptID, kind, language)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -144,11 +144,12 @@ type MockAIOutputRepository_GetByAttempt_Call struct {
 //   - ctx context.Context
 //   - attemptID string
 //   - kind enums.AIOutputKind
-func (_e *MockAIOutputRepository_Expecter) GetByAttempt(ctx any, attemptID any, kind any) *MockAIOutputRepository_GetByAttempt_Call {
-	return &MockAIOutputRepository_GetByAttempt_Call{Call: _e.mock.On("GetByAttempt", ctx, attemptID, kind)}
+//   - language string
+func (_e *MockAIOutputRepository_Expecter) GetByAttempt(ctx any, attemptID any, kind any, language any) *MockAIOutputRepository_GetByAttempt_Call {
+	return &MockAIOutputRepository_GetByAttempt_Call{Call: _e.mock.On("GetByAttempt", ctx, attemptID, kind, language)}
 }
 
-func (_c *MockAIOutputRepository_GetByAttempt_Call) Run(run func(ctx context.Context, attemptID string, kind enums.AIOutputKind)) *MockAIOutputRepository_GetByAttempt_Call {
+func (_c *MockAIOutputRepository_GetByAttempt_Call) Run(run func(ctx context.Context, attemptID string, kind enums.AIOutputKind, language string)) *MockAIOutputRepository_GetByAttempt_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -162,10 +163,15 @@ func (_c *MockAIOutputRepository_GetByAttempt_Call) Run(run func(ctx context.Con
 		if args[2] != nil {
 			arg2 = args[2].(enums.AIOutputKind)
 		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -176,7 +182,7 @@ func (_c *MockAIOutputRepository_GetByAttempt_Call) Return(aIOutput *models.AIOu
 	return _c
 }
 
-func (_c *MockAIOutputRepository_GetByAttempt_Call) RunAndReturn(run func(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error)) *MockAIOutputRepository_GetByAttempt_Call {
+func (_c *MockAIOutputRepository_GetByAttempt_Call) RunAndReturn(run func(ctx context.Context, attemptID string, kind enums.AIOutputKind, language string) (*models.AIOutput, error)) *MockAIOutputRepository_GetByAttempt_Call {
 	_c.Call.Return(run)
 	return _c
 }

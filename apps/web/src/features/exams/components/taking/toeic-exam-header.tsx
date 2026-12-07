@@ -31,9 +31,9 @@ export function ToeicExamHeader({
 	onExitClick: () => void;
 }) {
 	return (
-		<header className="flex h-14 w-full shrink-0 items-center justify-between border-b border-border/80 bg-background px-4 md:px-6">
+		<header className="flex min-h-14 w-full shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-background px-3 py-2 md:h-14 md:flex-nowrap md:px-6 md:py-0">
 			{/* Left: Test Branding */}
-			<div className="flex items-center gap-2.5 min-w-0">
+			<div className="flex w-full min-w-0 items-center gap-2.5 md:w-auto md:flex-1">
 				<div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-white font-bold text-xs shadow-xs">
 					🦜
 				</div>
@@ -43,22 +43,24 @@ export function ToeicExamHeader({
 			</div>
 
 			{/* Center: Countdown Timer Badge */}
-			<div className="flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50/80 px-3.5 py-1 text-xs font-mono font-bold text-sky-700 shadow-xs dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 md:text-sm">
+			<div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-200 bg-sky-50/80 px-2 py-1 text-xs font-mono font-bold text-sky-700 shadow-xs dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 md:px-3.5 md:text-sm">
 				<Clock className="size-4" aria-hidden="true" />
 				<span>
-					{practice
-						? m["exams.toeic.take.elapsed"]()
-						: m["exams.toeic.take.remaining"]()}{" "}
+					<span className="sr-only md:not-sr-only">
+						{practice
+							? m["exams.toeic.take.elapsed"]()
+							: m["exams.toeic.take.remaining"]()}{" "}
+					</span>
 					{formatSeconds(timeLeft)}
 				</span>
 			</div>
 
 			{/* Right: Actions */}
-			<div className="flex items-center gap-2">
+			<div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
 				<button
 					type="button"
 					onClick={onCycleSpeed}
-					className="flex h-8 items-center justify-center rounded-full border border-border/80 bg-muted/40 px-3 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					className="flex h-8 items-center justify-center rounded-full border border-border/80 bg-muted/40 px-2 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:px-3"
 					title={m["exams.toeic.take.speed"]()}
 				>
 					{speed}x
@@ -69,7 +71,7 @@ export function ToeicExamHeader({
 					disabled={locked}
 					type="button"
 					onClick={onSubmitClick}
-					className="flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+					className="flex h-8 items-center justify-center rounded-lg bg-emerald-600 px-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 md:px-3.5"
 				>
 					{m["exams.toeic.take.submitButton"]()}
 				</SubmitButton>
@@ -78,7 +80,7 @@ export function ToeicExamHeader({
 					disabled={locked}
 					type="button"
 					onClick={onExitClick}
-					className="flex h-8 items-center justify-center rounded-lg bg-rose-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-rose-700"
+					className="flex h-8 items-center justify-center rounded-lg bg-rose-600 px-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-rose-700 md:px-3.5"
 				>
 					{m["exams.toeic.take.exitButton"]()}
 				</Button>

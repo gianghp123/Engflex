@@ -26,12 +26,19 @@ export interface UsageFilters {
 
 /** Marks every entitlement view stale and refetches the mounted ones. Call
  *  after anything that moves a counter or the plan: a paid AI generation, a
- *  voice start (charged server-side in the /start proxy), or a completed
- *  checkout. Without it the header pill keeps the page-load balance. */
+ *  voice start (reserved in /start, committed on the live offer), or a
+ *  completed checkout. Without it the header pill keeps the page-load
+ *  balance. */
 export function invalidateEntitlements(
 	queryClient: QueryClient,
 ): Promise<void> {
 	return queryClient.invalidateQueries({ queryKey: entitlementKeys.all });
+}
+
+/** A paid-action denial: the server's 429 with code=insufficient_credits.
+ *  Render `OutOfCreditsModal`; never derive this from cached credits. */
+export function isInsufficientCredits(error: unknown): error is ApiError {
+	return error instanceof ApiError && error.code === "insufficient_credits";
 }
 
 export function getEntitlements(): Promise<MyEntitlements> {

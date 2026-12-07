@@ -4,10 +4,54 @@ import type {
 	WritingScoreResponse,
 } from "@engflex/contracts";
 import { cn } from "cn";
-import { Copy } from "lucide-react";
+import { CopyButton } from "#/components/common/copy-button";
+import { SubmitButton } from "#/components/common/submit-button";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { languageDisplayNameFromName } from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
+
+/** The feedback half of a score, shared by the current card and each
+ *  archived try in the history. Both wire shapes (WritingScoreResponse and
+ *  WritingTry) carry these fields under the same names, so one component
+ *  renders either without a mapping layer. */
+export type ScoreFeedbackData = Pick<
+	WritingScoreResponse,
+	| "summary"
+	| "task"
+	| "grammar"
+	| "phrasing"
+	| "expressions"
+	| "suggested"
+	| "tip"
+>;
+
+const verdictMarker = (status: string) =>
+	status === "covered"
+		? "✅"
+		: status === "partial"
+			? "⚠️"
+			: status === "missing"
+				? "❌"
+				: "";
+
+const verdictLabel = (status: string) =>
+	status === "covered"
+		? m["lessons.writing.score.covered"]()
+		: status === "partial"
+			? m["lessons.writing.score.partial"]()
+			: status === "missing"
+				? m["lessons.writing.score.missing"]()
+				: status;
+
+const verdictTone = (status: string) =>
+	status === "covered"
+		? "text-accuracy"
+		: status === "partial"
+			? "text-warning"
+			: status === "missing"
+				? "text-ai-coral"
+				: "text-muted-foreground";
 
 /** Post-score panel for writing feedback v2: summary strip, task verdicts,
  *  grammar/phrasing rows, expressions with copy, suggested rewrite, one tip.
@@ -20,54 +64,63 @@ export function ScoreCard({
 	score,
 	continueLabel,
 	onContinue,
+	currentLanguage,
+	currentLanguageName,
+	onRegenerate,
+	regenerating = false,
 }: {
 	score: WritingScoreResponse;
 	continueLabel: string;
 	onContinue: () => void;
+	currentLanguage: string;
+	currentLanguageName: string;
+	onRegenerate?: () => void;
+	regenerating?: boolean;
 }) {
-	const verdictMarker = (status: string) =>
-		status === "covered"
-			? "✅"
-			: status === "partial"
-				? "⚠️"
-				: status === "missing"
-					? "❌"
-					: "";
-	const verdictLabel = (status: string) =>
-		status === "covered"
-			? m["lessons.writing.score.covered"]()
-			: status === "partial"
-				? m["lessons.writing.score.partial"]()
-				: status === "missing"
-					? m["lessons.writing.score.missing"]()
-					: status;
-	const verdictTone = (status: string) =>
-		status === "covered"
-			? "text-accuracy"
-			: status === "partial"
-				? "text-warning"
-				: status === "missing"
-					? "text-ai-coral"
-					: "text-muted-foreground";
 	return (
 		<div className="surface-card flex flex-col gap-4 p-5">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<span className="text-[11px] font-bold text-muted-foreground">
-					{m["lessons.writing.score.title"]()}
-				</span>
-				<span className="text-xs font-bold text-foreground">
-					{m["lessons.writing.score.points"]({
-						covered: score.summary.pointsCovered,
-						total: score.summary.pointsTotal,
-					})}
-					{" · "}
-					{m["lessons.writing.score.words"]({
-						count: score.summary.wordCount,
-						min: score.summary.minWords,
-						max: score.summary.maxWords,
-					})}
-				</span>
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="text-[11px] font-bold text-muted-foreground">
+						{m["lessons.writing.score.title"]()}
+					</span>
+					<Badge variant="outline">
+						{m["lessons.writing.score.language"]({
+							language: languageDisplayNameFromName(score.language),
+						})}
+					</Badge>
+					{onRegenerate && score.language !== currentLanguageName ? (
+						<SubmitButton
+							type="button"
+							size="sm"
+							variant="outline"
+							className="btn btn-outline"
+							onClick={onRegenerate}
+							pending={regenerating}
+						>
+							{m["lessons.writing.score.regenerate"]({
+								language: currentLanguage,
+							})}
+						</SubmitButton>
+					) : null}
+				</div>
+				<ScorePoints score={score} />
 			</div>
+			<ScoreFeedback score={score} />
+			<div className="flex justify-end">
+				<Button type="button" className="btn btn-primary" onClick={onContinue}>
+					{continueLabel}
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+/** Feedback body without the current-score header or the Continue action;
+ *  the try history reuses it for every archived submission. */
+export function ScoreFeedback({ score }: { score: ScoreFeedbackData }) {
+	return (
+		<>
 			<div className="flex flex-col gap-2 rounded-[16px] border-2 border-border bg-accent p-3">
 				<span className="text-xs font-bold text-muted-foreground">
 					{m["lessons.writing.score.taskTitle"]()}
@@ -114,19 +167,8 @@ export function ScoreCard({
 								key={phrase}
 								className="flex items-center justify-between gap-2 text-[15px] font-medium text-foreground"
 							>
-								<span>{phrase}</span>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="btn btn-outline shrink-0 px-2"
-									onClick={() => {
-										void navigator.clipboard?.writeText(phrase).catch(() => {});
-									}}
-								>
-									<Copy data-icon="inline-start" />
-									{m["common.actions.copy"]()}
-								</Button>
+								<span className="min-w-0 flex-1 break-words">{phrase}</span>
+								<CopyButton value={phrase} />
 							</li>
 						))}
 					</ul>
@@ -146,12 +188,26 @@ export function ScoreCard({
 				</span>
 				<p className="text-sm text-muted-foreground">{score.tip}</p>
 			</div>
-			<div className="flex justify-end">
-				<Button type="button" className="btn btn-primary" onClick={onContinue}>
-					{continueLabel}
-				</Button>
-			</div>
-		</div>
+		</>
+	);
+}
+
+/** The points/words strip; the history row composes the same numbers in its
+ *  collapsed summary without repeating the full header. */
+export function ScorePoints({ score }: { score: ScoreFeedbackData }) {
+	return (
+		<span className="text-xs font-bold text-foreground">
+			{m["lessons.writing.score.points"]({
+				covered: score.summary.pointsCovered,
+				total: score.summary.pointsTotal,
+			})}
+			{" · "}
+			{m["lessons.writing.score.words"]({
+				count: score.summary.wordCount,
+				min: score.summary.minWords,
+				max: score.summary.maxWords,
+			})}
+		</span>
 	);
 }
 

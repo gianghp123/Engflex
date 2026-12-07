@@ -1,7 +1,16 @@
 import { Show } from "@clerk/tanstack-react-start";
 import { Link } from "@tanstack/react-router";
+import { Menu } from "lucide-react";
+import { useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { LocaleSwitcher } from "#/components/layout/locale-switcher";
+import {
+	Sheet,
+	SheetContent,
+	SheetHeader,
+	SheetTitle,
+	SheetTrigger,
+} from "#/components/ui/sheet";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -19,6 +28,7 @@ import { m } from "#/paraglide/messages";
  * than only coloured. The router decides that; this component computes nothing.
  */
 export function MarketingHeader() {
+	const [menuOpen, setMenuOpen] = useState(false);
 	return (
 		<div className="l-ptop">
 			<a className="l-brand" href={APP_ROUTES.LANDING}>
@@ -87,21 +97,89 @@ export function MarketingHeader() {
 					</Link>
 				))}
 			</nav>
-			<div className="l-hact">
-				<LocaleSwitcher />
-				<Show when="signed-out">
-					<a className="l-hsignin" href={APP_ROUTES.AUTH.SIGN_IN}>
-						{m["landing.nav.signIn"]()}
-					</a>
-					<a className="l-hget" href={APP_ROUTES.AUTH.SIGN_UP}>
-						{m["landing.nav.getStarted"]()}
-					</a>
-				</Show>
-				<Show when="signed-in">
-					<a className="l-hget" href={APP_ROUTES.HOME}>
-						{m["landing.nav.goToApp"]()}
-					</a>
-				</Show>
+			<div className="l-hactions">
+				<div className="l-hact">
+					<span className="l-hlocale">
+						<LocaleSwitcher />
+					</span>
+					<Show when="signed-out">
+						<a className="l-hsignin" href={APP_ROUTES.AUTH.SIGN_IN}>
+							{m["landing.nav.signIn"]()}
+						</a>
+						<a className="l-hget" href={APP_ROUTES.AUTH.SIGN_UP}>
+							{m["landing.nav.getStarted"]()}
+						</a>
+					</Show>
+					<Show when="signed-in">
+						<a className="l-hget" href={APP_ROUTES.HOME}>
+							{m["landing.nav.goToApp"]()}
+						</a>
+					</Show>
+				</div>
+				{/* Below 980px the desktop nav is hidden; this drawer is its only
+			    replacement. The header keeps the primary CTA visible, and moves
+			    the secondary controls (locale, sign-in) into the drawer. */}
+				<Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+					<SheetTrigger asChild>
+						<button
+							type="button"
+							className="l-burger"
+							aria-label={m["landing.nav.openMenu"]()}
+						>
+							<Menu aria-hidden="true" className="size-5" />
+						</button>
+					</SheetTrigger>
+					<SheetContent className="l-msheet w-[min(20rem,calc(100vw-2rem))]">
+						<SheetHeader className="l-mhead">
+							<SheetTitle className="l-mtitle">
+								{m["landing.nav.menu"]()}
+							</SheetTitle>
+						</SheetHeader>
+						<nav className="l-mnav">
+							{NAV.map((item) => (
+								<Link
+									key={item.to}
+									to={item.to}
+									activeOptions={{ exact: item.exact }}
+									activeProps={{ "aria-current": "page" }}
+									onClick={() => setMenuOpen(false)}
+								>
+									{item.label()}
+								</Link>
+							))}
+						</nav>
+						<div className="l-mlang">
+							<LocaleSwitcher />
+						</div>
+						<div className="l-mactions">
+							<Show when="signed-out">
+								<a
+									className="l-msignin"
+									href={APP_ROUTES.AUTH.SIGN_IN}
+									onClick={() => setMenuOpen(false)}
+								>
+									{m["landing.nav.signIn"]()}
+								</a>
+								<a
+									className="l-mget"
+									href={APP_ROUTES.AUTH.SIGN_UP}
+									onClick={() => setMenuOpen(false)}
+								>
+									{m["landing.nav.getStarted"]()}
+								</a>
+							</Show>
+							<Show when="signed-in">
+								<a
+									className="l-mget"
+									href={APP_ROUTES.HOME}
+									onClick={() => setMenuOpen(false)}
+								>
+									{m["landing.nav.goToApp"]()}
+								</a>
+							</Show>
+						</div>
+					</SheetContent>
+				</Sheet>
 			</div>
 		</div>
 	);

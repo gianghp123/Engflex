@@ -38,6 +38,7 @@ func TestListProgress(t *testing.T) {
 	}
 	one := `{"` + a1 + `":{"type":"reading","score":100,"detail":{}}}`
 	three := `{"` + a1 + `":{"type":"reading","score":100,"detail":{}},"` + a2 + `":{"type":"writing","score":80,"detail":{}},"` + a3 + `":{"type":"speaking","score":90,"detail":{}}}`
+	inProgressOne := `{"` + a1 + `":{"type":"reading","status":"in_progress","score":50,"detail":{}}}`
 
 	tests := []struct {
 		name       string
@@ -66,7 +67,7 @@ func TestListProgress(t *testing.T) {
 			},
 		},
 		{
-			name: "completed beats newer open",
+			name: "newest open beats older completed",
 			setup: func(attempts *mocks.MockAttemptRepository) {
 				attempts.EXPECT().ListLessonAttempts(mock.Anything, userID).
 					Return([]*models.Attempt{
@@ -75,7 +76,7 @@ func TestListProgress(t *testing.T) {
 					}, nil).Once()
 			},
 			want: []*responses.LessonProgressSummary{
-				{LessonID: l1, Status: enums.AttemptStatusCompleted, CompletedActivityIDs: []string{a1, a2, a3}},
+				{LessonID: l1, Status: enums.AttemptStatusInProgress, CompletedActivityIDs: []string{a1}},
 			},
 		},
 		{
@@ -89,6 +90,18 @@ func TestListProgress(t *testing.T) {
 			},
 			want: []*responses.LessonProgressSummary{
 				{LessonID: l1, Status: enums.AttemptStatusCompleted, CompletedActivityIDs: []string{a1, a2, a3}},
+			},
+		},
+		{
+			name: "newest open with only in_progress part has empty completed ids",
+			setup: func(attempts *mocks.MockAttemptRepository) {
+				attempts.EXPECT().ListLessonAttempts(mock.Anything, userID).
+					Return([]*models.Attempt{
+						attempt("dddddddd-dddd-dddd-dddd-dddddddddddd", l1, enums.AttemptStatusInProgress, inProgressOne),
+					}, nil).Once()
+			},
+			want: []*responses.LessonProgressSummary{
+				{LessonID: l1, Status: enums.AttemptStatusInProgress, CompletedActivityIDs: []string{}},
 			},
 		},
 		{
@@ -120,7 +133,7 @@ func TestListProgress(t *testing.T) {
 			repo := mocks.NewMockLessonActivityRepository(t)
 			attempts := mocks.NewMockAttemptRepository(t)
 			tt.setup(attempts)
-			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, mocks.NewMockLessonRepository(t))
+			svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llmmocks.NewMockLLMClient(t), attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))
 			got, err := svc.ListProgress(context.Background(), userID)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)

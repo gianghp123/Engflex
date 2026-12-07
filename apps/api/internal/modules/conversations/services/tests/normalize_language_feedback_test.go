@@ -17,24 +17,50 @@ import (
 // no coverage at all: the function was exported for a test nobody wrote.
 func TestNormalizeLanguageFeedback(t *testing.T) {
 	tests := []struct {
-		name        string
-		raw         string
-		wantStatus  int
-		wantTip     string
-		wantSpans   int
-		wantRawFail bool
+		name          string
+		raw           string
+		source        string
+		wantStatus    int
+		wantTip       string
+		wantCorrected string
+		wantSpans     int
+		wantRawFail   bool
 	}{
 		{
-			name:      "accepts the full contract and decodes every field",
-			raw:       goodFeedback,
-			wantTip:   "past tense",
-			wantSpans: 0,
+			name:          "accepts the full contract and decodes every field",
+			raw:           goodFeedback,
+			source:        "I go yesterday.",
+			wantTip:       "past tense",
+			wantCorrected: "I went yesterday.",
+			wantSpans:     0,
 		},
 		{
-			name:      "a null spans array is normalized so the panel can map it",
-			raw:       `{"corrected":"I went yesterday.","spans":null,"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`,
-			wantTip:   "past tense",
-			wantSpans: 0,
+			name: "drops a capitalization-only span and restores the spoken transcript",
+			raw: `{"corrected":"I'm fine, thank you, and you?","spans":[` +
+				`{"text":"i'm","occurrence":1,"status":"incorrect","errorType":"other","correction":"I'm","reason":"capitalize I"},` +
+				`{"text":"thank you and you","occurrence":1,"status":"awkward","errorType":"lexical_choice","correction":"thank you, and you?","reason":"add punctuation"}` +
+				`],"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"capital I"}`,
+			source:        "i'm fine, thank you and you",
+			wantTip:       "capital I",
+			wantCorrected: "i'm fine, thank you and you",
+			wantSpans:     0,
+		},
+		{
+			name: "keeps a span that changes words",
+			raw: `{"corrected":"I went yesterday.","spans":[` +
+				`{"text":"go","occurrence":1,"status":"incorrect","errorType":"verb_tense","correction":"went","reason":"past tense"}` +
+				`],"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`,
+			source:        "I go yesterday.",
+			wantTip:       "past tense",
+			wantCorrected: "I went yesterday.",
+			wantSpans:     1,
+		},
+		{
+			name:          "a null spans array is normalized so the panel can map it",
+			raw:           `{"corrected":"I went yesterday.","spans":null,"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`,
+			wantTip:       "past tense",
+			wantCorrected: "I went yesterday.",
+			wantSpans:     0,
 		},
 		{
 			name:       "rejects a missing key",
@@ -60,7 +86,7 @@ func TestNormalizeLanguageFeedback(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := services.NormalizeLanguageFeedback(json.RawMessage(tt.raw))
+			got, err := services.NormalizeLanguageFeedback(json.RawMessage(tt.raw), tt.source)
 
 			if tt.wantRawFail {
 				require.Error(t, err)
@@ -74,12 +100,17 @@ func TestNormalizeLanguageFeedback(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantTip, got.Tip)
+			assert.Equal(t, tt.wantCorrected, got.Corrected)
 			assert.Len(t, got.Spans, tt.wantSpans)
 			// The panel maps this array directly, so it must never serialize
 			// as null.
 			encoded, err := json.Marshal(got)
 			require.NoError(t, err)
-			assert.Contains(t, string(encoded), `"spans":[]`)
+			if tt.wantSpans == 0 {
+				assert.Contains(t, string(encoded), `"spans":[]`)
+			} else {
+				assert.NotContains(t, string(encoded), `"spans":null`)
+			}
 		})
 	}
 }

@@ -26,6 +26,7 @@
       "calmTip": "Mo's calm tip",
       "calmQuote": "Take a breath between sentences. Rushing doesn't make code deploy faster.",
       "startLesson": "Start lesson (Part {number}: {part})",
+      "continueLesson": "Continue lesson (Part {number}: {part})",
       "activitiesTitle": "Lesson activities",
       "activitiesSubtitle": "All steps required for completion",
       "partOf": "Part {number} of {total}",
@@ -105,7 +106,14 @@
         "covered": "Covered",
         "partial": "Partial",
         "missing": "Missing",
+        "language": "Feedback in {language}",
+        "regenerate": "Regenerate in {language}",
         "failed": "Could not score this response. Try again."
+      },
+      "history": {
+        "title": "Previous tries",
+        "label": "Try {number}",
+        "draft": "This try's text"
       },
       "responseTitle": "Your response",
       "deleteText": "Delete my text",
@@ -123,7 +131,7 @@
       "scoreLabel": "Pronunciation score",
       "scoreEmpty": "Record the sentence — the score and per-word feedback will appear here.",
       "coachCorrect": "Nice work — nothing to fix.",
-      "coachNone": "No flagged words — work on your rhythm.",
+      "coachNone": "No word was flagged confidently — the overall score is still below the model. Try again a little slower.",
       "heardShort": "heard:",
       "bandNearModel": "Near model",
       "bandGettingThere": "Getting there",
@@ -152,12 +160,40 @@
       "failed": "Could not check your answer. Please try again."
     },
     "attempt": {
-      "failed": "Could not start this lesson attempt. Reload to try again."
+      "failed": "Could not start this lesson attempt. Reload to try again.",
+      "closed": "This run has ended. Start a new run to keep practicing."
+    },
+    "history": {
+      "title": "Attempt history",
+      "openTitle": "Unfinished attempt",
+      "currentPart": "Continue from part {number}: {part}",
+      "continueHint": "Continue where you left off.",
+      "continue": "Continue lesson",
+      "completedTitle": "Past attempts",
+      "recap": "View recap",
+      "loadFailed": "Could not load attempt history."
+    },
+    "state": {
+      "saveFailed": "Could not save your progress. Try again."
     },
     "practice": {
       "noRunTitle": "No open run yet",
       "noRunBody": "Start a run to begin practicing this lesson.",
       "noRunAction": "Start practicing"
+    },
+    "summary": {
+      "crumb": "Summary",
+      "title": "Lesson complete",
+      "subtitle": "You finished every part of “{title}”. Here's your recap.",
+      "backToLesson": "Back to lesson",
+      "overall": "Overall score",
+      "outOf": "out of 100 — mean of all parts",
+      "parts": "Parts completed",
+      "partsValue": "{done}/{total}",
+      "partsHint": "Every graded part is saved to this run",
+      "breakdown": "Part breakdown",
+      "unavailable": "AI feedback was unavailable for this part — retry the part to score it.",
+      "practiceAgain": "Practice again"
     },
     "minimalPairs": {
       "title": "Minimal pairs",
@@ -165,6 +201,7 @@
       "contrast": "Sound contrast",
       "pair": "Word pair",
       "listen": "Listen",
+      "audioError": "Could not play that word. Try again.",
       "play": "Play a word",
       "playPrompt": "Play one word, then choose what you heard.",
       "quizPrompt": "Which word did you hear?",

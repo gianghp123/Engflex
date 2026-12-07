@@ -190,5 +190,30 @@ type WritingScoreResponse struct {
 	Expressions []string       `json:"expressions"`
 	Suggested   string         `json:"suggested"`
 	Tip         string         `json:"tip"`
+	Language    string         `json:"language"`
 	Attempt     AttemptSummary `json:"attempt"`
+}
+
+// WritingTry is one archived submission: the same feedback body as the
+// current score, plus the learner's text (blank after redaction) and when it
+// was scored. No attempt echo — the parent state carries it once.
+type WritingTry struct {
+	ID          string         `json:"id"`
+	Summary     ScoreSummary   `json:"summary"`
+	Task        TaskCompletion `json:"task"`
+	Grammar     []Span         `json:"grammar"`
+	Phrasing    []Span         `json:"phrasing"`
+	Expressions []string       `json:"expressions"`
+	Suggested   string         `json:"suggested"`
+	Tip         string         `json:"tip"`
+	Text        string         `json:"text,omitempty"`
+	ScoredAt    string         `json:"scoredAt,omitempty"`
+}
+
+// WritingStateResponse rehydrates one writing activity for its owner: the
+// saved draft, the latest score, and the archived tries (newest first).
+type WritingStateResponse struct {
+	Text   string                `json:"text,omitempty"`
+	Latest *WritingScoreResponse `json:"latest,omitempty"`
+	Tries  []WritingTry          `json:"tries"`
 }

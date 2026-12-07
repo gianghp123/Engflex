@@ -1,6 +1,7 @@
 import type { RespeakResponse } from "@engflex/contracts";
 import { Mic, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { APP_ROUTES } from "#/app/app-route";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import {
@@ -89,14 +90,10 @@ const MINIMAL_PAIRS: MinimalPair[] = [
 
 const CONTRASTS = [...new Set(MINIMAL_PAIRS.map((pair) => pair.contrastId))];
 
-/** Browser speech keeps the card self-contained; no model audio is stored. */
-function speak(text: string) {
-	if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-	window.speechSynthesis.cancel();
-	const utterance = new SpeechSynthesisUtterance(text);
-	utterance.lang = "en-US";
-	utterance.rate = 0.85;
-	window.speechSynthesis.speak(utterance);
+/** One static MP3 per pair word (see scripts/generate_minimal_pair_audio.py). */
+function wordAudioSrc(word: string): string {
+	const slug = word.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+	return `${APP_ROUTES.AUDIO.MINIMAL_PAIRS}/${slug}.mp3`;
 }
 
 function SideButton({
@@ -104,11 +101,13 @@ function SideButton({
 	ipa,
 	onPlay,
 	side,
+	playing,
 }: {
 	label: string;
 	ipa: string;
 	onPlay: () => void;
 	side: "A" | "B";
+	playing: boolean;
 }) {
 	return (
 		<button
@@ -127,7 +126,12 @@ function SideButton({
 					{ipa}
 				</span>
 			</span>
-			<Volume2 aria-hidden="true" className="size-4 text-muted-foreground" />
+			<Volume2
+				aria-hidden="true"
+				className={
+					playing ? "size-4 text-primary" : "size-4 text-muted-foreground"
+				}
+			/>
 			<span className="sr-only">{m["lessons.minimalPairs.listen"]()}</span>
 		</button>
 	);
@@ -151,19 +155,16 @@ export function MinimalPairsCard() {
 	const { state, start, stop, reset } = useRecorder();
 	const respeak = useRespeak();
 	const submittedRef = useRef(false);
+	const audioRef = useRef<HTMLAudioElement | null>(null);
+	// Superseded play() calls reject with AbortError; only the latest may set UI.
+	const playId = useRef(0);
+	const [playing, setPlaying] = useState<string | null>(null);
+	const [audioError, setAudioError] = useState(false);
 
 	const recording = state.status === "recording";
 	const readyBlob = state.status === "ready" ? state.blob : null;
 	const targetWord = target === "a" ? pair.a : pair.b;
 	const quizCorrect = choice !== null && quiz !== null ? choice === quiz : null;
-
-	useEffect(() => {
-		return () => {
-			if (typeof window !== "undefined" && "speechSynthesis" in window) {
-				window.speechSynthesis.cancel();
-			}
-		};
-	}, []);
 
 	useEffect(() => {
 		if (state.status !== "ready" || submittedRef.current) return;
@@ -190,12 +191,48 @@ export function MinimalPairsCard() {
 		};
 	}, [readyBlob, result]);
 
+	function stopPlayback() {
+		playId.current += 1;
+		const audio = audioRef.current;
+		if (!audio) return;
+		audio.pause();
+		setPlaying(null);
+	}
+
+	function playWord(word: string) {
+		const audio = audioRef.current;
+		if (!audio) return;
+		const id = ++playId.current;
+		const src = wordAudioSrc(word);
+		if (audio.getAttribute("src") !== src) {
+			// A fresh source starts at 0; resetting currentTime on a not-yet-loaded
+			// element is what some browsers reject. Only rewind the same source.
+			audio.src = src;
+		} else {
+			audio.currentTime = 0;
+		}
+		setAudioError(false);
+		void audio.play().then(
+			() => {
+				if (playId.current !== id) return;
+				setPlaying(word);
+			},
+			() => {
+				if (playId.current !== id) return;
+				setPlaying(null);
+				setAudioError(true);
+			},
+		);
+	}
+
 	function resetRound() {
 		submittedRef.current = false;
 		respeak.reset();
 		setResult(null);
 		setQuiz(null);
 		setChoice(null);
+		setAudioError(false);
+		stopPlayback();
 		reset();
 	}
 
@@ -214,7 +251,7 @@ export function MinimalPairsCard() {
 		const side = Math.random() < 0.5 ? "a" : "b";
 		setQuiz(side);
 		setChoice(null);
-		speak(side === "a" ? pair.a : pair.b);
+		playWord(side === "a" ? pair.a : pair.b);
 	}
 
 	function repeat(side: "a" | "b") {
@@ -223,11 +260,23 @@ export function MinimalPairsCard() {
 		submittedRef.current = false;
 		respeak.reset();
 		reset();
-		speak(side === "a" ? pair.a : pair.b);
+		playWord(side === "a" ? pair.a : pair.b);
 	}
 
 	return (
 		<section className="surface-card flex flex-col gap-4 p-5">
+			{/* biome-ignore lint/a11y/useMediaCaption: one model word — the word and its IPA render as visible text beside every play control. */}
+			<audio
+				ref={audioRef}
+				preload="auto"
+				className="hidden"
+				onEnded={() => setPlaying(null)}
+				onPause={() => setPlaying(null)}
+				onError={() => {
+					setPlaying(null);
+					setAudioError(true);
+				}}
+			/>
 			<div>
 				<h2 className="text-lg font-bold text-foreground">
 					{m["lessons.minimalPairs.title"]()}
@@ -279,15 +328,22 @@ export function MinimalPairsCard() {
 					side="A"
 					label={pair.a}
 					ipa={pair.ipaA}
-					onPlay={() => speak(pair.a)}
+					playing={playing === pair.a}
+					onPlay={() => playWord(pair.a)}
 				/>
 				<SideButton
 					side="B"
 					label={pair.b}
 					ipa={pair.ipaB}
-					onPlay={() => speak(pair.b)}
+					playing={playing === pair.b}
+					onPlay={() => playWord(pair.b)}
 				/>
 			</div>
+			{audioError ? (
+				<p role="alert" className="text-sm font-medium text-ai-coral">
+					{m["lessons.minimalPairs.audioError"]()}
+				</p>
+			) : null}
 
 			<div className="flex flex-col gap-2 rounded-xl bg-secondary/60 p-3">
 				<div className="flex flex-wrap items-center gap-2">
@@ -366,7 +422,10 @@ export function MinimalPairsCard() {
 							className="btn btn-primary"
 							disabled={state.status === "ready"}
 							pending={respeak.isPending}
-							onClick={() => void start()}
+							onClick={() => {
+								stopPlayback();
+								void start();
+							}}
 						>
 							<Mic data-icon="inline-start" />
 							{m["lessons.minimalPairs.record"]()}

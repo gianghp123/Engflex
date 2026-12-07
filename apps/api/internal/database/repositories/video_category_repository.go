@@ -9,7 +9,7 @@ import (
 
 type VideoCategoryRepository interface {
 	List(ctx context.Context, limit, offset int) ([]*models.VideoCategory, error)
-	ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategory, error)
+	ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error)
 	GetByID(ctx context.Context, id string) (*models.VideoCategory, error)
 	Create(ctx context.Context, category *models.VideoCategory) error
 	Update(ctx context.Context, category *models.VideoCategory) error
@@ -85,14 +85,14 @@ func (r *videoCategoryRepository) List(ctx context.Context, limit int, offset in
 	return categories, nil
 }
 
-func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategory, error) {
+func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error) {
 	const rankedVideoIDs = `
 		SELECT ranked.id FROM (
 			SELECT e.id,
 				ROW_NUMBER() OVER (PARTITION BY e.category_id ORDER BY e.created_at DESC, e.id ASC) AS rn
 			FROM video_exercises e
 		) AS ranked WHERE ranked.rn <= ?`
-	categories := make([]*models.VideoCategory, 0)
+	categories := make([]*models.VideoCategoryCatalog, 0)
 	if err := r.db.WithContext(ctx).
 		Select("video_categories.*, (SELECT COUNT(*) FROM video_exercises e WHERE e.category_id = video_categories.id) AS video_count").
 		Order("video_categories.name ASC").
@@ -104,7 +104,7 @@ func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, previewK 
 	}
 
 	ids := make([]string, 0, len(categories))
-	byID := make(map[string]*models.VideoCategory, len(categories))
+	byID := make(map[string]*models.VideoCategoryCatalog, len(categories))
 	for _, c := range categories {
 		ids = append(ids, c.ID)
 		byID[c.ID] = c

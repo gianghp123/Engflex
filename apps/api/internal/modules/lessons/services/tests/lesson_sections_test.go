@@ -93,8 +93,11 @@ func TestLessonService_ListSections(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			secMock := mocks.NewMockLessonSectionRepository(t)
 			attemptsMock := mocks.NewMockAttemptRepository(t)
+			actsMock := mocks.NewMockLessonActivityRepository(t)
+			actsMock.On("ListRefsByLessonIDs", mock.Anything, mock.Anything).
+				Return([]*models.LessonActivity{}, nil)
 			tt.setupMock(secMock, attemptsMock)
-			svc := services.NewLessonService(secMock, mocks.NewMockLessonRepository(t), attemptsMock)
+			svc := services.NewLessonService(secMock, mocks.NewMockLessonRepository(t), attemptsMock, actsMock)
 
 			got, err := svc.ListSections(context.Background(), "user_1", tt.req, false)
 

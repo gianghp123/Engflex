@@ -122,6 +122,10 @@ type AnalyzeTurnResponse struct {
 type VoiceClient interface {
 	Start(ctx context.Context, req StartRequest) (*StartResponse, error)
 	Offer(ctx context.Context, engineSessionID, method string, body []byte) ([]byte, int, error)
+	// End tears down a pending or live engine session. Idempotent: an unknown
+	// session is success (204). The engine cancels the pipeline task, which
+	// closes the WebRTC peer connection in run_session's finally.
+	End(ctx context.Context, engineSessionID string) error
 	AnalyzeTurn(ctx context.Context, req AnalyzeTurnRequest) (*AnalyzeTurnResponse, error)
 	// Transcript is the one learner-initiated, session-scoped command. The
 	// engine owns the live transcript and the reviewed turn, so Go only checks
@@ -282,6 +286,31 @@ func (c *httpVoiceClient) Offer(ctx context.Context, engineSessionID, method str
 		return nil, 0, err
 	}
 	return respBody, resp.StatusCode, nil
+}
+
+func (c *httpVoiceClient) End(ctx context.Context, engineSessionID string) error {
+	ctx, cancel := context.WithTimeout(ctx, c.offerTimeout)
+	defer cancel()
+
+	url := fmt.Sprintf("%s/sessions/%s/end", c.baseURL, engineSessionID)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
+	if err != nil {
+		return err
+	}
+	c.authorize(httpReq)
+
+	resp, err := c.http.Do(httpReq)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	// 404 means the engine already forgot it; the desired state holds.
+	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
+		return nil
+	}
+	body, _ := io.ReadAll(resp.Body)
+	return fmt.Errorf("voice end failed: %d: %s", resp.StatusCode, string(bytes.TrimSpace(body)))
 }
 
 func (c *httpVoiceClient) Transcript(ctx context.Context, conversationID, action, text string) (*responses.TranscriptResult, error) {

@@ -1,6 +1,7 @@
 {
   "uid": "voice-quality",
   "title": "Voice — Conversation Quality",
+  "description": "Conversation quality from Pipecat observers: user→bot latency, per-service TTFB/TTFAT/TTFA, startup phases, and provider usage. Latencies are seconds.",
   "tags": ["engflex", "voice", "quality"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -13,10 +14,23 @@
       "id": 1,
       "type": "timeseries",
       "title": "User → bot latency",
+      "description": "Time from the user finishing speech to the bot starting to speak. p50 is computed live; p95 comes from the 5m recording rule.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(voice_user_bot_latency_seconds_bucket[5m])))", "legendFormat": "p50" },
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(voice_user_bot_latency_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p50"
+        },
         { "refId": "B", "expr": "voice:user_bot_latency_seconds:p95", "legendFormat": "p95" }
       ]
     },
@@ -24,50 +38,115 @@
       "id": 2,
       "type": "timeseries",
       "title": "TTFB p95 by service",
+      "description": "Per-service time to first byte.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfb_seconds_bucket[5m])))", "legendFormat": "{{service}}" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfb_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service}}"
+        }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "TTFAT p95 by service (LLM answer token)",
+      "description": "Per-service LLM time to first answer token.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfat_seconds_bucket[5m])))", "legendFormat": "{{service}}" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfat_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service}}"
+        }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "TTFA p95 by service (TTS)",
+      "description": "Per-service TTS time to first audio.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfa_seconds_bucket[5m])))", "legendFormat": "{{service}}" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(voice_ttfa_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service}}"
+        }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Startup p95 by phase",
+      "description": "Pipeline startup cost per phase: processors, transport, client.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Startup time" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, phase) (rate(voice_startup_seconds_bucket[5m])))", "legendFormat": "{{phase}}" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, phase) (rate(voice_startup_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{phase}}"
+        }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
       "title": "Usage rate by kind",
+      "description": "Provider usage rate. Kinds have different units (LLM tokens, TTS characters, STT audio-seconds), so compare shapes rather than absolute values.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "axisLabel": "Units/sec (mixed)" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "sum by (kind) (rate(voice_usage_total[5m]))", "legendFormat": "{{kind}}" }
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (rate(voice_usage_total[$__rate_interval]))",
+          "legendFormat": "{{kind}}"
+        }
       ]
     }
   ]

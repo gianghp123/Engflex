@@ -8,7 +8,7 @@ import { pickForwardedHeaders } from "#/lib/api/forward-headers.server";
 const INTERNAL_API_URL =
 	process.env.API_INTERNAL_URL ?? API_INTERNAL_URL_FALLBACK;
 
-export type SignalAction = "start" | "offer";
+export type SignalAction = "start" | "offer" | "end";
 
 /**
  * Forwards one voice-signaling request to the Go API byte-verbatim: method,
@@ -46,7 +46,9 @@ export async function forwardVoiceSignal(args: {
 	const path =
 		action === "start"
 			? API_ROUTES.CONVERSATIONS.START(conversationId)
-			: API_ROUTES.CONVERSATIONS.OFFER(conversationId);
+			: action === "offer"
+				? API_ROUTES.CONVERSATIONS.OFFER(conversationId)
+				: API_ROUTES.CONVERSATIONS.END(conversationId);
 	const forwarded = new Headers(pickForwardedHeaders(getRequestHeaders()));
 	if (contentType) {
 		forwarded.set("Content-Type", contentType);
@@ -71,6 +73,35 @@ export async function forwardVoiceSignal(args: {
 	}
 	const bytes = await upstream.arrayBuffer();
 	const upstreamContentType = upstream.headers.get("content-type");
+
+	// Pipecat's startBot reads only `info`/`detail` from a failed response and
+	// discards the envelope's `data.code`. Preserve the credit denial in a
+	// string field the client will surface as the error message, so the room
+	// can rebuild the typed ApiError and open OutOfCreditsModal.
+	if (
+		upstream.status === 429 &&
+		upstreamContentType?.includes("application/json")
+	) {
+		try {
+			const body = JSON.parse(new TextDecoder().decode(bytes)) as {
+				data?: { code?: string; [key: string]: unknown };
+			};
+			if (body.data?.code === "insufficient_credits") {
+				return Response.json(
+					{
+						detail: JSON.stringify({
+							code: "insufficient_credits",
+							data: body.data,
+						}),
+					},
+					{ status: 429 },
+				);
+			}
+		} catch {
+			// Fall through to the byte-verbatim response.
+		}
+	}
+
 	return new Response(bytes, {
 		status: upstream.status,
 		headers: upstreamContentType

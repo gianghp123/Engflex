@@ -1,14 +1,16 @@
 import { useAuth } from "@clerk/tanstack-react-start";
 import type {
 	Activity,
+	ActivityState,
 	ActivityType,
 	AttemptProgress,
 	CheckedQuestion,
 	CheckResult,
 	LessonDetail,
+	SpeakingPartState,
 	WritingScoreResponse,
 } from "@engflex/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -27,22 +29,36 @@ import { ModelAnswerCard } from "#/features/lessons/components/writing/model-ans
 import { ScoreCard } from "#/features/lessons/components/writing/score-card";
 import { WritingEditorCard } from "#/features/lessons/components/writing/writing-editor-card";
 import { WritingPromptBanner } from "#/features/lessons/components/writing/writing-prompt-banner";
+import { WritingTryHistory } from "#/features/lessons/components/writing/writing-try-history";
 import { PART_META } from "#/features/lessons/parts";
 import {
 	lessonDetailBySlugQueryOptions,
+	lessonKeys,
 	openAttemptQueryOptions,
 	useCheckAnswer,
 	useLessonDetailBySlug,
 	useRedactWriting,
+	useSaveActivityState,
+	useSaveCurrentActivity,
 	useScoreWriting,
 	useStartLessonAttempt,
+	useWritingState,
 } from "#/features/lessons/queries";
 import {
 	completePart,
 	getFirstIncompleteActivity,
+	partNumbersFor,
 } from "#/features/lessons/store";
 import { SelectionActions } from "#/features/selection/selection-actions";
-import { useExplanationLanguage } from "#/hooks/use-explanation-language";
+import {
+	useExplanationLanguage,
+	useExplanationLanguageValue,
+} from "#/hooks/use-explanation-language";
+import { ApiError } from "#/lib/api/api";
+import {
+	languageDisplayName,
+	languageNameEnglish,
+} from "#/lib/language/language-label";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
 
@@ -132,9 +148,6 @@ function PracticeInner({
 	]);
 	const fallback = detail.activities[0];
 	if (!fallback) throw new Error("practice: lesson has no activities");
-	const start =
-		getFirstIncompleteActivity(lessonId, detail.activities) ?? fallback;
-	const [activePart, setActivePart] = useState<ActivityType>(start.type);
 
 	// Always-on refresh guard: browsers show their own generic prompt text,
 	// so no message key exists for it. Cleanup detaches it on unmount so the
@@ -163,30 +176,68 @@ function PracticeInner({
 		...openAttemptQueryOptions(lessonId),
 		enabled: isLoaded,
 	});
+	// A 404 means the run closed (or never opened). React Query keeps the
+	// last data on a failed refetch, so the stale in-progress attempt has to
+	// be dropped explicitly — otherwise checks hit the closed run and 409.
+	const openRunClosed =
+		openQuery.isError &&
+		openQuery.error instanceof ApiError &&
+		openQuery.error.status === 404;
 	const [startedId, setStartedId] = useState<string | null>(null);
-	const progress = openQuery.data ?? null;
+	const progress = openRunClosed ? null : (openQuery.data ?? null);
 	const attemptId = startedId ?? progress?.attempt.id ?? null;
 	const seeds = progress ? buildQuestionSeeds(progress) : {};
 	useEffect(() => {
 		if (progress) markCompleteParts(lessonId, detail.activities, progress);
 	}, [progress, lessonId, detail]);
 
-	const activity = detail.activities.find((item) => item.type === activePart);
+	const [pickedPart, setPickedPart] = useState<ActivityType | null>(null);
+	const saveCurrent = useSaveCurrentActivity(lessonId);
+	const resumeActivity = progress?.currentActivityId
+		? detail.activities.find(
+				(activity) => activity.id === progress.currentActivityId,
+			)
+		: undefined;
+	const firstIncomplete = getFirstIncompleteActivity(
+		lessonId,
+		detail.activities,
+		progress ? partNumbersFor(detail.activities, progress.completedParts) : [],
+	);
+	const currentPart: ActivityType =
+		pickedPart ??
+		resumeActivity?.type ??
+		firstIncomplete?.type ??
+		fallback.type;
+
+	function selectPart(part: ActivityType) {
+		setPickedPart(part);
+		const next = detail.activities.find((activity) => activity.type === part);
+		if (next && attemptId) {
+			saveCurrent.mutate({
+				attemptId,
+				activityId: next.id,
+				partNumber: next.partNumber,
+			});
+		}
+	}
+
+	const activity = detail.activities.find((item) => item.type === currentPart);
 	if (!activity)
-		throw new Error(`practice: no activity for part ${activePart}`);
-	const currentPart: ActivityType = activity.type;
+		throw new Error(`practice: no activity for part ${currentPart}`);
 
 	if (attemptId === null && !openQuery.isPending) {
 		return (
 			<PartShell
 				lessonId={lessonId}
+				detail={detail}
 				part={currentPart}
-				onSelect={setActivePart}
+				onSelect={selectPart}
 			>
 				<NoOpenRunCard
 					lessonId={lessonId}
 					onStarted={(id) => {
 						setStartedId(id);
+						setPickedPart(null);
 						void openQuery.refetch();
 					}}
 				/>
@@ -198,8 +249,9 @@ function PracticeInner({
 		<SelectionActions source={{ type: "lesson", id: lessonId }}>
 			<PartShell
 				lessonId={lessonId}
+				detail={detail}
 				part={currentPart}
-				onSelect={setActivePart}
+				onSelect={selectPart}
 				headerExtra={
 					<LanguagePicker
 						open={asking}
@@ -220,9 +272,10 @@ function PracticeInner({
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={setActivePart}
+						onAdvance={selectPart}
 						attemptId={attemptId}
 						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
+						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
 				{currentPart === "listening" &&
@@ -234,29 +287,35 @@ function PracticeInner({
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={setActivePart}
+						onAdvance={selectPart}
 						attemptId={attemptId}
 						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
+						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
 				{currentPart === "writing" && activity?.writing ? (
 					<WritingActivity
+						key={`${activity.id}:${attemptId ?? "none"}`}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={setActivePart}
+						onAdvance={selectPart}
 						attemptId={attemptId}
+						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
 				{currentPart === "speaking" && activity?.speaking ? (
 					<SpeakingBranch
+						key={`${activity.id}:${attemptId}`}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={setActivePart}
+						onAdvance={selectPart}
 						attemptId={attemptId}
+						activityState={progress?.activityStates?.[activity.id]}
+						speakingState={progress?.speaking?.[activity.id]}
 					/>
 				) : null}
 			</PartShell>
@@ -264,27 +323,77 @@ function PracticeInner({
 	);
 }
 
+function pendingAnswersToSeed(
+	state: ActivityState | undefined,
+): Record<number, string> {
+	const out: Record<number, string> = {};
+	for (const [key, value] of Object.entries(state?.answers ?? {})) {
+		const index = Number(key);
+		if (Number.isInteger(index)) out[index] = value;
+	}
+	return out;
+}
+
 /** Shared per-question check state: answers + locked results by index. The
  *  activity mounts only once the run (and therefore the seed) exists, so
  *  plain `useState` initializers do the whole job — no sync effect. */
 function useCheckedQuestions(
+	lessonId: string,
 	activity: Activity,
 	attemptId: string | null,
 	seed: QuestionSeed,
+	activityState: ActivityState | undefined,
 ) {
-	const [index, setIndex] = useState(() => firstUnanswered(seed, activity));
-	const [answers, setAnswers] = useState(seed.answers);
+	const total =
+		activity.reading?.questions.length ??
+		activity.listening?.questions.length ??
+		0;
+	const initialAnswers = {
+		...pendingAnswersToSeed(activityState),
+		...seed.answers,
+	};
+	const [index, setIndex] = useState(() => {
+		const saved = activityState?.questionIndex;
+		const initial = saved ?? firstUnanswered(seed, activity);
+		return Math.max(0, Math.min(initial, total - 1));
+	});
+	const [answers, setAnswers] = useState(initialAnswers);
 	const [results, setResults] = useState(seed.results);
-	const check = useCheckAnswer();
+	const check = useCheckAnswer(lessonId);
+	const save = useSaveActivityState(lessonId);
+	const queryClient = useQueryClient();
 
 	function firstUnanswered(seed: QuestionSeed, activity: Activity): number {
-		const total =
+		const count =
 			activity.reading?.questions.length ??
 			activity.listening?.questions.length ??
 			0;
 		let target = 0;
-		while (target < total && seed.results[target] !== undefined) target++;
-		return Math.max(0, Math.min(target, total - 1));
+		while (target < count && seed.results[target] !== undefined) target++;
+		return Math.max(0, Math.min(target, count - 1));
+	}
+
+	function persist(nextIndex: number, nextAnswers: Record<number, string>) {
+		if (!attemptId) return;
+		const state = {
+			questionIndex: nextIndex,
+			answers: Object.fromEntries(
+				Object.entries(nextAnswers).map(([key, value]) => [String(key), value]),
+			),
+		};
+		save.mutate({ activityId: activity.id, attemptId, state });
+	}
+
+	function select(key: string) {
+		const next = { ...answers, [index]: key };
+		setAnswers(next);
+		persist(index, next);
+	}
+
+	function goTo(nextIndex: number) {
+		const clamped = Math.max(0, Math.min(nextIndex, total - 1));
+		setIndex(clamped);
+		persist(clamped, answers);
 	}
 
 	function handleCheck() {
@@ -298,7 +407,18 @@ function useCheckedQuestions(
 				onSuccess: (result) => {
 					setResults((current) => ({ ...current, [index]: result }));
 				},
-				onError: () => {
+				onError: (error) => {
+					// Closed run: the learner's page still holds a completed
+					// attempt (stale open-run cache). Refetching flips the page
+					// to the start-a-new-run card instead of letting every check
+					// retry into another 409.
+					if (error instanceof ApiError && error.status === 409) {
+						toast.error(m["lessons.attempt.closed"]());
+						void queryClient.invalidateQueries({
+							queryKey: lessonKeys.openAttempt(lessonId),
+						});
+						return;
+					}
 					toast.error(m["lessons.check.failed"]());
 				},
 			},
@@ -307,11 +427,11 @@ function useCheckedQuestions(
 
 	return {
 		index,
-		setIndex,
 		answers,
-		setAnswers,
 		results,
 		pending: check.isPending,
+		select,
+		goTo,
 		handleCheck,
 	};
 }
@@ -319,6 +439,7 @@ function useCheckedQuestions(
 function useContinue(
 	lessonId: string,
 	slug: string,
+	attemptId: string | null,
 	activity: Activity,
 	activities: Activity[],
 	onAdvance: (part: ActivityType) => void,
@@ -334,9 +455,16 @@ function useContinue(
 		completePart(lessonId, activity.partNumber, activities.length);
 		if (next) {
 			onAdvance(next.type);
-		} else {
-			navigate({ to: APP_ROUTES.LESSONS.DETAIL, params: { slug } });
+			return;
 		}
+		if (attemptId) {
+			navigate({
+				to: APP_ROUTES.LESSONS.SUMMARY_ATTEMPT,
+				params: { slug, attemptId },
+			});
+			return;
+		}
+		navigate({ to: APP_ROUTES.LESSONS.SUMMARY, params: { slug } });
 	}
 
 	return { continueLabel, handleContinue };
@@ -385,6 +513,7 @@ function ReadingActivity({
 	onAdvance,
 	attemptId,
 	seed,
+	activityState,
 }: {
 	lessonId: string;
 	slug: string;
@@ -393,12 +522,20 @@ function ReadingActivity({
 	onAdvance: (part: ActivityType) => void;
 	attemptId: string | null;
 	seed: QuestionSeed;
+	activityState: ActivityState | undefined;
 }) {
 	const payload = activity.reading;
-	const checked = useCheckedQuestions(activity, attemptId, seed);
+	const checked = useCheckedQuestions(
+		lessonId,
+		activity,
+		attemptId,
+		seed,
+		activityState,
+	);
 	const { handleContinue } = useContinue(
 		lessonId,
 		slug,
+		attemptId,
 		activity,
 		activities,
 		onAdvance,
@@ -426,19 +563,10 @@ function ReadingActivity({
 					totalQuestions={payload.questions.length}
 					selectedKey={checked.answers[checked.index]}
 					result={checked.results[checked.index]}
-					onSelect={(key) =>
-						checked.setAnswers((current) => ({
-							...current,
-							[checked.index]: key,
-						}))
-					}
+					onSelect={checked.select}
 					onCheck={() => checked.handleCheck()}
-					onPrev={() => checked.setIndex((current) => Math.max(0, current - 1))}
-					onNext={() =>
-						checked.setIndex((current) =>
-							Math.min(payload.questions.length - 1, current + 1),
-						)
-					}
+					onPrev={() => checked.goTo(checked.index - 1)}
+					onNext={() => checked.goTo(checked.index + 1)}
 					isLast={isLast}
 					onContinue={handleContinue}
 					pending={checked.pending || attemptId === null}
@@ -456,6 +584,7 @@ function ListeningActivity({
 	onAdvance,
 	attemptId,
 	seed,
+	activityState,
 }: {
 	lessonId: string;
 	slug: string;
@@ -464,12 +593,20 @@ function ListeningActivity({
 	onAdvance: (part: ActivityType) => void;
 	attemptId: string | null;
 	seed: QuestionSeed;
+	activityState: ActivityState | undefined;
 }) {
 	const payload = activity.listening;
-	const checked = useCheckedQuestions(activity, attemptId, seed);
+	const checked = useCheckedQuestions(
+		lessonId,
+		activity,
+		attemptId,
+		seed,
+		activityState,
+	);
 	const { handleContinue } = useContinue(
 		lessonId,
 		slug,
+		attemptId,
 		activity,
 		activities,
 		onAdvance,
@@ -499,19 +636,10 @@ function ListeningActivity({
 					totalQuestions={payload.questions.length}
 					selectedKey={checked.answers[checked.index]}
 					result={checked.results[checked.index]}
-					onSelect={(key) =>
-						checked.setAnswers((current) => ({
-							...current,
-							[checked.index]: key,
-						}))
-					}
+					onSelect={checked.select}
 					onCheck={() => checked.handleCheck()}
-					onPrev={() => checked.setIndex((current) => Math.max(0, current - 1))}
-					onNext={() =>
-						checked.setIndex((current) =>
-							Math.min(payload.questions.length - 1, current + 1),
-						)
-					}
+					onPrev={() => checked.goTo(checked.index - 1)}
+					onNext={() => checked.goTo(checked.index + 1)}
 					isLast={isLast}
 					onContinue={handleContinue}
 					pending={checked.pending || attemptId === null}
@@ -528,6 +656,7 @@ function WritingActivity({
 	activities,
 	onAdvance,
 	attemptId,
+	activityState,
 }: {
 	lessonId: string;
 	slug: string;
@@ -535,13 +664,54 @@ function WritingActivity({
 	activities: Activity[];
 	onAdvance: (part: ActivityType) => void;
 	attemptId: string | null;
+	activityState: ActivityState | undefined;
 }) {
 	const payload = activity.writing;
-	const [text, setText] = useState("");
-	const score = useScoreWriting();
+	const score = useScoreWriting(lessonId);
 	const redact = useRedactWriting();
+	const saveState = useSaveActivityState(lessonId);
+	const queryClient = useQueryClient();
+	const stateQuery = useWritingState(activity.id, attemptId);
 	const { withLanguage } = useExplanationLanguage("writing");
-	const [result, setResult] = useState<WritingScoreResponse | null>(null);
+	const currentLanguageCode = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(currentLanguageCode);
+	const currentLanguageName = languageNameEnglish(currentLanguageCode);
+	// Server state seeds the draft and the cards; local overrides win only
+	// after the learner types, submits or deletes. That keeps a late query
+	// response from clobbering an in-progress edit without a sync effect.
+	// Precedence: local draft → open-run server draft (even "") → scored text.
+	const [draft, setDraft] = useState<string | null>(null);
+	const [sessionResult, setSessionResult] = useState<
+		WritingScoreResponse | null | undefined
+	>(undefined);
+	const [sessionStored, setSessionStored] = useState<boolean | null>(null);
+	const hydrated = stateQuery.data ?? null;
+	const text = draft ?? activityState?.draft ?? hydrated?.text ?? "";
+	const result =
+		sessionResult !== undefined ? sessionResult : (hydrated?.latest ?? null);
+	const tries = hydrated?.tries ?? [];
+	const hasStoredText = sessionStored ?? Boolean(hydrated?.text);
+
+	useEffect(() => {
+		if (draft === null || !attemptId || result !== null || score.isPending)
+			return;
+		const timer = window.setTimeout(() => {
+			saveState.mutate({
+				activityId: activity.id,
+				attemptId,
+				state: { draft },
+			});
+		}, 700);
+		return () => window.clearTimeout(timer);
+	}, [
+		draft,
+		attemptId,
+		activity.id,
+		result,
+		score.isPending,
+		saveState.mutate,
+	]);
+
 	// The first Check writing on this browser picks the explanation language
 	// first; later submits run straight through.
 	function handleSubmit() {
@@ -550,7 +720,15 @@ function WritingActivity({
 			score.mutate(
 				{ activityId: activity.id, attemptId, text },
 				{
-					onSuccess: (value) => setResult(value),
+					onSuccess: (value) => {
+						setSessionResult(value);
+						setSessionStored(true);
+						saveState.mutate({
+							activityId: activity.id,
+							attemptId,
+							state: {},
+						});
+					},
 					onError: () => {
 						toast.error(m["lessons.writing.score.failed"]());
 					},
@@ -565,9 +743,19 @@ function WritingActivity({
 			onSuccess: () => {
 				// The server receipt is gone; clear the local copy and let the
 				// learner start a fresh response rather than resurrect it.
-				setText("");
-				setResult(null);
+				setDraft("");
+				setSessionResult(null);
+				setSessionStored(false);
+				saveState.mutate({
+					activityId: activity.id,
+					attemptId,
+					state: {},
+				});
 				toast.success(m["lessons.writing.textDeleted"]());
+				// Archived rows lose their draft text too, so refresh them.
+				void queryClient.invalidateQueries({
+					queryKey: lessonKeys.writingState(activity.id, attemptId),
+				});
 			},
 			onError: () => toast.error(m["lessons.writing.deleteFailed"]()),
 		});
@@ -575,6 +763,7 @@ function WritingActivity({
 	const { continueLabel, handleContinue } = useContinue(
 		lessonId,
 		slug,
+		attemptId,
 		activity,
 		activities,
 		onAdvance,
@@ -609,19 +798,19 @@ function WritingActivity({
 					<WritingEditorCard
 						value={text}
 						onChange={(next) => {
-							setText(next);
-							if (result !== null) setResult(null);
+							setDraft(next);
+							if (result !== null) setSessionResult(null);
 						}}
 						maxWords={payload.maxWords}
 						onClear={() => {
-							setText("");
-							setResult(null);
+							setDraft("");
+							setSessionResult(null);
 						}}
 						onDelete={handleDelete}
-						canDelete={result !== null}
+						hasStoredText={hasStoredText}
 						deletePending={redact.isPending}
 						onSubmit={handleSubmit}
-						onRevise={() => setResult(null)}
+						onRevise={() => setSessionResult(null)}
 						submitted={result !== null || score.isPending}
 						pending={score.isPending}
 					/>
@@ -630,8 +819,13 @@ function WritingActivity({
 							score={result}
 							continueLabel={continueLabel}
 							onContinue={handleContinue}
+							currentLanguage={currentLanguage}
+							currentLanguageName={currentLanguageName}
+							onRegenerate={handleSubmit}
+							regenerating={score.isPending}
 						/>
 					) : null}
+					<WritingTryHistory tries={tries} />
 				</div>
 			}
 		/>
@@ -645,6 +839,8 @@ function SpeakingBranch({
 	activities,
 	onAdvance,
 	attemptId,
+	activityState,
+	speakingState,
 }: {
 	lessonId: string;
 	slug: string;
@@ -652,10 +848,13 @@ function SpeakingBranch({
 	activities: Activity[];
 	onAdvance: (part: ActivityType) => void;
 	attemptId: string | null;
+	activityState: ActivityState | undefined;
+	speakingState: SpeakingPartState | undefined;
 }) {
 	const { handleContinue } = useContinue(
 		lessonId,
 		slug,
+		attemptId,
 		activity,
 		activities,
 		onAdvance,
@@ -668,8 +867,11 @@ function SpeakingBranch({
 	return (
 		<div className="flex flex-col gap-4">
 			<SpeakingActivity
+				lessonId={lessonId}
 				activity={activity}
 				attemptId={attemptId}
+				activityState={activityState}
+				speakingState={speakingState}
 				onComplete={handleComplete}
 			/>
 			<MinimalPairsCard />

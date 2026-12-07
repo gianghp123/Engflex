@@ -10,12 +10,14 @@ export function LessonHeader({
 	lesson,
 	startPart,
 	startPartNumber,
+	continuing,
 	onStart,
 	startPending,
 }: {
 	lesson: LessonDetail;
 	startPart: ActivityType;
 	startPartNumber: number;
+	continuing: boolean;
 	onStart: () => void;
 	startPending: boolean;
 }) {
@@ -44,17 +46,22 @@ export function LessonHeader({
 						{lesson.description}
 					</p>
 				</div>
-				<div className="flex flex-wrap gap-3">
+				<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 					<SubmitButton
 						type="button"
-						className="btn btn-primary"
+						className="btn btn-primary btn-wrap w-full sm:w-auto"
 						onClick={onStart}
 						pending={startPending}
 					>
-						{m["lessons.detail.startLesson"]({
-							number: startPartNumber,
-							part: PART_META[startPart].label(),
-						})}
+						{continuing
+							? m["lessons.detail.continueLesson"]({
+									number: startPartNumber,
+									part: PART_META[startPart].label(),
+								})
+							: m["lessons.detail.startLesson"]({
+									number: startPartNumber,
+									part: PART_META[startPart].label(),
+								})}
 					</SubmitButton>
 				</div>
 			</div>

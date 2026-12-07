@@ -79,7 +79,7 @@ export function ToeicStatsPanel({
 					</button>
 				)}
 			</div>
-			<div className="grid grid-cols-2 gap-3 md:gap-4">
+			<div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:gap-4">
 				{metrics.map((metric) => (
 					<StatCard
 						key={metric.id}

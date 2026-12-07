@@ -44,7 +44,7 @@ export function HistoryRow({
 		<Link
 			to={APP_ROUTES.VOICE.HISTORY.DETAIL}
 			params={{ conversationId: conversation.id }}
-			className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/40"
+			className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition hover:bg-muted/40"
 		>
 			{persona ? (
 				<span
@@ -64,17 +64,19 @@ export function HistoryRow({
 					{meta}
 				</p>
 			</div>
-			{conversation.status === "failed" ? (
-				<Badge variant="secondary" className="shrink-0">
-					{m["voice.history.interrupted"]()}
-				</Badge>
-			) : null}
-			{minutes === null ? null : (
-				<span className="shrink-0 text-xs font-bold text-muted-foreground">
-					{m["voice.history.duration"]({ minutes })}
-				</span>
-			)}
-			<ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+			<div className="ml-auto flex shrink-0 items-center gap-2">
+				{conversation.status === "failed" ? (
+					<Badge variant="secondary" className="shrink-0">
+						{m["voice.history.interrupted"]()}
+					</Badge>
+				) : null}
+				{minutes === null ? null : (
+					<span className="shrink-0 text-xs font-bold text-muted-foreground">
+						{m["voice.history.duration"]({ minutes })}
+					</span>
+				)}
+				<ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+			</div>
 		</Link>
 	);
 }

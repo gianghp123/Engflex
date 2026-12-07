@@ -249,10 +249,11 @@ func TestAnalyze_RequestCarriesNoLevelOrObjective(t *testing.T) {
 
 func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 	tests := []struct {
-		name      string
-		turns     []*models.ConversationTurn
-		wantTip   string
-		wantFirst bool
+		name         string
+		turns        []*models.ConversationTurn
+		wantTip      string
+		wantLanguage string
+		wantFirst    bool
 	}{
 		{
 			name: "coaching record rides along with the turn",
@@ -266,8 +267,25 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 				},
 				{ID: "44444444-4444-4444-4444-444444444444", ConversationID: convID, Position: 2, Role: enums.TurnRoleAI},
 			},
-			wantTip:   "past tense",
-			wantFirst: true,
+			wantTip:      "past tense",
+			wantLanguage: "English",
+			wantFirst:    true,
+		},
+		{
+			name: "versioned cache key is stripped for display",
+			turns: []*models.ConversationTurn{
+				{
+					ID: turnID, ConversationID: convID, Position: 1,
+					Feedback: &models.Feedback{
+						TurnID:   turnID,
+						Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+						Language: "Vietnamese:v3",
+					},
+				},
+			},
+			wantTip:      "past tense",
+			wantLanguage: "Vietnamese",
+			wantFirst:    true,
 		},
 		{
 			name: "a corrupt payload leaves the turn without coaching",
@@ -294,7 +312,10 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 			if tt.wantFirst {
 				require.NotNil(t, turns[0].Feedback)
 				assert.Equal(t, tt.wantTip, turns[0].Feedback.Payload.Tip)
-				assert.Nil(t, turns[1].Feedback, "a turn with no feedback keeps a nil relation")
+				assert.Equal(t, tt.wantLanguage, turns[0].Feedback.Language)
+				if len(turns) > 1 {
+					assert.Nil(t, turns[1].Feedback, "a turn with no feedback keeps a nil relation")
+				}
 				return
 			}
 			assert.Nil(t, turns[0].Feedback)
@@ -314,18 +335,29 @@ func TestAnalyzeTurnCache(t *testing.T) {
 		wantCount  int
 	}{
 		{
-			name: "same locale returns the stored analysis without an engine call",
+			name: "same locale and prompt version returns the stored analysis without an engine call",
 			stored: &models.Feedback{
 				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
-				Language: "English", AnalysisCount: 1, TextHash: textHash,
+				Language: "English:v3", AnalysisCount: 1, TextHash: textHash,
 			},
 			language:   "",
 			wantStatus: http.StatusOK,
 			wantCalls:  0,
 		},
 		{
-			name: "same locale at the cap is still served from cache",
+			name: "same locale and prompt version at the cap is still served from cache",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "English:v3", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "new prompt version invalidates the English cache even at the cap",
 			stored: &models.Feedback{
 				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
@@ -333,32 +365,95 @@ func TestAnalyzeTurnCache(t *testing.T) {
 			},
 			language:   "",
 			wantStatus: http.StatusOK,
-			wantCalls:  0,
+			wantCalls:  1,
+			wantLang:   "English:v3",
+			wantCount:  6,
 		},
 		{
 			name: "changed locale regenerates and increments the count",
 			stored: &models.Feedback{
 				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
-				Language: "English", AnalysisCount: 1, TextHash: textHash,
+				Language: "English:v3", AnalysisCount: 1, TextHash: textHash,
 			},
 			language:   "vi",
 			wantStatus: http.StatusOK,
 			wantCalls:  1,
-			wantLang:   "Vietnamese",
+			wantLang:   "Vietnamese:v3",
 			wantCount:  2,
+		},
+		{
+			name: "legacy empty language at the cap upgrades as English",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "English:v3",
+			wantCount:  6,
+		},
+		{
+			name: "old prompt version regenerates instead of serving its payload",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese", AnalysisCount: 1, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "Vietnamese:v3",
+			wantCount:  2,
+		},
+		{
+			name: "current prompt version is served from cache",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese:v3", AnalysisCount: 2, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
+		},
+		{
+			name: "prompt-version upgrade at the cap regenerates once",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  1,
+			wantLang:   "Vietnamese:v3",
+			wantCount:  6,
+		},
+		{
+			name: "same prompt-version locale at the cap is a cache hit",
+			stored: &models.Feedback{
+				UserID: userID, TurnID: turnID,
+				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
+				Language: "Vietnamese:v3", AnalysisCount: 5, TextHash: textHash,
+			},
+			language:   "vi",
+			wantStatus: http.StatusOK,
+			wantCalls:  0,
 		},
 		{
 			name: "changed text invalidates the cache",
 			stored: &models.Feedback{
 				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
-				Language: "English", AnalysisCount: 1, TextHash: "stale-text-hash",
+				Language: "English:v3", AnalysisCount: 1, TextHash: "stale-text-hash",
 			},
 			language:   "",
 			wantStatus: http.StatusOK,
 			wantCalls:  1,
-			wantLang:   "English",
+			wantLang:   "English:v3",
 			wantCount:  2,
 		},
 		{
@@ -366,7 +461,7 @@ func TestAnalyzeTurnCache(t *testing.T) {
 			stored: &models.Feedback{
 				UserID: userID, TurnID: turnID,
 				Payload:  models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
-				Language: "English", AnalysisCount: 5, TextHash: textHash,
+				Language: "English:v3", AnalysisCount: 5, TextHash: textHash,
 			},
 			language:   "vi",
 			wantStatus: http.StatusTooManyRequests,

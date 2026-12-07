@@ -24,18 +24,21 @@ import (
 // limiter precedes auth because the userID is unavailable pre-auth).
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
 	attemptRepo := repositories.NewAttemptRepository(db)
+	activityRepo := repositories.NewLessonActivityRepository(db)
 	lessonSvc := services.NewLessonService(
 		repositories.NewLessonSectionRepository(db),
 		repositories.NewLessonRepository(db),
 		attemptRepo,
+		activityRepo,
 	)
 	lessonCtl := controllers.NewLessonController(lessonSvc, media)
 
 	activitySvc := services.NewLessonActivityService(
-		repositories.NewLessonActivityRepository(db),
+		activityRepo,
 		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
 		llm.NewHTTPLLMClient(llmCfg),
 		attemptRepo,
+		repositories.NewAttemptActivityStateRepository(db),
 		repositories.NewLessonRepository(db),
 	)
 	activityCtl := controllers.NewLessonActivityController(activitySvc, media)
@@ -53,7 +56,11 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	l.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Update)
 	l.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), lessonCtl.Delete)
 	l.POST("/:id/attempts", middleware.RequireAuth(), activityCtl.StartAttempt)
+	l.GET("/:id/attempts", middleware.RequireAuth(), activityCtl.GetAttemptHistory)
 	l.GET("/:id/attempts/open", middleware.RequireAuth(), activityCtl.GetOpenAttempt)
+	l.GET("/:id/attempts/latest", middleware.RequireAuth(), activityCtl.GetLatestSummary)
+	l.GET("/:id/attempts/:attemptId", middleware.RequireAuth(), activityCtl.GetAttemptSummary)
+	l.PATCH("/:id/attempts/:attemptId", middleware.RequireAuth(), activityCtl.SaveCurrentActivity)
 
 	ls := rg.Group("/lesson-sections")
 	ls.GET("", middleware.RequireAuth(), lessonCtl.ListSections)
@@ -74,7 +81,9 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	}
 	la.POST("/:id/pronounce", append(strict, middleware.RequireAuth(), activityCtl.Pronounce)...)
 	la.POST("/:id/score", append(strict, middleware.RequireAuth(), activityCtl.ScoreWriting)...)
+	la.GET("/:id/attempts/:attemptId/writing", middleware.RequireAuth(), activityCtl.GetWritingState)
 	la.DELETE("/attempts/:attemptId/writing", middleware.RequireAuth(), activityCtl.RedactWriting)
+	la.PUT("/:id/attempts/:attemptId/state", middleware.RequireAuth(), activityCtl.SaveActivityState)
 
 	// Targeted re-speak (minimal pairs) is practice only: no attempt row is
 	// written, so it mounts under its own top-level group. A static path under

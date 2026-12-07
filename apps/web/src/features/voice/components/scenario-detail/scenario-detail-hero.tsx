@@ -68,7 +68,7 @@ export function ScenarioDetailHero({
 				</div>
 				<SubmitButton
 					type="button"
-					className="btn btn-primary shrink-0"
+					className="btn btn-primary btn-wrap w-full shrink-0 sm:w-auto"
 					onClick={onStart}
 					pending={pending}
 				>

@@ -29,10 +29,10 @@ export function ToeicResultPartsCard({ parts }: ToeicResultPartsCardProps) {
 					return (
 						<div
 							key={p.partNum}
-							className="grid grid-cols-12 items-center gap-2 py-3.5 first:pt-0 last:pb-0 md:gap-4"
+							className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-12 sm:gap-4"
 						>
 							{/* Part Title and Description */}
-							<div className="col-span-4 flex flex-col sm:col-span-3">
+							<div className="col-span-1 flex flex-col sm:col-span-3">
 								<span className="text-sm font-bold text-foreground">
 									{m["exams.toeic.result.review.part"]({ part: p.partNum })}
 								</span>
@@ -42,12 +42,12 @@ export function ToeicResultPartsCard({ parts }: ToeicResultPartsCardProps) {
 							</div>
 
 							{/* Progress Bar */}
-							<div className="col-span-6 sm:col-span-7">
+							<div className="order-3 col-span-2 sm:order-none sm:col-span-7">
 								<Progress value={pct} className="h-2.5 bg-muted" />
 							</div>
 
 							{/* Fraction */}
-							<div className="col-span-2 text-right text-xs font-semibold text-foreground sm:text-sm">
+							<div className="col-span-1 justify-self-end text-right text-xs font-semibold text-foreground sm:col-span-2 sm:text-sm">
 								{p.correctCount}/{p.totalQuestions}
 							</div>
 						</div>

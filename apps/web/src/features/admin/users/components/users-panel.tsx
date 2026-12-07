@@ -132,7 +132,12 @@ export function UsersPanel() {
 	}
 
 	const columns: DataTableColumn<User>[] = [
-		{ id: "email", header: "Email", cell: (row) => row.email || "—" },
+		{
+			id: "email",
+			header: "Email",
+			wrap: true,
+			cell: (row) => row.email || "—",
+		},
 		{
 			id: "name",
 			header: "Name",

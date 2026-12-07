@@ -300,23 +300,23 @@ func (_c *MockScenarioTopicRepository_GetBySlug_Call) RunAndReturn(run func(ctx 
 }
 
 // ListWithCounts provides a mock function for the type MockScenarioTopicRepository
-func (_mock *MockScenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopic, error) {
+func (_mock *MockScenarioTopicRepository) ListWithCounts(ctx context.Context) ([]*models.ScenarioTopicCatalog, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListWithCounts")
 	}
 
-	var r0 []*models.ScenarioTopic
+	var r0 []*models.ScenarioTopicCatalog
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]*models.ScenarioTopic, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]*models.ScenarioTopicCatalog, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []*models.ScenarioTopic); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []*models.ScenarioTopicCatalog); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*models.ScenarioTopic)
+			r0 = ret.Get(0).([]*models.ScenarioTopicCatalog)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -351,12 +351,12 @@ func (_c *MockScenarioTopicRepository_ListWithCounts_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockScenarioTopicRepository_ListWithCounts_Call) Return(scenarioTopics []*models.ScenarioTopic, err error) *MockScenarioTopicRepository_ListWithCounts_Call {
-	_c.Call.Return(scenarioTopics, err)
+func (_c *MockScenarioTopicRepository_ListWithCounts_Call) Return(scenarioTopicCatalogs []*models.ScenarioTopicCatalog, err error) *MockScenarioTopicRepository_ListWithCounts_Call {
+	_c.Call.Return(scenarioTopicCatalogs, err)
 	return _c
 }
 
-func (_c *MockScenarioTopicRepository_ListWithCounts_Call) RunAndReturn(run func(ctx context.Context) ([]*models.ScenarioTopic, error)) *MockScenarioTopicRepository_ListWithCounts_Call {
+func (_c *MockScenarioTopicRepository_ListWithCounts_Call) RunAndReturn(run func(ctx context.Context) ([]*models.ScenarioTopicCatalog, error)) *MockScenarioTopicRepository_ListWithCounts_Call {
 	_c.Call.Return(run)
 	return _c
 }

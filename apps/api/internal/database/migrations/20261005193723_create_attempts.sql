@@ -5,6 +5,7 @@ CREATE TABLE attempts (
     lesson_id           uuid REFERENCES lessons (id) ON DELETE RESTRICT,
     video_exercise_id   uuid REFERENCES video_exercises (id) ON DELETE RESTRICT,
     exam_test_id        uuid REFERENCES exam_tests (id) ON DELETE RESTRICT,
+    current_activity_id uuid REFERENCES lesson_activities(id) ON DELETE SET NULL,
     type                text NOT NULL CONSTRAINT chk_attempts_type
         CHECK (type IN ('reading', 'listening', 'writing', 'speaking',
                         'shadowing', 'flashcard', 'benchmark', 'dictation', 'lesson', 'exam')),
@@ -82,6 +83,10 @@ CREATE INDEX idx_attempts_user_video_type_status ON attempts (user_id, video_exe
 CREATE INDEX idx_attempts_exam_test_id ON attempts (exam_test_id);
 CREATE INDEX idx_attempts_user_type_status_created
     ON attempts (user_id, type, status, created_at DESC);
+
+CREATE UNIQUE INDEX uq_attempts_one_open_lesson
+    ON attempts (user_id, lesson_id)
+    WHERE type = 'lesson' AND status = 'in_progress';
 
 -- +goose Down
 DROP TABLE IF EXISTS attempts;

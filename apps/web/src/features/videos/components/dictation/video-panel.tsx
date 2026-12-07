@@ -82,7 +82,7 @@ export function VideoPanel({
 			<p className="text-sm font-extrabold tracking-wide text-muted-foreground uppercase">
 				{m["videos.dictation.video.controls"]()}
 			</p>
-			<div className="grid grid-cols-2 gap-3">
+			<div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
 				<Button type="button" onClick={onStart} className="btn btn-primary">
 					{isPlaying ? (
 						<Pause data-icon="inline-start" />
