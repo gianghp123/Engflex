@@ -737,6 +737,25 @@
 		font-size: 11px;
 		padding: 7px 10px;
 	}
+	/* The dev-mockup box is left-anchored at its full 196px desktop width and
+	   the mascot is right-anchored at its full 196px size — on a ~335px-wide
+	   stage (375px viewport minus the 20px side padding this breakpoint sets)
+	   those two overlap by ~100px. Shrink the box and scale the mascot down so
+	   they clear each other with room to spare. */
+	.landing .l-r4h-dev {
+		width: 150px;
+	}
+	.landing .l-r4h-mo {
+		right: 10px;
+		transform: scale(0.65);
+		transform-origin: bottom right;
+	}
+	/* Tuned for the 196px desktop box; follow it down to the 150px mobile one
+	   above so the bubble still reads as pointing at the box instead of
+	   floating past its edge. */
+	.landing .l-r4h-say {
+		right: 150px;
+	}
 	.landing .l-nodes {
 		grid-template-columns: repeat(2, 1fr);
 	}
@@ -904,6 +923,7 @@
 	border-radius: 15px;
 	padding: 9px 13px;
 	box-shadow: 0 4px 0 rgba(0, 0, 0, 0.16);
+	white-space: nowrap;
 }
 .landing .l-r4h-say {
 	position: absolute;
@@ -916,6 +936,7 @@
 	border-radius: 15px;
 	padding: 9px 13px;
 	box-shadow: 0 4px 0 #b96a16;
+	white-space: nowrap;
 }
 .landing .l-r4h-medals {
 	position: relative;

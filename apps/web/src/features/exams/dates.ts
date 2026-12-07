@@ -1,13 +1,14 @@
+import { parseValidDate } from "#/lib/parse-date";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
 export function formatExamDate(value: string | null): string {
-	if (!value || Number.isNaN(new Date(value).getTime()))
-		return m["exams.attempt.unavailable"]();
+	const date = parseValidDate(value);
+	if (!date) return m["exams.attempt.unavailable"]();
 	return new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: "medium",
 		timeStyle: "short",
-	}).format(new Date(value));
+	}).format(date);
 }
 export function formatExamDuration(seconds: number | null): string {
 	if (seconds === null || !Number.isFinite(seconds))

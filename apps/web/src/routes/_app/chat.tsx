@@ -1,25 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { MoMascot } from "#/components/common/mo-mascot";
-import { PageLayout } from "#/components/common/page-layout";
-import { ChatRoom } from "#/features/chat/components/chat-room";
-import { m } from "#/paraglide/messages";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { APP_ROUTES } from "#/app/app-route";
 
+// The community room moved from a dedicated page to the floating chat
+// bubble (mounted app-wide in AppShell). This keeps old /chat bookmarks and
+// shared links landing on a real page instead of a bare 404.
 export const Route = createFileRoute("/_app/chat")({
-	component: ChatPage,
+	beforeLoad: () => {
+		throw redirect({ to: APP_ROUTES.HOME });
+	},
 });
-
-function ChatPage() {
-	useBreadcrumbs([{ label: m["chat.crumb"]() }]);
-	return (
-		<PageLayout
-			hero={{
-				icon: <MoMascot variant="heart" size={84} />,
-				title: m["chat.title"](),
-				description: m["chat.subtitle"](),
-			}}
-		>
-			<ChatRoom />
-		</PageLayout>
-	);
-}

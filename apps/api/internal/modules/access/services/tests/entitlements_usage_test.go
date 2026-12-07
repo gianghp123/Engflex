@@ -291,3 +291,45 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, got.Costs, me.Costs, "both Costs tables render the same snapshot")
 }
+
+// TestMyUsageIncludesSubscriptionWindow pins the usage-page plan/expiry
+// card: a paid user's StartedAt/ExpiresAt must come from the same
+// subscription row MyEntitlements.ExpiresAt reads, and a free user (no
+// subscription row) must see both fields stay nil rather than zero-valued.
+func TestMyUsageIncludesSubscriptionWindow(t *testing.T) {
+	t.Run("paid plan has window", func(t *testing.T) {
+		started := time.Now().AddDate(0, -1, 0)
+		expires := time.Now().AddDate(0, 1, 0)
+		sub := &models.Subscription{
+			Plan: enums.SubscriptionPlanOneMonth, Status: enums.SubscriptionStatusActive,
+			StartedAt: &started, ExpiresAt: &expires,
+		}
+		counters, limits, events := freeUsageMocks(t)
+		events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
+			Return([]*models.UsageEvent{}, nil).Once()
+		events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+		svc := newUsageSvc(t, fakeSubscriptions{sub: sub}, counters, limits, events)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
+
+		require.NoError(t, err)
+		require.NotNil(t, got.StartedAt)
+		require.NotNil(t, got.ExpiresAt)
+		assert.True(t, got.StartedAt.Equal(started))
+		assert.True(t, got.ExpiresAt.Equal(expires))
+	})
+
+	t.Run("free plan window stays nil", func(t *testing.T) {
+		counters, limits, events := freeUsageMocks(t)
+		events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
+			Return([]*models.UsageEvent{}, nil).Once()
+		events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+		svc := newUsageSvc(t, fakeSubscriptions{}, counters, limits, events)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
+
+		require.NoError(t, err)
+		assert.Nil(t, got.StartedAt)
+		assert.Nil(t, got.ExpiresAt)
+	})
+}

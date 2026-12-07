@@ -94,6 +94,18 @@
       "subtitle": "Credit AI và hoạt động gần đây của bạn.",
       "error": "Không thể tải dữ liệu sử dụng. Vui lòng thử lại.",
       "retry": "Thử lại",
+      "plan": {
+        "title": "Gói hiện tại",
+        "free": "Miễn phí",
+        "admin": "Quản trị"
+      },
+      "subscription": {
+        "expiresOn": "Hết hạn {date}",
+        "daysLeft": "Còn {days} ngày",
+        "expiresToday": "Hết hạn hôm nay",
+        "expired": "Đã hết hạn",
+        "noExpiry": "Không có hạn"
+      },
       "balance": {
         "creditsTitle": "Credit AI",
         "creditsValue": "Còn {remaining}/{limit}",

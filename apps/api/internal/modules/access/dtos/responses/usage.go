@@ -43,10 +43,15 @@ type UsageHistory struct {
 
 // MyUsage is the GET /premium/usage body (spec §10): the caller's plan, both
 // counter views, the per-action costs table, and the paginated history of
-// settled charges (committed + reserved, newest first).
+// settled charges (committed + reserved, newest first). StartedAt/ExpiresAt
+// are read from the same billing row MyEntitlements.ExpiresAt comes from
+// (MyEntitlements itself only ever sets ExpiresAt) — nil for free/admin
+// callers who have no subscription row.
 type MyUsage struct {
-	Plan     enums.PlanKey      `json:"plan"`
-	Counters []UsageCounterView `json:"counters"`
-	Costs    []ActionCost       `json:"costs"`
-	History  UsageHistory       `json:"history"`
+	Plan      enums.PlanKey      `json:"plan"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	Counters  []UsageCounterView `json:"counters"`
+	Costs     []ActionCost       `json:"costs"`
+	History   UsageHistory       `json:"history"`
 }

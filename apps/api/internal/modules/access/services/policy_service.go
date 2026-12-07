@@ -222,22 +222,31 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 // subscription lookup failure is logged and resolves to free; free content
 // must never be blocked by the billing store.
 func (s *PolicyService) Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error) {
+	p, _, err := s.PrincipalWithSubscription(ctx, userID, isAdmin)
+	return p, err
+}
+
+// PrincipalWithSubscription is Principal plus the subscription row itself,
+// for callers (the usage/entitlements views) that also need StartedAt or
+// ExpiresAt off the billing row — one read instead of resolving the plan via
+// Principal and then re-querying the same row for its dates.
+func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID string, isAdmin bool) (Principal, *models.Subscription, error) {
 	p := Principal{UserID: userID, Plan: enums.PlanKeyFree}
 	if isAdmin {
 		p.Plan = enums.PlanKeyAdmin
 		p.IsAdmin = true
-		return p, nil
+		return p, nil, nil
 	}
 	sub, err := s.subscriptions.GetActiveByUserID(ctx, userID)
 	if err == nil && sub != nil {
 		p.Plan = enums.PlanKey(sub.Plan)
-		return p, nil
+		return p, sub, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		logger.Report(ctx, "subscription lookup failed", common.Internal(),
 			"userID", userID, "cause", err.Error())
 	}
-	return p, nil
+	return p, nil, nil
 }
 
 // PeriodKey cuts the usage period key in the configured location.

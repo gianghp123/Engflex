@@ -1,8 +1,8 @@
 import { useAuth } from "@clerk/tanstack-react-start";
 import type { ChatMessage } from "@engflex/contracts";
 import { cn } from "cn";
-import { Loader2, Send } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Loader2, Send, X } from "lucide-react";
+import { type UIEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -94,23 +94,52 @@ function MessageRow({
 	);
 }
 
-export function ChatRoom() {
+export function ChatRoom({ onClose }: { onClose?: () => void }) {
 	const { isSignedIn, userId } = useAuth();
-	const { data: history, isPending, isError } = useChatHistory();
+	const {
+		data: history,
+		isPending,
+		isError,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+	} = useChatHistory();
 	const { live, status } = useChatStream(Boolean(isSignedIn));
 	const send = useSendChatMessage();
 	const [draft, setDraft] = useState("");
 
-	const messages = mergeChatMessages(history, live);
+	const messages = mergeChatMessages(history?.pages.flat(), live);
+	const scrollRef = useRef<HTMLDivElement | null>(null);
 	const bottomRef = useRef<HTMLDivElement | null>(null);
+	const prevScrollHeightRef = useRef<number | null>(null);
 	const lastId = messages.at(-1)?.id;
 
 	// Keyed on the newest id rather than the array: the merge rebuilds the
 	// array every render, so depending on it would scroll on every keystroke.
+	// Loading older pages prepends messages without changing the newest id,
+	// so it does not yank the view back to the bottom.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ block: "end" });
 	}, [lastId]);
+
+	// Restores scroll position after older messages are prepended, so the
+	// viewport stays on the message the user was looking at instead of
+	// jumping as the content above it grows.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above
+	useEffect(() => {
+		const el = scrollRef.current;
+		if (!el || prevScrollHeightRef.current == null) return;
+		el.scrollTop += el.scrollHeight - prevScrollHeightRef.current;
+		prevScrollHeightRef.current = null;
+	}, [history?.pages.length]);
+
+	function handleScroll(event: UIEvent<HTMLDivElement>) {
+		const el = event.currentTarget;
+		if (el.scrollTop > 80 || isFetchingNextPage || !hasNextPage) return;
+		prevScrollHeightRef.current = el.scrollHeight;
+		fetchNextPage();
+	}
 
 	function submit() {
 		const body = draft.trim();
@@ -126,18 +155,38 @@ export function ChatRoom() {
 	}
 
 	return (
-		<Card className="flex h-[70vh] flex-col">
+		<Card className="flex h-full w-full flex-col overflow-hidden rounded-2xl shadow-2xl">
 			<div className="flex items-center justify-between border-b px-4 py-2">
 				<span className="text-sm font-semibold">{m["chat.title"]()}</span>
-				<StatusDot status={status} />
+				<div className="flex items-center gap-2">
+					<StatusDot status={status} />
+					{onClose ? (
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							aria-label={m["common.a11y.close"]()}
+							onClick={onClose}
+						>
+							<X className="size-4" />
+						</Button>
+					) : null}
+				</div>
 			</div>
 
-			<CardContent className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4">
+			<CardContent
+				ref={scrollRef}
+				onScroll={handleScroll}
+				className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4"
+			>
 				{isPending ? (
 					<>
 						<Skeleton className="h-12 w-2/3" />
 						<Skeleton className="h-12 w-1/2 self-end" />
 					</>
+				) : null}
+				{isFetchingNextPage ? (
+					<Loader2 className="size-4 shrink-0 animate-spin self-center text-muted-foreground" />
 				) : null}
 				{isError ? (
 					<p className="text-sm text-destructive">{m["chat.error"]()}</p>
