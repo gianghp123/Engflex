@@ -2,7 +2,7 @@
 # Deploy: terraform plan → apply (iff changed; rollout is TF-owned — apps
 # via coolify_deployment resources, services via coolify_resource_action
 # with env-hash triggers; empty diffs no-op) → goose migrations (with
-# postgres readiness wait) → ensure frozen pronounce artifact → external
+# postgres readiness wait) → seed bootstrap (SEED=auto|always|skip) → external
 # health polls (api/web) + internal status probes (voice/pronounce) + metrics
 # endpoints and the monitoring stack (Prometheus/Alertmanager/Grafana/cAdvisor).
 # Run via `make deploy` from the repo root (or directly from anywhere).
@@ -89,6 +89,25 @@ until "$GOOSE" -dir "$MIGRATIONS_DIR" postgres "$DATABASE_URL" status >"$DB_WAIT
   sleep 5
 done
 "$GOOSE" -dir "$MIGRATIONS_DIR" postgres "$DATABASE_URL" up
+
+echo "== seed =="
+case "${SEED:-auto}" in
+  auto)
+    # Bootstrap-only: skip when the DB already has content and engflex-seed
+    # has a bundle; content refreshes stay explicit via `make deploy-seed`.
+    bash "$REPO_ROOT/infrastructure/scripts/seed.sh" --bootstrap-only
+    ;;
+  always)
+    bash "$REPO_ROOT/infrastructure/scripts/seed.sh"
+    ;;
+  skip)
+    echo "seed: skipped (SEED=skip)"
+    ;;
+  *)
+    echo "ERROR: SEED must be auto, always, or skip" >&2
+    exit 1
+    ;;
+esac
 
 echo "== health =="
 poll() { # $1=url $2=label $3=deadline_sec (default 900)

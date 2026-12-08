@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import seed_bundle
@@ -109,9 +110,8 @@ class SeedFromBundleTests(unittest.TestCase):
     def test_download_rejects_traversal(self):
         client = FakeClient()
         client.objects[("engflex-seed", "bundles/b1/../evil")] = b"x"
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(ValueError):
-                seed_from_bundle.download_bundle(client, "engflex-seed", "bundles/b1/", Path(directory))
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
+            seed_from_bundle.download_bundle(client, "engflex-seed", "bundles/b1/", Path(directory))
 
     def test_copy_runtime_objects_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -208,9 +208,142 @@ def story_manifest():
     )
 
 
+class CountConn:
+    def __init__(self, exams: int, stories: int):
+        self.row = (exams, stories)
+
+    def execute(self, sql: str):
+        return self
+
+    def fetchone(self):
+        return self.row
+
+
+def make_bundle(root: Path, bundle_id: str = "b1") -> seed_bundle.SeedManifest:
+    manifest = seed_bundle.build_manifest(root, bundle_id, "abc")
+    seed_bundle.write_manifest(manifest, root / "manifest.json")
+    return manifest
+
+
+class BootstrapTests(unittest.TestCase):
+    def test_bootstrap_skips_when_content_and_pointer_exist(self):
+        conn = CountConn(6, 4)
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = b"{}"
+        self.assertFalse(
+            seed_from_bundle.bootstrap_needed(conn, client, "engflex-seed")
+        )
+
+    def test_bootstrap_needed_when_exams_empty(self):
+        conn = CountConn(0, 4)
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = b"{}"
+        self.assertTrue(
+            seed_from_bundle.bootstrap_needed(conn, client, "engflex-seed")
+        )
+
+    def test_bootstrap_needed_when_stories_empty(self):
+        conn = CountConn(6, 0)
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = b"{}"
+        self.assertTrue(
+            seed_from_bundle.bootstrap_needed(conn, client, "engflex-seed")
+        )
+
+    def test_bootstrap_needed_when_pointer_missing(self):
+        conn = CountConn(6, 4)
+        client = FakeClient()
+        self.assertTrue(
+            seed_from_bundle.bootstrap_needed(conn, client, "engflex-seed")
+        )
+
+    def test_ensure_bundle_noop_when_pointer_exists(self):
+        client = FakeClient()
+        client.objects[("engflex-seed", "latest.json")] = b"{}"
+        with mock.patch.object(
+            seed_from_bundle.upload_seed_bundle, "upload_bundle"
+        ) as upload:
+            seed_from_bundle.ensure_bundle(
+                client, "engflex-seed", "latest", None, apply=True
+            )
+        upload.assert_not_called()
+
+    def test_ensure_bundle_noop_when_explicit_bundle_exists(self):
+        client = FakeClient()
+        client.objects[("engflex-seed", "bundles/b1/manifest.json")] = b"{}"
+        with mock.patch.object(
+            seed_from_bundle.upload_seed_bundle, "upload_bundle"
+        ) as upload:
+            seed_from_bundle.ensure_bundle(
+                client, "engflex-seed", "b1", None, apply=True
+            )
+        upload.assert_not_called()
+
+    def test_ensure_bundle_uploads_local_bundle_for_latest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_bundle(root)
+            client = FakeClient()
+            with mock.patch.object(
+                seed_from_bundle.upload_seed_bundle, "ensure_private_bucket"
+            ) as ensure, mock.patch.object(
+                seed_from_bundle.upload_seed_bundle, "upload_bundle"
+            ) as upload:
+                seed_from_bundle.ensure_bundle(
+                    client, "engflex-seed", "latest", root, apply=True
+                )
+            ensure.assert_called_once_with(client, "engflex-seed")
+            upload.assert_called_once_with(client, root, "engflex-seed", "b1")
+
+    def test_ensure_bundle_requires_local_bundle_when_missing(self):
+        client = FakeClient()
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(SystemExit):
+            seed_from_bundle.ensure_bundle(
+                client, "engflex-seed", "latest", Path(directory), apply=True
+            )
+
+    def test_ensure_bundle_explicit_ref_uses_matching_local_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_bundle(root, "b1")
+            client = FakeClient()
+            with mock.patch.object(
+                seed_from_bundle.upload_seed_bundle, "ensure_private_bucket"
+            ), mock.patch.object(
+                seed_from_bundle.upload_seed_bundle, "upload_bundle"
+            ) as upload:
+                seed_from_bundle.ensure_bundle(
+                    client, "engflex-seed", "b1", root, apply=True
+                )
+            upload.assert_called_once_with(client, root, "engflex-seed", "b1")
+
+    def test_ensure_bundle_rejects_mismatched_local_bundle_for_explicit_ref(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_bundle(root, "b2")
+            client = FakeClient()
+            with self.assertRaises(SystemExit):
+                seed_from_bundle.ensure_bundle(
+                    client, "engflex-seed", "b1", root, apply=True
+                )
+
+    def test_ensure_bundle_dry_run_never_uploads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_bundle(root)
+            client = FakeClient()
+            with mock.patch.object(
+                seed_from_bundle.upload_seed_bundle, "upload_bundle"
+            ) as upload, self.assertRaises(SystemExit):
+                seed_from_bundle.ensure_bundle(
+                    client, "engflex-seed", "latest", root, apply=False
+                )
+            upload.assert_not_called()
+
+
 class PlanOnlyTests(unittest.TestCase):
     def test_default_only_plans_stories(self):
-        only = set("toeic,stories,ielts,lesson-audio".split(","))
+        only = {"toeic", "stories", "ielts", "lesson-audio"}
         planned = seed_from_bundle.plan(FakeConn(), story_manifest(), only, False)
         self.assertEqual(["stories/s1/story.json"], [i.path for i in planned["stories"]])
         self.assertEqual(1, planned["lesson_audio"])

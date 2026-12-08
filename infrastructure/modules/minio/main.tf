@@ -46,8 +46,9 @@ resource "coolify_service" "this" {
       # meets 403, the web media route maps that to 502, and Cloudflare's
       # error page hides the cause. Idempotent: `mb --ignore-existing` +
       # `anonymous set download` run once per compose up (restart: no).
-      # Object audio still comes from `make deploy-seed` (edge-tts synthesis
-      # is not IaC); this closes only the bucket/policy gap. The minio image
+      # Object audio still comes from the seed bundle (`make deploy` bootstraps
+      # a fresh environment; `make deploy-seed` refreshes content); this closes
+      # only the bucket/policy gap. The minio image
       # bundles mc (/usr/bin/mc) — no `mc` tag in the loopback registry and
       # Hub is not anonymously pullable from the server. Env refs follow the
       # minio service above (single `$SERVICE_*` project values); `$$` is
