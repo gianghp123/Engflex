@@ -13,7 +13,7 @@ import (
 
 type VideoCategoryService interface {
 	List(ctx context.Context, limit, offset int) ([]*models.VideoCategory, int64, error)
-	ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategory, error)
+	ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error)
 	GetByID(ctx context.Context, id string) (*models.VideoCategory, error)
 	Create(ctx context.Context, req requests.CreateVideoCategory) (*models.VideoCategory, error)
 	Update(ctx context.Context, id string, req requests.UpdateVideoCategory) (*models.VideoCategory, error)
@@ -116,7 +116,7 @@ func (s *videoCategoryService) List(ctx context.Context, limit, offset int) ([]*
 	return categories, total, nil
 }
 
-func (s *videoCategoryService) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategory, error) {
+func (s *videoCategoryService) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error) {
 	if previewK < 1 {
 		previewK = common.VideoPreviewDefault
 	}

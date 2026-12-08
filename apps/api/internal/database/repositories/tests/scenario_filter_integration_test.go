@@ -44,8 +44,16 @@ func TestScenarioFilterIntegration(t *testing.T) {
 		return scenario
 	}
 	mk("draft", enums.ScenarioDifficultyB1, enums.PublishStatusDraft)
-	mk("published-b1", enums.ScenarioDifficultyB1, enums.PublishStatusPublished)
+	pubB1 := mk("published-b1", enums.ScenarioDifficultyB1, enums.PublishStatusPublished)
 	mk("published-b2", enums.ScenarioDifficultyB2, enums.PublishStatusPublished)
+
+	// One scenario carries a persona so the list join is actually exercised:
+	// a personas-less row would prove nothing about the nested mapping.
+	persona := &models.Persona{
+		Name: "Filter Partner", RoleTitle: "Receptionist", Gender: enums.GenderFemale,
+	}
+	require.NoError(t, tx.Create(persona).Error)
+	require.NoError(t, tx.Model(pubB1).Update("persona_id", persona.ID).Error)
 
 	repo := repositories.NewScenarioRepository(tx)
 	topicID := topic.ID
@@ -57,7 +65,18 @@ func TestScenarioFilterIntegration(t *testing.T) {
 	require.Len(t, learner, 2)
 	for _, scenario := range learner {
 		assert.Equal(t, enums.PublishStatusPublished, scenario.Status)
+		// The belongs-to joins ride the list: every row carries its topic,
+		// and the persona row carries its partner.
+		require.NotNil(t, scenario.Topic, "Topic must join in one query")
+		assert.Equal(t, topic.ID, scenario.Topic.ID)
 	}
+	byTitle := map[string]*models.Scenario{}
+	for _, scenario := range learner {
+		byTitle[scenario.Title] = scenario
+	}
+	require.NotNil(t, byTitle["filter "+suffix+" published-b1"].Persona, "Persona must join in one query")
+	assert.Equal(t, "Filter Partner", byTitle["filter "+suffix+" published-b1"].Persona.Name)
+	assert.Nil(t, byTitle["filter "+suffix+" published-b2"].Persona)
 
 	draft, err := repo.List(ctx, repositories.ScenarioFilter{
 		TopicID: &topicID, Search: suffix, Status: enums.PublishStatusDraft, Limit: 10,

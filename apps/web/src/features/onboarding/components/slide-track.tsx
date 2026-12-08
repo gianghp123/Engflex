@@ -19,8 +19,14 @@ export function SlideTrack({
 				className="flex transition-transform duration-300 ease-out"
 				style={{ transform: `translateX(-${index * 100}%)` }}
 			>
-				{slides.map((slide) => (
-					<div key={slide.key} className="w-full shrink-0">
+				{slides.map((slide, slideIndex) => (
+					<div
+						key={slide.key}
+						className="w-full shrink-0"
+						aria-hidden={slideIndex !== index}
+						inert={slideIndex !== index}
+						data-mobile-ignore={slideIndex !== index ? "true" : undefined}
+					>
 						{slide.node}
 					</div>
 				))}

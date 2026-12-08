@@ -115,7 +115,7 @@ export function StoryAudioPlayer({
 	return (
 		<div
 			style={{ left: leftOffset }}
-			className="fixed right-0 bottom-0 z-30 border-t border-border bg-card/95 px-6 py-3 shadow-xl backdrop-blur-md transition-[left] duration-200 ease-linear"
+			className="fixed right-0 bottom-0 z-30 border-t border-border bg-card/95 px-3 py-3 shadow-xl backdrop-blur-md transition-[left] duration-200 ease-linear sm:px-6"
 		>
 			{/* biome-ignore lint/a11y/useMediaCaption: story narration audio */}
 			<audio
@@ -144,14 +144,14 @@ export function StoryAudioPlayer({
 					className="cursor-pointer"
 				/>
 
-				<div className="flex items-center justify-between text-xs">
-					<div className="w-28 font-mono font-bold text-muted-foreground">
+				<div className="flex items-center justify-between gap-2 text-xs">
+					<div className="w-20 shrink-0 font-mono font-bold text-muted-foreground sm:w-28">
 						<span>{formatTime(currentTime)}</span>
 						<span className="mx-1">/</span>
 						<span>{formatTime(duration)}</span>
 					</div>
 
-					<div className="flex items-center gap-3">
+					<div className="flex shrink-0 items-center gap-2 sm:gap-3">
 						<button
 							type="button"
 							onClick={handleRewind}
@@ -187,7 +187,7 @@ export function StoryAudioPlayer({
 						</button>
 					</div>
 
-					<div className="flex w-28 justify-end">
+					<div className="flex w-16 shrink-0 items-center justify-end gap-1 sm:w-28">
 						<Button
 							variant="ghost"
 							size="sm"

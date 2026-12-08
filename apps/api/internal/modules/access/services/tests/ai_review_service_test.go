@@ -7,6 +7,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -35,12 +36,12 @@ type fakeOutputs struct {
 	getCalls  int
 }
 
-func (f *fakeOutputs) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind) (*models.AIOutput, error) {
+func (f *fakeOutputs) GetByAttempt(ctx context.Context, attemptID string, kind enums.AIOutputKind, language string) (*models.AIOutput, error) {
 	f.getCalls++
 	if f.missFirst && f.getCalls == 1 {
 		return nil, gorm.ErrRecordNotFound
 	}
-	if f.existing != nil {
+	if f.existing != nil && f.existing.Language == language {
 		return f.existing, nil
 	}
 	return nil, gorm.ErrRecordNotFound
@@ -73,10 +74,10 @@ func newAIR(t *testing.T, outputs *fakeOutputs) (*accessmocks.MockPolicyDecider,
 }
 
 func TestGetExamReviewCachedReadIsFree(t *testing.T) {
-	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{"summary":"ok"}`))}
+	cached := &models.AIOutput{UserID: "user_1", Language: "English", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{"summary":"ok"}`))}
 	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached})
 
-	got, err := svc.GetExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201")
+	got, err := svc.GetExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "")
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, cached, got)
@@ -85,15 +86,32 @@ func TestGetExamReviewCachedReadIsFree(t *testing.T) {
 }
 
 func TestGetStudyPlanCachedReadIsFree(t *testing.T) {
-	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindStudyPlan, Payload: datatypes.JSON([]byte(`{"summary":"plan"}`))}
+	cached := &models.AIOutput{UserID: "user_1", Language: "English", Kind: enums.AIOutputKindStudyPlan, Payload: datatypes.JSON([]byte(`{"summary":"plan"}`))}
 	policy, usage, svc := newAIR(t, &fakeOutputs{existing: cached})
 
-	got, err := svc.GetStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201")
+	got, err := svc.GetStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "")
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, cached, got)
 	policy.AssertNotCalled(t, "Decide", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestExamReviewCachesPerLanguage(t *testing.T) {
+	outputs := &fakeOutputs{existing: &models.AIOutput{
+		UserID: "user_1", Kind: enums.AIOutputKindExamReview, Language: "English",
+		Payload: datatypes.JSON([]byte(`{"summary":"ok"}`)),
+	}}
+	policy, _, svc := newAIR(t, outputs)
+
+	got, err := svc.GetExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "en")
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, "English", got.Language)
+
+	_, err = svc.GetExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "vi")
+	requireAppError(t, err, http.StatusNotFound)
+	policy.AssertNotCalled(t, "Decide", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
@@ -112,7 +130,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
-		"exam_review:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
+		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-r1", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	// The attempt's exam content load for prompt building:
@@ -121,7 +139,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-r1").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Len(t, outputs.created, 1)
@@ -129,6 +147,85 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 	assert.Equal(t, enums.AIOutputKindExamReview, outputs.created[0].Kind)
 	assert.Equal(t, "00000000-0000-0000-0000-000000000201", outputs.created[0].AttemptID)
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
+}
+
+func TestGenerateExamReviewLocalizesAndStoresLanguage(t *testing.T) {
+	outputs := &fakeOutputs{}
+	llm := llmmocks.NewMockLLMClient(t)
+	attempts := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	policy := accessmocks.NewMockPolicyDecider(t)
+	usage := accessmocks.NewMockUsageMeter(t)
+
+	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
+	policy.EXPECT().Principal(mock.Anything, "user_1", false).
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
+		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
+			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
+	policy.EXPECT().Location().Return(time.UTC).Maybe()
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+		"exam_review:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
+		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	var prompt string
+	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
+			prompt = got
+		}).Return(nil).Once()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-vi").Return(nil).Once()
+
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "vi", false)
+
+	require.NoError(t, err)
+	require.NotNil(t, out)
+	assert.Contains(t, prompt, "Language reminder:")
+	assert.Contains(t, prompt, "in Vietnamese only")
+	assert.Contains(t, prompt, "every mistakes[].explanation")
+	require.Len(t, outputs.created, 1)
+	assert.Equal(t, "Vietnamese", outputs.created[0].Language)
+}
+
+func TestGenerateStudyPlanLocalizesAndStoresLanguage(t *testing.T) {
+	outputs := &fakeOutputs{}
+	llm := llmmocks.NewMockLLMClient(t)
+	attempts := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	policy := accessmocks.NewMockPolicyDecider(t)
+	usage := accessmocks.NewMockUsageMeter(t)
+
+	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
+	policy.EXPECT().Principal(mock.Anything, "user_1", false).
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionStudyPlan).
+		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
+			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}}, nil).Once()
+	policy.EXPECT().Location().Return(time.UTC).Maybe()
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionStudyPlan, mock.Anything,
+		"study_plan:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
+		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-plan-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	var prompt string
+	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
+			prompt = got
+		}).Return(nil).Once()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-plan-vi").Return(nil).Once()
+
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
+	out, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "vi", false)
+
+	require.NoError(t, err)
+	require.NotNil(t, out)
+	assert.Contains(t, prompt, "Language reminder:")
+	assert.Contains(t, prompt, "in Vietnamese only")
+	assert.Contains(t, prompt, "every focusAreas[].area/detail")
+	require.Len(t, outputs.created, 1)
+	assert.Equal(t, "Vietnamese", outputs.created[0].Language)
+	assert.Equal(t, 2, outputs.created[0].CreditsCharged)
 }
 
 func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
@@ -148,7 +245,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionStudyPlan,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
-		"study_plan:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
+		"study_plan:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-p1", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
@@ -156,7 +253,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-p1").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Len(t, outputs.created, 1)
@@ -164,6 +261,47 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 	assert.Equal(t, enums.AIOutputKindStudyPlan, outputs.created[0].Kind)
 	assert.Equal(t, "00000000-0000-0000-0000-000000000201", outputs.created[0].AttemptID)
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
+}
+
+func TestGenerateExamReviewLanguageSwitchChargesTwice(t *testing.T) {
+	outputs := &fakeOutputs{}
+	llm := llmmocks.NewMockLLMClient(t)
+	attempts := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	policy := accessmocks.NewMockPolicyDecider(t)
+	usage := accessmocks.NewMockUsageMeter(t)
+
+	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Twice()
+	policy.EXPECT().Principal(mock.Anything, "user_1", false).
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Twice()
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
+		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
+			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Twice()
+	policy.EXPECT().Location().Return(time.UTC).Maybe()
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
+		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-en", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+		"exam_review:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
+		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Twice()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-en").Return(nil).Once()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-vi").Return(nil).Once()
+
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
+	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
+	require.NoError(t, err)
+	_, err = svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "vi", false)
+	require.NoError(t, err)
+
+	require.Len(t, outputs.created, 2)
+	assert.Equal(t, "English", outputs.created[0].Language)
+	assert.Equal(t, "Vietnamese", outputs.created[1].Language)
+	assert.Equal(t, 1, outputs.created[0].CreditsCharged)
+	assert.Equal(t, 1, outputs.created[1].CreditsCharged)
 }
 
 func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
@@ -190,7 +328,7 @@ func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
 	usage.EXPECT().Release(mock.Anything, "res-r2").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, 503, appErr.Status)
@@ -205,11 +343,11 @@ func TestGenerateRequiresCompletedAttempt(t *testing.T) {
 		action func(svc *accessservices.AIReviewService) error
 	}{
 		{"review", func(svc *accessservices.AIReviewService) error {
-			_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+			_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			return err
 		}},
 		{"study plan", func(svc *accessservices.AIReviewService) error {
-			_, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+			_, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			return err
 		}},
 	}
@@ -232,7 +370,7 @@ func TestGenerateRequiresCompletedAttempt(t *testing.T) {
 }
 
 func TestGenerateExamReviewReturnsExistingCacheWithoutMetering(t *testing.T) {
-	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{"summary":"ok"}`))}
+	cached := &models.AIOutput{UserID: "user_1", Language: "English", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{"summary":"ok"}`))}
 	outputs := &fakeOutputs{existing: cached}
 	llm := llmmocks.NewMockLLMClient(t)
 	attempts := repomocks.NewMockAttemptRepository(t)
@@ -242,7 +380,7 @@ func TestGenerateExamReviewReturnsExistingCacheWithoutMetering(t *testing.T) {
 	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
-	got, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	got, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	assert.Equal(t, cached, got, "re-POST on a generated review replays free without metering or a second LLM call")
 	assert.Empty(t, outputs.created)
@@ -252,7 +390,7 @@ func TestGenerateExamReviewReturnsExistingCacheWithoutMetering(t *testing.T) {
 }
 
 func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
-	cached := &models.AIOutput{UserID: "user_1", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{}`))}
+	cached := &models.AIOutput{UserID: "user_1", Language: "English", Kind: enums.AIOutputKindExamReview, Payload: datatypes.JSON([]byte(`{}`))}
 	// The cache lands between our first read and our Reserve (a concurrent
 	// generate committed first): the in_progress replay re-reads it.
 	outputs := &fakeOutputs{existing: cached, missFirst: true}
@@ -273,7 +411,7 @@ func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
 		Return(nil, common.Conflict("already committed").WithCode("in_progress"))
 
 	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	assert.Equal(t, cached, out, "a committed reservation replays the cache without a second charge or LLM call")
 	llm.AssertNotCalled(t, "CompleteStructured", mock.Anything)
@@ -287,11 +425,11 @@ func TestGenerateDenied(t *testing.T) {
 		decision accessservices.Action
 	}{
 		{"review", func(svc *accessservices.AIReviewService) error {
-			_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+			_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			return err
 		}, accessservices.ActionExamReview},
 		{"study plan", func(svc *accessservices.AIReviewService) error {
-			_, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+			_, err := svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			return err
 		}, accessservices.ActionStudyPlan},
 	}
@@ -336,7 +474,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 		{
 			name: "admin review succeeds despite a denial-shaped decide",
 			action: func(svc *accessservices.AIReviewService) (*models.AIOutput, error) {
-				return svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", true)
+				return svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", true)
 			}, decision: accessservices.ActionExamReview,
 			charges:     []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 			isAdmin:     true,
@@ -346,7 +484,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 		{
 			name: "admin study plan succeeds despite a denial-shaped decide",
 			action: func(svc *accessservices.AIReviewService) (*models.AIOutput, error) {
-				return svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", true)
+				return svc.GenerateStudyPlan(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", true)
 			}, decision: accessservices.ActionStudyPlan,
 			charges:     []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
 			isAdmin:     true,
@@ -356,7 +494,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 		{
 			name: "free user with the same denial is still denied",
 			action: func(svc *accessservices.AIReviewService) (*models.AIOutput, error) {
-				return svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+				return svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			}, decision: accessservices.ActionExamReview,
 			charges:    []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 			principal:  accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree},
@@ -441,7 +579,7 @@ func TestGenerateFailsClosedOnStoreErrors(t *testing.T) {
 			tt.setup(policy)
 
 			svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
-			out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+			out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 			appErr := &common.AppError{}
 			require.ErrorAs(t, err, &appErr)
 			require.Equal(t, 503, appErr.Status)
@@ -481,7 +619,7 @@ func TestGenerateSettleFailureRollsBackAndReleases(t *testing.T) {
 	usage.EXPECT().Release(mock.Anything, "res-fail").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, 503, appErr.Status)
@@ -508,7 +646,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 3}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
-		"exam_review:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
+		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-cost", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
@@ -516,7 +654,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-cost").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Len(t, outputs.created, 1)
@@ -546,7 +684,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
-		"exam_review:00000000-0000-0000-0000-000000000201", enums.UsageRefTypeExamAttempt,
+		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-mismatch", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
@@ -554,7 +692,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-mismatch").Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Len(t, outputs.created, 1)
@@ -582,7 +720,7 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
 	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
-	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", false)
+	out, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
 	require.NoError(t, err)
 	require.NotNil(t, out)
 	require.Len(t, outputs.created, 1)

@@ -1,16 +1,24 @@
 import type { Turn } from "@engflex/contracts";
+import { BackButton } from "#/components/common/back-button";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageSplit } from "#/components/common/page-layout";
 import { Button } from "#/components/ui/button";
+import { ReportProblemDialog } from "#/features/voice/components/room/report-problem-dialog";
 import { SurveyCard } from "#/features/voice/components/room/survey-card";
 import { SessionSummaryCard } from "#/features/voice/components/session-summary-card";
 import { PersistedTranscript } from "#/features/voice/components/transcript/persisted-transcript";
 import type { AnalyzeControl } from "#/features/voice/components/transcript/turn-feedback";
 import {
 	useConversation,
+	useRegenerateSummary,
 	useScenario,
 	useSessionSummary,
 } from "#/features/voice/queries";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
+import {
+	languageDisplayName,
+	languageNameEnglish,
+} from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
 
 /** Scene summary: what this session just was. The eyebrow frames it so a
@@ -62,6 +70,9 @@ export function EndedReview({
 	onBack,
 	variant = "review",
 	backLabel,
+	backTo,
+	backParams,
+	backToLabel,
 }: {
 	conversationId?: string;
 	turns?: Turn[];
@@ -75,9 +86,24 @@ export function EndedReview({
 	variant?: "review" | "history";
 	/** Back-action label; defaults to the room's "Pick another mode". */
 	backLabel?: string;
+	/** Top-of-page return target (an APP_ROUTES value). Omitted by the DEV
+	 *  fixture preview, which has nowhere real to go. */
+	backTo?: string;
+	backParams?: Record<string, string>;
+	/** Top return label when it differs from the recap button's label. */
+	backToLabel?: string;
 }) {
 	const history = variant === "history";
 	const backText = backLabel ?? m["voice.room.chooseMode"]();
+	const backAction = backTo ? (
+		<div className="flex items-center gap-2">
+			<BackButton
+				to={backTo}
+				params={backParams}
+				label={backToLabel ?? backText}
+			/>
+		</div>
+	) : null;
 	const useFixtures = turns !== undefined;
 	// Same query key as PersistedTranscript — shared cache, no extra request.
 	// Also tells the aside whether the session produced anything worth a survey.
@@ -96,6 +122,13 @@ export function EndedReview({
 	});
 	const objectives = conversation.data?.objectives ?? [];
 	const summary = conversation.data?.summary ?? summaryQuery.data ?? null;
+	const currentLanguageCode = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(currentLanguageCode);
+	const currentLanguageName = languageNameEnglish(currentLanguageCode);
+	const summaryLanguage = summary?.language ?? null;
+	const summaryStale =
+		summary != null && summaryLanguage !== currentLanguageName;
+	const regenerate = useRegenerateSummary(conversationId ?? "");
 	const scenarioId = useFixtures ? undefined : conversation.data?.scenarioId;
 	const scenario = useScenario(scenarioId);
 	const scene =
@@ -108,24 +141,38 @@ export function EndedReview({
 
 	if (sessionTurns.length === 0) {
 		return (
-			<div className="flex min-h-0 flex-1 flex-col items-center p-4">
-				<div className="surface-card flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
-					<MoMascot variant="confused" size={72} />
-					<div className="flex flex-col gap-1">
-						<h2 className="text-lg font-bold text-foreground">
-							{m["voice.room.review.emptyTitle"]()}
-						</h2>
-						<p className="text-sm text-muted-foreground">
-							{m["voice.room.review.emptyBody"]()}
-						</p>
+			<div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+				{backAction}
+				<div className="flex flex-col items-center">
+					<div className="surface-card flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center">
+						<MoMascot variant="confused" size={72} />
+						<div className="flex flex-col gap-1">
+							<h2 className="text-lg font-bold text-foreground">
+								{m["voice.room.review.emptyTitle"]()}
+							</h2>
+							<p className="text-sm text-muted-foreground">
+								{m["voice.room.review.emptyBody"]()}
+							</p>
+						</div>
+						<Button
+							type="button"
+							className="btn btn-primary w-fit"
+							onClick={onBack}
+						>
+							{backText}
+						</Button>
+						{conversationId ? (
+							<ReportProblemDialog
+								conversationId={conversationId}
+								clientErrorCode="review_empty"
+								trigger={
+									<Button type="button" variant="outline" className="w-fit">
+										{m["voice.room.report.action"]()}
+									</Button>
+								}
+							/>
+						) : null}
 					</div>
-					<Button
-						type="button"
-						className="btn btn-primary w-fit"
-						onClick={onBack}
-					>
-						{backText}
-					</Button>
 				</div>
 			</div>
 		);
@@ -141,6 +188,7 @@ export function EndedReview({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+			{backAction}
 			<PageSplit
 				main={
 					<PersistedTranscript
@@ -175,8 +223,8 @@ export function EndedReview({
 							<div
 								className={
 									minutes === null
-										? "grid grid-cols-2 gap-2"
-										: "grid grid-cols-3 gap-2"
+										? "grid grid-cols-1 gap-2 min-[420px]:grid-cols-2"
+										: "grid grid-cols-1 gap-2 min-[420px]:grid-cols-3"
 								}
 							>
 								<div className="flex flex-col items-center gap-0.5 rounded-xl border-2 border-border bg-muted px-2 py-3">
@@ -219,8 +267,24 @@ export function EndedReview({
 								summary={summary}
 								objectives={objectives}
 								pending={summaryQuery.isPending && summaryReady}
+								language={summaryLanguage ?? undefined}
+								currentLanguage={currentLanguage}
+								stale={summaryStale}
+								onRegenerate={() => regenerate.mutate()}
+								regenerating={regenerate.isPending}
 							/>
 						)}
+						{conversationId ? (
+							<ReportProblemDialog
+								conversationId={conversationId}
+								clientErrorCode="review"
+								trigger={
+									<Button type="button" variant="outline" className="w-full">
+										{m["voice.room.report.action"]()}
+									</Button>
+								}
+							/>
+						) : null}
 						{history ? null : <SurveyCard />}
 					</div>
 				}

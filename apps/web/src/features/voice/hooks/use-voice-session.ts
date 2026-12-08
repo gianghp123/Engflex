@@ -53,13 +53,33 @@ export function useVoiceSession(
 		return () => window.removeEventListener("beforeunload", beforeUnload);
 	}, []);
 
-	// Both values feed PipecatAppBase's startBot callback, which sits in the
-	// dependency chain of the effect that CREATES the transport + client: a
-	// fresh identity per render makes the kit disconnect and rebuild on every
-	// re-render. Each rebuild re-runs /start and stacks another listener on
-	// the shared Daily device emitters (10+ trips Node's
-	// MaxListenersExceededWarning). Stable for the room's life: `authHeaders`
-	// is set once, before the `ready` gate mounts the kit at all.
+	// A reload or tab close can bypass the in-app End button. A keepalive
+	// beacon reaches the Go end route (which now also closes the engine
+	// session); if even that is dropped, the engine's
+	// on_client_disconnected handler remains the fallback.
+	useEffect(() => {
+		function onPageHide() {
+			if (
+				userDisconnecting.current ||
+				typeof navigator.sendBeacon !== "function"
+			) {
+				return;
+			}
+			const url = APP_ROUTES.VOICE.SIGNAL_END.replace(
+				"$conversationId",
+				conversationId,
+			);
+			navigator.sendBeacon(url);
+		}
+		window.addEventListener("pagehide", onPageHide);
+		return () => window.removeEventListener("pagehide", onPageHide);
+	}, [conversationId]);
+
+	// Read by usePipecatApp's startBot callback. The hook reads options
+	// through a ref, so a fresh identity cannot rebuild the client; keeping
+	// them stable still makes the connect inputs coherent for the room's
+	// life (`authHeaders` resolves once, before the ready gate mounts the
+	// client at all).
 	const startBotParams = useMemo(
 		() => ({
 			endpoint: APP_ROUTES.VOICE.SIGNAL_START.replace(
@@ -75,10 +95,10 @@ export function useVoiceSession(
 
 	const transformStartResponse = useCallback(
 		(response: unknown) => {
-			// /start commits the credit + voice-session charge before it returns,
-			// and the browser only sees this proxy response — no mutation of ours
-			// runs. This callback is the one client-side signal that the counters
-			// moved, so refresh them before the room settles into the session.
+			// /start reserves the voice charge before it returns; the offer
+			// commits it when the session goes live. The browser only sees this
+			// proxy response — no mutation of ours runs — so refresh the
+			// counters here rather than waiting for a later screen.
 			void invalidateEntitlements(queryClient);
 			const data = (
 				response as { data?: ConversationSession } | null | undefined

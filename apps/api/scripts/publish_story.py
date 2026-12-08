@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from toeic_storage import minio_client
 
 BUCKET = "stories"
+SEED_BUCKET = "engflex-seed"
 
 
 def build_package(manifest_path):
@@ -74,13 +75,16 @@ def build_package(manifest_path):
     return f"{prefix}/story.json", data, assets
 
 
-def publish_package(key, data, assets):
+def publish_package(key, data, assets, client=None):
+    from dotenv import load_dotenv
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-    client = minio_client()
+    if client is None:
+        from toeic_storage import minio_client
+        client = minio_client()
     for asset_key, (path, content_type) in assets.items():
         client.fput_object(BUCKET, asset_key, str(path), content_type=content_type)
-    client.put_object(BUCKET, key, io.BytesIO(data), len(data), content_type="application/json")
-    print(f"Published {BUCKET}/{key} with {len(assets)} media objects")
+    client.put_object(SEED_BUCKET, f"published/stories/{key}", io.BytesIO(data), len(data), content_type="application/json")
+    print(f"Published {BUCKET} assets and {SEED_BUCKET}/published/stories/{key} with {len(assets)} objects")
 
 
 def main():

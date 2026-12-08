@@ -25,6 +25,8 @@ declare global {
   type CEFR = Enums.CEFR;
   type ConversationMode = Enums.ConversationMode;
   type ConversationStatus = Enums.ConversationStatus;
+  type ConversationReportCategory = Enums.ConversationReportCategory;
+  type ConversationReportStatus = Enums.ConversationReportStatus;
   type Goal = Enums.Goal;
   type Gender = Enums.Gender;
   type InterestTopic = Enums.InterestTopic;
@@ -127,6 +129,7 @@ export * from './comments-requests.ts';
 export * from './comments-responses.ts';
 export * from './stories-requests.ts';
 export * from './stories-responses.ts';
+export * from './access-requests.ts';
 export * from './access-responses.ts';
 export * from './marketing-responses.ts';
 // Both conversations and lessons responses declare structurally identical

@@ -10,17 +10,16 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import type { ApiError } from "#/lib/api";
+import { parseValidDate } from "#/lib/parse-date";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
 function resetLabel(error: ApiError | null): string {
 	const raw = error?.data?.resetAt;
-	if (typeof raw !== "string")
-		return m["payments.entitlements.modal.noReset"]();
-	const date = new Date(raw);
-	if (Number.isNaN(date.getTime()))
-		return m["payments.entitlements.modal.noReset"]();
-	return date.toLocaleDateString(getLocale());
+	const date = typeof raw === "string" ? parseValidDate(raw) : null;
+	return date
+		? date.toLocaleDateString(getLocale())
+		: m["payments.entitlements.modal.noReset"]();
 }
 
 /** Quota-denial dialog for a paid-AI mutation: explains the reset date and

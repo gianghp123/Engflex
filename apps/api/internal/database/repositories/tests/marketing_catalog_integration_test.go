@@ -94,7 +94,7 @@ func TestMarketingCatalogAggregates(t *testing.T) {
 
 	rows, err := topics.ListWithCounts(ctx)
 	require.NoError(t, err)
-	var got *models.ScenarioTopic
+	var got *models.ScenarioTopicCatalog
 	for _, row := range rows {
 		if row.ID == topic.ID {
 			got = row

@@ -11,9 +11,11 @@ ifneq (,$(wildcard .env))
 	DATABASE_URL ?= $(strip $(firstword $(PARSED_DB_URL)))
 endif
 
-SEED_LOCAL_DEPS := --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests --with minio --with pillow --with mutagen
+SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with requests --with pillow --with mutagen
+BUNDLE_ID ?= $(shell date -u +%Y-%m-%d)-$(shell git rev-parse --short=12 HEAD)
+BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-local seed-local-dry pronounce-image pronounce-warm run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -56,18 +58,32 @@ seed-ipa:
 seed-audio:
 	@uv run --with edge-tts --with minio --with "psycopg[binary]" --with python-dotenv scripts/seed_audio.py
 
+# Generate the static one-word MP3s used by the minimal-pairs card.
+minimal-pair-audio:
+	@uv run --with edge-tts scripts/generate_minimal_pair_audio.py
+
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:
 	@uv run --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests scripts/seed_stories.py
 
-# Local all-in-one content seed: exams (TOEIC + IELTS) and stories, idempotent.
+# Local content seed from the private bundle: exams (TOEIC + IELTS) and stories, idempotent.
 # Prerequisites: `make migration-up` and `docker compose up -d minio minio-init`.
-seed-local:
-	@uv run $(SEED_LOCAL_DEPS) scripts/seed_local.py --apply
+# Build + upload once per seed refresh: `make seed-bundle seed-upload`.
+seed-bundle:
+	@uv run $(SEED_DEPS) scripts/build_seed_bundle.py --output $(BUNDLE_DIR) --bundle-id "$(BUNDLE_ID)" --allow-incomplete
 
-# Validate and print the local content seed plan without writing anything.
+seed-upload:
+	@uv run $(SEED_DEPS) scripts/upload_seed_bundle.py --bundle $(BUNDLE_DIR) --bundle-id "$(BUNDLE_ID)"
+
+seed-local:
+	@uv run $(SEED_DEPS) scripts/seed_from_bundle.py --bundle latest --apply
+
+# Validate and print the bundle seed plan without writing anything.
 seed-local-dry:
-	@uv run $(SEED_LOCAL_DEPS) scripts/seed_local.py
+	@uv run $(SEED_DEPS) scripts/seed_from_bundle.py --bundle latest --dry-run
+
+seed-clean:
+	@uv run $(SEED_DEPS) scripts/cleanup_seed_duplicates.py --manifest $(BUNDLE_DIR)/manifest.json --bundle-dir $(BUNDLE_DIR) --legacy-stories --include-pipeline-output --include-dist
 
 # Crawl a story from StoryWeaver by URL/slug and optionally ingest directly: make crawl-story url=... [ingest=1]
 crawl-story:

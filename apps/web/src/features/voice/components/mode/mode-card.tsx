@@ -47,13 +47,21 @@ export function ModeCard({
 	mode,
 	onStart,
 	pending = false,
+	creditCost,
 }: {
 	mode: VoiceMode;
 	onStart: () => void;
 	pending?: boolean;
+	creditCost?: number;
 }) {
 	const copy = MODE_COPY[mode];
 	const primary = mode === "spontaneous";
+	const cta =
+		primary && creditCost != null && creditCost > 0
+			? m["voice.modes.option.spontaneous.ctaWithCost"]({
+					credits: creditCost,
+				})
+			: copy.cta();
 
 	return (
 		<div className="surface-card flex h-full flex-col gap-4 p-5">
@@ -86,7 +94,7 @@ export function ModeCard({
 					pending={pending}
 				>
 					{primary ? <Mic data-icon="inline-start" /> : null}
-					{copy.cta()}
+					{cta}
 				</SubmitButton>
 			</div>
 		</div>

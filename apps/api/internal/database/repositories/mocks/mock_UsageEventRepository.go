@@ -123,6 +123,80 @@ func (_c *MockUsageEventRepository_CountHistory_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// GetByRef provides a mock function for the type MockUsageEventRepository
+func (_mock *MockUsageEventRepository) GetByRef(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error) {
+	ret := _mock.Called(ctx, refType, refID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByRef")
+	}
+
+	var r0 *models.UsageEvent
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.UsageRefType, string) (*models.UsageEvent, error)); ok {
+		return returnFunc(ctx, refType, refID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.UsageRefType, string) *models.UsageEvent); ok {
+		r0 = returnFunc(ctx, refType, refID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.UsageEvent)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.UsageRefType, string) error); ok {
+		r1 = returnFunc(ctx, refType, refID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsageEventRepository_GetByRef_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByRef'
+type MockUsageEventRepository_GetByRef_Call struct {
+	*mock.Call
+}
+
+// GetByRef is a helper method to define mock.On call
+//   - ctx context.Context
+//   - refType enums.UsageRefType
+//   - refID string
+func (_e *MockUsageEventRepository_Expecter) GetByRef(ctx any, refType any, refID any) *MockUsageEventRepository_GetByRef_Call {
+	return &MockUsageEventRepository_GetByRef_Call{Call: _e.mock.On("GetByRef", ctx, refType, refID)}
+}
+
+func (_c *MockUsageEventRepository_GetByRef_Call) Run(run func(ctx context.Context, refType enums.UsageRefType, refID string)) *MockUsageEventRepository_GetByRef_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 enums.UsageRefType
+		if args[1] != nil {
+			arg1 = args[1].(enums.UsageRefType)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUsageEventRepository_GetByRef_Call) Return(usageEvent *models.UsageEvent, err error) *MockUsageEventRepository_GetByRef_Call {
+	_c.Call.Return(usageEvent, err)
+	return _c
+}
+
+func (_c *MockUsageEventRepository_GetByRef_Call) RunAndReturn(run func(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error)) *MockUsageEventRepository_GetByRef_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // HasCommitted provides a mock function for the type MockUsageEventRepository
 func (_mock *MockUsageEventRepository) HasCommitted(ctx context.Context, userID string, keys []string) (bool, error) {
 	ret := _mock.Called(ctx, userID, keys)
@@ -782,6 +856,86 @@ func (_c *MockUsageEventRepository_SettleReserved_Call) Return(usageEvents []*mo
 }
 
 func (_c *MockUsageEventRepository_SettleReserved_Call) RunAndReturn(run func(ctx context.Context, reservationID string, status enums.UsageEventStatus) ([]*models.UsageEvent, error)) *MockUsageEventRepository_SettleReserved_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SettleReservedByKeys provides a mock function for the type MockUsageEventRepository
+func (_mock *MockUsageEventRepository) SettleReservedByKeys(ctx context.Context, userID string, keys []string, status enums.UsageEventStatus) ([]*models.UsageEvent, error) {
+	ret := _mock.Called(ctx, userID, keys, status)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SettleReservedByKeys")
+	}
+
+	var r0 []*models.UsageEvent
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, enums.UsageEventStatus) ([]*models.UsageEvent, error)); ok {
+		return returnFunc(ctx, userID, keys, status)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, enums.UsageEventStatus) []*models.UsageEvent); ok {
+		r0 = returnFunc(ctx, userID, keys, status)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UsageEvent)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string, enums.UsageEventStatus) error); ok {
+		r1 = returnFunc(ctx, userID, keys, status)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsageEventRepository_SettleReservedByKeys_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SettleReservedByKeys'
+type MockUsageEventRepository_SettleReservedByKeys_Call struct {
+	*mock.Call
+}
+
+// SettleReservedByKeys is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - keys []string
+//   - status enums.UsageEventStatus
+func (_e *MockUsageEventRepository_Expecter) SettleReservedByKeys(ctx any, userID any, keys any, status any) *MockUsageEventRepository_SettleReservedByKeys_Call {
+	return &MockUsageEventRepository_SettleReservedByKeys_Call{Call: _e.mock.On("SettleReservedByKeys", ctx, userID, keys, status)}
+}
+
+func (_c *MockUsageEventRepository_SettleReservedByKeys_Call) Run(run func(ctx context.Context, userID string, keys []string, status enums.UsageEventStatus)) *MockUsageEventRepository_SettleReservedByKeys_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		var arg3 enums.UsageEventStatus
+		if args[3] != nil {
+			arg3 = args[3].(enums.UsageEventStatus)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUsageEventRepository_SettleReservedByKeys_Call) Return(usageEvents []*models.UsageEvent, err error) *MockUsageEventRepository_SettleReservedByKeys_Call {
+	_c.Call.Return(usageEvents, err)
+	return _c
+}
+
+func (_c *MockUsageEventRepository_SettleReservedByKeys_Call) RunAndReturn(run func(ctx context.Context, userID string, keys []string, status enums.UsageEventStatus) ([]*models.UsageEvent, error)) *MockUsageEventRepository_SettleReservedByKeys_Call {
 	_c.Call.Return(run)
 	return _c
 }

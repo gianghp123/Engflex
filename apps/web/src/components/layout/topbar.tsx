@@ -1,5 +1,6 @@
 import { useBreadcrumbItems } from "#/app/breadcrumbs";
 import { PageCrumbs } from "#/components/common/page-crumbs";
+import { ExplanationLanguageControl } from "#/components/layout/explanation-language-control";
 import { LocaleSwitcher } from "#/components/layout/locale-switcher";
 import { ThemeToggle } from "#/components/ThemeToggle";
 import { Separator } from "#/components/ui/separator";
@@ -21,9 +22,10 @@ export function Topbar() {
 				orientation="vertical"
 				className="mr-2 data-[orientation=vertical]:h-4"
 			/>
-			<PageCrumbs items={items} />
-			<div className="ml-auto flex items-center gap-3">
+			<PageCrumbs items={items} className="min-w-0 flex-1" />
+			<div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
 				<CreditsPill />
+				<ExplanationLanguageControl />
 				<LocaleSwitcher />
 				<ThemeToggle />
 			</div>

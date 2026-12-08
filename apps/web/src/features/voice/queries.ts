@@ -104,6 +104,23 @@ export function useSessionSummary(
 	});
 }
 
+/** Explicitly replace the stored recap in the current language. */
+export function useRegenerateSummary(conversationId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: () => summarizeConversation(conversationId, true),
+		onSuccess: (summary) => {
+			queryClient.setQueryData<Conversation>(
+				conversationKeys.byId(conversationId),
+				(prev) => (prev ? { ...prev, summary } : prev),
+			);
+			void queryClient.invalidateQueries({
+				queryKey: ["conversation", conversationId, "summary"],
+			});
+		},
+	});
+}
+
 export { summarizeConversation };
 
 export function useAnalyzeTurn(conversationId: string) {

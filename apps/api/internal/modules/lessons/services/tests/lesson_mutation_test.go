@@ -30,7 +30,7 @@ func TestLessonService_Create_MapsDetailsAndStartsDraft(t *testing.T) {
 			m.Details.CoverImageURL == "https://example.com/cover.png" &&
 			m.Details.EstimatedDurationMin != nil && *m.Details.EstimatedDurationMin == 12
 	})).Return(nil).Once()
-	svc := services.NewLessonService(secMock, lessonMock, mocks.NewMockAttemptRepository(t))
+	svc := services.NewLessonService(secMock, lessonMock, mocks.NewMockAttemptRepository(t), mocks.NewMockLessonActivityRepository(t))
 
 	_, err := svc.Create(context.Background(), requests.CreateLesson{
 		Slug: "unit-1", Title: "Unit 1",
@@ -53,7 +53,7 @@ func TestLessonService_Update_PublishesOnExplicitStatus(t *testing.T) {
 	lessonMock.On("Update", mock.Anything, mock.MatchedBy(func(m *models.Lesson) bool {
 		return m.Status == enums.PublishStatusPublished
 	})).Return(nil).Once()
-	svc := services.NewLessonService(secMock, lessonMock, mocks.NewMockAttemptRepository(t))
+	svc := services.NewLessonService(secMock, lessonMock, mocks.NewMockAttemptRepository(t), mocks.NewMockLessonActivityRepository(t))
 
 	published := enums.PublishStatusPublished
 	_, err := svc.Update(context.Background(), lessonID, requests.UpdateLesson{Status: &published})
@@ -119,6 +119,7 @@ func lessonActivitySvc(t *testing.T, repo *mocks.MockLessonActivityRepository) s
 		pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)),
 		llmmocks.NewMockLLMClient(t),
 		mocks.NewMockAttemptRepository(t),
+		newStateRepo(t),
 		mocks.NewMockLessonRepository(t),
 	)
 }

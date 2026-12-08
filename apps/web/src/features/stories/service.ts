@@ -36,6 +36,24 @@ export function getStoryById(id: string): Promise<StoryDetail> {
 	});
 }
 
+export function listStoriesByIds(ids: string[]): Promise<StoryItem[]> {
+	return api<StoryItem[]>(API_ROUTES.STORIES.BATCH, {
+		method: "POST",
+		body: JSON.stringify({ ids }),
+	});
+}
+
+export async function listStoriesByIdsChunked(
+	ids: string[],
+): Promise<StoryItem[]> {
+	const chunks: string[][] = [];
+	for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+	const pages = await Promise.all(
+		chunks.map((chunk) => listStoriesByIds(chunk)),
+	);
+	return pages.flat();
+}
+
 export function listStoryTopics(): Promise<string[]> {
 	return api<string[]>(API_ROUTES.STORIES.TOPICS, {
 		method: "GET",

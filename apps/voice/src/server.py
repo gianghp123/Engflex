@@ -397,6 +397,39 @@ def create_app(config: Settings | None = None, handler: Any | None = None) -> Fa
         await request.app.state.handler.handle_patch_request(patch_request)
         return {"status": "success"}
 
+    @internal.post("/sessions/{session_id}/end")
+    async def end_session(session_id: str, request: Request):
+        """Stop a pending or live session; idempotent (204 for unknown).
+
+        A pending lease is dropped so its capacity is free immediately. A
+        live session's pipeline task is cancelled and awaited, which closes
+        the peer connection in run_session's finally. This is the explicit
+        teardown path for a user leaving/reloading; the transport's
+        on_client_disconnected handler remains the fallback when the browser
+        disappears without a request.
+        """
+        registry = request.app.state.registry
+        if registry.get_pending(session_id) is not None:
+            registry.drop_pending(session_id)
+            return Response(status_code=204)
+        live = registry.get_live(session_id)
+        if live is None:
+            return Response(status_code=204)
+        task = live.task
+        if task is not None and not task.done():
+            task.cancel()
+            try:
+                await asyncio.wait_for(task, timeout=5)
+            except asyncio.CancelledError:
+                pass
+            except TimeoutError:
+                logger.warning("session end timed out", session_id=session_id)
+            except Exception:  # noqa: BLE001 - teardown is best-effort
+                logger.exception("session end failed", session_id=session_id)
+        if registry.get_live(session_id) is not None:
+            registry.end_live(session_id, reason="client_end")
+        return Response(status_code=204)
+
     @internal.post("/drain")
     async def drain(request: Request):
         """Begin a graceful drain: no new sessions, live ones get the grace.

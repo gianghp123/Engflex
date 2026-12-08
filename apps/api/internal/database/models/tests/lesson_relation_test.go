@@ -23,6 +23,19 @@ func TestLessonRelationsAreReadOnly(t *testing.T) {
 	}
 }
 
+// PartsTotal is computed by the service after the batch refs read; it must
+// never become a database column (no migration).
+func TestLessonPartsTotalIsNotAColumn(t *testing.T) {
+	s, err := schema.Parse(&models.Lesson{}, &sync.Map{}, schema.NamingStrategy{})
+	require.NoError(t, err)
+	field, ok := s.FieldsByName["PartsTotal"]
+	require.True(t, ok, "PartsTotal must remain a parsed Go field")
+	assert.False(t, field.Creatable)
+	assert.False(t, field.Updatable)
+	assert.False(t, field.Readable)
+	assert.Equal(t, schema.DataType(""), field.DataType)
+}
+
 func TestLessonRelationsAreRegistered(t *testing.T) {
 	s, err := schema.Parse(&models.Lesson{}, &sync.Map{}, schema.NamingStrategy{})
 	require.NoError(t, err)

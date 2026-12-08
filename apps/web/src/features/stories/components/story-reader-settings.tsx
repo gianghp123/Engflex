@@ -23,7 +23,10 @@ export function StoryReaderSettings() {
 					<Settings className="size-4" />
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="flex w-72 flex-col gap-4" align="end">
+			<PopoverContent
+				className="flex w-[min(18rem,calc(100vw-2rem))] flex-col gap-4"
+				align="end"
+			>
 				<h2 className="font-semibold">
 					{m["stories.reader.settings.title"]()}
 				</h2>

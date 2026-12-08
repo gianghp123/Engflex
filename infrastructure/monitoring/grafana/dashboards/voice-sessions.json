@@ -1,6 +1,7 @@
 {
   "uid": "voice-sessions",
   "title": "Voice — Session Health",
+  "description": "Voice session lifecycle: offer/start latency, live duration, lease expiry/drop, and sweeper health. Latencies use seconds; rates use counts/sec.",
   "tags": ["engflex", "voice"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -13,8 +14,17 @@
       "id": 1,
       "type": "timeseries",
       "title": "Start and offer p95",
+      "description": "p95 lease-to-LIVE and offer POST latency from the 5m recording rules.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Latency" }
+        },
+        "overrides": []
+      },
       "targets": [
         { "refId": "A", "expr": "voice:session_start_seconds:p95", "legendFormat": "start p95" },
         { "refId": "B", "expr": "voice:offer_seconds:p95", "legendFormat": "offer p95" }
@@ -24,42 +34,106 @@
       "id": 2,
       "type": "timeseries",
       "title": "Session duration p50 / p95",
+      "description": "LIVE session duration percentiles. Grafana's 's' unit auto-scales to minutes for long calls.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": { "axisLabel": "Duration" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(voice_session_duration_seconds_bucket[5m])))", "legendFormat": "p50" },
-        { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(voice_session_duration_seconds_bucket[5m])))", "legendFormat": "p95" }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(voice_session_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(voice_session_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Expired and dropped leases",
+      "description": "Rate of pending sessions expired by TTL/sweep/drain and dropped after offer failure.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cps",
+          "min": 0,
+          "custom": { "axisLabel": "Leases/sec" }
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(rate(voice_sessions_expired_total[5m]))", "legendFormat": "expired/s" },
-        { "refId": "B", "expr": "sum(rate(voice_sessions_dropped_total[5m]))", "legendFormat": "dropped/s" }
+        { "refId": "A", "expr": "sum(rate(voice_sessions_expired_total[$__rate_interval]))", "legendFormat": "expired/s" },
+        { "refId": "B", "expr": "sum(rate(voice_sessions_dropped_total[$__rate_interval]))", "legendFormat": "dropped/s" }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "Sweeper failures",
+      "description": "Sweeper failures and successful passes over the same 15m window, matching the VoiceSweepFailing alert.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": { "axisLabel": "Count per 15m" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*failures.*" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      },
       "targets": [
         { "refId": "A", "expr": "increase(voice_sweep_failures_total[15m])", "legendFormat": "failures/15m" },
-        { "refId": "B", "expr": "sum(rate(voice_sweep_runs_total[5m])) * 60", "legendFormat": "runs/min" }
+        { "refId": "B", "expr": "increase(voice_sweep_runs_total[15m])", "legendFormat": "runs/15m" }
       ]
     },
     {
       "id": 5,
       "type": "table",
       "title": "Busiest instances",
+      "description": "Top 5 workers by active sessions. With one worker this is a single row.",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "topk(5, voice_sessions_active)", "format": "table", "instant": true }]
+      "targets": [{ "refId": "A", "expr": "topk(5, voice_sessions_active)", "format": "table", "instant": true }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": { "cellOptions": { "type": "color-text" } }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true },
+            "renameByName": {
+              "Value": "Active sessions",
+              "instance": "Instance",
+              "job": "Job",
+              "service": "Service"
+            }
+          }
+        }
+      ]
     }
   ]
 }

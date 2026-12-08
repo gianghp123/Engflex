@@ -76,6 +76,11 @@ export const API_ROUTES = {
 		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
 		VOICE_SETTINGS: "/admin/voice-settings",
+		CONVERSATION_REPORTS: "/admin/conversation-reports",
+		CONVERSATION_REPORT_RESOLVE: (id: ApiId) =>
+			`/admin/conversation-reports/${id}/resolve`,
+		CONVERSATION_REFUND: (id: ApiId) => `/admin/conversations/${id}/refund`,
+		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {
 		PLANS: "/payments/vnpay/plans",
@@ -115,6 +120,7 @@ export const API_ROUTES = {
 		TRANSCRIPT: (id: ApiId) => `/conversations/${id}/transcript`,
 		TRANSCRIBE: (id: ApiId) => `/conversations/${id}/transcribe`,
 		SUMMARIZE: (id: ApiId) => `/conversations/${id}/summarize`,
+		REPORT: (id: ApiId) => `/conversations/${id}/report`,
 	},
 	LESSONS: {
 		LIST: "/lessons",
@@ -123,12 +129,20 @@ export const API_ROUTES = {
 		PROGRESS: "/lessons/progress",
 		START_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts`,
 		OPEN_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/open`,
+		LATEST_ATTEMPT: (id: ApiId) => `/lessons/${id}/attempts/latest`,
+		ATTEMPTS: (id: ApiId) => `/lessons/${id}/attempts`,
+		ATTEMPT: (lessonId: ApiId, attemptId: ApiId) =>
+			`/lessons/${lessonId}/attempts/${attemptId}`,
+		STATE: (activityId: ApiId, attemptId: ApiId) =>
+			`/lesson-activities/${activityId}/attempts/${attemptId}/state`,
 		CHECK: (activityId: ApiId) => `/lesson-activities/${activityId}/check`,
 		SCORE: (activityId: ApiId) => `/lesson-activities/${activityId}/score`,
 		PRONOUNCE: (activityId: ApiId) =>
 			`/lesson-activities/${activityId}/pronounce`,
 		REDACT_WRITING: (attemptId: ApiId) =>
 			`/lesson-activities/attempts/${attemptId}/writing`,
+		WRITING_STATE: (activityId: ApiId, attemptId: ApiId) =>
+			`/lesson-activities/${activityId}/attempts/${attemptId}/writing`,
 	},
 	PROGRESS: {
 		SUMMARY: "/progress",
@@ -153,6 +167,7 @@ export const API_ROUTES = {
 	},
 	STORIES: {
 		LIST: "/stories",
+		BATCH: "/stories/batch",
 		BY_ID: (id: ApiId) => `/stories/${id}`,
 		BY_SLUG: (slug: string) => `/stories/by-slug/${slug}`,
 		TOPICS: "/stories/topics",

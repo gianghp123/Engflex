@@ -7,7 +7,6 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
-	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
 	"engflex-api/internal/modules/access/dtos/requests"
@@ -31,7 +30,7 @@ func NewEntitlementsService(policy *PolicyService, events repositories.UsageEven
 
 // MyEntitlements resolves plan and both counter views for one user.
 func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string, isAdmin bool) (*responses.MyEntitlements, error) {
-	p, err := s.policy.Principal(ctx, userID, isAdmin)
+	p, sub, err := s.policy.PrincipalWithSubscription(ctx, userID, isAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +45,7 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 	}
 
 	out := &responses.MyEntitlements{Plan: p.Plan}
-	if sub := s.activeSubscription(ctx, userID); sub != nil {
+	if sub != nil {
 		out.ExpiresAt = sub.ExpiresAt
 	}
 	out.Credits = s.counterView(enums.CounterKindAICredit, limits, usage, now)
@@ -77,7 +76,7 @@ func (s *EntitlementsService) counterView(counter enums.CounterKind, limits map[
 // policy_unavailable (paid metering fails closed); validation stays silent
 // per the house rule because paging is sanitized, never rejected.
 func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmin bool, req requests.ListUsage) (*responses.MyUsage, error) {
-	p, err := s.policy.Principal(ctx, userID, isAdmin)
+	p, sub, err := s.policy.PrincipalWithSubscription(ctx, userID, isAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -146,6 +145,10 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 			Total:    total,
 		},
 	}
+	if sub != nil {
+		out.StartedAt = sub.StartedAt
+		out.ExpiresAt = sub.ExpiresAt
+	}
 	for _, e := range events {
 		out.History.Items = append(out.History.Items, responses.UsageHistoryItem{
 			ID:        e.ID,
@@ -208,14 +211,4 @@ func (s *EntitlementsService) actionCosts() []responses.ActionCost {
 	out := make([]responses.ActionCost, 0, len(paidActions))
 	_ = utils.MapSlice(&out, s.policy.ActionCosts())
 	return out
-}
-
-// activeSubscription is a second read owned by this service only because
-// the expiry shown must reflect the billing row itself, not the derived plan.
-func (s *EntitlementsService) activeSubscription(ctx context.Context, userID string) *models.Subscription {
-	sub, err := s.policy.subscriptions.GetActiveByUserID(ctx, userID)
-	if err != nil || sub == nil {
-		return nil
-	}
-	return sub
 }

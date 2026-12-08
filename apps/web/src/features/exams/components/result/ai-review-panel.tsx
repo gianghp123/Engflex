@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CardShell } from "#/components/common/card-shell";
+import { LanguageSelect } from "#/components/common/language-select";
 import { SubmitButton } from "#/components/common/submit-button";
+import { Badge } from "#/components/ui/badge";
 import { Skeleton } from "#/components/ui/skeleton";
 import {
 	aiReviewQueryOptions,
@@ -9,8 +11,17 @@ import {
 } from "#/features/exams/queries";
 import { generateAiReview, generateStudyPlan } from "#/features/exams/service";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
-import { invalidateEntitlements } from "#/features/payments/entitlements";
+import {
+	invalidateEntitlements,
+	isInsufficientCredits,
+} from "#/features/payments/entitlements";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api";
+import { setExplanationLanguage } from "#/lib/language/explanation-language";
+import {
+	languageDisplayName,
+	languageDisplayNameFromName,
+} from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
 
 /** Local wire copies of the LLM review/plan documents (prompts_exam.go:
@@ -102,10 +113,6 @@ function cachedRetry(count: number, error: unknown): boolean {
 		!(error instanceof ApiError && [403, 404, 429].includes(error.status)) &&
 		count < 2
 	);
-}
-
-function isQuotaError(error: unknown): error is ApiError {
-	return error instanceof ApiError && error.code === "insufficient_credits";
 }
 
 function isMissing(error: unknown): boolean {
@@ -211,26 +218,33 @@ function PlanBody({ payload }: { payload: StudyPlanPayload }) {
 function ReviewSection({
 	attemptId,
 	examReviewCost,
+	language,
+	currentLanguage,
 }: {
 	attemptId: string;
 	examReviewCost: number;
+	language: string;
+	currentLanguage: string;
 }) {
 	const queryClient = useQueryClient();
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
 	const cached = useQuery({
-		...aiReviewQueryOptions(attemptId),
+		...aiReviewQueryOptions(attemptId, language),
 		retry: cachedRetry,
 	});
 	const generate = useMutation({
-		mutationFn: () => generateAiReview(attemptId),
+		mutationFn: () => generateAiReview(attemptId, language),
 		onSuccess: (data) => {
-			queryClient.setQueryData(aiReviewQueryOptions(attemptId).queryKey, data);
+			queryClient.setQueryData(
+				aiReviewQueryOptions(attemptId, language).queryKey,
+				data,
+			);
 			// The POST committed the credit charge; the cached balance is now
 			// one generation behind.
 			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) {
+			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
 				// A denial is the server's counter talking: the local cache is
 				// already behind, so resync it rather than keep showing credits.
@@ -248,9 +262,16 @@ function ReviewSection({
 			className="p-4 sm:p-6"
 		>
 			<div className="flex flex-col gap-3">
-				<h2 className="text-base font-bold">
-					{m["exams.result.aiReview.title"]()}
-				</h2>
+				<div className="flex flex-wrap items-center gap-2">
+					<h2 className="text-base font-bold">
+						{m["exams.result.aiReview.title"]()}
+					</h2>
+					{cached.data ? (
+						<Badge variant="outline">
+							{languageDisplayNameFromName(cached.data.language)}
+						</Badge>
+					) : null}
+				</div>
 				{cached.data && parsed ? (
 					<ReviewBody payload={parsed} />
 				) : (cached.data && !parsed) ||
@@ -265,7 +286,7 @@ function ReviewSection({
 								pending={cached.isFetching}
 								onClick={() => void cached.refetch()}
 							>
-								{m["exams.result.aiReview.cta"]({ credits: examReviewCost })}
+								{m["common.actions.retry"]()}
 							</SubmitButton>
 						</div>
 					</>
@@ -274,7 +295,7 @@ function ReviewSection({
 						<p className="text-sm text-muted-foreground">
 							{m["exams.result.aiReview.hint"]({ credits: examReviewCost })}
 						</p>
-						{generate.isError && !isQuotaError(generate.error) ? (
+						{generate.isError && !isInsufficientCredits(generate.error) ? (
 							<p className="text-sm text-destructive">
 								{m["exams.result.aiReview.failed"]()}
 							</p>
@@ -286,7 +307,10 @@ function ReviewSection({
 								loadingLabel={m["exams.result.aiReview.generating"]()}
 								onClick={() => generate.mutate()}
 							>
-								{m["exams.result.aiReview.cta"]({ credits: examReviewCost })}
+								{m["exams.result.aiReview.ctaIn"]({
+									language: currentLanguage,
+									credits: examReviewCost,
+								})}
 							</SubmitButton>
 						</div>
 					</>
@@ -303,26 +327,33 @@ function ReviewSection({
 function PlanSection({
 	attemptId,
 	studyPlanCost,
+	language,
+	currentLanguage,
 }: {
 	attemptId: string;
 	studyPlanCost: number;
+	language: string;
+	currentLanguage: string;
 }) {
 	const queryClient = useQueryClient();
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
 	const cached = useQuery({
-		...studyPlanQueryOptions(attemptId),
+		...studyPlanQueryOptions(attemptId, language),
 		retry: cachedRetry,
 	});
 	const generate = useMutation({
-		mutationFn: () => generateStudyPlan(attemptId),
+		mutationFn: () => generateStudyPlan(attemptId, language),
 		onSuccess: (data) => {
-			queryClient.setQueryData(studyPlanQueryOptions(attemptId).queryKey, data);
+			queryClient.setQueryData(
+				studyPlanQueryOptions(attemptId, language).queryKey,
+				data,
+			);
 			// The POST committed the credit charge; the cached balance is now
 			// one generation behind.
 			void invalidateEntitlements(queryClient);
 		},
 		onError: (error) => {
-			if (isQuotaError(error)) {
+			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
 				// A denial is the server's counter talking: the local cache is
 				// already behind, so resync it rather than keep showing credits.
@@ -340,9 +371,16 @@ function PlanSection({
 			className="p-4 sm:p-6"
 		>
 			<div className="flex flex-col gap-3">
-				<h2 className="text-base font-bold">
-					{m["exams.result.studyPlan.title"]()}
-				</h2>
+				<div className="flex flex-wrap items-center gap-2">
+					<h2 className="text-base font-bold">
+						{m["exams.result.studyPlan.title"]()}
+					</h2>
+					{cached.data ? (
+						<Badge variant="outline">
+							{languageDisplayNameFromName(cached.data.language)}
+						</Badge>
+					) : null}
+				</div>
 				{cached.data && parsed ? (
 					<PlanBody payload={parsed} />
 				) : (cached.data && !parsed) ||
@@ -357,7 +395,7 @@ function PlanSection({
 								pending={cached.isFetching}
 								onClick={() => void cached.refetch()}
 							>
-								{m["exams.result.studyPlan.cta"]({ credits: studyPlanCost })}
+								{m["common.actions.retry"]()}
 							</SubmitButton>
 						</div>
 					</>
@@ -366,7 +404,7 @@ function PlanSection({
 						<p className="text-sm text-muted-foreground">
 							{m["exams.result.studyPlan.hint"]({ credits: studyPlanCost })}
 						</p>
-						{generate.isError && !isQuotaError(generate.error) ? (
+						{generate.isError && !isInsufficientCredits(generate.error) ? (
 							<p className="text-sm text-destructive">
 								{m["exams.result.studyPlan.failed"]()}
 							</p>
@@ -378,7 +416,10 @@ function PlanSection({
 								loadingLabel={m["exams.result.studyPlan.generating"]()}
 								onClick={() => generate.mutate()}
 							>
-								{m["exams.result.studyPlan.cta"]({ credits: studyPlanCost })}
+								{m["exams.result.studyPlan.ctaIn"]({
+									language: currentLanguage,
+									credits: studyPlanCost,
+								})}
 							</SubmitButton>
 						</div>
 					</>
@@ -405,10 +446,38 @@ export function AiReviewPanel({
 	examReviewCost: number;
 	studyPlanCost: number;
 }) {
+	const language = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(language);
 	return (
 		<div className="flex flex-col gap-4">
-			<ReviewSection attemptId={attemptId} examReviewCost={examReviewCost} />
-			<PlanSection attemptId={attemptId} studyPlanCost={studyPlanCost} />
+			<div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-border bg-muted px-3 py-2">
+				<span className="text-xs font-bold text-muted-foreground">
+					{m["exams.result.aiReview.language"]()}
+				</span>
+				<div className="w-40">
+					<LanguageSelect
+						value={language}
+						onValueChange={setExplanationLanguage}
+					/>
+				</div>
+				<span className="text-xs text-muted-foreground">
+					{m["exams.result.aiReview.languageHint"]()}
+				</span>
+			</div>
+			<ReviewSection
+				key={language}
+				attemptId={attemptId}
+				examReviewCost={examReviewCost}
+				language={language}
+				currentLanguage={currentLanguage}
+			/>
+			<PlanSection
+				key={language}
+				attemptId={attemptId}
+				studyPlanCost={studyPlanCost}
+				language={language}
+				currentLanguage={currentLanguage}
+			/>
 		</div>
 	);
 }

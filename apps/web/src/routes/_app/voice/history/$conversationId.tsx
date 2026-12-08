@@ -26,6 +26,7 @@ function HistorySessionPage() {
 		<EndedReview
 			conversationId={conversationId}
 			variant="history"
+			backTo={APP_ROUTES.VOICE.HISTORY.LIST}
 			backLabel={m["voice.history.backToList"]()}
 			onBack={() => {
 				void navigate({ to: APP_ROUTES.VOICE.HISTORY.LIST });

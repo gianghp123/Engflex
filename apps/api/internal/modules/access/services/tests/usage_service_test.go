@@ -435,13 +435,15 @@ func TestSweepExpiredIsAtomic(t *testing.T) {
 // is a silent no-op.
 func TestRefundCommitted(t *testing.T) {
 	tests := []struct {
-		name     string
-		refunded []*models.UsageEvent
-		wantErr  bool
+		name      string
+		refunded  []*models.UsageEvent
+		wantTotal int
+		wantErr   bool
 	}{
 		{
-			name:     "committed rows refund events and counters",
-			refunded: eventRows("00000000-0000-0000-0000-0000000000dd", "user_1", enums.UsageEventStatusCommitted)[:1],
+			name:      "committed rows refund events and counters",
+			refunded:  eventRows("00000000-0000-0000-0000-0000000000dd", "user_1", enums.UsageEventStatusCommitted)[:1],
+			wantTotal: 1,
 		},
 		{name: "nothing committed is a silent no-op", refunded: nil},
 	}
@@ -458,7 +460,63 @@ func TestRefundCommitted(t *testing.T) {
 			for _, e := range tt.refunded {
 				counters.EXPECT().Refund(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).Return(nil).Once()
 			}
-			require.NoError(t, svc.RefundCommitted(context.Background(), "user_1", "conversation:00000000-0000-0000-0000-0000000000f6"))
+			total, err := svc.RefundCommitted(context.Background(), "user_1", "conversation:00000000-0000-0000-0000-0000000000f6")
+			require.NoError(t, err)
+			require.Equal(t, tt.wantTotal, total)
+		})
+	}
+}
+
+func TestCommitByBaseTx(t *testing.T) {
+	const (
+		user = "user_1"
+		base = "conversation:00000000-0000-0000-0000-0000000000f1"
+	)
+	tests := []struct {
+		name       string
+		rows       []*models.UsageEvent
+		settleErr  error
+		counterErr error
+		wantErr    bool
+	}{
+		{
+			name: "commits every returned row",
+			rows: eventRows("res-1", user, enums.UsageEventStatusCommitted)[:1],
+		},
+		{
+			name:      "settle error fails the transaction",
+			settleErr: errors.New("db down"),
+			wantErr:   true,
+		},
+		{
+			name:       "counter error fails the transaction",
+			rows:       eventRows("res-1", user, enums.UsageEventStatusCommitted)[:1],
+			counterErr: errors.New("counter down"),
+			wantErr:    true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			events := repomocks.NewMockUsageEventRepository(t)
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{})
+
+			events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+			events.EXPECT().SettleReservedByKeys(mock.Anything, user, []string{base + ":ai_credit"}, enums.UsageEventStatusCommitted).
+				Return(tt.rows, tt.settleErr).Once()
+			if tt.settleErr == nil {
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				for _, e := range tt.rows {
+					counters.EXPECT().Commit(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).
+						Return(tt.counterErr).Once()
+				}
+			}
+			_, err := svc.CommitByBaseTx(context.Background(), nil, user, base)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }

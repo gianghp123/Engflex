@@ -12,6 +12,13 @@ type ListStories struct {
 	PublishStatus     enums.PublishStatus `form:"publishStatus" json:"publishStatus" binding:"omitempty,oneof=draft published"`
 }
 
+// BatchStories is the saved-tab payload: the client sends the bookmarked ids
+// and gets back card rows in one round trip instead of one detail per
+// bookmark. Capped at 100 so a large library pages in chunks.
+type BatchStories struct {
+	IDs []string `json:"ids" binding:"required,min=1,max=100,dive,uuid"`
+}
+
 // SentenceInput is one line of a story's reading timeline. No ID — every
 // save replaces the whole set (see StoryRepository.ReplaceSentences), so
 // the admin form just submits the full current set as one array.

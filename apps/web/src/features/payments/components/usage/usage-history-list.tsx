@@ -95,7 +95,7 @@ export function UsageHistoryList({
 								{items.map((item) => (
 									<TableRow key={item.id}>
 										<TableCell>
-											<span className="flex items-center gap-2">
+											<span className="flex flex-wrap items-center gap-2">
 												{usageActionLabel(item.action)}
 												{item.status === "reserved" ? (
 													<Badge variant="secondary">
@@ -107,7 +107,7 @@ export function UsageHistoryList({
 										<TableCell className="text-right tabular-nums">
 											{item.credits}
 										</TableCell>
-										<TableCell className="text-right text-muted-foreground">
+										<TableCell className="whitespace-normal! text-right text-muted-foreground">
 											{formatDateTime(item.createdAt)}
 										</TableCell>
 									</TableRow>

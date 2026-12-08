@@ -24,6 +24,7 @@ from study4_mcp_export import media_format
 from toeic_storage import minio_client, verify_object
 
 BUCKET = "ielts"
+SEED_BUCKET = "engflex-seed"
 
 
 def encode(content):
@@ -87,11 +88,12 @@ def ensure_bucket(client):
 
 
 def publish(client, content, media, category_slug, test_slug):
-    key = f"{category_slug}/{test_slug}/content.json"
+    key = f"published/ielts/{category_slug}/{test_slug}/content.json"
     # Check all existing objects before writing any test content or media.
-    if client.bucket_exists(BUCKET):
+    seed_key = f"published/ielts/{category_slug}/{test_slug}/content.json"
+    if client.bucket_exists(SEED_BUCKET):
         try:
-            response = client.get_object(BUCKET, key)
+            response = client.get_object(SEED_BUCKET, seed_key)
         except S3Error as error:
             if error.code != "NoSuchKey":
                 raise
@@ -120,8 +122,8 @@ def publish(client, content, media, category_slug, test_slug):
             client.put_object(BUCKET, item["key"], stream, item["path"].stat().st_size, content_type=item["contentType"])
         verify_object(client, BUCKET, item["key"], item["sha256"])
     raw = encode(content)
-    client.put_object(BUCKET, key, io.BytesIO(raw), len(raw), content_type="application/json")
-    verify_object(client, BUCKET, key, hashlib.sha256(raw).hexdigest())
+    client.put_object(SEED_BUCKET, key, io.BytesIO(raw), len(raw), content_type="application/json")
+    verify_object(client, SEED_BUCKET, key, hashlib.sha256(raw).hexdigest())
     return key
 
 
@@ -142,7 +144,7 @@ def main():
                "media": len(media), "dbWritten": False, "sourceReview": "not-attested"}
     if args.publish:
         load_dotenv(ROOT / "apps/api/.env")
-        receipt["object"] = BUCKET + "/" + publish(minio_client(), content, media, args.category_slug, args.test_slug)
+        receipt["object"] = SEED_BUCKET + "/" + publish(minio_client(), content, media, args.category_slug, args.test_slug)
         receipt["status"] = "published-verified"
     target.parent.with_suffix(".receipt.json").write_bytes(encode(receipt))
     print(json.dumps(receipt, ensure_ascii=True))

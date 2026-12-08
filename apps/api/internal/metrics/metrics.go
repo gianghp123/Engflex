@@ -155,6 +155,17 @@ func (c *instrumentedVoiceClient) Offer(ctx context.Context, engineSessionID, me
 	return res, statusCode, err
 }
 
+func (c *instrumentedVoiceClient) End(ctx context.Context, engineSessionID string) error {
+	started := time.Now()
+	err := c.next.End(ctx, engineSessionID)
+	status := "ok"
+	if err != nil {
+		status = "error"
+	}
+	c.record("end", started, status, err)
+	return err
+}
+
 func (c *instrumentedVoiceClient) AnalyzeTurn(ctx context.Context, req voice.AnalyzeTurnRequest) (*voice.AnalyzeTurnResponse, error) {
 	started := time.Now()
 	res, err := c.next.AnalyzeTurn(ctx, req)

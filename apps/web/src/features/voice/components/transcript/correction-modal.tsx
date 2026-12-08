@@ -110,7 +110,7 @@ export function CorrectionModal({
 						>
 							{m["voice.room.recovery.send"]()}
 						</SubmitButton>
-						<div className="flex items-center gap-2">
+						<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
 							{/* Available for as many attempts as the learner wants: each
 							    one replaces the field, and none of them commits anything
 							    until Send. */}
@@ -118,6 +118,7 @@ export function CorrectionModal({
 								<Button
 									type="button"
 									variant="outline"
+									className="w-full sm:w-auto"
 									onClick={onStop}
 									disabled={window.submitting}
 								>
@@ -128,6 +129,7 @@ export function CorrectionModal({
 								<Button
 									type="button"
 									variant="outline"
+									className="w-full sm:w-auto"
 									onClick={onRecord}
 									disabled={window.submitting || window.uploading}
 								>
@@ -135,7 +137,12 @@ export function CorrectionModal({
 									{m["voice.room.recovery.record"]()}
 								</Button>
 							)}
-							<Button type="button" variant="ghost" onClick={onDismiss}>
+							<Button
+								type="button"
+								variant="ghost"
+								className="w-full sm:w-auto"
+								onClick={onDismiss}
+							>
 								{m["voice.room.recovery.cancel"]()}
 							</Button>
 						</div>

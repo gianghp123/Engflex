@@ -18,6 +18,7 @@ import (
 
 type StoryService interface {
 	ListStories(ctx context.Context, req requests.ListStories, limit, offset int, isAdmin bool) ([]*models.Story, int64, error)
+	ListByIDs(ctx context.Context, ids []string, isAdmin bool) ([]*models.Story, error)
 	GetByID(ctx context.Context, id, userID string, isAdmin bool) (*models.Story, error)
 	GetBySlug(ctx context.Context, slug, userID string, isAdmin bool) (*models.Story, error)
 	ListTopics(ctx context.Context) ([]string, error)
@@ -81,6 +82,20 @@ func (s *storyService) ListStories(ctx context.Context, req requests.ListStories
 	}
 	slog.InfoContext(ctx, "stories listed", "count", len(items), "total", total)
 	return items, total, nil
+}
+
+// ListByIDs serves the saved tab: one card-rows query for the bookmarked
+// ids. Learners see published rows only; admins see drafts too (same rule as
+// the list/detail endpoints).
+func (s *storyService) ListByIDs(ctx context.Context, ids []string, isAdmin bool) ([]*models.Story, error) {
+	m, err := s.repo.ListByIDs(ctx, ids, !isAdmin)
+	if err != nil {
+		appErr := common.FromDBError(err, "story")
+		logger.Report(ctx, "batch stories failed", appErr, "count", len(ids))
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "stories batch loaded", "requested", len(ids), "returned", len(m))
+	return m, nil
 }
 
 // GetByID: a draft story is invisible to non-admins (404, existence not

@@ -394,6 +394,191 @@ func (_c *MockUsageMeter_Commit_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// CommitByBaseTx provides a mock function for the type MockUsageMeter
+func (_mock *MockUsageMeter) CommitByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error) {
+	ret := _mock.Called(ctx, tx, userID, idempotencyBase)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CommitByBaseTx")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) (int, error)); ok {
+		return returnFunc(ctx, tx, userID, idempotencyBase)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) int); ok {
+		r0 = returnFunc(ctx, tx, userID, idempotencyBase)
+	} else if ret.Get(0) != nil {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, string, string) error); ok {
+		r1 = returnFunc(ctx, tx, userID, idempotencyBase)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsageMeter_CommitByBaseTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CommitByBaseTx'
+type MockUsageMeter_CommitByBaseTx_Call struct {
+	*mock.Call
+}
+
+// CommitByBaseTx is a helper method to define mock.On call
+func (_e *MockUsageMeter_Expecter) CommitByBaseTx(ctx any, tx any, userID any, idempotencyBase any) *MockUsageMeter_CommitByBaseTx_Call {
+	return &MockUsageMeter_CommitByBaseTx_Call{Call: _e.mock.On("CommitByBaseTx", ctx, tx, userID, idempotencyBase)}
+}
+
+func (_c *MockUsageMeter_CommitByBaseTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string)) *MockUsageMeter_CommitByBaseTx_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(arg0, arg1, arg2, arg3)
+	})
+	return _c
+}
+
+func (_c *MockUsageMeter_CommitByBaseTx_Call) Return(count int, err error) *MockUsageMeter_CommitByBaseTx_Call {
+	_c.Call.Return(count, err)
+	return _c
+}
+
+func (_c *MockUsageMeter_CommitByBaseTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_CommitByBaseTx_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReleaseByBaseTx provides a mock function for the type MockUsageMeter
+func (_mock *MockUsageMeter) ReleaseByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) error {
+	ret := _mock.Called(ctx, tx, userID, idempotencyBase)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReleaseByBaseTx")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) error); ok {
+		r0 = returnFunc(ctx, tx, userID, idempotencyBase)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUsageMeter_ReleaseByBaseTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReleaseByBaseTx'
+type MockUsageMeter_ReleaseByBaseTx_Call struct {
+	*mock.Call
+}
+
+// ReleaseByBaseTx is a helper method to define mock.On call
+func (_e *MockUsageMeter_Expecter) ReleaseByBaseTx(ctx any, tx any, userID any, idempotencyBase any) *MockUsageMeter_ReleaseByBaseTx_Call {
+	return &MockUsageMeter_ReleaseByBaseTx_Call{Call: _e.mock.On("ReleaseByBaseTx", ctx, tx, userID, idempotencyBase)}
+}
+
+func (_c *MockUsageMeter_ReleaseByBaseTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string)) *MockUsageMeter_ReleaseByBaseTx_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(arg0, arg1, arg2, arg3)
+	})
+	return _c
+}
+
+func (_c *MockUsageMeter_ReleaseByBaseTx_Call) Return(err error) *MockUsageMeter_ReleaseByBaseTx_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUsageMeter_ReleaseByBaseTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) error) *MockUsageMeter_ReleaseByBaseTx_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReleaseByBase provides a mock function for the type MockUsageMeter
+func (_mock *MockUsageMeter) ReleaseByBase(ctx context.Context, userID, idempotencyBase string) error {
+	ret := _mock.Called(ctx, userID, idempotencyBase)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReleaseByBase")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, userID, idempotencyBase)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUsageMeter_ReleaseByBase_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReleaseByBase'
+type MockUsageMeter_ReleaseByBase_Call struct {
+	*mock.Call
+}
+
+// ReleaseByBase is a helper method to define mock.On call
+func (_e *MockUsageMeter_Expecter) ReleaseByBase(ctx any, userID any, idempotencyBase any) *MockUsageMeter_ReleaseByBase_Call {
+	return &MockUsageMeter_ReleaseByBase_Call{Call: _e.mock.On("ReleaseByBase", ctx, userID, idempotencyBase)}
+}
+
+func (_c *MockUsageMeter_ReleaseByBase_Call) Run(run func(ctx context.Context, userID string, idempotencyBase string)) *MockUsageMeter_ReleaseByBase_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(arg0, arg1, arg2)
+	})
+	return _c
+}
+
+func (_c *MockUsageMeter_ReleaseByBase_Call) Return(err error) *MockUsageMeter_ReleaseByBase_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUsageMeter_ReleaseByBase_Call) RunAndReturn(run func(ctx context.Context, userID string, idempotencyBase string) error) *MockUsageMeter_ReleaseByBase_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Release provides a mock function for the type MockUsageMeter
 func (_mock *MockUsageMeter) Release(ctx context.Context, reservationID string) error {
 	ret := _mock.Called(ctx, reservationID)
@@ -636,21 +821,99 @@ func (_c *MockUsageMeter_CommitTx_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// RefundCommittedTx provides a mock function for the type MockUsageMeter
+func (_mock *MockUsageMeter) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error) {
+	ret := _mock.Called(ctx, tx, userID, idempotencyBase)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RefundCommittedTx")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) (int, error)); ok {
+		return returnFunc(ctx, tx, userID, idempotencyBase)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) int); ok {
+		r0 = returnFunc(ctx, tx, userID, idempotencyBase)
+	} else if ret.Get(0) != nil {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, string, string) error); ok {
+		r1 = returnFunc(ctx, tx, userID, idempotencyBase)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUsageMeter_RefundCommittedTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommittedTx'
+type MockUsageMeter_RefundCommittedTx_Call struct {
+	*mock.Call
+}
+
+// RefundCommittedTx is a helper method to define mock.On call
+func (_e *MockUsageMeter_Expecter) RefundCommittedTx(ctx any, tx any, userID any, idempotencyBase any) *MockUsageMeter_RefundCommittedTx_Call {
+	return &MockUsageMeter_RefundCommittedTx_Call{Call: _e.mock.On("RefundCommittedTx", ctx, tx, userID, idempotencyBase)}
+}
+
+func (_c *MockUsageMeter_RefundCommittedTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string)) *MockUsageMeter_RefundCommittedTx_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(arg0, arg1, arg2, arg3)
+	})
+	return _c
+}
+
+func (_c *MockUsageMeter_RefundCommittedTx_Call) Return(count int, err error) *MockUsageMeter_RefundCommittedTx_Call {
+	_c.Call.Return(count, err)
+	return _c
+}
+
+func (_c *MockUsageMeter_RefundCommittedTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommittedTx_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RefundCommitted provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) RefundCommitted(ctx context.Context, userID string, idempotencyBase string) error {
+func (_mock *MockUsageMeter) RefundCommitted(ctx context.Context, userID string, idempotencyBase string) (int, error) {
 	ret := _mock.Called(ctx, userID, idempotencyBase)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RefundCommitted")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
-		r0 = returnFunc(ctx, userID, idempotencyBase)
-	} else {
-		r0 = ret.Error(0)
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (int, error)); ok {
+		return returnFunc(ctx, userID, idempotencyBase)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) int); ok {
+		r0 = returnFunc(ctx, userID, idempotencyBase)
+	} else if ret.Get(0) != nil {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, userID, idempotencyBase)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockUsageMeter_RefundCommitted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommitted'
@@ -689,12 +952,12 @@ func (_c *MockUsageMeter_RefundCommitted_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommitted_Call) Return(err error) *MockUsageMeter_RefundCommitted_Call {
-	_c.Call.Return(err)
+func (_c *MockUsageMeter_RefundCommitted_Call) Return(count int, err error) *MockUsageMeter_RefundCommitted_Call {
+	_c.Call.Return(count, err)
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommitted_Call) RunAndReturn(run func(ctx context.Context, userID string, idempotencyBase string) error) *MockUsageMeter_RefundCommitted_Call {
+func (_c *MockUsageMeter_RefundCommitted_Call) RunAndReturn(run func(ctx context.Context, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommitted_Call {
 	_c.Call.Return(run)
 	return _c
 }

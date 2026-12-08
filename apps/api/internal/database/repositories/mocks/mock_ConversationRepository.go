@@ -585,6 +585,74 @@ func (_c *MockConversationRepository_ListEndedDays_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// ListStaleLive provides a mock function for the type MockConversationRepository
+func (_mock *MockConversationRepository) ListStaleLive(ctx context.Context, limit int) ([]*models.Conversation, error) {
+	ret := _mock.Called(ctx, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListStaleLive")
+	}
+
+	var r0 []*models.Conversation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]*models.Conversation, error)); ok {
+		return returnFunc(ctx, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []*models.Conversation); ok {
+		r0 = returnFunc(ctx, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Conversation)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockConversationRepository_ListStaleLive_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListStaleLive'
+type MockConversationRepository_ListStaleLive_Call struct {
+	*mock.Call
+}
+
+// ListStaleLive is a helper method to define mock.On call
+//   - ctx context.Context
+//   - limit int
+func (_e *MockConversationRepository_Expecter) ListStaleLive(ctx any, limit any) *MockConversationRepository_ListStaleLive_Call {
+	return &MockConversationRepository_ListStaleLive_Call{Call: _e.mock.On("ListStaleLive", ctx, limit)}
+}
+
+func (_c *MockConversationRepository_ListStaleLive_Call) Run(run func(ctx context.Context, limit int)) *MockConversationRepository_ListStaleLive_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockConversationRepository_ListStaleLive_Call) Return(conversations []*models.Conversation, err error) *MockConversationRepository_ListStaleLive_Call {
+	_c.Call.Return(conversations, err)
+	return _c
+}
+
+func (_c *MockConversationRepository_ListStaleLive_Call) RunAndReturn(run func(ctx context.Context, limit int) ([]*models.Conversation, error)) *MockConversationRepository_ListStaleLive_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetEnded provides a mock function for the type MockConversationRepository
 func (_mock *MockConversationRepository) SetEnded(ctx context.Context, id string, durationSec *int) (int64, error) {
 	ret := _mock.Called(ctx, id, durationSec)

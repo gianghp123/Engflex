@@ -1,7 +1,13 @@
 import type { Turn } from "@engflex/contracts";
-import { PipecatAppBase } from "@pipecat-ai/voice-ui-kit";
-import type { ComponentProps, RefObject } from "react";
+import {
+	PipecatClientAudio,
+	PipecatClientProvider,
+} from "@pipecat-ai/client-react";
+import { type ReactNode, type RefObject, useState } from "react";
+import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
+import { isInsufficientCredits } from "#/features/payments/entitlements";
 import { EndedReview } from "#/features/voice/components/room/ended-review";
+import { ReportProblemDialog } from "#/features/voice/components/room/report-problem-dialog";
 import { RoomErrorListener } from "#/features/voice/components/room/room-error-listener";
 import { SessionModal } from "#/features/voice/components/room/session-modal";
 import {
@@ -17,10 +23,10 @@ import {
 	turnsToMessages,
 } from "#/features/voice/components/transcript/transcript-panel";
 import { useSparringGuide } from "#/features/voice/hooks/use-sparring-guide";
+import type { UsePipecatAppOptions } from "#/hooks/use-pipecat-app";
+import { usePipecatApp } from "#/hooks/use-pipecat-app";
 import { m } from "#/paraglide/messages";
 import "@pipecat-ai/voice-ui-kit/styles.scoped.css";
-
-type BaseProps = ComponentProps<typeof PipecatAppBase>;
 
 /** Where the room's transcript data comes from. */
 export type RoomSource =
@@ -48,6 +54,9 @@ export type RoomSession = {
 	timeLeft?: string | null;
 	/** The scenario this session runs, for the call header; absent = free talk. */
 	scene?: { title: string; body: string };
+	/** Standard top return action on the finished-session review. The DEV
+	 *  fixture preview omits it (no real route to return to). */
+	reviewBack?: { to: string; params?: Record<string, string>; label?: string };
 	/** End server-side, then leave. */
 	onExit: () => void;
 	/** Leave without ending (already ended). */
@@ -63,8 +72,8 @@ export type RoomSession = {
 base becomes provider context only — never connects, never touches devices. */
 export type RoomConnection = {
 	key: string;
-	startBotParams?: BaseProps["startBotParams"];
-	transformStartResponse?: BaseProps["startBotResponseTransformer"];
+	startBotParams?: UsePipecatAppOptions["startBotParams"];
+	transformStartResponse?: UsePipecatAppOptions["startBotResponseTransformer"];
 	connect: boolean;
 };
 
@@ -86,7 +95,9 @@ export function VoiceRoom({
 	connection: RoomConnection;
 	source: RoomSource;
 }) {
-	const guide = useSparringGuide();
+	const [reportOpen, setReportOpen] = useState(false);
+	const conversationId =
+		source.kind === "live" ? source.conversationId : undefined;
 
 	if (!session.ready || session.query === "pending") {
 		return <VoiceRoomSkeleton />;
@@ -101,7 +112,24 @@ export function VoiceRoom({
 					description={m["voice.room.sessionEnded"]()}
 					actionLabel={m["voice.room.backToScenarios"]()}
 					onAction={session.onExit}
+					secondaryAction={
+						conversationId
+							? {
+									label: m["voice.room.report.action"](),
+									onClick: () => setReportOpen(true),
+								}
+							: undefined
+					}
 				/>
+				{conversationId ? (
+					<ReportProblemDialog
+						conversationId={conversationId}
+						clientErrorCode="room_query_error"
+						trigger={null}
+						open={reportOpen}
+						onOpenChange={setReportOpen}
+					/>
+				) : null}
 			</div>
 		);
 	}
@@ -110,6 +138,9 @@ export function VoiceRoom({
 		return source.kind === "live" ? (
 			<EndedReview
 				conversationId={source.conversationId}
+				backTo={session.reviewBack?.to}
+				backParams={session.reviewBack?.params}
+				backToLabel={session.reviewBack?.label}
 				onBack={session.onBack}
 			/>
 		) : (
@@ -154,69 +185,173 @@ export function VoiceRoom({
 		);
 
 	return (
-		<PipecatAppBase
+		<VoiceRoomClient
 			key={connection.key}
-			transportType="smallwebrtc"
-			startBotParams={connection.startBotParams}
-			startBotResponseTransformer={connection.transformStartResponse}
-			initDevicesOnMount={connection.connect}
-			connectOnMount={connection.connect}
-			noThemeProvider
-		>
-			{({ client, error, handleDisconnect: disconnect }) => {
-				if (!client && !error) return <VoiceRoomSkeleton />;
-				// Blocking modal — never a silent swap or redirect. The room
-				// stays mounted behind it; leaving ends the conversation.
-				return (
-					<>
-						{client && !session.connectionLost ? (
-							<>
-								<RoomErrorListener
-									isUserDisconnectingRef={session.isUserDisconnectingRef}
-									onConnectionLost={session.onConnectionLost}
-									onRuntimeError={session.onRuntimeError}
-								/>
-								<VoiceRoomLayout
-									objective={objective}
-									voice={
-										<VoicePanel
-											title={title}
-											objective={objective}
-											ending={session.endPending}
-											timeLeft={session.timeLeft}
-											headerAction={
-												<SparringGuideButton
-													onClick={() => guide.setOpen(true)}
-												/>
-											}
-											onEnd={() => {
-												session.isUserDisconnectingRef.current = true;
-												void (async () => {
-													await disconnect?.();
-													session.onEnd();
-												})();
-											}}
-										/>
+			session={session}
+			connection={connection}
+			title={title}
+			objective={objective}
+			transcript={transcript}
+			conversationId={conversationId}
+		/>
+	);
+}
+
+type VoiceRoomClientProps = {
+	session: RoomSession;
+	connection: RoomConnection;
+	title: string;
+	objective: string;
+	transcript: ReactNode;
+	conversationId?: string;
+};
+
+/**
+ * The connected half of the room, owned by Pipecat's `usePipecatApp` hook.
+ *
+ * `PipecatAppBase`'s mount effect is not StrictMode-safe: its cleanup runs
+ * while the async transport load is still suspended, so `currentClient` is
+ * still null and the first client is never disconnected. Two clients then
+ * race /start and /offer — one wins, the other gets the engine's 409
+ * "session already live", and the winner keeps an orphaned peer connection
+ * after the room unmounts. The hook checks `cancelled` after every await and
+ * disconnects exactly the client it created, removing both symptoms.
+ */
+function VoiceRoomClient({
+	session,
+	connection,
+	title,
+	objective,
+	transcript,
+	conversationId,
+}: VoiceRoomClientProps) {
+	const guide = useSparringGuide();
+	const [reportOpen, setReportOpen] = useState(false);
+	const { client, disconnect, error, errorCause } = usePipecatApp({
+		transportFactory: async () => {
+			const { SmallWebRTCTransport } = await import(
+				"@pipecat-ai/small-webrtc-transport"
+			);
+			return new SmallWebRTCTransport();
+		},
+		startBotParams: connection.startBotParams,
+		startBotResponseTransformer: connection.transformStartResponse,
+		initDevicesOnMount: connection.connect,
+		connectOnMount: connection.connect,
+	});
+
+	// Transport-load failure: there is no client to provide. Keep the shape
+	// and the way out the room always had while the kit reported an error.
+	if (!client && !error) return <VoiceRoomSkeleton />;
+	if (!client) {
+		return (
+			<>
+				<VoiceRoomSkeleton />
+				{isInsufficientCredits(errorCause) ? (
+					<OutOfCreditsModal
+						error={errorCause}
+						onClose={() => void session.onExit()}
+					/>
+				) : (
+					<SessionModal
+						open
+						title={m["voice.connection.failed"]()}
+						description={error ?? m["voice.room.sessionEnded"]()}
+						actionLabel={m["voice.room.backToScenarios"]()}
+						onAction={session.onExit}
+						secondaryAction={
+							conversationId
+								? {
+										label: m["voice.room.report.action"](),
+										onClick: () => setReportOpen(true),
 									}
-									transcript={transcript}
-								/>
-							</>
-						) : (
-							<VoiceRoomSkeleton />
-						)}
-						<SessionModal
-							open={error != null || session.connectionLost}
-							title={m["voice.connection.failed"]()}
-							description={
-								error ?? session.errorDetail ?? m["voice.room.sessionEnded"]()
-							}
-							actionLabel={m["voice.room.backToScenarios"]()}
-							onAction={session.onExit}
-						/>
-						<SparringGuideDialog open={guide.open} onClose={guide.close} />
-					</>
-				);
-			}}
-		</PipecatAppBase>
+								: undefined
+						}
+					/>
+				)}
+				{conversationId ? (
+					<ReportProblemDialog
+						conversationId={conversationId}
+						clientErrorCode="room_client_error"
+						trigger={null}
+						open={reportOpen}
+						onOpenChange={setReportOpen}
+					/>
+				) : null}
+			</>
+		);
+	}
+
+	return (
+		<PipecatClientProvider client={client}>
+			{!session.connectionLost ? (
+				<>
+					<RoomErrorListener
+						isUserDisconnectingRef={session.isUserDisconnectingRef}
+						onConnectionLost={session.onConnectionLost}
+						onRuntimeError={session.onRuntimeError}
+					/>
+					<VoiceRoomLayout
+						objective={objective}
+						voice={
+							<VoicePanel
+								title={title}
+								objective={objective}
+								ending={session.endPending}
+								timeLeft={session.timeLeft}
+								headerAction={
+									<SparringGuideButton onClick={() => guide.setOpen(true)} />
+								}
+								onEnd={() => {
+									session.isUserDisconnectingRef.current = true;
+									void (async () => {
+										await disconnect();
+										session.onEnd();
+									})();
+								}}
+							/>
+						}
+						transcript={transcript}
+					/>
+				</>
+			) : (
+				<VoiceRoomSkeleton />
+			)}
+			{isInsufficientCredits(errorCause) ? (
+				<OutOfCreditsModal
+					error={errorCause}
+					onClose={() => void session.onExit()}
+				/>
+			) : (
+				<SessionModal
+					open={error != null || session.connectionLost}
+					title={m["voice.connection.failed"]()}
+					description={
+						error ?? session.errorDetail ?? m["voice.room.sessionEnded"]()
+					}
+					actionLabel={m["voice.room.backToScenarios"]()}
+					onAction={session.onExit}
+					secondaryAction={
+						conversationId
+							? {
+									label: m["voice.room.report.action"](),
+									onClick: () => setReportOpen(true),
+								}
+							: undefined
+					}
+				/>
+			)}
+			{conversationId ? (
+				<ReportProblemDialog
+					conversationId={conversationId}
+					clientErrorCode="room_error"
+					trigger={null}
+					open={reportOpen}
+					onOpenChange={setReportOpen}
+				/>
+			) : null}
+			<SparringGuideDialog open={guide.open} onClose={guide.close} />
+			<PipecatClientAudio />
+		</PipecatClientProvider>
 	);
 }

@@ -9,6 +9,14 @@ export interface ListStories extends ListParams {
   publishStatus: PublishStatus;
 }
 /**
+ * BatchStories is the saved-tab payload: the client sends the bookmarked ids
+ * and gets back card rows in one round trip instead of one detail per
+ * bookmark. Capped at 100 so a large library pages in chunks.
+ */
+export interface BatchStories {
+  ids: string[];
+}
+/**
  * SentenceInput is one line of a story's reading timeline. No ID — every
  * save replaces the whole set (see StoryRepository.ReplaceSentences), so
  * the admin form just submits the full current set as one array.

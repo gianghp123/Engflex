@@ -101,7 +101,7 @@ class StorageTests(unittest.TestCase):
                 content = {"audioAssetId": "audio.mp3", "assets": [asset], "parts": []}
                 key = storage.media_key("ets-2024", "test-2", asset, "audio/mpeg", label="audio")
                 client = Mock()
-                with patch.object(publisher, "prepare", return_value=[(asset, path, key, "audio/mpeg")]), patch.object(publisher, "minio_client", return_value=client) as create, patch.object(publisher, "ensure_bucket"), patch.object(publisher, "assert_json_available"), patch.object(publisher, "verify_object") as verify, patch.object(publisher, "publish_json", return_value="ets-2024/test-2/content.json") as publish_json:
+                with patch.object(publisher, "prepare", return_value=[(asset, path, key, "audio/mpeg")]), patch.object(publisher, "minio_client", return_value=client) as create, patch.object(publisher, "ensure_bucket"), patch.object(publisher, "assert_json_available"), patch.object(publisher, "verify_object") as verify, patch.object(publisher, "publish_json", return_value="published/toeic/ets-2024/test-2/content.json") as publish_json:
                     stored, summary = publisher.publish_content(content, dry_run=dry_run, category_slug="ets-2024", test_slug="test-2")
                     self.assertEqual("toeic/" + key, stored["audioAssetId"])
                     self.assertEqual(1, summary["validatedAssets"])

@@ -7,6 +7,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "#/components/ui/alert-dialog";
+import { Button } from "#/components/ui/button";
 
 /**
  * Blocking session modal. Every terminal room state (setup error, RTVI
@@ -20,12 +21,14 @@ export function SessionModal({
 	description,
 	actionLabel,
 	onAction,
+	secondaryAction,
 }: {
 	open: boolean;
 	title: string;
 	description: string;
 	actionLabel: string;
 	onAction: () => void;
+	secondaryAction?: { label: string; onClick: () => void };
 }) {
 	return (
 		<AlertDialog open={open}>
@@ -35,6 +38,15 @@ export function SessionModal({
 					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
+					{secondaryAction ? (
+						<Button
+							type="button"
+							variant="outline"
+							onClick={secondaryAction.onClick}
+						>
+							{secondaryAction.label}
+						</Button>
+					) : null}
 					<AlertDialogAction onClick={onAction}>
 						{actionLabel}
 					</AlertDialogAction>

@@ -1,4 +1,8 @@
-import type { AccessAction, UsageEventStatus } from "@engflex/contracts";
+import type {
+	AccessAction,
+	PlanKey,
+	UsageEventStatus,
+} from "@engflex/contracts";
 import { ACCESS_ACTION_VALUES } from "@engflex/contracts";
 import { useEffect } from "react";
 import { CardShell } from "#/components/common/card-shell";
@@ -34,6 +38,7 @@ import {
 } from "#/features/payments/entitlements";
 import { useCreditGuide } from "#/features/payments/hooks/use-credit-guide";
 import { RANGE_VALUES, type RangeParam } from "#/lib/date-range";
+import { parseValidDate } from "#/lib/parse-date";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
@@ -62,20 +67,87 @@ function BalanceSkeleton() {
 }
 
 function resetLabel(resetAt?: string): string {
-	if (!resetAt) return m["payments.usage.balance.noReset"]();
-	const date = new Date(resetAt);
-	if (Number.isNaN(date.getTime()))
-		return m["payments.usage.balance.noReset"]();
+	const date = parseValidDate(resetAt);
+	if (!date) return m["payments.usage.balance.noReset"]();
 	return m["payments.usage.balance.resetOn"]({
 		date: date.toLocaleDateString(getLocale()),
 	});
 }
 
+function planLabel(plan: PlanKey): string {
+	switch (plan) {
+		case "free":
+			return m["payments.usage.plan.free"]();
+		case "1m":
+			return m["payments.pricing.plan.1m"]();
+		case "3m":
+			return m["payments.pricing.plan.3m"]();
+		case "12m":
+			return m["payments.pricing.plan.12m"]();
+		case "admin":
+			return m["payments.usage.plan.admin"]();
+	}
+}
+
+interface SubscriptionWindow {
+	/** Days-remaining caption, floored at "expires today"/"expired" rather
+	 *  than going negative. */
+	caption: string;
+	dateLabel: string | null;
+	/** % of the plan window still left (ring fullness, "drains toward empty"
+	 *  like the AI-credits ring). Null when either edge is missing — the
+	 *  card then renders without a ring at all, never a guessed shape. */
+	remainingPct: number | null;
+}
+
+function subscriptionWindow(
+	startedAt?: string,
+	expiresAt?: string,
+): SubscriptionWindow {
+	const start = parseValidDate(startedAt);
+	const expires = parseValidDate(expiresAt);
+
+	let caption: string;
+	if (!expires) {
+		caption = m["payments.usage.subscription.noExpiry"]();
+	} else {
+		const daysLeft = Math.ceil(
+			(expires.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+		);
+		if (daysLeft < 0) caption = m["payments.usage.subscription.expired"]();
+		else if (daysLeft === 0)
+			caption = m["payments.usage.subscription.expiresToday"]();
+		else
+			caption = m["payments.usage.subscription.daysLeft"]({ days: daysLeft });
+	}
+
+	const dateLabel = expires
+		? m["payments.usage.subscription.expiresOn"]({
+				date: expires.toLocaleDateString(getLocale()),
+			})
+		: null;
+
+	const remainingPct =
+		!start || !expires || expires.getTime() <= start.getTime()
+			? null
+			: Math.min(
+					100,
+					Math.max(
+						0,
+						((expires.getTime() - Date.now()) /
+							(expires.getTime() - start.getTime())) *
+							100,
+					),
+				);
+
+	return { caption, dateLabel, remainingPct };
+}
+
 function UsagePending() {
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-1">
-				{[0].map((card) => (
+			<div className="grid gap-4 md:grid-cols-2">
+				{[0, 1].map((card) => (
 					<StatCard
 						key={card}
 						title=""
@@ -130,6 +202,9 @@ export function UsagePage({
 
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
+	const subscription = query.data
+		? subscriptionWindow(query.data.startedAt, query.data.expiresAt)
+		: null;
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -228,7 +303,24 @@ export function UsagePage({
 				</CardShell>
 			) : (
 				<>
-					<div className="grid gap-4 md:grid-cols-1">
+					<div className="grid gap-4 md:grid-cols-2">
+						<StatCard
+							title={m["payments.usage.plan.title"]()}
+							value={planLabel(query.data.plan)}
+							aside={
+								subscription?.remainingPct == null ? null : (
+									<ProgressRing
+										tone="accuracy"
+										value={subscription.remainingPct}
+									/>
+								)
+							}
+						>
+							<span className="text-xs text-muted-foreground">
+								{subscription?.caption}
+								{subscription?.dateLabel ? ` · ${subscription.dateLabel}` : ""}
+							</span>
+						</StatCard>
 						<StatCard
 							title={m["payments.usage.balance.creditsTitle"]()}
 							value={

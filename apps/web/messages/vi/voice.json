@@ -12,6 +12,7 @@
     "room": {
       "sessionEnded": "Phiên này đã kết thúc.",
       "backToScenarios": "Quay lại các tình huống",
+      "backToModes": "Về chọn chế độ",
       "chooseMode": "Chọn chế độ khác",
       "controls": {
         "spaceHint": "Nhấn Space để bật/tắt micrô",
@@ -34,7 +35,8 @@
         },
         "analyzing": "Đang phân tích…",
         "analyzeFailed": "Phân tích thất bại. Hãy thử lại.",
-        "reanalyze": "Phân tích lại"
+        "reanalyze": "Phân tích lại",
+        "staleLanguage": "Phân tích này đang ở ngôn ngữ khác. Phân tích lại để nhận {language}."
       },
       "guide": {
         "eyebrow": "Trước khi bắt đầu",
@@ -127,6 +129,7 @@
         "title": "Tổng kết buổi luyện",
         "takeaways": "Điểm cần nhớ",
         "evidence": "Bạn đã nói: “{quote}”",
+        "regenerate": "Tạo lại bằng {language}",
         "empty": "Mo đang tổng kết buổi này — quay lại sau một lát nhé."
       },
       "scene": {
@@ -145,6 +148,26 @@
         "paceFast": "Hơi nhanh",
         "submit": "Xong",
         "done": "Mo ghi chép đây!"
+      },
+      "report": {
+        "action": "Báo cáo sự cố",
+        "title": "Báo cáo sự cố",
+        "description": "Cho chúng tôi biết điều gì đã xảy ra. Báo cáo chỉ gửi mã phiên, không gửi bản ghi lời nói của bạn.",
+        "categoryLabel": "Sự cố là gì?",
+        "category": {
+          "sessionError": "Phiên bị lỗi hoặc kết thúc bất thường",
+          "audioProblem": "Lỗi âm thanh hoặc micro",
+          "billing": "Tôi bị trừ credit nhưng phiên không hoạt động",
+          "other": "Vấn đề khác"
+        },
+        "messageLabel": "Đã xảy ra chuyện gì?",
+        "messagePlaceholder": "Mô tả ngắn giúp chúng tôi điều tra.",
+        "submit": "Gửi báo cáo",
+        "sent": "Đã gửi báo cáo. Chúng tôi sẽ xem xét.",
+        "queued": "Đã lưu. Chúng tôi sẽ gửi khi bạn trực tuyến trở lại.",
+        "failed": "Không thể lưu hoặc gửi báo cáo. Hãy dùng liên kết hỗ trợ bên dưới.",
+        "support": "Liên hệ hỗ trợ",
+        "reference": "Mã phiên: {id}"
       }
     },
     "connection": {
@@ -163,6 +186,7 @@
           "description": "Luyện đối đáp mở không kịch bản định sẵn. AI thích ứng linh hoạt với mọi chủ đề, thách thức cách diễn đạt, nhịp ngắt và thành ngữ tự nhiên của bạn.",
           "meta": "Khuyên dùng: 10–15 phút mỗi ngày",
           "cta": "Bắt đầu nói tự do",
+          "ctaWithCost": "Bắt đầu nói tự do · {credits} credit",
           "feature0": "Chuyển chủ đề linh hoạt",
           "feature1": "Đo nhịp & tốc độ (mục tiêu 135 từ/phút)",
           "feature2": "Luyện phản xạ với độ trễ bằng không"

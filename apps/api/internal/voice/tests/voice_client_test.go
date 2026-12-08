@@ -106,6 +106,34 @@ func TestVoiceClientOfferPassThrough(t *testing.T) {
 	assert.JSONEq(t, `{"echo": true}`, string(body))
 }
 
+func TestVoiceClientEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		wantErr bool
+	}{
+		{name: "204 succeeds", status: http.StatusNoContent},
+		{name: "404 is already gone", status: http.StatusNotFound},
+		{name: "500 fails", status: http.StatusInternalServerError, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testVoiceClient(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/sessions/eng-1/end", r.URL.Path)
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "test-secret", r.Header.Get("X-Internal-Secret"))
+				w.WriteHeader(tt.status)
+			})
+			err := client.End(context.Background(), "eng-1")
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestVoiceClientTranscribeForwardsTheRealContainer(t *testing.T) {
 	// The engine gates on the part's Content-Type. multipart.CreateFormFile
 	// labels everything application/octet-stream, which the engine refuses —

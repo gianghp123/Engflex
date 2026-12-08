@@ -11,6 +11,7 @@ import (
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/llm"
 	"engflex-api/internal/metrics"
+	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/conversations/controllers"
 	"engflex-api/internal/modules/conversations/services"
 	"engflex-api/internal/server/middleware"
@@ -36,6 +37,18 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, ll
 		repositories.NewUsageEventRepository(db), accessDeps)
 	ctl := controllers.NewConversationController(svc)
 
+	var usageMeter accessservices.UsageMeter
+	var txManager repositories.TransactionManager
+	if accessDeps != nil {
+		usageMeter = accessDeps.Usage
+		txManager = accessDeps.Tx
+	}
+	reportSvc := services.NewConversationReportService(
+		repositories.NewConversationReportRepository(db), repo, usageMeter,
+		repositories.NewUsageEventRepository(db), txManager,
+	)
+	reportCtl := controllers.NewConversationReportController(reportSvc)
+
 	g := rg.Group("/conversations")
 	strict := []gin.HandlerFunc{}
 	if sessionLimiter != nil {
@@ -58,6 +71,14 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, ll
 	g.POST("/:id/transcript", middleware.RequireAuth(), ctl.Transcript)
 	g.POST("/:id/transcribe", middleware.RequireAuth(), ctl.Transcribe)
 	g.POST("/:id/pronounce", middleware.RequireAuth(), ctl.Pronounce)
+	g.POST("/:id/report", middleware.RequireAuth(), reportCtl.Create)
+
+	adminReports := rg.Group("/admin/conversation-reports", middleware.RequireAuth(), middleware.RequireAdmin())
+	adminReports.GET("", reportCtl.List)
+	adminReports.POST("/:id/resolve", reportCtl.Resolve)
+	adminConvs := rg.Group("/admin/conversations", middleware.RequireAuth(), middleware.RequireAdmin())
+	adminConvs.GET("/attention", reportCtl.Attention)
+	adminConvs.POST("/:id/refund", reportCtl.RefundConversation)
 
 	cb := controllers.NewVoiceCallbackController(svc)
 	tcb := controllers.NewTurnCallbackController(svc)

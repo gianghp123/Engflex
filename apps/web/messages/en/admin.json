@@ -15,7 +15,8 @@
         "learning": "Learning content",
         "practice": "Practice content",
         "billing": "Users & billing"
-      }
+      },
+      "reports": "Reports"
     },
     "overview": {
       "title": "Admin console",
@@ -237,6 +238,36 @@
         "inlineType": "Inline type",
         "questionId": "Question ID"
       }
+    },
+    "reports": {
+      "title": "Session reports",
+      "description": "Review user reports and refund charged sessions.",
+      "tabs": {
+        "all": "All"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "columns": {
+        "created": "Created",
+        "user": "User",
+        "conversation": "Conversation",
+        "category": "Category",
+        "message": "Message",
+        "status": "Status",
+        "refunded": "Refunded"
+      },
+      "resolve": "Resolve",
+      "adminNote": "Admin note",
+      "refundLabel": "Refund the committed AI credit",
+      "refundedCredits": "{credits} credits refunded",
+      "directTitle": "Refund by conversation ID",
+      "directDescription": "For support cases with no user report.",
+      "conversationId": "Conversation ID",
+      "reason": "Reason",
+      "refundSubmit": "Refund conversation"
     }
   }
 }

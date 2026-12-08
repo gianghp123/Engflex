@@ -1,16 +1,23 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { TipCard } from "#/components/common/tip-card";
+import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
+import {
+	isInsufficientCredits,
+	useEntitlements,
+} from "#/features/payments/entitlements";
 import { HistoryPreview } from "#/features/voice/components/history/history-preview";
 import {
 	ModeCard,
 	VOICE_MODES,
 } from "#/features/voice/components/mode/mode-card";
 import { useCreateConversation } from "#/features/voice/queries";
+import type { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/voice/")({
@@ -21,6 +28,11 @@ function VoiceModesPage() {
 	useBreadcrumbs([{ label: m["nav.item.voice"]() }]);
 	const navigate = useNavigate();
 	const createConversation = useCreateConversation();
+	const { data: entitlements } = useEntitlements();
+	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
+	const freeTalkCost =
+		entitlements?.costs.find((cost) => cost.action === "free_talk_start")
+			?.credits ?? 0;
 
 	async function startFreeTalk() {
 		if (createConversation.isPending) return;
@@ -32,7 +44,11 @@ function VoiceModesPage() {
 				to: APP_ROUTES.VOICE.ROOM,
 				params: { conversationId: conversation.id },
 			});
-		} catch {
+		} catch (error) {
+			if (isInsufficientCredits(error)) {
+				setQuotaError(error);
+				return;
+			}
 			toast.error(m["voice.create.failed"]());
 		}
 	}
@@ -60,11 +76,16 @@ function VoiceModesPage() {
 							}
 							navigate({ to: APP_ROUTES.VOICE.SCENARIOS });
 						}}
+						creditCost={mode === "spontaneous" ? freeTalkCost : undefined}
 					/>
 				))}
 			</div>
 			<HistoryPreview />
 			<TipCard title={m["voice.tip.title"]()} body={m["voice.tip.body"]()} />
+			<OutOfCreditsModal
+				error={quotaError}
+				onClose={() => setQuotaError(null)}
+			/>
 		</PageLayout>
 	);
 }

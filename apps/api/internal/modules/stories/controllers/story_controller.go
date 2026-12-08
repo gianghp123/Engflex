@@ -104,6 +104,33 @@ func (h *StoryController) GetBySlug(c *gin.Context) {
 	common.OK(c, "story", dto)
 }
 
+// Batch godoc
+// @Summary      Get story card rows by id
+// @Description  Saved-tab batch read: one query for the bookmarked ids (card
+// @Description  rows only, no sentence timeline).
+// @Tags         stories
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body requests.BatchStories true "Bookmarked story ids (max 100)"
+// @Success      200 {object} common.ApiResponse{data=[]responses.StoryItem}
+// @Router       /stories/batch [post]
+func (h *StoryController) Batch(c *gin.Context) {
+	var req requests.BatchStories
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	m, err := h.service.ListByIDs(c.Request.Context(), req.IDs, middleware.Role(c) == enums.UserRoleAdmin)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dtos []responses.StoryItem
+	_ = utils.MapSlice(&dtos, m)
+	common.OK(c, "stories", dtos)
+}
+
 // Create godoc
 // @Summary      Create story
 // @Tags         stories

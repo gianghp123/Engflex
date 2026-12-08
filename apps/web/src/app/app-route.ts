@@ -11,7 +11,6 @@ export const APP_ROUTES = {
 		LIST: "/notes",
 	},
 	CHAT: {
-		ROOM: "/chat",
 		/** Same-origin SSE proxy, not a backend path: EventSource cannot
 		 *  send an Authorization header, so the stream goes through our own
 		 *  server route (routes/api/chat/stream.ts) which mints the Bearer. */
@@ -21,6 +20,8 @@ export const APP_ROUTES = {
 		LIST: "/lessons",
 		DETAIL: "/lessons/$slug",
 		PRACTICE: "/lessons/$slug/practice",
+		SUMMARY: "/lessons/$slug/summary",
+		SUMMARY_ATTEMPT: "/lessons/$slug/summary/$attemptId",
 	},
 	VOCABULARY: {
 		LIST: "/vocabulary",
@@ -38,6 +39,7 @@ export const APP_ROUTES = {
 		},
 		SIGNAL_START: "/api/voice/$conversationId/start",
 		SIGNAL_OFFER: "/api/voice/$conversationId/offer",
+		SIGNAL_END: "/api/voice/$conversationId/end",
 	},
 	VIDEOS: {
 		LIST: "/videos",
@@ -51,6 +53,10 @@ export const APP_ROUTES = {
 	},
 	MEDIA: {
 		DETAIL: "/api/media/$",
+	},
+	/** Static audio under `public/` — not a backend path. */
+	AUDIO: {
+		MINIMAL_PAIRS: "/audio/minimal-pairs",
 	},
 	EXAMS: {
 		TOEIC: {
@@ -95,6 +101,7 @@ export const APP_ROUTES = {
 		STORIES: "/admin/stories",
 		USERS: "/admin/users",
 		PREMIUM: "/admin/premium",
+		REPORTS: "/admin/reports",
 	},
 	PAYMENTS: {
 		PRICING: "/payments/pricing",

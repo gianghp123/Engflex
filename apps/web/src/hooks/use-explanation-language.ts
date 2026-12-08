@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import {
 	explanationLanguage,
 	explanationLanguageAsked,
 	markExplanationLanguageAsked,
 	setExplanationLanguage,
+	subscribeExplanationLanguage,
 } from "#/lib/language/explanation-language";
 
 /**
@@ -18,6 +19,15 @@ import {
  * Nothing mirrors state through an effect (react-effects.md): the gate is the
  * learner's own click, so the click handler is where the state is set.
  */
+/** The current explanation-language code, reactive to the global control. */
+export function useExplanationLanguageValue(): string {
+	return useSyncExternalStore(
+		subscribeExplanationLanguage,
+		explanationLanguage,
+		explanationLanguage,
+	);
+}
+
 export function useExplanationLanguage(key: string) {
 	const [asking, setAsking] = useState(false);
 	const pending = useRef<(() => void) | null>(null);

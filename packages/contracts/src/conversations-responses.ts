@@ -28,6 +28,7 @@ export interface Turn {
  */
 export interface Feedback {
   payload: TurnFeedback;
+  language: string;
 }
 /**
  * Conversation is a voice session with its transcript.
@@ -70,6 +71,8 @@ export interface ConversationSummaryDTO {
   takeaways: string[];
   objectives: ObjectiveResult[];
   levelNote: string;
+  language?: string;
+  promptVersion?: number /* int */;
 }
 
 //////////
@@ -183,6 +186,35 @@ export interface IceServer {
  */
 export interface IceConfig {
   iceServers: IceServer[];
+}
+
+//////////
+// source: report.go
+
+export interface ConversationReport {
+  id: string;
+  userId: string;
+  conversationId: string;
+  category: ConversationReportCategory;
+  message: string;
+  clientErrorCode: string;
+  status: ConversationReportStatus;
+  adminNote: string;
+  refundedCredits: number /* int */;
+  resolvedBy?: string;
+  resolvedAt?: string /* RFC3339 */;
+  createdAt: string /* RFC3339 */;
+}
+export interface RefundResult {
+  refundedCredits: number /* int */;
+}
+export interface SessionAttention {
+  id: string;
+  userId: string;
+  mode: ConversationMode;
+  status: ConversationStatus;
+  startedAt: string /* RFC3339 */;
+  maxDurationSec: number /* int */;
 }
 
 //////////

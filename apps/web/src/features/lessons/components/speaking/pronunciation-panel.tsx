@@ -86,6 +86,8 @@ interface WordChip {
 	subline: string | null;
 	/** Flagged chips: the IPA the engine actually heard, or null. */
 	heard: string | null;
+	/** Flagged chips: the confident phone substitutions to fix. */
+	phones: MispronouncedWord["phones"];
 }
 
 /** Strip punctuation for matching only — the display token keeps it. */
@@ -125,6 +127,7 @@ function buildChips(
 			const base = {
 				key: `${token}-${index}`,
 				display: token,
+				phones: [] as MispronouncedWord["phones"],
 			};
 			if (match.length === 0) {
 				return {
@@ -153,11 +156,17 @@ function buildChips(
 					heard: null,
 				};
 			}
+			const phoneDiffs = (error.phones ?? []).filter(
+				(phone) =>
+					phone.expected !== phone.heard &&
+					(phone.expected.length > 0 || phone.heard.length > 0),
+			);
 			return {
 				...base,
 				status: "error" as ChipStatus,
 				subline,
 				heard: `/${error.heard}/`,
+				phones: phoneDiffs,
 			};
 		});
 }
@@ -193,11 +202,26 @@ function ChipView({ chip }: { chip: WordChip }) {
 			{m["lessons.speaking.heardShort"]()} {chip.heard}
 		</span>
 	) : null;
+	// Confident phone substitutions, e.g. θ → t · l → s. Purely additive: a
+	// word with no surviving phone details still shows its whole-word heard IPA.
+	const diffs =
+		chip.phones.length > 0 ? (
+			<span className="font-mono text-[11px] font-medium text-muted-foreground">
+				{chip.phones.map((phone, index) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: fixed, read-only phone list; duplicate expected/heard pairs still need a unique key.
+					<span key={`${phone.expected}-${phone.heard}-${index}`}>
+						{index > 0 ? " · " : null}
+						{phone.expected || "∅"} → {phone.heard || "∅"}
+					</span>
+				))}
+			</span>
+		) : null;
 	return (
 		<span className="flex flex-col items-center justify-start gap-1">
 			{pill}
 			{sub}
 			{heard}
+			{diffs}
 		</span>
 	);
 }
@@ -243,7 +267,9 @@ function SelfPlayback({ url }: { url: string }) {
 /**
  * Mo coach panel: coaching bubble, score + band, recipe bars, one chip per
  * reference word, self-playback. Never shows acousticDistance, raw error
- * rates, confidence numbers, or the deferred curves/prosody/transcription.
+ * rates, confidence numbers, the ASR transcript, or the deferred
+ * curves/prosody; the flagged chips and phone diffs carry the actionable
+ * detail.
  */
 export function PronunciationPanel({
 	result,

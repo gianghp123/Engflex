@@ -120,6 +120,29 @@ export const ConversationModeRoleplay = "roleplay";
 export type ConversationMode = typeof ConversationModeFreeTalk | typeof ConversationModeRoleplay;
 
 //////////
+// source: conversation_report_category.go
+
+/**
+ * ConversationReportCategory is the closed set of user report reasons.
+ */
+export const ConversationReportCategorySessionError = "session_error";
+export const ConversationReportCategoryAudioProblem = "audio_problem";
+export const ConversationReportCategoryBilling = "billing";
+export const ConversationReportCategoryOther = "other";
+export type ConversationReportCategory = typeof ConversationReportCategorySessionError | typeof ConversationReportCategoryAudioProblem | typeof ConversationReportCategoryBilling | typeof ConversationReportCategoryOther;
+
+//////////
+// source: conversation_report_status.go
+
+/**
+ * ConversationReportStatus is the support triage state.
+ */
+export const ConversationReportStatusOpen = "open";
+export const ConversationReportStatusResolved = "resolved";
+export const ConversationReportStatusDismissed = "dismissed";
+export type ConversationReportStatus = typeof ConversationReportStatusOpen | typeof ConversationReportStatusResolved | typeof ConversationReportStatusDismissed;
+
+//////////
 // source: conversation_status.go
 
 /**

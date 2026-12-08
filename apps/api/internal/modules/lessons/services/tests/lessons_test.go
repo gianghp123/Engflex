@@ -22,7 +22,7 @@ func setupLesson(t *testing.T) (services.LessonService, *mocks.MockLessonSection
 	secMock := mocks.NewMockLessonSectionRepository(t)
 	lessonMock := mocks.NewMockLessonRepository(t)
 	attemptsMock := mocks.NewMockAttemptRepository(t)
-	svc := services.NewLessonService(secMock, lessonMock, attemptsMock)
+	svc := services.NewLessonService(secMock, lessonMock, attemptsMock, mocks.NewMockLessonActivityRepository(t))
 	return svc, secMock, lessonMock, attemptsMock
 }
 

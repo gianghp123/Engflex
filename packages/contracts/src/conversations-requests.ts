@@ -22,9 +22,11 @@ export interface AnalyzeBody extends LanguageParam {
 /**
  * SummarizeBody is the optional POST /conversations/{id}/summarize body. The
  * language only steers the language the recap prose is written in ("" = the
- * default brief); a stored summary keeps the language it was generated in.
+ * default brief); a stored summary keeps the language it was generated in
+ * unless Regenerate explicitly replaces it.
  */
 export interface SummarizeBody extends LanguageParam {
+  regenerate?: boolean;
 }
 /**
  * ListConversations pages the caller's finished conversations, optionally
@@ -88,4 +90,25 @@ export interface CreateTurn {
   role: TurnRole;
   text: string;
   feedback?: TurnFeedbackInput;
+}
+
+//////////
+// source: report.go
+
+export interface CreateConversationReport {
+  category: ConversationReportCategory;
+  message: string;
+  clientEventId: string;
+  clientErrorCode: string;
+}
+export interface ListConversationReports {
+  status: ConversationReportStatus;
+}
+export interface ResolveConversationReport {
+  status: ConversationReportStatus;
+  adminNote: string;
+  refund: boolean;
+}
+export interface RefundConversation {
+  reason: string;
 }

@@ -17,6 +17,7 @@ type AIReviewOutput struct {
 	ID             string             `json:"id"`
 	AttemptID      string             `json:"attemptId"`
 	Kind           enums.AIOutputKind `json:"kind"`
+	Language       string             `json:"language"`
 	SchemaVersion  int                `json:"schemaVersion"`
 	Payload        datatypes.JSON     `json:"payload" swaggertype:"object"`
 	CreditsCharged int                `json:"creditsCharged"`

@@ -141,18 +141,18 @@ export function examAttemptQueryOptions(id: string) {
 
 /** Free cached read of a previously generated AI review (no credit spent).
  *  A 404 means nothing was generated yet — the caller renders its CTA. */
-export function aiReviewQueryOptions(id: string) {
+export function aiReviewQueryOptions(id: string, language: string) {
 	return {
-		queryKey: [...examKeys.attempt(id), "ai-review"] as const,
-		queryFn: () => getAiReview(id),
+		queryKey: [...examKeys.attempt(id), "ai-review", language] as const,
+		queryFn: () => getAiReview(id, language),
 	};
 }
 
 /** Free cached read of a previously generated study plan. */
-export function studyPlanQueryOptions(id: string) {
+export function studyPlanQueryOptions(id: string, language: string) {
 	return {
-		queryKey: [...examKeys.attempt(id), "study-plan"] as const,
-		queryFn: () => getStudyPlan(id),
+		queryKey: [...examKeys.attempt(id), "study-plan", language] as const,
+		queryFn: () => getStudyPlan(id, language),
 	};
 }
 

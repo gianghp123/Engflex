@@ -34,8 +34,11 @@ func TestStoryPublishFilterIntegration(t *testing.T) {
 		require.NoError(t, tx.Create(story).Error)
 		return story
 	}
-	mk("draft", enums.PublishStatusDraft)
-	mk("published", enums.PublishStatusPublished)
+	draftStory := mk("draft", enums.PublishStatusDraft)
+	publishedStory := mk("published", enums.PublishStatusPublished)
+	require.NoError(t, tx.Create(&models.StorySentence{
+		StoryID: publishedStory.ID, Sequence: 1, EnglishText: "seeded line",
+	}).Error)
 
 	repo := repositories.NewStoryRepository(tx)
 	draft, err := repo.List(ctx, repositories.StoryFilter{
@@ -61,4 +64,26 @@ func TestStoryPublishFilterIntegration(t *testing.T) {
 	total, err := repo.Count(ctx, repositories.StoryFilter{Search: suffix, OnlyPublished: true})
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), total)
+
+	// The saved-tab batch reads card rows for bookmarked ids in one query.
+	// Learners see published rows only; the admin batch includes the draft.
+	ids := []string{draftStory.ID, publishedStory.ID}
+	learnerBatch, err := repo.ListByIDs(ctx, ids, true)
+	require.NoError(t, err)
+	require.Len(t, learnerBatch, 1)
+	assert.Equal(t, publishedStory.ID, learnerBatch[0].ID)
+	assert.Empty(t, learnerBatch[0].Sentences, "batch rows carry no timeline")
+
+	adminBatch, err := repo.ListByIDs(ctx, ids, false)
+	require.NoError(t, err)
+	require.Len(t, adminBatch, 2)
+
+	emptyBatch, err := repo.ListByIDs(ctx, nil, true)
+	require.NoError(t, err)
+	assert.Empty(t, emptyBatch)
+
+	// The detail read still owns the timeline; the batch intentionally does not.
+	full, err := repo.GetByID(ctx, publishedStory.ID)
+	require.NoError(t, err)
+	require.Len(t, full.Sentences, 1)
 }

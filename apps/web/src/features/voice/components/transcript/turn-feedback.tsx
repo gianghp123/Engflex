@@ -76,12 +76,14 @@ export function AnalyzeTrigger({
  * user action belongs in an event handler). */
 export function TurnFeedbackPanel({
 	feedback,
+	language,
 	utterance,
 	pending,
 	failed,
 	onAnalyze,
 }: {
 	feedback?: TurnFeedback;
+	language?: string;
 	utterance: string;
 	pending: boolean;
 	failed: boolean;
@@ -114,6 +116,7 @@ export function TurnFeedbackPanel({
 						</DialogTitle>
 						<TurnDiagnosticsCard
 							feedback={feedback}
+							language={language}
 							utterance={utterance}
 							pending={pending}
 							onReanalyze={onAnalyze}

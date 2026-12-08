@@ -436,6 +436,14 @@ pre code {
   }
 }
 
+@utility btn-wrap {
+  /* Long localized labels (VI parentheticals) must wrap instead of widening
+     the page. Matches .btn's existing !important contract. */
+  white-space: normal !important;
+  text-align: center;
+  height: auto;
+}
+
 @utility btn-primary {
   background: var(--primary);
   /* !important matches the btn contract: these utilities must beat the

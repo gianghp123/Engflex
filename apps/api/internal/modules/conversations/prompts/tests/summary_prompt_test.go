@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,11 +68,19 @@ func TestBuildSessionSummaryPromptLanguage(t *testing.T) {
 			if tt.wantBrief {
 				assert.Contains(t, got, "in Vietnamese only")
 				assert.Contains(t, got, "takeaways")
+				assert.Contains(t, got, "Language reminder:")
+				assert.Contains(t, got, "takeaways and levelNote")
 				if len(tt.objectives) > 0 {
 					assert.Contains(t, got, "evidence")
 				}
+				assert.Greater(t,
+					strings.LastIndex(got, "Language reminder:"),
+					strings.LastIndex(got, "Transcript:"),
+					"the final reminder must follow the transcript",
+				)
 			} else {
 				assert.NotContains(t, got, "in Vietnamese only")
+				assert.NotContains(t, got, "Language reminder:")
 			}
 		})
 	}

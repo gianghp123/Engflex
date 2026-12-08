@@ -7,6 +7,12 @@ import { cn } from "cn";
 import { ArrowRight, Lightbulb, RefreshCw } from "lucide-react";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Badge } from "#/components/ui/badge";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
+import {
+	languageDisplayName,
+	languageDisplayNameFromName,
+	languageNameEnglish,
+} from "#/lib/language/language-label";
 import { m } from "#/paraglide/messages";
 
 const SPAN_TONE: Record<SpanStatus, string> = {
@@ -125,18 +131,25 @@ function HighlightedRepair({
 
 export function TurnDiagnosticsCard({
 	feedback,
+	language,
 	utterance,
 	onReanalyze,
 	pending,
 	framed = true,
 }: {
 	feedback: TurnFeedback;
+	/** Base language of the stored analysis; the cache-version suffix never crosses. */
+	language?: string;
 	utterance: string;
 	onReanalyze: () => void;
 	pending: boolean;
 	/** Render without the outer card frame (inside a dialog, which frames). */
 	framed?: boolean;
 }) {
+	const currentLanguageCode = useExplanationLanguageValue();
+	const currentLanguage = languageDisplayName(currentLanguageCode);
+	const currentLanguageName = languageNameEnglish(currentLanguageCode);
+	const staleLanguage = language != null && language !== currentLanguageName;
 	const relevanceLabel = {
 		relevant: m["voice.room.feedback.topic.relevant"](),
 		partially_relevant: m["voice.room.feedback.topic.partiallyRelevant"](),
@@ -181,12 +194,17 @@ export function TurnDiagnosticsCard({
 				framed ? "surface-card flex flex-col gap-4 p-4" : "flex flex-col gap-4"
 			}
 		>
-			<div className="flex items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<span className="h-2.5 w-2.5 rounded-full bg-primary" />
-					<span className="text-sm font-semibold text-foreground">
+					<span className="min-w-0 text-sm font-semibold text-foreground">
 						{m["voice.room.feedback.title"]()}
 					</span>
+					{language ? (
+						<Badge variant="outline">
+							{languageDisplayNameFromName(language)}
+						</Badge>
+					) : null}
 				</div>
 				<SubmitButton
 					type="button"
@@ -200,6 +218,13 @@ export function TurnDiagnosticsCard({
 					{m["voice.room.transcript.reanalyze"]()}
 				</SubmitButton>
 			</div>
+			{staleLanguage ? (
+				<p className="text-xs text-muted-foreground">
+					{m["voice.room.transcript.staleLanguage"]({
+						language: currentLanguage,
+					})}
+				</p>
+			) : null}
 			<div className="flex flex-col gap-0.5 rounded-xl border-2 border-border bg-muted p-4">
 				<span className="text-xs text-primary">
 					{m["voice.room.feedback.utterance"]()}
@@ -214,8 +239,8 @@ export function TurnDiagnosticsCard({
 					key={`${span.text}-${span.occurrence}`}
 					className="flex flex-col gap-0.5 rounded-xl border-2 border-border bg-muted p-4"
 				>
-					<div className="flex justify-between">
-						<span className="text-xs text-primary">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="min-w-0 text-xs text-primary">
 							{m["voice.room.feedback.grammarCorrection"]()}
 						</span>
 						<span className="flex items-center gap-1.5">
@@ -256,8 +281,8 @@ export function TurnDiagnosticsCard({
 
 			<div className="flex items-start gap-2 rounded-xl border-2 border-border bg-muted p-4">
 				<div className="flex flex-col gap-0.5 w-full">
-					<div className="flex items-center gap-2 justify-between">
-						<span className="text-xs font-semibold text-accent-violet">
+					<div className="flex flex-wrap items-center gap-2 justify-between">
+						<span className="min-w-0 text-xs font-semibold text-accent-violet">
 							{m["voice.room.feedback.topic.coherence"]()}
 						</span>
 						<Badge variant="outline">{relevanceLabel}</Badge>

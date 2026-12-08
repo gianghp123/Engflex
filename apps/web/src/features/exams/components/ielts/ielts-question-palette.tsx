@@ -65,7 +65,7 @@ export function IeltsQuestionPalette({
 					{groups.map((group) => (
 						<div
 							key={group.sectionNumber}
-							className="min-w-44 flex-1 space-y-2"
+							className="min-w-[184px] flex-1 space-y-2"
 						>
 							<p className="text-xs font-semibold text-muted-foreground">
 								{group.title}

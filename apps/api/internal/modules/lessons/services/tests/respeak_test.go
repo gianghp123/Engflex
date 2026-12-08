@@ -34,7 +34,13 @@ func TestRespeak(t *testing.T) {
 			text: "think",
 			setup: func(scorer *pronunciationmocks.MockScorer) {
 				scorer.On("Score", mock.Anything, "think", audio, "audio/webm").
-					Return(&pronunciation.Result{Score: 94}, nil).Once()
+					Return(&pronunciation.Result{
+						Score:         94,
+						Transcription: "THINK",
+						ReferencePhones: []pronunciation.ReferencePhone{
+							{Word: "think", Phones: "θɪŋk"},
+						},
+					}, nil).Once()
 			},
 			check: func(t *testing.T, got *responses.RespeakResponse) {
 				t.Helper()
@@ -42,6 +48,10 @@ func TestRespeak(t *testing.T) {
 				assert.Empty(t, got.Errors)
 				assert.Zero(t, got.TotalErrors)
 				assert.Empty(t, got.Tip)
+				assert.Equal(t, "THINK", got.Transcription)
+				require.Len(t, got.ReferencePhones, 1)
+				assert.Equal(t, "think", got.ReferencePhones[0].Word)
+				assert.Equal(t, "θɪŋk", got.ReferencePhones[0].Phones)
 			},
 		},
 		{
@@ -50,7 +60,8 @@ func TestRespeak(t *testing.T) {
 			setup: func(scorer *pronunciationmocks.MockScorer) {
 				scorer.On("Score", mock.Anything, "think", audio, "audio/webm").
 					Return(&pronunciation.Result{
-						Score: 62,
+						Score:         62,
+						Transcription: "TINK",
 						Errors: []pronunciation.MispronouncedWord{
 							{Word: "think", Expected: "θɪŋk", Heard: "tɪŋk", Confidence: 0.92},
 							{Word: "she", Expected: "ʃiː", Heard: "siː", Confidence: 0.81},
@@ -62,6 +73,7 @@ func TestRespeak(t *testing.T) {
 			check: func(t *testing.T, got *responses.RespeakResponse) {
 				t.Helper()
 				assert.Equal(t, 62.0, got.Score)
+				assert.Equal(t, "TINK", got.Transcription)
 				require.Len(t, got.Errors, 3)
 				assert.Equal(t, 4, got.TotalErrors)
 				assert.Contains(t, got.Tip, "θ")
@@ -103,6 +115,7 @@ func TestRespeak(t *testing.T) {
 				scorer,
 				llmmocks.NewMockLLMClient(t),
 				mocks.NewMockAttemptRepository(t),
+				newStateRepo(t),
 				mocks.NewMockLessonRepository(t),
 			)
 

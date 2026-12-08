@@ -228,9 +228,10 @@ export function AdminExams({
 
 	return (
 		<div className="container-content flex flex-col gap-5 py-8">
-			<div className="flex items-start justify-between gap-4">
+			<div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 				<h1 className="text-2xl font-bold">{m["admin.exams.page.title"]()}</h1>
 				<Button
+					className="w-full sm:w-auto"
 					onClick={() => {
 						setCategoryForm({ slug: "", title: "" });
 						setCategoryError(false);

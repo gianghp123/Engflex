@@ -5,15 +5,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { getLocale, locales } from "#/paraglide/runtime";
-
-/** The platform's name for a language, in the learner's current UI locale. */
-function languageLabel(code: string): string {
-	return (
-		new Intl.DisplayNames([getLocale(), "en"], { type: "language" }).of(code) ??
-		code
-	);
-}
+import { languageDisplayName } from "#/lib/language/language-label";
+import { locales } from "#/paraglide/runtime";
 
 /**
  * The explanation-language control shared by every LLM surface. Options derive
@@ -39,7 +32,7 @@ export function LanguageSelect({
 			<SelectContent>
 				{locales.map((locale) => (
 					<SelectItem key={locale} value={locale}>
-						{languageLabel(locale)}
+						{languageDisplayName(locale)}
 					</SelectItem>
 				))}
 			</SelectContent>

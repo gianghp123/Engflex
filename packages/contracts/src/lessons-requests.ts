@@ -122,3 +122,20 @@ export interface UpdateLessonActivity {
   durationMin?: number /* int */;
   config: unknown /* json.RawMessage */;
 }
+
+//////////
+// source: lesson_state.go
+
+/**
+ * SaveAttemptCurrentActivity moves the resume pointer for one open lesson run.
+ */
+export interface SaveAttemptCurrentActivity {
+  currentActivityId: string;
+}
+/**
+ * SaveActivityState replaces one activity's in-flight state. The raw body is
+ * validated against the activity type in the service.
+ */
+export interface SaveActivityState {
+  state: unknown /* json.RawMessage */;
+}

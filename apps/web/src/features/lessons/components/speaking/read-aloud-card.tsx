@@ -1,4 +1,9 @@
-import type { Activity, PronunciationResult } from "@engflex/contracts";
+import type {
+	Activity,
+	ActivityState,
+	PronunciationResult,
+	SpeakingPartState,
+} from "@engflex/contracts";
 import { Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MoMascot } from "#/components/common/mo-mascot";
@@ -6,7 +11,10 @@ import { PageSplit } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import { useRecorder } from "#/features/lessons/hooks/use-recorder";
-import { usePronounceAttempt } from "#/features/lessons/queries";
+import {
+	usePronounceAttempt,
+	useSaveActivityState,
+} from "#/features/lessons/queries";
 import { m } from "#/paraglide/messages";
 import { PronunciationPanel } from "./pronunciation-panel";
 
@@ -61,26 +69,54 @@ function ModelRow({ text, audioUrl }: { text: string; audioUrl: string }) {
  * upload once, review the score, then retry the same item or advance.
  * The final item's Next calls `onComplete`.
  */
+function firstUnscoredIndex(
+	itemCount: number,
+	speaking: SpeakingPartState | undefined,
+): number {
+	const scored = new Set((speaking?.items ?? []).map((item) => item.index));
+	const found = Array.from({ length: itemCount }, (_, index) => index).find(
+		(index) => !scored.has(index),
+	);
+	return found ?? Math.max(0, itemCount - 1);
+}
+
 export function SpeakingActivity({
+	lessonId,
 	activity,
 	attemptId,
+	activityState,
+	speakingState,
 	onComplete,
 }: {
+	lessonId: string;
 	activity: Activity;
 	attemptId: string | null;
+	activityState: ActivityState | undefined;
+	speakingState: SpeakingPartState | undefined;
 	onComplete?: () => void;
 }) {
 	const items = activity.speaking?.items ?? [];
-	const [index, setIndex] = useState(0);
+	const [index, setIndex] = useState(() => {
+		const saved = activityState?.itemIndex;
+		if (saved !== undefined && saved >= 0 && saved < items.length) return saved;
+		return firstUnscoredIndex(items.length, speakingState);
+	});
 	const item = items[index];
 	const { state, start, stop, reset } = useRecorder();
-	const attempt = usePronounceAttempt();
-	const [result, setResult] = useState<PronunciationResult | null>(null);
+	const attempt = usePronounceAttempt(lessonId);
+	const saveState = useSaveActivityState(lessonId);
+	const [override, setOverride] = useState<{
+		index: number;
+		result: PronunciationResult | null;
+	} | null>(null);
 	// One mutation per attempt: the ready effect below fires once per blob.
 	const submittedRef = useRef(false);
 
-	const recording = state.status === "recording";
+	const stored =
+		speakingState?.items.find((entry) => entry.index === index)?.result ?? null;
+	const result = override?.index === index ? override.result : stored;
 	const scored = result !== null;
+	const recording = state.status === "recording";
 	// Pre-score upload guard only: the ready blob is mid-flight (or about to
 	// be). This never gates the scored screen — Retry/Next key off
 	// `isPending` alone, so success always leaves them enabled. The Record
@@ -103,7 +139,16 @@ export function SpeakingActivity({
 				mime: state.mime,
 			},
 			{
-				onSuccess: (data) => setResult(data),
+				onSuccess: (data) => {
+					setOverride({ index, result: data });
+					if (attemptId) {
+						saveState.mutate({
+							activityId: activity.id,
+							attemptId,
+							state: { itemIndex: index },
+						});
+					}
+				},
 				onError: () => {
 					// Back to idle so Record is reachable again; the
 					// `uploadFailed` alert (attempt.isError) stays visible
@@ -114,7 +159,15 @@ export function SpeakingActivity({
 				},
 			},
 		);
-	}, [state, activity.id, index, attemptId, attempt.mutate, reset]);
+	}, [
+		state,
+		activity.id,
+		index,
+		attemptId,
+		attempt.mutate,
+		saveState.mutate,
+		reset,
+	]);
 
 	// Object URL for self-playback: created once per scored blob, revoked on
 	// cleanup (retry/next/item change) so no URL outlives its recording.
@@ -133,7 +186,7 @@ export function SpeakingActivity({
 	const retry = () => {
 		submittedRef.current = false;
 		attempt.reset();
-		setResult(null);
+		setOverride({ index, result: null });
 		reset();
 	};
 
@@ -142,11 +195,19 @@ export function SpeakingActivity({
 			onComplete?.();
 			return;
 		}
+		const nextIndex = index + 1;
 		submittedRef.current = false;
 		attempt.reset();
-		setResult(null);
+		setOverride(null);
 		reset();
-		setIndex((current) => current + 1);
+		setIndex(nextIndex);
+		if (attemptId) {
+			saveState.mutate({
+				activityId: activity.id,
+				attemptId,
+				state: { itemIndex: nextIndex },
+			});
+		}
 	};
 
 	return (

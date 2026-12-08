@@ -1,5 +1,9 @@
 import type { ChatMessage } from "@engflex/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { listChatHistory, sendChatMessage } from "./service";
 
 export const chatKeys = {
@@ -7,13 +11,21 @@ export const chatKeys = {
 	history: () => [...chatKeys.all, "history"] as const,
 };
 
-/** The newest page only. Everything after it arrives over SSE, so this is
- *  deliberately not an infinite query — it seeds the view once and the
- *  stream takes over. */
+const HISTORY_PAGE_SIZE = 20;
+
+/** Pages backwards in time, 20 at a time, keyed on the oldest loaded
+ *  message's createdAt. Everything newer than the first page arrives over
+ *  SSE instead of being refetched — the stream is the source of truth once
+ *  connected, so there is no forward page direction. */
 export function useChatHistory() {
-	return useQuery({
+	return useInfiniteQuery({
 		queryKey: chatKeys.history(),
-		queryFn: () => listChatHistory(),
+		queryFn: ({ pageParam }) => listChatHistory(pageParam, HISTORY_PAGE_SIZE),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage) =>
+			lastPage.length < HISTORY_PAGE_SIZE
+				? undefined
+				: lastPage.at(-1)?.createdAt,
 		// The stream is the source of truth once connected; refetching on
 		// every window focus would fight it.
 		refetchOnWindowFocus: false,

@@ -50,12 +50,19 @@ func TestVocabularyDeckFilterIntegration(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, published, 1)
 	assert.Contains(t, published[0].Name, "published")
+	require.NotNil(t, published[0].Category, "Category must join in one query")
+	assert.Equal(t, category.ID, published[0].Category.ID)
+	assert.Equal(t, "filter cat "+suffix, published[0].Category.Name)
 
 	categoryRows, err := repo.ListByUser(ctx, adminID, true, repositories.VocabularyDeckFilter{
 		Search: token, CategoryID: category.ID, IsDefault: &isDefault, Limit: 10,
 	})
 	require.NoError(t, err)
 	assert.Len(t, categoryRows, 2)
+	for _, deck := range categoryRows {
+		require.NotNil(t, deck.Category, "Category must join in one query")
+		assert.Equal(t, category.ID, deck.Category.ID)
+	}
 
 	searched, err := repo.ListByUser(ctx, adminID, true, repositories.VocabularyDeckFilter{
 		Search: token, Limit: 10,

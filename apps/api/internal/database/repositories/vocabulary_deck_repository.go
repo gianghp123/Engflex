@@ -65,11 +65,14 @@ func visibleToUser(db *gorm.DB, userID string, isAdmin bool) *gorm.DB {
 
 func applyVocabularyDeckFilters(q *gorm.DB, f VocabularyDeckFilter) *gorm.DB {
 	if f.Search != "" {
+		// Table-qualified: the Category join brings vocabulary_categories.name
+		// and vocabulary_categories.description into scope, and bare column
+		// names would read ambiguous.
 		like := "%" + f.Search + "%"
-		q = q.Where("name ILIKE ? OR description ILIKE ?", like, like)
+		q = q.Where("vocabulary_decks.name ILIKE ? OR vocabulary_decks.description ILIKE ?", like, like)
 	}
 	if f.CategoryID != "" {
-		q = q.Where("category_id = ?", f.CategoryID)
+		q = q.Where("vocabulary_decks.category_id = ?", f.CategoryID)
 	}
 	if f.Status != "" {
 		q = q.Where("status = ?", f.Status)
@@ -82,8 +85,11 @@ func applyVocabularyDeckFilters(q *gorm.DB, f VocabularyDeckFilter) *gorm.DB {
 
 func (r *vocabularyDeckRepository) ListByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) ([]*models.VocabularyDeck, error) {
 	var out []*models.VocabularyDeck
-	q := applyVocabularyDeckFilters(visibleToUser(r.db.WithContext(ctx), userID, isAdmin), f)
-	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
+	// Category rides a belongs-to join: one row per deck, so pages stay
+	// exact. CountByUser stays join-free. The order key is table-qualified:
+	// vocabulary_categories also carries created_at.
+	q := applyVocabularyDeckFilters(visibleToUser(r.db.WithContext(ctx), userID, isAdmin).Joins("Category"), f)
+	if err := q.Order("vocabulary_decks.created_at DESC").Order("vocabulary_decks.id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil

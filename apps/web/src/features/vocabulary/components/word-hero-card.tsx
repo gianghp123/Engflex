@@ -1,9 +1,10 @@
 import type { VocabularyItem } from "@engflex/contracts";
 import { cn } from "cn";
-import { Check, Copy, Share2 } from "lucide-react";
+import { Check, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
+import { CopyButton } from "#/components/common/copy-button";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
 import { m } from "#/paraglide/messages";
@@ -45,7 +46,7 @@ export function WordHeroCard({
 			<div className="flex flex-wrap items-center gap-2">
 				{item.details?.ipa ? (
 					<span
-						className="chip font-mono text-xs"
+						className="chip font-mono text-xs break-all"
 						title={m["vocabulary.card.ipaSource"]()}
 					>
 						/{item.details.ipa}/
@@ -75,19 +76,7 @@ export function WordHeroCard({
 						? m["vocabulary.card.mastered"]()
 						: m["vocabulary.card.markAsMastered"]()}
 				</Button>
-				<Button
-					type="button"
-					variant="ghost"
-					onClick={() =>
-						copy(
-							`${item.term} — ${item.definition}`,
-							m["common.toast.copiedClipboard"](),
-						)
-					}
-				>
-					<Copy data-icon="inline-start" />
-					{m["common.actions.copy"]()}
-				</Button>
+				<CopyButton value={`${item.term} — ${item.definition}`} />
 				<Button
 					type="button"
 					variant="ghost"

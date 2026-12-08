@@ -51,6 +51,9 @@ coverage/
 .eslintcache
 .vite/
 
+# --- Generated minimal-pair word audio (run `make minimal-pair-audio`) ---
+/apps/web/public/audio/minimal-pairs/
+
 # --- TypeScript ---
 *.tsbuildinfo
 
