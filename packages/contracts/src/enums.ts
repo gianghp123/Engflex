@@ -316,10 +316,10 @@ export type Level = typeof LevelBeginner | typeof LevelIntermediate | typeof Lev
 // source: payment_transaction_status.go
 
 /**
- * PaymentTransactionStatus is one VNPay checkout attempt's own lifecycle —
+ * PaymentTransactionStatus is one SePay checkout attempt's own lifecycle —
  * separate from SubscriptionStatus because a user can retry a failed or
  * abandoned attempt, and the transaction row is the idempotency key for
- * VNPay's IPN callback (one attempt, one vnp_TxnRef).
+ * SePay's webhook callback (one attempt, one provider_txn_ref).
  */
 export const PaymentTransactionStatusPending = "pending";
 export const PaymentTransactionStatusSucceeded = "succeeded";
@@ -410,7 +410,7 @@ export type SubscriptionPlan = typeof SubscriptionPlanOneMonth | typeof Subscrip
 /**
  * SubscriptionStatus is the premium-subscription lifecycle. A row starts
  * pending (checkout created, payment not yet confirmed) and moves to
- * active on a successful VNPay IPN, or failed if the payment didn't go
+ * active on a successful SePay webhook, or failed if the payment didn't go
  * through. expired/cancelled are reached later (expiry sweep, support
  * action) — nothing in this pass sets them yet.
  */

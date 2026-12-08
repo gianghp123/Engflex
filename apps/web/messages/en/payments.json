@@ -35,17 +35,6 @@
         "content": "Transfer content (required)"
       }
     },
-    "return": {
-      "crumb": "Payment result",
-      "successTitle": "Payment successful",
-      "successBody": "Your account has been upgraded to Premium.",
-      "failedTitle": "Payment failed",
-      "failedBody": "The transaction didn't complete. You can try again.",
-      "pendingTitle": "Processing",
-      "pendingBody": "We're confirming your transaction.",
-      "backHome": "Back to home",
-      "tryAgain": "Try again"
-    },
     "entitlements": {
       "pill": "✦ {remaining} AI credits",
       "modal": {

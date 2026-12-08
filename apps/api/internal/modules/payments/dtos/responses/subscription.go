@@ -36,20 +36,10 @@ type Plan struct {
 	Credits int `json:"credits"`
 }
 
-// CheckoutSession is the VNPay hand-off: the learner's browser is
-// redirected to PaymentURL to complete payment. Named distinctly from
-// requests.Checkout (the plan-selection payload) so the two don't collide
-// under the same generated TS name in the shared contracts barrel.
-type CheckoutSession struct {
-	PaymentURL string `json:"paymentUrl"`
-	TxnRef     string `json:"txnRef"`
-}
-
 // SepayCheckoutSession is the SePay hand-off: no redirect — the frontend
 // renders QRUrl inline and the learner pays by scanning it in their own
 // banking app, then the frontend polls GetStatus(Reference) until it
-// settles. Named distinctly from CheckoutSession so the two don't collide
-// in the shared contracts barrel.
+// settles.
 type SepayCheckoutSession struct {
 	QRUrl             string `json:"qrUrl"`
 	Reference         string `json:"reference"`

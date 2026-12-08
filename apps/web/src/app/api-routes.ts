@@ -83,8 +83,6 @@ export const API_ROUTES = {
 		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {
-		PLANS: "/payments/vnpay/plans",
-		CHECKOUT: "/payments/vnpay/checkout",
 		ME: "/premium/me",
 		USAGE: "/premium/usage",
 		SEPAY_CHECKOUT: "/payments/sepay/checkout",

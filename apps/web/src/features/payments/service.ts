@@ -1,6 +1,5 @@
 import type {
 	Checkout,
-	CheckoutSession,
 	PricingCatalog,
 	SepayCheckoutSession,
 	SepayStatus,
@@ -11,13 +10,6 @@ import { api } from "#/lib/api";
 export function getPricingCatalog(): Promise<PricingCatalog> {
 	return api<PricingCatalog>(API_ROUTES.PRICING.CATALOG, undefined, {
 		withCredentials: false,
-	});
-}
-
-export function startCheckout(body: Checkout): Promise<CheckoutSession> {
-	return api<CheckoutSession>(API_ROUTES.PAYMENTS.CHECKOUT, {
-		method: "POST",
-		body: JSON.stringify(body),
 	});
 }
 

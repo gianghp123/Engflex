@@ -225,7 +225,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
 	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter, dictionary.NewFreeClient(cfg.Dictionary), ipaLimiter)
 	users.RegisterRoutes(v1, db)
-	payments.RegisterRoutes(v1, db, cfg.Payment, accessSvc.Policy, cfg.Sepay)
+	payments.RegisterRoutes(v1, db, accessSvc.Policy, cfg.Sepay)
 	profiles.RegisterRoutes(v1, db)
 	bookmarks.RegisterRoutes(v1, db)
 	// One resolver shared by comments and chat so their author lookups

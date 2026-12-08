@@ -63,7 +63,7 @@ func TestVocabAdminDecksItemsRoutesRequireAuth(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/lesson-activities/" + uuid},
 		{http.MethodGet, "/api/v1/admin/users"},
 		{http.MethodPatch, "/api/v1/admin/users/" + uuid + "/role"},
-		{http.MethodPost, "/api/v1/payments/vnpay/checkout"},
+		{http.MethodPost, "/api/v1/payments/sepay/checkout"},
 		{http.MethodGet, "/api/v1/admin/users/" + uuid + "/subscriptions"},
 		{http.MethodPost, "/api/v1/admin/users/" + uuid + "/subscriptions"},
 		{http.MethodDelete, "/api/v1/admin/users/" + uuid + "/subscriptions"},

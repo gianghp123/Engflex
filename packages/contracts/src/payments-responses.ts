@@ -56,21 +56,10 @@ export interface Plan {
   credits: number /* int */;
 }
 /**
- * CheckoutSession is the VNPay hand-off: the learner's browser is
- * redirected to PaymentURL to complete payment. Named distinctly from
- * requests.Checkout (the plan-selection payload) so the two don't collide
- * under the same generated TS name in the shared contracts barrel.
- */
-export interface CheckoutSession {
-  paymentUrl: string;
-  txnRef: string;
-}
-/**
  * SepayCheckoutSession is the SePay hand-off: no redirect — the frontend
  * renders QRUrl inline and the learner pays by scanning it in their own
  * banking app, then the frontend polls GetStatus(Reference) until it
- * settles. Named distinctly from CheckoutSession so the two don't collide
- * in the shared contracts barrel.
+ * settles.
  */
 export interface SepayCheckoutSession {
   qrUrl: string;

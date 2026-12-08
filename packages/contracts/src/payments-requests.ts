@@ -26,7 +26,7 @@ export interface UpdatePremiumFeature {
 // source: subscription.go
 
 /**
- * Checkout starts a VNPay payment for a fixed-duration plan.
+ * Checkout starts a SePay payment for a fixed-duration plan.
  */
 export interface Checkout {
   plan: SubscriptionPlan;

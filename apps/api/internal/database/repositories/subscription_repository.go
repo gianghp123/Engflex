@@ -13,7 +13,7 @@ import (
 // SubscriptionRepository is the DB access layer for the subscriptions table.
 // "What access does this user currently have" is answered by GetActiveByUserID;
 // the payment flow owns transitioning a row from pending to active/failed via
-// UpdateStatus, keyed off the row's own ID (set by VNPayService at checkout time).
+// UpdateStatus, keyed off the row's own ID (set by SepayService at checkout time).
 type SubscriptionRepository interface {
 	Create(ctx context.Context, s *models.Subscription) error
 	GetByID(ctx context.Context, id string) (*models.Subscription, error)

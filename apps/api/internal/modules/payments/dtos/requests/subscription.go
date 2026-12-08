@@ -2,7 +2,7 @@ package requests
 
 import "engflex-api/internal/common/enums"
 
-// Checkout starts a VNPay payment for a fixed-duration plan.
+// Checkout starts a SePay payment for a fixed-duration plan.
 type Checkout struct {
 	Plan enums.SubscriptionPlan `json:"plan" binding:"required,oneof=1m 3m 12m"`
 }
