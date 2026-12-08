@@ -12,8 +12,10 @@ import { useStoriesByIds } from "#/features/stories/queries";
 import {
 	STORIES_PAGE_SIZE,
 	type StoriesSearch,
+	type StoryViewMode,
 } from "#/features/stories/types";
 import { m } from "#/paraglide/messages";
+import { StoryShelfSkeleton, StoryShelfView } from "./3d/story-shelf-view";
 import { StoryCard, StoryCardSkeleton } from "./story-card";
 
 const SAVED_SKELETON_KEYS = Array.from(
@@ -23,9 +25,11 @@ const SAVED_SKELETON_KEYS = Array.from(
 
 export function SavedStories({
 	filters,
+	viewMode,
 	onReset,
 }: {
 	filters: StoriesSearch;
+	viewMode: StoryViewMode;
 	onReset: () => void;
 }) {
 	const bookmarks = useStoryBookmarks();
@@ -63,7 +67,7 @@ export function SavedStories({
 
 	useEffect(() => {
 		const node = sentinelRef.current;
-		if (!node || !hasMore) return;
+		if (!node || viewMode !== "grid" || !hasMore) return;
 		const observer = new IntersectionObserver(
 			(entries) => {
 				if (entries[0]?.isIntersecting) {
@@ -76,7 +80,7 @@ export function SavedStories({
 		);
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, [hasMore, items.length]);
+	}, [hasMore, items.length, viewMode]);
 
 	if (bookmarks.isError)
 		return (
@@ -91,7 +95,9 @@ export function SavedStories({
 			</CardShell>
 		);
 	if (bookmarks.isPending || (hasSaved && batch.isPending))
-		return (
+		return viewMode === "3d" ? (
+			<StoryShelfSkeleton />
+		) : (
 			<div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 				{SAVED_SKELETON_KEYS.map((key) => (
 					<StoryCardSkeleton key={key} />
@@ -137,6 +143,8 @@ export function SavedStories({
 			))}
 			{items.length === 0 ? (
 				<EmptyList title={m["stories.bookmarks.empty"]()} onReset={onReset} />
+			) : viewMode === "3d" ? (
+				<StoryShelfView items={items} />
 			) : (
 				<>
 					<div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

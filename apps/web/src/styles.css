@@ -728,3 +728,13 @@ pre code {
     --removed-body-scroll-bar-size: 0px !important;
   }
 }
+
+@keyframes story-caption-rise {
+  from {
+    transform: translateY(110%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+

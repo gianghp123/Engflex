@@ -144,10 +144,17 @@ module "api_app" {
     LLM_API_KEY                = var.llm_api_key
     LLM_BASE_URL               = var.llm_base_url
     LLM_MODEL                  = var.llm_model
-    SENTRY_DSN                 = module.sentry.dsns["api"]
-    VOICE_SERVICE_URL          = "http://${local.apps.voice.name}:${local.apps.voice.port}"
-    VOICE_INTERNAL_SECRET      = var.voice_internal_secret
-    VOICE_MAX_DURATION_SEC     = local.voice_limits.max_duration_sec
+    # SePay bank-transfer QR: webhook verification + the account the QR pays
+    # into (configured here so checkout never trusts SePay's API lookup).
+    SEPAY_WEBHOOK_SECRET   = var.sepay_webhook_secret
+    SEPAY_BANK_ACCOUNT     = var.sepay_bank_account
+    SEPAY_BANK_NAME        = var.sepay_bank_name
+    SEPAY_ACCOUNT_HOLDER   = var.sepay_account_holder
+    SEPAY_API_KEY          = var.sepay_api_key
+    SENTRY_DSN             = module.sentry.dsns["api"]
+    VOICE_SERVICE_URL      = "http://${local.apps.voice.name}:${local.apps.voice.port}"
+    VOICE_INTERNAL_SECRET  = var.voice_internal_secret
+    VOICE_MAX_DURATION_SEC = local.voice_limits.max_duration_sec
     # Internal Prometheus listener, never the publicly routed API port.
     METRICS_ADDR          = ":9091"
     PRONOUNCE_SERVICE_URL = "http://${local.apps.pronounce.name}:${local.apps.pronounce.port}"

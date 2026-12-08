@@ -1,4 +1,5 @@
 import { browserPreferences } from "#/lib/browser-preferences";
+import type { StoryViewMode } from "./types";
 
 const defaults = {
 	fontSize: 18,
@@ -26,3 +27,12 @@ export const readerPreferences = browserPreferences(
 		};
 	},
 );
+
+export const storyViewPreferences = browserPreferences<{
+	mode: StoryViewMode;
+}>("engflex:stories:view-mode:v1", { mode: "3d" }, (raw) => ({
+	mode:
+		raw && typeof raw === "object" && "mode" in raw && raw.mode === "grid"
+			? "grid"
+			: "3d",
+}));

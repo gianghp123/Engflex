@@ -10,8 +10,4 @@ export interface StoriesSearch {
 	page?: number;
 }
 
-export interface StoryFilters {
-	cefr: "all" | CEFR;
-	topic: string;
-	search: string;
-}
+export type StoryViewMode = "3d" | "grid";
