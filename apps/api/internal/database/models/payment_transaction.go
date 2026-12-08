@@ -8,13 +8,13 @@ import (
 	"gorm.io/datatypes"
 )
 
-// PaymentTransaction is one VNPay checkout attempt. It is the audit trail
-// and the idempotency key for VNPay's IPN callback: a replayed
+// PaymentTransaction is one SePay checkout attempt. It is the audit trail
+// and the idempotency key for SePay's webhook callback: a replayed
 // provider_txn_ref is a no-op once this row is already succeeded/failed.
 type PaymentTransaction struct {
 	ID             string                         `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	SubscriptionID string                         `gorm:"type:uuid;not null;index" json:"subscriptionId"`
-	Provider       string                         `gorm:"not null;default:vnpay" json:"provider"`
+	Provider       string                         `gorm:"not null;default:sepay" json:"provider"`
 	ProviderTxnRef string                         `gorm:"not null;uniqueIndex:idx_payment_transactions_provider_ref" json:"providerTxnRef"`
 	ProviderTxnNo  *string                        `json:"providerTxnNo"`
 	Amount         int64                          `gorm:"not null" json:"amount"`
