@@ -47,15 +47,6 @@ function DashboardPage() {
 				description: today,
 			}}
 		>
-			<div className="grid gap-4 lg:grid-cols-12">
-				<div className="lg:col-span-7">
-					<ActiveLessonCard />
-				</div>
-				<div className="lg:col-span-5">
-					<LiveVoicePartnerCard />
-				</div>
-			</div>
-
 			{progress.isError ? (
 				<QueryErrorCard
 					onRetry={() => void progress.refetch()}
@@ -112,6 +103,14 @@ function DashboardPage() {
 					/>
 				</div>
 			) : null}
+			<div className="grid gap-4 lg:grid-cols-12">
+				<div className="lg:col-span-7">
+					<ActiveLessonCard />
+				</div>
+				<div className="lg:col-span-5">
+					<LiveVoicePartnerCard />
+				</div>
+			</div>
 		</PageLayout>
 	);
 }
