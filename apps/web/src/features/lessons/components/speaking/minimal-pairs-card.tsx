@@ -90,10 +90,11 @@ const MINIMAL_PAIRS: MinimalPair[] = [
 
 const CONTRASTS = [...new Set(MINIMAL_PAIRS.map((pair) => pair.contrastId))];
 
-/** One static MP3 per pair word (see scripts/generate_minimal_pair_audio.py). */
+/** One MP3 per pair word in the lesson-audio bucket, served same-origin via
+ *  /api/media (see scripts/generate_minimal_pair_audio.py). */
 function wordAudioSrc(word: string): string {
 	const slug = word.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-	return `${APP_ROUTES.AUDIO.MINIMAL_PAIRS}/${slug}.mp3`;
+	return APP_ROUTES.MEDIA.DETAIL.replace("$", `minimal-pairs/${slug}.mp3`);
 }
 
 function SideButton({
