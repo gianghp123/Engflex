@@ -170,7 +170,7 @@ function PracticeInner({
 	// on hard loads. In-flight token dips are covered by the
 	// retry-except-404 in the query options instead.
 
-	const { asking, confirm, dismiss, reopen } =
+	const { asking, withLanguage, confirm, dismiss, reopen } =
 		useExplanationLanguage("writing");
 	const openQuery = useQuery({
 		...openAttemptQueryOptions(lessonId),
@@ -296,6 +296,7 @@ function PracticeInner({
 				{currentPart === "writing" && activity?.writing ? (
 					<WritingActivity
 						key={`${activity.id}:${attemptId ?? "none"}`}
+						withLanguage={withLanguage}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
@@ -650,6 +651,7 @@ function ListeningActivity({
 }
 
 function WritingActivity({
+	withLanguage,
 	lessonId,
 	slug,
 	activity,
@@ -658,6 +660,7 @@ function WritingActivity({
 	attemptId,
 	activityState,
 }: {
+	withLanguage: (action: () => void) => void;
 	lessonId: string;
 	slug: string;
 	activity: Activity;
@@ -672,7 +675,6 @@ function WritingActivity({
 	const saveState = useSaveActivityState(lessonId);
 	const queryClient = useQueryClient();
 	const stateQuery = useWritingState(activity.id, attemptId);
-	const { withLanguage } = useExplanationLanguage("writing");
 	const currentLanguageCode = useExplanationLanguageValue();
 	const currentLanguage = languageDisplayName(currentLanguageCode);
 	const currentLanguageName = languageNameEnglish(currentLanguageCode);
