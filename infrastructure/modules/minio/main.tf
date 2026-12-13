@@ -25,6 +25,9 @@ resource "coolify_service" "this" {
       minio:
         image: 127.0.0.1:5000/minio:latest
         command: server /data --console-address ":9001"
+        expose:
+          - 9000
+          - 9001
         environment:
           - MINIO_SERVER_URL=$MINIO_SERVER_URL
           - MINIO_BROWSER_REDIRECT_URL=$MINIO_BROWSER_REDIRECT_URL
@@ -80,7 +83,12 @@ resource "coolify_service" "this" {
       coolify:
         external: true
   EOT
-  urls               = [{ name = "minio", url = "http://${var.minio_host}" }]
+  # API hostname (→ :9000) plus console hostname with explicit :9001 target
+  # port, as one comma-separated entry (the provider's multi-domain form;
+  # separate list entries come back reordered and fail consistency). Without
+  # the console hostname MINIO_BROWSER_REDIRECT_URL points back at the API
+  # hostname and browsers loop ERR_TOO_MANY_REDIRECTS.
+  urls = [{ name = "minio", url = "http://${var.minio_host},http://${var.minio_console_host}:9001" }]
   # Kept true: Coolify answers 400 to PATCHing this service, so the flag
   # cannot be flipped on a live service. Fresh deploys therefore still
   # instant-boot with placeholder rows first; the bulk upsert adopts the
@@ -90,8 +98,11 @@ resource "coolify_service" "this" {
 
 # Bulk upsert owns service env values (same rule as apps: no per-key
 # resources). Rollout owner is the action below: any env change replaces it
-# and Coolify restarts the service. On birth it fires `start` alongside the
-# instant self-boot — start is idempotent (one healthy container per birth).
+# and Coolify restarts the service. `restart`, not `start`: start is a no-op
+# on an already-running service, so env/compose changes would never reach
+# the running container (verified: console hostname stayed 503 until a
+# manual API restart). On birth the restart pairs with the instant
+# self-boot and simply reapplies the upserted envs.
 resource "coolify_envs_bulk" "this" {
   resource_type = "service"
   resource_uuid = coolify_service.this.uuid
@@ -99,7 +110,7 @@ resource "coolify_envs_bulk" "this" {
 }
 
 resource "coolify_resource_action" "boot" {
-  action        = "start"
+  action        = "restart"
   resource_type = "service"
   resource_uuid = coolify_service.this.uuid
   triggers      = { env = sha256(jsonencode(var.environment_variables)) }

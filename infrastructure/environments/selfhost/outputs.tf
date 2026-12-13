@@ -102,6 +102,10 @@ output "minio_host" {
   value = local.minio_host
 }
 
+output "minio_console_url" {
+  value = local.minio_console_url
+}
+
 output "minio_root_user" {
   value = var.minio_root_user
 }

@@ -21,13 +21,17 @@ locals {
   api_host   = "${local.apps.api.name}.${local.ip_dashed}.sslip.io"
   web_host   = "${local.apps.web.name}.${local.ip_dashed}.sslip.io"
   minio_host = "${local.services.minio.name}.${local.ip_dashed}.sslip.io"
+  # Console gets its own hostname routed to the minio service's :9001;
+  # the API hostname (→ :9000) otherwise redirect-loops browsers.
+  minio_console_host = "engflex-minio-console.${local.ip_dashed}.sslip.io"
 
   # Plain HTTP by intent (tunnel-only + localhost): no TLS on local routes.
   # Browsers reach the stack via the tunnel (real certs) or localhost;
   # direct-LAN https (mkcert) is not served.
-  api_url   = "http://${local.api_host}"
-  web_url   = "http://${local.web_host}"
-  minio_url = "http://${local.minio_host}"
+  api_url           = "http://${local.api_host}"
+  web_url           = "http://${local.web_host}"
+  minio_url         = "http://${local.minio_host}"
+  minio_console_url = "http://${local.minio_console_host}"
 
   # SePay callback hostname: the tunnel routes only this path to the Coolify
   # proxy, so the API is not broadly exposed under the public webhook host.
@@ -302,17 +306,18 @@ module "monitoring_service" {
 }
 
 module "minio" {
-  source        = "../../modules/minio"
-  name          = local.services.minio.name
-  project_uuid  = coolify_project.engflex.uuid
-  server_uuid   = var.server_uuid
-  minio_host    = local.minio_host
-  root_password = var.minio_root_password
-  bucket        = local.minio_net.bucket
+  source             = "../../modules/minio"
+  name               = local.services.minio.name
+  project_uuid       = coolify_project.engflex.uuid
+  server_uuid        = var.server_uuid
+  minio_host         = local.minio_host
+  minio_console_host = local.minio_console_host
+  root_password      = var.minio_root_password
+  bucket             = local.minio_net.bucket
   environment_variables = {
     SERVICE_USER_MINIO         = var.minio_root_user
     MINIO_SERVER_URL           = "http://${local.minio_host}"
-    MINIO_BROWSER_REDIRECT_URL = "http://${local.minio_host}"
+    MINIO_BROWSER_REDIRECT_URL = "http://${local.minio_console_host}"
     SERVICE_PASSWORD_MINIO     = var.minio_root_password
   }
 }
