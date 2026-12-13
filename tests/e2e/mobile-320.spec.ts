@@ -19,7 +19,6 @@ const ROUTES = [
 	"/vocabulary",
 	"/notes",
 	"/chat",
-	"/mistakes",
 	"/voice",
 	"/voice/scenarios",
 	"/voice/scenarios/ordering-coffee-to-go",
