@@ -6,11 +6,16 @@ Grafana's Coolify domain. Spec: `docs/superpowers/specs/2026-11-29-voice-monitor
 
 ## Deployment
 
-Terraform owns this stack: `module "monitoring_app"` in
-`infrastructure/environments/selfhost/main.tf` deploys this directory's
-`compose.yaml` as a Coolify Docker Compose application (the same pattern as
-the voice and web apps). `make deploy` provisions and rolls it out; no manual
-Coolify resource is created.
+Terraform owns this stack: `module "monitoring_service"` in
+`infrastructure/environments/selfhost/main.tf` creates it as a Coolify
+**service** with inline compose. The service module embeds the files in this
+directory as Compose `configs`, so no repo checkout or host bind mount is
+needed at runtime. `make deploy` provisions and starts it; no manual Coolify
+resource is created.
+
+`compose.yaml` remains the local/host-mode stack. The service module owns the
+production compose and reads the same Prometheus/Alertmanager/Grafana config
+files; when changing images or service topology, update both.
 
 - Required tfvars: `grafana_admin_password` (sensitive). Optional:
   `grafana_admin_user` (default `admin`) and `grafana_root_url` (defaults to

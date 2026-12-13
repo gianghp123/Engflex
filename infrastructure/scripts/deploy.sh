@@ -5,6 +5,8 @@
 # postgres readiness wait) → seed bootstrap (SEED=auto|always|skip) → external
 # health polls (api/web) + internal status probes (voice/pronounce) + metrics
 # endpoints and the monitoring stack (Prometheus/Alertmanager/Grafana/cAdvisor).
+# Fresh environments apply Terraform twice: the web compose app is created and
+# deployed without docker_compose_domains first, then its domain map is applied.
 # Run via `make deploy` from the repo root (or directly from anywhere).
 # FORCE=1 make deploy → force-replace all four app deployments.
 # Exit non-zero on the first failure, with the failing stage named.
@@ -26,15 +28,6 @@ command -v curl >/dev/null || { echo "ERROR: curl not on PATH" >&2; exit 1; }
 # trigger via curl below. Origin reachability is required at plan time (the
 # external data source reads origin HEAD) — same network the providers need.
 
-# FORCE=1 make deploy → force-replace all four app deployments.
-FORCE="${FORCE:-0}"
-REPLACE_ARGS=()
-if [ "$FORCE" = "1" ]; then
-  for r in api web voice pronounce; do
-    REPLACE_ARGS+=("-replace=coolify_deployment.$r")
-  done
-fi
-
 tf() { terraform -chdir="$TF_DIR" "$@"; }
 
 echo "== ensure pronounce artifact (frozen image) =="
@@ -44,24 +37,73 @@ bash "$REPO_ROOT/infrastructure/scripts/ensure-pronounce-image.sh"
 
 echo "== terraform =="
 tf init -input=false
-PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/engflex-tfplan.XXXXXX")"
+PLAN_FILE=""
 DB_WAIT_LOG="$(mktemp "${TMPDIR:-/tmp}/engflex-dbwait.XXXXXX")"
-trap 'rm -f "$PLAN_FILE" "$DB_WAIT_LOG"' EXIT
-# detailed-exitcode: 0 = empty, 2 = changes. (set -e would abort on 2.)
-set +e
-tf plan -input=false -out="$PLAN_FILE" -detailed-exitcode
-PLAN_EXIT=$?
-set -e
-case "$PLAN_EXIT" in
-  0) echo "terraform: plan empty, nothing to apply";;
-  2) echo "terraform: changes pending";;
-  *) echo "ERROR: terraform plan failed (exit $PLAN_EXIT)" >&2; exit 1;;
-esac
+trap 'rm -f "$DB_WAIT_LOG"; if [ -n "${PLAN_FILE:-}" ]; then rm -f "$PLAN_FILE"; fi' EXIT
 
-if [ "$PLAN_EXIT" = "2" ]; then
-  echo "== terraform apply =="
-  tf apply -input=false -auto-approve "${REPLACE_ARGS[@]}" "$PLAN_FILE"
+# Coolify refuses docker_compose_domains until a deployment has loaded
+# docker_compose_raw. A fresh environment therefore needs a domains-disabled
+# apply (which creates + deploys the web compose app), then a second apply
+# with the domain enabled. Stable environments skip the bootstrap stage and
+# apply once with the domain enabled. Monitoring is a Coolify service with
+# inline compose, so it has no such ordering constraint.
+compose_bootstrap=0
+state_resources="$(tf state list)"
+if ! printf '%s\n' "$state_resources" | grep -qx "module.web_app.coolify_deployment.this"; then
+  compose_bootstrap=1
 fi
+
+# FORCE=1 make deploy → force-replace the app deployments that already exist.
+# A missing deployment is created, not replaced, so it is filtered out.
+FORCE="${FORCE:-0}"
+REPLACE_ARGS=()
+if [ "$FORCE" = "1" ]; then
+  for r in api web voice pronounce; do
+    resource="module.${r}_app.coolify_deployment.this"
+    if printf '%s\n' "$state_resources" | grep -qx "$resource"; then
+      REPLACE_ARGS+=("-replace=$resource")
+    fi
+  done
+fi
+
+apply_plan() { # $1=label $2=allow_force_replace; rest=terraform plan args
+  local label="$1" allow_replace="$2"
+  shift 2
+  local plan_file
+  plan_file="$(mktemp "${TMPDIR:-/tmp}/engflex-tfplan.XXXXXX")"
+  PLAN_FILE="$plan_file"
+  # detailed-exitcode: 0 = empty, 2 = changes. (set -e would abort on 2.)
+  set +e
+  tf plan -input=false -out="$plan_file" -detailed-exitcode "$@"
+  local plan_exit=$?
+  set -e
+  case "$plan_exit" in
+    0) echo "terraform ($label): plan empty, nothing to apply";;
+    2)
+      echo "terraform ($label): changes pending"
+      if [ "$allow_replace" = "1" ] && [ "${#REPLACE_ARGS[@]}" -gt 0 ]; then
+        tf apply -input=false -auto-approve "${REPLACE_ARGS[@]}" "$plan_file"
+      else
+        tf apply -input=false -auto-approve "$plan_file"
+      fi
+      ;;
+    *) echo "ERROR: terraform plan ($label) failed (exit $plan_exit)" >&2; rm -f "$plan_file"; PLAN_FILE=""; exit 1;;
+  esac
+  rm -f "$plan_file"
+  PLAN_FILE=""
+}
+
+if [ "$compose_bootstrap" = "1" ]; then
+  echo "== terraform: compose bootstrap (domains disabled) =="
+  apply_plan "compose bootstrap" 1 -var 'compose_domains_enabled=false'
+fi
+echo "== terraform: main =="
+main_allow_replace=1
+if [ "$compose_bootstrap" = "1" ]; then
+  # The bootstrap stage already honoured FORCE; do not replace twice.
+  main_allow_replace=0
+fi
+apply_plan "main" "$main_allow_replace" -var 'compose_domains_enabled=true'
 
 echo "== capture outputs =="
 DATABASE_URL="$(tf output -raw postgres_public_url)"
