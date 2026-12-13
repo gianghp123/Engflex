@@ -51,8 +51,8 @@ coverage/
 .eslintcache
 .vite/
 
-# --- Generated minimal-pair word audio (run `make minimal-pair-audio`) ---
-/apps/web/public/audio/minimal-pairs/
+# Minimal-pair word audio is committed under apps/web/public/audio/minimal-pairs/
+# (regenerate with `make minimal-pair-audio`); ignoring it left prod serving 404s.
 
 # --- TypeScript ---
 *.tsbuildinfo
