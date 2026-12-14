@@ -18,6 +18,8 @@ type_mappings:
   "enums.ExamSkill": "ExamSkill"
   "enums.ExamSubType": "ExamSubType"
   "enums.CEFR": "CEFR"
+  "enums.CardState": "CardState"
+  "enums.ReviewGrade": "ReviewGrade"
   "enums.ConversationMode": "ConversationMode"
   "enums.ConversationStatus": "ConversationStatus"
   "enums.ConversationReportCategory": "ConversationReportCategory"
