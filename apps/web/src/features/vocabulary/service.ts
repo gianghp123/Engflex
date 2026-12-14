@@ -6,6 +6,7 @@ import type {
 	ReviewLog,
 	ReviewQueue,
 	SaveUserVocabulary,
+	TodayList,
 	UserVocabularyState,
 	VocabularyIPA,
 	VocabularyItem,
@@ -138,5 +139,15 @@ export function forgetReview(itemId: string): Promise<UserVocabularyState> {
 	return api<UserVocabularyState>(API_ROUTES.VOCABULARY_REVIEWS.FORGET, {
 		method: "POST",
 		body: JSON.stringify({ itemId }),
+	});
+}
+
+/** The words graded within the learner's study day — the empty session's
+ *  fast-forget list. */
+export function fetchReviewToday(params?: {
+	tzOffsetMin?: number;
+}): Promise<TodayList> {
+	return api<TodayList>(API_ROUTES.VOCABULARY_REVIEWS.TODAY, undefined, {
+		query: params,
 	});
 }

@@ -16,6 +16,14 @@ export interface ReviewCard {
   previews: { [key: string]: string /* RFC3339 */};
 }
 /**
+ * TodayList is the empty session's fast-forget list: the words graded
+ * within the learner's study day, most recent first. Previews are absent —
+ * these cards are not being served.
+ */
+export interface TodayList {
+  items: ReviewCard[];
+}
+/**
  * ReviewLimits mirrors the central user_settings row's review caps.
  */
 export interface ReviewLimits {

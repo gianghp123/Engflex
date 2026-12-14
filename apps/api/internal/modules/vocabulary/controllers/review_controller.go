@@ -131,6 +131,44 @@ func (h *ReviewController) Forget(c *gin.Context) {
 	common.OK(c, "review forgotten", dto)
 }
 
+// Today godoc
+// @Summary      Words graded within the learner's study day
+// @Description  The empty session's fast-forget list, most recent grade
+// @Description  first.
+// @Tags         reviews
+// @Security     BearerAuth
+// @Produce      json
+// @Param        tzOffsetMin query int false "Client's negated getTimezoneOffset (minutes); defaults to UTC"
+// @Success      200 {object} common.ApiResponse{data=responses.TodayList}
+// @Failure      401 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-reviews/today [get]
+func (h *ReviewController) Today(c *gin.Context) {
+	var query struct {
+		TZOffsetMin *int `form:"tzOffsetMin" binding:"omitempty,min=-840,max=840"`
+	}
+	if err := c.ShouldBindQuery(&query); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	userID := middleware.UserID(c)
+	rows, err := h.service.Today(c.Request.Context(), userID, query.TZOffsetMin)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	dto := responses.TodayList{Items: make([]responses.ReviewCard, len(rows))}
+	for i, row := range rows {
+		var item responses.VocabularyItem
+		_ = utils.Map(&item, row.Item)
+		var state responses.UserVocabularyState
+		_ = utils.Map(&state, row)
+		state.Item = nil
+		dto.Items[i] = responses.ReviewCard{Item: &item, UserState: &state}
+	}
+	common.OK(c, "today's graded words", dto)
+}
+
 // ItemReviews godoc
 // @Summary      One word's review history (the inspector's log)
 // @Tags         reviews

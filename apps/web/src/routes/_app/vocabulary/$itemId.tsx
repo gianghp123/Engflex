@@ -157,11 +157,37 @@ function WordDetailPage() {
 							antonyms={details?.antonyms}
 						/>
 						<CollocationsGrid collocations={details?.collocations ?? null} />
+						{item.userState ? (
+							<>
+								<ReviewInspector
+									userState={item.userState}
+									history={reviewHistory.data?.items ?? []}
+									historyPending={reviewHistory.isPending}
+									forgetPending={forget.isPending}
+									onForget={() =>
+										forget.mutate(itemId, {
+											onError: () => toast.error(m["common.toast.error"]()),
+										})
+									}
+								/>
+								<PersonalNoteCard
+									note={item.userState.note}
+									createdAt={item.userState.createdAt}
+									pending={updateNote.isPending}
+									onSave={(note) =>
+										updateNote.mutateAsync({
+											target: { vocabId: itemId },
+											note,
+										})
+									}
+								/>
+							</>
+						) : null}
 					</aside>
 				) : null}
 			</div>
 
-			{item.userState ? (
+			{item.userState && !hasRail ? (
 				<>
 					<ReviewInspector
 						userState={item.userState}

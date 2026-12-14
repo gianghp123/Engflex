@@ -697,6 +697,86 @@ func (_c *MockUserVocabularyRepository_ListDueReviewState_Call) RunAndReturn(run
 	return _c
 }
 
+// ListGradedSince provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListGradedSince(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, since, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListGradedSince")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, int) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, since, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, int) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, since, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, int) error); ok {
+		r1 = returnFunc(ctx, userID, since, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListGradedSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListGradedSince'
+type MockUserVocabularyRepository_ListGradedSince_Call struct {
+	*mock.Call
+}
+
+// ListGradedSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - since time.Time
+//   - limit int
+func (_e *MockUserVocabularyRepository_Expecter) ListGradedSince(ctx any, userID any, since any, limit any) *MockUserVocabularyRepository_ListGradedSince_Call {
+	return &MockUserVocabularyRepository_ListGradedSince_Call{Call: _e.mock.On("ListGradedSince", ctx, userID, since, limit)}
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) Run(run func(ctx context.Context, userID string, since time.Time, limit int)) *MockUserVocabularyRepository_ListGradedSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListGradedSince_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) RunAndReturn(run func(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListGradedSince_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateNote provides a mock function for the type MockUserVocabularyRepository
 func (_mock *MockUserVocabularyRepository) UpdateNote(ctx context.Context, userID string, itemID string, note *string) error {
 	ret := _mock.Called(ctx, userID, itemID, note)

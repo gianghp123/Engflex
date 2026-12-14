@@ -15,6 +15,13 @@ type ReviewCard struct {
 	Previews map[string]time.Time `json:"previews"`
 }
 
+// TodayList is the empty session's fast-forget list: the words graded
+// within the learner's study day, most recent first. Previews are absent —
+// these cards are not being served.
+type TodayList struct {
+	Items []ReviewCard `json:"items"`
+}
+
 // ReviewLimits mirrors the central user_settings row's review caps.
 type ReviewLimits struct {
 	NewPerDay     int `json:"newPerDay"`

@@ -30,6 +30,11 @@ type UserVocabularyRepository interface {
 	// steps landing later TODAY (Anki shows them in red immediately), not
 	// only strictly-due-now ones.
 	CountDueByLifecycle(ctx context.Context, userID string, dueBefore time.Time) (newCount, learningCount, reviewCount int64, err error)
+	// ListGradedSince lists the caller's words with at least one review log
+	// inside [since, now], most recent grade first — the empty session's
+	// "learned today" list. The join lives here; the service never glues
+	// logs to cards by hand.
+	ListGradedSince(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	// ApplyReview persists one grade atomically: the card row's new FSRS
 	// state plus the review log row. Repos do not run business rules; this
@@ -237,4 +242,27 @@ func (r *userVocabularyRepository) UpdateNote(ctx context.Context, userID, itemI
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+// ListGradedSince lists the caller's words graded within [since, now],
+// most recent grade first, with the item attached. The EXISTS join keeps
+// it one query that returns models — no log-to-card gluing in services.
+func (r *userVocabularyRepository) ListGradedSince(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error) {
+	var out []*models.UserVocabulary
+	if err := r.db.WithContext(ctx).
+		Joins("Item").
+		Where(
+			"user_vocabulary.user_id = ? AND EXISTS ("+
+				"SELECT 1 FROM vocabulary_review_logs l "+
+				"WHERE l.user_id = user_vocabulary.user_id "+
+				"AND l.item_id = user_vocabulary.item_id "+
+				"AND l.reviewed_at >= ?)",
+			userID, since,
+		).
+		Order("user_vocabulary.last_reviewed_at DESC").
+		Limit(limit).
+		Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
 }

@@ -10,6 +10,7 @@ import {
 	addVocabularyWord,
 	fetchReviewHistory,
 	fetchReviewQueue,
+	fetchReviewToday,
 	forgetReview,
 	generateWordDraft,
 	getVocabularyIPA,
@@ -222,5 +223,17 @@ export function useForgetReview() {
 	return useMutation({
 		mutationFn: forgetReview,
 		onSuccess: invalidate,
+	});
+}
+/** The words graded today (the empty session's fast-forget list). Only
+ *  fetched when the session has nothing to serve. */
+export function useReviewToday(enabled: boolean) {
+	return useQuery({
+		queryKey: ["vocabulary-review-today"] as const,
+		queryFn: () =>
+			fetchReviewToday({
+				tzOffsetMin: -new Date().getTimezoneOffset(),
+			}),
+		enabled,
 	});
 }

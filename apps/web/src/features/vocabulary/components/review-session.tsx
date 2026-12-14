@@ -3,10 +3,8 @@ import type {
 	ReviewGrade,
 	UserVocabularyState,
 } from "@engflex/contracts";
-import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CardShell } from "#/components/common/card-shell";
 import { Kbd } from "#/components/common/kbd";
@@ -15,6 +13,7 @@ import { Button } from "#/components/ui/button";
 import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-span";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { ArticulationPlate } from "#/features/vocabulary/components/articulation-plate";
+import { ReviewEmptyState } from "#/features/vocabulary/components/review-empty-state";
 import { ReviewGradeButtons } from "#/features/vocabulary/components/review-grade-buttons";
 import { ReviewSummary } from "#/features/vocabulary/components/review-summary";
 import { dueInMinutes } from "#/features/vocabulary/dates";
@@ -22,7 +21,12 @@ import {
 	pickDefinition,
 	useDefinitionLanguage,
 } from "#/features/vocabulary/definition-language";
-import { useReviewQueue, useSubmitReview } from "#/features/vocabulary/queries";
+import {
+	useForgetReview,
+	useReviewQueue,
+	useReviewToday,
+	useSubmitReview,
+} from "#/features/vocabulary/queries";
 import { ensureVocabularyAudio } from "#/features/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
@@ -42,6 +46,9 @@ const GRADE_BY_KEY: Record<string, ReviewGrade> = {
 export function ReviewSession() {
 	const queue = useReviewQueue();
 	const submit = useSubmitReview();
+	const today = useReviewToday(
+		!queue.isPending && !queue.isError && queue.data.items.length === 0,
+	);
 
 	if (queue.isError) {
 		return (
@@ -82,6 +89,8 @@ export function ReviewSession() {
 			cards={queue.data.items}
 			counts={queue.data.counts}
 			submit={submit}
+			today={today}
+			refetchQueue={() => queue.refetch()}
 		/>
 	);
 }
@@ -101,12 +110,17 @@ function SessionRunner({
 	cards: queueCards,
 	counts: initialCounts,
 	submit,
+	today,
+	refetchQueue,
 }: {
 	cards: ReviewCard[];
 	counts: { new: number; learning: number; review: number };
 	submit: ReturnType<typeof useSubmitReview>;
+	today: ReturnType<typeof useReviewToday>;
+	refetchQueue: () => Promise<unknown>;
 }) {
 	const definitionLanguage = useDefinitionLanguage();
+	const forget = useForgetReview();
 	const [index, setIndex] = useState(0);
 	/** The remaining trio, Anki-style: seeded from the server (learning
 	 *  steps due later today already count red) and updated per grade —
@@ -223,19 +237,16 @@ function SessionRunner({
 
 	if (total === 0) {
 		return (
-			<div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-				<h2 className="text-lg font-bold text-foreground">
-					{m["vocabulary.review.empty"]()}
-				</h2>
-				<p className="text-sm font-medium text-muted-foreground">
-					{m["vocabulary.review.emptyHint"]()}
-				</p>
-				<Button asChild className="btn btn-outline">
-					<Link to={APP_ROUTES.VOCABULARY.LIST}>
-						{m["vocabulary.review.back"]()}
-					</Link>
-				</Button>
-			</div>
+			<ReviewEmptyState
+				today={today}
+				forget={forget}
+				restartSession={async () => {
+					await refetchQueue();
+					setIndex(0);
+					setRequeued([]);
+					setGradedStates(new Map());
+				}}
+			/>
 		);
 	}
 	if (!card) {

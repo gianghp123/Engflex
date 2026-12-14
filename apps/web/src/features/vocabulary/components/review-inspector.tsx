@@ -11,10 +11,18 @@ const GRADE_LABELS: Record<ReviewLog["grade"], () => string> = {
 	easy: () => m["vocabulary.review.grades.easy"](),
 };
 
+/** A learning step schedules zero full days — it returns in minutes. */
+function intervalLabel(days: number): string {
+	return days === 0
+		? m["vocabulary.inspector.instant"]()
+		: m["vocabulary.inspector.intervalDays"]({ count: days });
+}
+
 /**
  * The card inspector: the FSRS scheduling state the review loop owns, read
- * only. Grading happens in the review session — this panel exists so the
- * learner can see WHY a word is (or is not) due.
+ * only — compact enough to live in the detail rail. Grading happens in the
+ * review session; this panel exists so the learner can see WHY a word is
+ * (or is not) due, and reset it when the memory was a bluff.
  */
 export function ReviewInspector({
 	userState,
@@ -29,41 +37,41 @@ export function ReviewInspector({
 	forgetPending: boolean;
 	onForget: () => void;
 }) {
-	const stabilityDays = userState.stability.toFixed(1);
-	// FSRS difficulty already lives on a 1–10 scale; render it as-is.
-	const difficultyTen = userState.difficulty.toFixed(1);
 	return (
-		<section className="surface-card flex flex-col gap-3 p-5">
+		<section className="surface-card flex flex-col gap-3 p-4">
 			<div className="flex items-center justify-between gap-2">
 				<ReviewStateChip state={userState.state} />
 				<span className="text-xs font-medium text-muted-foreground">
-					{userState.srsDueAt
-						? `${m["vocabulary.card.dueToday"]()}: ${userState.srsDueAt.slice(0, 10)}`
-						: null}
+					{userState.srsDueAt ? userState.srsDueAt.slice(0, 10) : null}
 				</span>
 			</div>
 
-			<dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+			<dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
 				<div className="flex flex-col">
 					<dt className="font-semibold text-muted-foreground">
 						{m["vocabulary.inspector.stability"]()}
 					</dt>
 					<dd className="font-bold text-foreground">
-						{m["vocabulary.inspector.days"]({ count: stabilityDays })}
+						{m["vocabulary.inspector.days"]({
+							count: userState.stability.toFixed(1),
+						})}
 					</dd>
 				</div>
 				<div className="flex flex-col">
 					<dt className="font-semibold text-muted-foreground">
 						{m["vocabulary.inspector.difficulty"]()}
 					</dt>
-					<dd className="font-bold text-foreground">{difficultyTen}/10</dd>
+					<dd className="font-bold text-foreground">
+						{userState.difficulty.toFixed(1)}
+					</dd>
 				</div>
 				<div className="flex flex-col">
 					<dt className="font-semibold text-muted-foreground">
 						{m["vocabulary.inspector.reps"]()}
 					</dt>
 					<dd className="font-bold text-foreground">
-						{userState.reps} ({userState.lapses})
+						{userState.reps} · {m["vocabulary.inspector.lapses"]()}{" "}
+						{userState.lapses}
 					</dd>
 				</div>
 				<div className="flex flex-col">
@@ -79,23 +87,21 @@ export function ReviewInspector({
 			</dl>
 
 			{historyPending ? (
-				<div className="skeleton h-8 w-full" />
+				<div className="skeleton h-16 w-full" />
 			) : history.length > 0 ? (
-				<ul className="flex flex-col gap-1">
-					{history.slice(0, 5).map((log) => (
+				<ul className="flex flex-col gap-1 border-t-2 border-border/60 pt-2">
+					{history.slice(0, 6).map((log) => (
 						<li
 							key={log.id}
-							className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+							className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
 						>
-							<span className="font-semibold text-foreground">
+							<span className="w-14 shrink-0 font-semibold text-foreground">
 								{GRADE_LABELS[log.grade]()}
 							</span>
-							<span>
-								{m["vocabulary.inspector.intervalDays"]({
-									count: log.scheduledDays,
-								})}
+							<span className="flex-1 truncate">
+								{intervalLabel(log.scheduledDays)}
 							</span>
-							<span>{log.reviewedAt.slice(0, 10)}</span>
+							<span className="shrink-0">{log.reviewedAt.slice(0, 10)}</span>
 						</li>
 					))}
 				</ul>
@@ -104,7 +110,7 @@ export function ReviewInspector({
 			<SubmitButton
 				pending={forgetPending}
 				variant="outline"
-				className="btn btn-outline w-fit"
+				className="btn btn-outline w-full"
 				onClick={onForget}
 			>
 				<RotateCcw data-icon="inline-start" />

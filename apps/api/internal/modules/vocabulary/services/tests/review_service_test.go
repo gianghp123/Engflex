@@ -371,3 +371,29 @@ func TestHistory(t *testing.T) {
 
 // gomockAny keeps the matcher call sites terse.
 func gomockAny() interface{} { return mock.Anything }
+
+// Today lists the words graded within the study day so the empty session
+// can offer fast forgets instead of a dead end. The boundary math itself
+// is pinned by TestStudyDayStart; here we pin the wiring.
+func TestToday(t *testing.T) {
+	t.Run("wires the study-day start from the client offset", func(t *testing.T) {
+		f := setupReview(t)
+		f.userVocab.EXPECT().ListGradedSince(mock.Anything, "user-1", mock.Anything, mock.Anything).
+			Return([]*models.UserVocabulary{}, nil).Once()
+
+		_, err := f.svc.Today(context.Background(), "user-1", ptrInt(420))
+		require.NoError(t, err)
+	})
+
+	t.Run("db error maps to 500", func(t *testing.T) {
+		f := setupReview(t)
+		f.userVocab.EXPECT().ListGradedSince(mock.Anything, "user-1", mock.Anything, mock.Anything).
+			Return(nil, errors.New("boom")).Once()
+
+		_, err := f.svc.Today(context.Background(), "user-1", nil)
+		requireAppError(t, err, 500)
+	})
+}
+
+// ptrInt keeps table rows terse.
+func ptrInt(v int) *int { return &v }

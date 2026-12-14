@@ -160,7 +160,9 @@
       "stableCaption": "reviewed every 21+ days",
       "dueInHours": "{count} hours",
       "dueInDay": "{count} day",
-      "dueInHour": "{count} hour"
+      "dueInHour": "{count} hour",
+      "todayTitle": "Reviewed today",
+      "relearnToday": "Redo"
     },
     "inspector": {
       "stability": "Stability",
@@ -169,7 +171,9 @@
       "lastReviewed": "Last reviewed",
       "days": "{count} days",
       "intervalDays": "{count}-day interval",
-      "forget": "Reset progress"
+      "forget": "Reset progress",
+      "instant": "instant",
+      "lapses": "Lapses"
     }
   }
 }

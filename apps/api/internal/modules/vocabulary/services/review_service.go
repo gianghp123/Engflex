@@ -33,6 +33,9 @@ type ReviewService interface {
 	// Forget resets one card to a fresh new card (due now, memory wiped) —
 	// the inspector's "re-learn from zero" action.
 	Forget(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
+	// Today lists the words graded within the learner's study day — the
+	// empty session's fast-forget list.
+	Today(ctx context.Context, userID string, tzOffsetMin *int) ([]*models.UserVocabulary, error)
 	// History lists the caller's grades for one item, newest first.
 	History(ctx context.Context, userID, itemID string, limit, offset int) ([]*models.VocabularyReviewLog, int64, error)
 }
@@ -435,4 +438,22 @@ func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*mod
 	slog.InfoContext(ctx, "review forgotten", "itemID", itemID,
 		"stateBefore", fromFSRSState(review.ReviewLog.State))
 	return row, nil
+}
+
+// Today lists the words graded within the learner's study day (04:00
+// local): the empty session's fast-forget list.
+func (s *reviewService) Today(ctx context.Context, userID string, tzOffsetMin *int) ([]*models.UserVocabulary, error) {
+	offset := 0
+	if tzOffsetMin != nil {
+		offset = *tzOffsetMin
+	}
+	dayStart := StudyDayStart(time.Now().UTC(), offset)
+	rows, err := s.userVocab.ListGradedSince(ctx, userID, dayStart, 50)
+	if err != nil {
+		appErr := common.FromDBError(err, "review log")
+		logger.Report(ctx, "list today's graded words failed", appErr)
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "today's graded words listed", "count", len(rows))
+	return rows, nil
 }
