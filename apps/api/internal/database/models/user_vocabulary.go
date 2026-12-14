@@ -7,18 +7,15 @@ import (
 )
 
 // UserVocabulary is the per-user state over a shared vocabulary item:
-// where it came from, the personal note, and the FSRS scheduling state
-// (indexed for the due queue).
+// the personal note and the FSRS scheduling state (indexed for the due queue).
 type UserVocabulary struct {
 	UserID string `gorm:"type:text;primaryKey" json:"userId"`
 	ItemID string `gorm:"type:uuid;primaryKey" json:"itemId"`
 	// Item is the shared dictionary entry behind ItemID. "->" keeps it out
 	// of GORM's write path: a state row read back with the item attached must
 	// never save the item again on update.
-	Item       *VocabularyItem        `gorm:"->;foreignKey:ItemID;references:ID" json:"item,omitempty"`
-	SourceType enums.VocabularySource `gorm:"column:source_type;not null" json:"sourceType"`
-	SourceID   *string                `gorm:"type:uuid" json:"sourceId"`
-	Note       *string                `json:"note"`
+	Item *VocabularyItem `gorm:"->;foreignKey:ItemID;references:ID" json:"item,omitempty"`
+	Note *string         `json:"note"`
 	// EncounteredForm is the inflected surface the learner saved ("ran" for
 	// run). It never changes the enrolled headword; it only lets the saved
 	// card show the form they actually met.

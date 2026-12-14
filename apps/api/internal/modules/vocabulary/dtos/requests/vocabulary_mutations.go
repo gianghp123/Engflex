@@ -69,16 +69,14 @@ type UpdateVocabularyItem struct {
 // SaveUserVocabulary saves per-user state over a shared item (idempotent).
 type SaveUserVocabulary struct {
 	ItemID          string  `json:"itemId" binding:"required,uuid"`
-	SourceType      string  `json:"sourceType" binding:"required,oneof=lesson conversation video manual story"`
-	SourceID        *string `json:"sourceId" binding:"omitempty,uuid"`
 	Note            *string `json:"note"`
 	EncounteredForm *string `json:"encounteredForm" binding:"omitempty,max=255"`
 }
 
 // AddUserVocabularyWord adds a word by content: find-or-create the visible
 // entry (the caller's own first, then the published curated one), then enrol
-// it. Idempotent — re-adding a saved word never rewrites note, source,
-// mastery, or the SRS schedule.
+// it. Idempotent — re-adding a saved word never rewrites note, mastery, or
+// the SRS schedule.
 type AddUserVocabularyWord struct {
 	Term         string             `json:"term" binding:"required,max=255"`
 	Definition   string             `json:"definition" binding:"max=1000"`
@@ -86,8 +84,6 @@ type AddUserVocabularyWord struct {
 	PartOfSpeech *string            `json:"partOfSpeech" binding:"omitempty,oneof=noun verb adjective adverb pronoun preposition conjunction interjection determiner phrase idiom phrasal_verb"`
 	Context      string             `json:"context" binding:"max=280"`
 	Details      *VocabularyDetails `json:"details"`
-	SourceType   string             `json:"sourceType" binding:"omitempty,oneof=lesson conversation video manual story"`
-	SourceID     *string            `json:"sourceId" binding:"omitempty,uuid"`
 }
 
 // VocabularyDetails is the request-side wire copy of the response shape — tygo

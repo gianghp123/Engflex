@@ -526,17 +526,3 @@ export const VocabularySortRecent = "recent";
 export const VocabularySortAlpha = "alphabetical";
 export const VocabularySortInterval = "interval";
 export type VocabularySort = typeof VocabularySortRecent | typeof VocabularySortAlpha | typeof VocabularySortInterval;
-
-//////////
-// source: vocabulary_source.go
-
-/**
- * VocabularySource is how a term entered the user's vocabulary set
- * (user_vocabulary.source_type).
- */
-export const VocabularySourceLesson = "lesson";
-export const VocabularySourceConversation = "conversation";
-export const VocabularySourceVideo = "video";
-export const VocabularySourceManual = "manual";
-export const VocabularySourceStory = "story";
-export type VocabularySource = typeof VocabularySourceLesson | typeof VocabularySourceConversation | typeof VocabularySourceVideo | typeof VocabularySourceManual | typeof VocabularySourceStory;

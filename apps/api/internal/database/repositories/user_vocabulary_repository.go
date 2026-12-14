@@ -181,8 +181,6 @@ func (r *userVocabularyRepository) Upsert(ctx context.Context, u *models.UserVoc
 		// note (spec Task 4 / Review Focus 4). Scheduling fields flow through
 		// EXCLUDED too: the service layer decides what a re-save preserves.
 		DoUpdates: clause.Assignments(map[string]interface{}{
-			"source_type":      gorm.Expr("EXCLUDED.source_type"),
-			"source_id":        gorm.Expr("EXCLUDED.source_id"),
 			"note":             gorm.Expr("COALESCE(user_vocabulary.note, EXCLUDED.note)"),
 			"encountered_form": gorm.Expr("COALESCE(user_vocabulary.encountered_form, EXCLUDED.encountered_form)"),
 			"state":            gorm.Expr("EXCLUDED.state"),

@@ -115,7 +115,7 @@ func TestUserVocabularyService_Save_Idempotent(t *testing.T) {
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
 	for i := 0; i < 2; i++ {
-		got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+		got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID})
 		require.NoError(t, err)
 		assert.Equal(t, itemID, got.ItemID)
 	}
@@ -142,7 +142,7 @@ func TestUserVocabularyService_Save_EncounteredForm(t *testing.T) {
 
 	encountered := "ran"
 	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{
-		ItemID: itemID, SourceType: "manual", EncounteredForm: &encountered,
+		ItemID: itemID, EncounteredForm: &encountered,
 	})
 
 	require.NoError(t, err)
@@ -159,7 +159,7 @@ func TestUserVocabularyService_Save_BadItemID(t *testing.T) {
 		Return(nil, &common.InvalidIDError{Name: "itemId"})
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
-	res, err := svc.Save(context.Background(), "user_1", requests.SaveUserVocabulary{ItemID: "11111111-1111-1111-1111-111111111111", SourceType: "manual"})
+	res, err := svc.Save(context.Background(), "user_1", requests.SaveUserVocabulary{ItemID: "11111111-1111-1111-1111-111111111111"})
 
 	requireAppError(t, err, http.StatusBadRequest)
 	assert.Nil(t, res)
@@ -173,7 +173,7 @@ func TestUserVocabularyService_Save_DraftItemRejected(t *testing.T) {
 	itemRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusDraft}, nil)
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
-	res, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+	res, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID})
 
 	requireAppError(t, err, http.StatusUnprocessableEntity)
 	assert.Nil(t, res)
@@ -193,7 +193,7 @@ func TestUserVocabularyService_Save_NewSaveAtCapRejected(t *testing.T) {
 	repo.On("CountByUser", mock.Anything, userID).Return(int64(common.MaxUserWords), nil)
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
-	res, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+	res, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID})
 
 	requireAppError(t, err, http.StatusUnprocessableEntity)
 	assert.Nil(t, res)
@@ -215,7 +215,7 @@ func TestUserVocabularyService_Save_NewSaveUnderCapAllowed(t *testing.T) {
 	repo.On("Get", mock.Anything, userID, itemID).Return(row, nil)
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
-	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual"})
+	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID})
 
 	require.NoError(t, err)
 	assert.Equal(t, itemID, got.ItemID)
@@ -237,7 +237,7 @@ func TestUserVocabularyService_Save_ResaveAtCapAllowed(t *testing.T) {
 	repo.On("Upsert", mock.Anything, mock.Anything).Return(nil)
 	svc := services.NewUserVocabularyService(repo, itemRepo)
 
-	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, SourceType: "manual", Note: nil})
+	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{ItemID: itemID, Note: nil})
 
 	require.NoError(t, err)
 	assert.Equal(t, itemID, got.ItemID)

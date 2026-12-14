@@ -39,11 +39,11 @@ func TestUserVocabularyCountDueByLifecycleIntegration(t *testing.T) {
 	repo := repositories.NewUserVocabularyRepository(tx)
 	rows := []*models.UserVocabulary{
 		// New cards are born due now.
-		{UserID: "trio-user", ItemID: item.ID, SourceType: enums.VocabularySourceManual, State: enums.CardStateNew, SRSDueAt: &now},
+		{UserID: "trio-user", ItemID: item.ID, State: enums.CardStateNew, SRSDueAt: &now},
 	}
 	due := func(state enums.CardState, at time.Time) *models.UserVocabulary {
 		return &models.UserVocabulary{
-			UserID: "trio-user", ItemID: item.ID, SourceType: enums.VocabularySourceManual,
+			UserID: "trio-user", ItemID: item.ID,
 			State: state, SRSDueAt: &at,
 		}
 	}

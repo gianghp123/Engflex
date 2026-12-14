@@ -31,18 +31,3 @@ func TestAddUserVocabularyWordBindingLimits(t *testing.T) {
 	require.Equal(t, common.TermMaxLength, tagRule(t, typ, "Term", "max"))
 	require.Equal(t, common.MeaningMaxLength, tagRule(t, typ, "Definition", "max"))
 }
-
-func TestVocabularySourceBindingCoversEveryMember(t *testing.T) {
-	sf, ok := reflect.TypeOf(SaveUserVocabulary{}).FieldByName("SourceType")
-	require.True(t, ok)
-	tag := sf.Tag.Get("binding")
-	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
-		require.Contains(t, tag, member, "SaveUserVocabulary.SourceType must accept %s", member)
-	}
-	addSf, ok := reflect.TypeOf(AddUserVocabularyWord{}).FieldByName("SourceType")
-	require.True(t, ok)
-	addTag := addSf.Tag.Get("binding")
-	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
-		require.Contains(t, addTag, member, "AddUserVocabularyWord.SourceType must accept %s", member)
-	}
-}

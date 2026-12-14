@@ -42,11 +42,11 @@ func TestUserVocabularyListJoinsItem(t *testing.T) {
 	newer := mkItem("newer")
 
 	require.NoError(t, tx.Create(&models.UserVocabulary{
-		UserID: user, ItemID: older.ID, SourceType: enums.VocabularySourceLesson,
+		UserID: user, ItemID: older.ID,
 		CreatedAt: time.Now().UTC().Add(-time.Hour),
 	}).Error)
 	require.NoError(t, tx.Create(&models.UserVocabulary{
-		UserID: user, ItemID: newer.ID, SourceType: enums.VocabularySourceManual,
+		UserID: user, ItemID: newer.ID,
 	}).Error)
 
 	repo := repositories.NewUserVocabularyRepository(tx)

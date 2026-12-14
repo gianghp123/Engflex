@@ -29,7 +29,6 @@ import {
 	useLookupTranslation,
 } from "#/features/lookup/queries";
 import { cleanTerm, isTermCandidate } from "#/features/selection/selection";
-import type { SelectionSource } from "#/features/selection/types";
 import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-span";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
@@ -112,14 +111,12 @@ function remember(term: string): string[] {
 export function LookupPanel({
 	initialText,
 	initialContext,
-	source,
 	storedTranslation,
 	autoTranslate = false,
 	onSettled,
 }: {
 	initialText?: string;
 	initialContext?: string;
-	source?: SelectionSource;
 	/** Stored Vietnamese translation for initialText; bypasses the LLM. */
 	storedTranslation?: string;
 	/** Open on Translate and request it once (sentence selection). */
@@ -312,8 +309,6 @@ export function LookupPanel({
 		save.mutate(
 			{
 				itemId: hit.id,
-				sourceType: source?.type ?? "manual",
-				sourceId: source?.id,
 				note: initialContext || undefined,
 				encounteredForm: lookup.data?.matchedForm,
 			},
@@ -350,8 +345,6 @@ export function LookupPanel({
 				partOfSpeech: draft?.partOfSpeech || undefined,
 				context: initialContext ?? "",
 				details,
-				sourceType: source?.type ?? "manual",
-				sourceId: source?.id,
 			},
 			{
 				onSuccess: () => {
@@ -772,7 +765,6 @@ export function LookupPanel({
 				initialTerm={dictionaryTerm ?? cleanTerm(text)}
 				initialContext={initialContext}
 				initialDraft={draft ?? undefined}
-				source={source}
 			/>
 		</div>
 	);

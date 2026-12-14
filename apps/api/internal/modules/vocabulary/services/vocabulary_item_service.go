@@ -460,7 +460,7 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 		return nil, appErr
 	}
 
-	if err := s.enroll(ctx, userID, item.ID, req.SourceType, req.SourceID, noteSeed(req.Context)); err != nil {
+	if err := s.enroll(ctx, userID, item.ID, noteSeed(req.Context)); err != nil {
 		return nil, err
 	}
 	slog.InfoContext(ctx, "vocabulary word added", "itemID", item.ID, "termKey", key)
@@ -592,7 +592,7 @@ func noteSeed(context string) *string {
 	return &note
 }
 
-func (s *vocabularyItemService) enroll(ctx context.Context, userID, itemID, source string, sourceID, note *string) error {
+func (s *vocabularyItemService) enroll(ctx context.Context, userID, itemID string, note *string) error {
 	existing, err := s.userVocab.Get(ctx, userID, itemID)
 	switch {
 	case err == nil:
@@ -623,17 +623,11 @@ func (s *vocabularyItemService) enroll(ctx context.Context, userID, itemID, sour
 		return common.UnprocessableEntity("word list limit reached")
 	}
 	now := time.Now().UTC()
-	src := enums.VocabularySourceManual
-	if source != "" {
-		src = enums.VocabularySource(source)
-	}
 	u := &models.UserVocabulary{
-		UserID:     userID,
-		ItemID:     itemID,
-		SourceType: src,
-		SourceID:   sourceID,
-		Note:       note,
-		SRSDueAt:   &now,
+		UserID:   userID,
+		ItemID:   itemID,
+		Note:     note,
+		SRSDueAt: &now,
 	}
 	if uErr := s.userVocab.Upsert(ctx, u); uErr != nil {
 		appErr := common.FromDBError(uErr, "user vocabulary")

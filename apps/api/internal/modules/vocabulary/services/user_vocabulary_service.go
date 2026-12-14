@@ -106,7 +106,6 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		logger.Report(ctx, "map save user vocabulary failed", err)
 		return nil, common.Internal()
 	}
-	u.SourceType = enums.VocabularySource(req.SourceType)
 	if existing != nil {
 		// Preserve the schedule and FSRS state; the request only edits what
 		// it names. The review loop owns these fields — Save never advances

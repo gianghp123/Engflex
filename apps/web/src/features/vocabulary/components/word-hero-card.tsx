@@ -2,7 +2,6 @@ import type { VocabularyItem } from "@engflex/contracts";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { CopyButton } from "#/components/common/copy-button";
-import { SourcePill } from "#/components/common/source-pill";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
 import { FormOfCard } from "#/features/vocabulary/components/form-of-card";
@@ -42,7 +41,6 @@ export function WordHeroCard({
 				),
 			)?.formType
 		: undefined;
-	const showSource = state && state.sourceType !== "manual";
 
 	return (
 		<div className="surface-hero flex flex-col gap-4 p-5 sm:p-6">
@@ -75,9 +73,6 @@ export function WordHeroCard({
 							<span>{POS_LABELS[item.partOfSpeech]()}</span>
 						) : null}
 						{item.cefr ? <CefrBadge value={item.cefr} /> : null}
-						{showSource ? (
-							<SourcePill source={state.sourceType} suffix={state.sourceId} />
-						) : null}
 						<DefinitionLanguageToggle />
 					</div>
 					{encounteredForm ? (

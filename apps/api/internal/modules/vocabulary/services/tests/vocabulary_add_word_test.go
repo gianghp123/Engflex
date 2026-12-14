@@ -34,7 +34,7 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 		created          *models.VocabularyItem
 		enrolled         bool
 		count            int64
-		wantSource       enums.VocabularySource
+		wantEnrolled     bool
 		wantStatus       int
 		wantStub         *bool
 		wantEnrolledNote *string
@@ -46,12 +46,12 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			name: "new term creates a private entry and enrols it",
 			req: requests.AddUserVocabularyWord{
 				Term: "  Give   Up  ", CEFR: "B2", Definition: "to stop trying",
-				PartOfSpeech: &noun, SourceType: "lesson",
-				Context: "Never give up on a hard bug.",
+				PartOfSpeech: &noun,
+				Context:      "Never give up on a hard bug.",
 			},
-			itemErr:    gorm.ErrRecordNotFound,
-			created:    &models.VocabularyItem{ID: itemID, Term: "Give Up"},
-			wantSource: enums.VocabularySourceLesson,
+			itemErr:      gorm.ErrRecordNotFound,
+			created:      &models.VocabularyItem{ID: itemID, Term: "Give Up"},
+			wantEnrolled: true,
 			check: func(t *testing.T, got *models.VocabularyItem, created *models.VocabularyItem) {
 				require.NotNil(t, created)
 				assert.Equal(t, "Give Up", created.Term, "display case is preserved")
@@ -72,20 +72,18 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 				Term: "flimflam", Definition: "", CEFR: "B1",
 				Context: "That flimflam cost me a week.",
 			},
-			itemErr:    gorm.ErrRecordNotFound,
-			created:    &models.VocabularyItem{ID: itemID, Term: "flimflam"},
-			wantStub:   boolPtr(true),
-			wantSource: enums.VocabularySourceManual,
+			itemErr:  gorm.ErrRecordNotFound,
+			created:  &models.VocabularyItem{ID: itemID, Term: "flimflam"},
+			wantStub: boolPtr(true), wantEnrolled: true,
 		},
 		{
 			name: "normal create is not a stub",
 			req: requests.AddUserVocabularyWord{
 				Term: "flimflam", Definition: "a swindle", CEFR: "B1",
 			},
-			itemErr:    gorm.ErrRecordNotFound,
-			created:    &models.VocabularyItem{ID: itemID, Term: "flimflam"},
-			wantStub:   boolPtr(false),
-			wantSource: enums.VocabularySourceManual,
+			itemErr:  gorm.ErrRecordNotFound,
+			created:  &models.VocabularyItem{ID: itemID, Term: "flimflam"},
+			wantStub: boolPtr(false), wantEnrolled: true,
 		},
 		{
 			name: "enroll writes context into note when new",
@@ -148,9 +146,9 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 					},
 				},
 			},
-			itemErr:    gorm.ErrRecordNotFound,
-			created:    &models.VocabularyItem{ID: itemID, Term: "serendipity"},
-			wantSource: enums.VocabularySourceManual,
+			itemErr:      gorm.ErrRecordNotFound,
+			created:      &models.VocabularyItem{ID: itemID, Term: "serendipity"},
+			wantEnrolled: true,
 			check: func(t *testing.T, got *models.VocabularyItem, created *models.VocabularyItem) {
 				require.NotNil(t, created)
 				assert.Len(t, []rune(created.Details.LongDefinition), 400, "over-long fields truncate to the cap")
@@ -169,10 +167,10 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			},
 		},
 		{
-			name:       "curated hit is enrolled, not copied",
-			req:        requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1", SourceType: "video", SourceID: strPtr("44444444-4444-4444-4444-444444444444")},
-			item:       &models.VocabularyItem{ID: itemID, Term: "bank"},
-			wantSource: enums.VocabularySourceVideo,
+			name:         "curated hit is enrolled, not copied",
+			req:          requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1"},
+			item:         &models.VocabularyItem{ID: itemID, Term: "bank"},
+			wantEnrolled: true,
 		},
 		{
 			name:       "a typed definition for an existing curated word is rejected",
@@ -206,12 +204,12 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			count:    common.MaxUserWords,
 		},
 		{
-			name:       "duplicate create race re-reads the winner",
-			req:        requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1"},
-			itemErr:    gorm.ErrRecordNotFound,
-			created:    &models.VocabularyItem{ID: itemID, Term: "bank"},
-			createErr:  &pgconn.PgError{Code: "23505"},
-			wantSource: enums.VocabularySourceManual,
+			name:         "duplicate create race re-reads the winner",
+			req:          requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1"},
+			itemErr:      gorm.ErrRecordNotFound,
+			created:      &models.VocabularyItem{ID: itemID, Term: "bank"},
+			createErr:    &pgconn.PgError{Code: "23505"},
+			wantEnrolled: true,
 		},
 	}
 
@@ -278,9 +276,8 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			if tt.wantSource != "" {
+			if tt.wantEnrolled {
 				require.NotNil(t, enrolledRow, "expected an enrolment")
-				assert.Equal(t, tt.wantSource, enrolledRow.SourceType)
 			}
 			if tt.wantStub != nil {
 				require.NotNil(t, got)

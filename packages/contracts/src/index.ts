@@ -42,7 +42,6 @@ declare global {
   type ErrorType = Enums.ErrorType;
   type RelevanceStatus = Enums.RelevanceStatus;
   type VocabularySort = Enums.VocabularySort;
-  type VocabularySource = Enums.VocabularySource;
   type SubscriptionStatus = Enums.SubscriptionStatus;
   type SubscriptionPlan = Enums.SubscriptionPlan;
   type PaymentTransactionStatus = Enums.PaymentTransactionStatus;

@@ -44,7 +44,6 @@ import {
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import { isTermCandidate } from "#/features/selection/selection";
-import type { SelectionSource } from "#/features/selection/types";
 import { POS_LABELS } from "#/features/vocabulary/components/pos-label";
 import {
 	lookupVocabularyOptions,
@@ -94,14 +93,12 @@ export function AddWordDialog({
 	initialTerm,
 	initialContext,
 	initialDraft,
-	source,
 }: {
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	initialTerm?: string;
 	initialContext?: string;
 	initialDraft?: WordDraft;
-	source?: SelectionSource;
 }) {
 	const [selfOpen, setSelfOpen] = useState(false);
 	const controlled = controlledOpen !== undefined;
@@ -224,8 +221,6 @@ export function AddWordDialog({
 				partOfSpeech: form.partOfSpeech || undefined,
 				context: initialContext ?? "",
 				details: detailsWithIPA(),
-				sourceType: source?.type ?? "",
-				sourceId: source?.id,
 			},
 			{
 				onSuccess: () => {

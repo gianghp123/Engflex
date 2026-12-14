@@ -417,8 +417,6 @@ func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*mod
 	u := &models.UserVocabulary{
 		UserID:          row.UserID,
 		ItemID:          row.ItemID,
-		SourceType:      row.SourceType,
-		SourceID:        row.SourceID,
 		Note:            row.Note,
 		EncounteredForm: row.EncounteredForm,
 		State:           row.State,

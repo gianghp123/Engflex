@@ -24,7 +24,6 @@ import {
 	readSelection,
 	selectionContextSentence,
 } from "#/features/selection/selection";
-import type { SelectionSource } from "#/features/selection/types";
 import {
 	lookupVocabularyOptions,
 	useAddVocabularyWord,
@@ -42,11 +41,9 @@ import { m } from "#/paraglide/messages";
  * to the layout.
  */
 export function SelectionActions({
-	source,
 	resolveStoredTranslation,
 	children,
 }: {
-	source: SelectionSource;
 	/**
 	 * Optional free path: the surface already holds a Vietnamese translation
 	 * for this text (video transcript / story sentence). When it returns a
@@ -134,8 +131,6 @@ export function SelectionActions({
 				save.mutate(
 					{
 						itemId: hit.item.id,
-						sourceType: source.type,
-						sourceId: source.id,
 						note: captured.context ?? undefined,
 						encounteredForm: hit.matchedForm,
 					},
@@ -153,8 +148,6 @@ export function SelectionActions({
 					definition: "",
 					cefr: "B1",
 					context: captured.context ?? "",
-					sourceType: source.type,
-					sourceId: source.id,
 				},
 				{
 					onSuccess: () =>
@@ -251,7 +244,6 @@ export function SelectionActions({
 							key={captured.raw}
 							initialText={captured.raw}
 							initialContext={captured.context ?? undefined}
-							source={source}
 							storedTranslation={panelStoredTranslation}
 							autoTranslate={!termSelected && canTranslate}
 							onSettled={() => setPanelOpen(false)}

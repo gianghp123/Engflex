@@ -36,7 +36,7 @@ func TestUserVocabularyUpsertNoteIntegration(t *testing.T) {
 	now := time.Now().UTC()
 	row := func(note *string) *models.UserVocabulary {
 		return &models.UserVocabulary{
-			UserID: "note-user", ItemID: item.ID, SourceType: enums.VocabularySourceManual,
+			UserID: "note-user", ItemID: item.ID,
 			Note: note, SRSDueAt: &now,
 		}
 	}
@@ -79,7 +79,7 @@ func TestUserVocabularyUpsertEncounteredFormIntegration(t *testing.T) {
 	now := time.Now().UTC()
 	row := func(form *string) *models.UserVocabulary {
 		return &models.UserVocabulary{
-			UserID: "form-user", ItemID: item.ID, SourceType: enums.VocabularySourceManual,
+			UserID: "form-user", ItemID: item.ID,
 			EncounteredForm: form, SRSDueAt: &now,
 		}
 	}

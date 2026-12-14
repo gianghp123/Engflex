@@ -55,18 +55,10 @@
     "stats": {
       "mastered": "Mastered words",
       "needsReview": "Needs review",
-      "needsReviewSub": "due today",
-      "custom": "Custom additions",
-      "customSub": "User-created notes"
+      "needsReviewSub": "due today"
     },
     "filter": {
       "search": "Search your words",
-      "source": {
-        "all": "All vocabulary",
-        "lesson": "From lessons",
-        "conversation": "From AI sparring",
-        "manual": "Custom"
-      },
       "cefrLabel": "CEFR:",
       "cefrAll": "All",
       "sort": {
@@ -74,13 +66,6 @@
         "alphabetical": "Alphabetical",
         "interval": "Interval urgency"
       }
-    },
-    "source": {
-      "lesson": "From lesson",
-      "conversation": "From AI sparring",
-      "video": "From video",
-      "manual": "Custom",
-      "story": "From story"
     },
     "addWord": {
       "button": "Add custom word",

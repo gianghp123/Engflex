@@ -38,4 +38,3 @@ export const USAGE_PERIOD_VALUES = ["day", "month", "total"] as const satisfies 
 export const USAGE_REF_TYPE_VALUES = ["conversation", "exam_attempt", "writing_activity"] as const satisfies readonly Enums.UsageRefType[];
 export const VOCABULARY_PART_OF_SPEECH_VALUES = ["noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "interjection", "determiner", "phrase", "idiom", "phrasal_verb"] as const satisfies readonly Enums.VocabularyPartOfSpeech[];
 export const VOCABULARY_SORT_VALUES = ["recent", "alphabetical", "interval"] as const satisfies readonly Enums.VocabularySort[];
-export const VOCABULARY_SOURCE_VALUES = ["lesson", "conversation", "video", "manual", "story"] as const satisfies readonly Enums.VocabularySource[];

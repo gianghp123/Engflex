@@ -138,16 +138,14 @@ export interface UpdateVocabularyItem {
  */
 export interface SaveUserVocabulary {
   itemId: string;
-  sourceType: string;
-  sourceId?: string;
   note?: string;
   encounteredForm?: string;
 }
 /**
  * AddUserVocabularyWord adds a word by content: find-or-create the visible
  * entry (the caller's own first, then the published curated one), then enrol
- * it. Idempotent — re-adding a saved word never rewrites note, source,
- * mastery, or the SRS schedule.
+ * it. Idempotent — re-adding a saved word never rewrites note, mastery, or
+ * the SRS schedule.
  */
 export interface AddUserVocabularyWord {
   term: string;
@@ -156,8 +154,6 @@ export interface AddUserVocabularyWord {
   partOfSpeech?: string;
   context: string;
   details?: VocabularyDetails;
-  sourceType: string;
-  sourceId?: string;
 }
 /**
  * VocabularyDetails is the request-side wire copy of the response shape — tygo

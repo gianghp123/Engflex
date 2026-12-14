@@ -4,7 +4,6 @@ import { cn } from "cn";
 import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
-import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { isDue, isMature } from "#/features/vocabulary/dates";
@@ -47,16 +46,11 @@ export function VocabCard({ item }: { item: VocabularyItem }) {
 				</div>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-1.5">
-				{item.partOfSpeech ? (
-					<span className="chip bg-accent px-1.5 py-0 text-[11px]">
-						{item.partOfSpeech}
-					</span>
-				) : null}
-				{state && state.sourceType !== "manual" ? (
-					<SourcePill source={state.sourceType} />
-				) : null}
-			</div>
+			{item.partOfSpeech ? (
+				<span className="chip bg-accent px-1.5 py-0 text-[11px] self-start">
+					{item.partOfSpeech}
+				</span>
+			) : null}
 
 			<p className="text-[15px] font-medium text-muted-foreground">
 				{definition}

@@ -229,7 +229,7 @@ function PracticeInner({
 	}
 
 	return (
-		<SelectionActions source={{ type: "lesson", id: lessonId }}>
+		<SelectionActions>
 			<PartShell
 				lessonId={lessonId}
 				detail={detail}

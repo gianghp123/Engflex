@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LibraryBig, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
@@ -41,9 +41,6 @@ function VocabularyPage() {
 	const dueToday = items.filter((item) =>
 		isDue(item.userState?.srsDueAt),
 	).length;
-	const customAdditions = items.filter(
-		(item) => item.userState?.sourceType === "manual",
-	).length;
 	const masteryPct =
 		totalSaved > 0 ? Math.round((matureCount / totalSaved) * 100) : 0;
 
@@ -56,11 +53,6 @@ function VocabularyPage() {
 			if (!haystack.includes(query) && !inflected) return false;
 		}
 		if (item.cefr !== filters.cefr && filters.cefr !== "all") return false;
-		if (
-			item.userState?.sourceType !== filters.source &&
-			filters.source !== "all"
-		)
-			return false;
 		return true;
 	});
 
@@ -84,7 +76,7 @@ function VocabularyPage() {
 			}}
 		>
 			{isError ? null : (
-				<div className="grid gap-4 md:grid-cols-3">
+				<div className="grid gap-4 md:grid-cols-2">
 					<div className="surface-card flex flex-col gap-2 p-5">
 						<span className="text-[11px] font-bold text-muted-foreground">
 							{m["vocabulary.stats.mastered"]()}
@@ -119,40 +111,23 @@ function VocabularyPage() {
 							</Button>
 						</div>
 					</div>
-					<div className="surface-card flex flex-col gap-2 p-5">
-						<span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-							<LibraryBig className="size-3.5" />
-							{m["vocabulary.stats.custom"]()}
-						</span>
-						<span className="text-2xl font-bold text-foreground">
-							{customAdditions}
-						</span>
-						<span className="text-sm font-medium text-muted-foreground">
-							{m["vocabulary.stats.customSub"]()}
-						</span>
-						<div className="mt-auto">
-							{/* The add dialog moved here from the removed bottom banner —
-							    same tile look, now the trigger. Icon-only, so the label is
-							    carried by aria-label/title. The tile geometry is spelled
-							    out rather than reusing the `tile` utility because the cva
-							    size/rounding must be beaten deterministically via twMerge. */}
-							<Button
-								type="button"
-								variant="secondary"
-								size="icon"
-								aria-label={m["vocabulary.addWord.button"]()}
-								title={m["vocabulary.addWord.button"]()}
-								onClick={() => setAddOpen(true)}
-								className="size-[38px] rounded-[13px] shadow-[0_3px_0_rgba(0,0,0,0.2)]"
-							>
-								<Plus className="size-5" />
-							</Button>
-						</div>
-					</div>
 				</div>
 			)}
 
-			<VocabFilterBar filters={filters} onChange={setFilters} />
+			<VocabFilterBar
+				filters={filters}
+				onChange={setFilters}
+				action={
+					<Button
+						type="button"
+						className="btn btn-primary"
+						onClick={() => setAddOpen(true)}
+					>
+						<Plus data-icon="inline-start" />
+						{m["vocabulary.addWord.button"]()}
+					</Button>
+				}
+			/>
 
 			{isError ? (
 				<QueryErrorCard

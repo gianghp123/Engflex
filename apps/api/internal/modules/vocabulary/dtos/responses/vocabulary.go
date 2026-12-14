@@ -53,11 +53,9 @@ type VocabularyDetails struct {
 type UserVocabularyState struct {
 	// Item is the shared dictionary entry behind ItemID, joined server-side so
 	// the hub does not refetch the catalog and re-join by id.
-	Item       *VocabularyItem        `json:"item,omitempty"`
-	ItemID     string                 `json:"itemId"`
-	SourceType enums.VocabularySource `json:"sourceType"`
-	SourceID   *string                `json:"sourceId"`
-	Note       *string                `json:"note"`
+	Item   *VocabularyItem `json:"item,omitempty"`
+	ItemID string          `json:"itemId"`
+	Note   *string         `json:"note"`
 	// EncounteredForm is the surface form the learner saved ("ran" for run);
 	// the enrolled headword remains Item.Term.
 	EncounteredForm *string         `json:"encounteredForm"`

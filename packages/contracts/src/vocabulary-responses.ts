@@ -124,8 +124,6 @@ export interface UserVocabularyState {
    */
   item?: VocabularyItem;
   itemId: string;
-  sourceType: VocabularySource;
-  sourceId?: string;
   note?: string;
   /**
    * EncounteredForm is the surface form the learner saved ("ran" for run);

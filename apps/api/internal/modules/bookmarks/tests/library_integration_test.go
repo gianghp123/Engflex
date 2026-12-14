@@ -47,7 +47,7 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	due := created.Add(time.Hour)
 	vocab := repositories.NewUserVocabularyRepository(tx)
 	require.NoError(t, vocab.Upsert(ctx, &models.UserVocabulary{
-		UserID: userID, ItemID: word.ID, SourceType: "manual", State: enums.CardStateReview, Stability: 3.2, SRSDueAt: &due, CreatedAt: created.Add(-2 * time.Second),
+		UserID: userID, ItemID: word.ID, State: enums.CardStateReview, Stability: 3.2, SRSDueAt: &due, CreatedAt: created.Add(-2 * time.Second),
 	}))
 	bookmarks := repositories.NewBookmarkRepository(tx)
 	storyID := story.ID

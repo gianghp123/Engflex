@@ -48,8 +48,7 @@ func reviewRow(state enums.CardState, stability, difficulty float64, reps, lapse
 	due := now.Add(-time.Hour) // overdue: due-queue fodder
 	return &models.UserVocabulary{
 		UserID: "user-1", ItemID: "11111111-1111-1111-1111-111111111111",
-		SourceType: enums.VocabularySourceManual,
-		State:      state, Stability: stability, Difficulty: difficulty,
+		State: state, Stability: stability, Difficulty: difficulty,
 		Reps: reps, Lapses: lapses,
 		SRSDueAt: &due,
 		Item:     &models.VocabularyItem{ID: "11111111-1111-1111-1111-111111111111", Term: "run"},

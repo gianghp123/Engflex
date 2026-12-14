@@ -55,18 +55,10 @@
     "stats": {
       "mastered": "Từ đã thuộc",
       "needsReview": "Cần ôn",
-      "needsReviewSub": "từ đến hạn hôm nay",
-      "custom": "Từ tự thêm",
-      "customSub": "Ghi chú của bạn"
+      "needsReviewSub": "từ đến hạn hôm nay"
     },
     "filter": {
       "search": "Tìm từ hoặc cụm từ",
-      "source": {
-        "all": "Tất cả từ vựng",
-        "lesson": "Từ bài học",
-        "conversation": "Từ hội thoại AI",
-        "manual": "Tùy chỉnh"
-      },
       "cefrLabel": "CEFR:",
       "cefrAll": "Tất cả",
       "sort": {
@@ -74,13 +66,6 @@
         "alphabetical": "Theo bảng chữ cái",
         "interval": "Ưu tiên ôn tập"
       }
-    },
-    "source": {
-      "lesson": "Từ bài học",
-      "conversation": "Từ hội thoại AI",
-      "video": "Từ video",
-      "manual": "Tùy chỉnh",
-      "story": "Từ truyện"
     },
     "addWord": {
       "button": "Thêm từ của bạn",

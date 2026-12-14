@@ -58,9 +58,8 @@ func TestUserVocabularyController_List(t *testing.T) {
 		{
 			name: "saved rows carry their joined dictionary item",
 			rows: []*models.UserVocabulary{{
-				UserID:     userVocabularyUserID,
-				ItemID:     "11111111-1111-4111-8111-111111111111",
-				SourceType: enums.VocabularySourceLesson,
+				UserID: userVocabularyUserID,
+				ItemID: "11111111-1111-4111-8111-111111111111",
 				Item: &models.VocabularyItem{
 					ID:         "11111111-1111-4111-8111-111111111111",
 					Term:       "give up",

@@ -163,7 +163,6 @@ function StoryDetailPage() {
 				</div>
 
 				<SelectionActions
-					source={{ type: "story", id: story.id }}
 					resolveStoredTranslation={(raw) =>
 						sentences.find((sentence) => sentence.englishText === raw)
 							?.vietnameseText ?? null
