@@ -75,7 +75,7 @@ export function LookupButton() {
 		return (
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogTrigger asChild>{trigger}</DialogTrigger>
-				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6">
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6 scrollbar-none">
 					<DialogHeader className="sr-only">
 						<DialogTitle>{m["common.lookup.trigger"]()}</DialogTitle>
 						<DialogDescription>

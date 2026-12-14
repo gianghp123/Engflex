@@ -239,7 +239,7 @@ export function SelectionActions({
 					}
 				}}
 			>
-				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6 sm:max-w-md">
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6 scrollbar-none sm:max-w-md">
 					<DialogHeader className="sr-only">
 						<DialogTitle>{actionLabel}</DialogTitle>
 						<DialogDescription>

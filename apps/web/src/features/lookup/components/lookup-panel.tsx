@@ -404,7 +404,10 @@ export function LookupPanel({
 				onValueChange={(value) => changeMode(value as LookupMode)}
 				className="gap-0"
 			>
-				<TabsList variant="line" className="mx-4 mt-3 self-start">
+				<TabsList
+					variant="line"
+					className="mx-4 mt-3 self-start scrollbar-none"
+				>
 					<TabsTrigger
 						value="dictionary"
 						disabled={lookupModeFor(trimmedText) !== "dictionary"}
