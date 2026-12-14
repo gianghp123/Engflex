@@ -127,7 +127,7 @@ function IeltsHubPage() {
 				</div>
 			) : filteredCategories.length === 0 ? (
 				<div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-border/80 bg-card/50 p-12 text-center">
-					<MoMascot variant="thinking" className="size-24" />
+					<MoMascot variant="confused" className="size-24" />
 					<div className="flex flex-col gap-1">
 						<h3 className="text-lg font-bold text-foreground">
 							{m["exams.ielts.hub.emptyTitle"]()}

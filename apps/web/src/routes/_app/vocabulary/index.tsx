@@ -200,7 +200,7 @@ function VocabularyPage() {
 						boxShadow: "0 3px 0 rgba(0,0,0,.2)",
 					}}
 				>
-					<MoMascot variant="wave" size={52} />
+					<MoMascot variant="nice" size={52} />
 				</span>
 				<div className="min-w-0 flex-1">
 					<h2 className="text-lg font-bold text-foreground">

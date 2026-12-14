@@ -81,7 +81,7 @@ export function LessonSummaryView({
 				/>
 			}
 			hero={{
-				icon: <MoMascot variant="cheer" size={84} />,
+				icon: <MoMascot variant="win" size={84} />,
 				title: m["lessons.summary.title"](),
 				description: m["lessons.summary.subtitle"]({ title: detail.title }),
 			}}

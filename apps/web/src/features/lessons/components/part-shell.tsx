@@ -30,7 +30,7 @@ export function PartShell({
 	return (
 		<PageLayout
 			hero={{
-				icon: <MoMascot variant="heart" />,
+				icon: <MoMascot variant="nice" />,
 				title: detail.title,
 				description: detail.description,
 			}}

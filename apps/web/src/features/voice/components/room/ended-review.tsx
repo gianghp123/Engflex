@@ -35,7 +35,7 @@ function SceneCard({
 	return (
 		<section className="surface-card flex flex-col gap-1 p-5">
 			<div className="flex items-center gap-3">
-				<MoMascot variant="cheer" size={40} />
+				<MoMascot variant="nice" size={40} />
 
 				<div className="flex flex-col gap-1">
 					<p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
