@@ -793,6 +793,23 @@ def report(rows: list[dict], skipped: int, content_terms: int) -> None:
               f"ipa={details.get('ipa', '-')} syn={synonyms or '-'}")
 
 
+def gather_rows(conn) -> tuple[list[dict], int, int]:
+    """Fetch, parse, and prepare every lexicon row against one DB connection.
+
+    The single pipeline both the direct CLI and the seed-bundle builder run:
+    pinned inputs → parsed WordNet/CMUdict/EN-VI → content CEFR from conn →
+    upsert-ready rows. Returns (rows, skipped, content_terms).
+    """
+    wordnet_path, cmudict_path, en_vi_path = fetch_inputs()
+    wordnet = parse_wordnet(wordnet_path)
+    pronunciations = parse_cmudict(cmudict_path)
+    vi = parse_en_vi(en_vi_path)
+    terms = extract_content_terms(content_rows(conn))
+    terms = expand_with_base_forms(terms, wordnet)
+    rows, skipped = prepare_rows(wordnet, terms, pronunciations, vi)
+    return rows, skipped, len(terms)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Seed the preinstalled dictionary from WordNet + CMUdict.")
     parser.add_argument("--apply", action="store_true", help="write to Postgres (default: dry-run)")
@@ -808,17 +825,11 @@ def main(argv: list[str] | None = None) -> int:
 
     import psycopg
 
-    wordnet_path, cmudict_path, en_vi_path = fetch_inputs()
-    wordnet = parse_wordnet(wordnet_path)
-    pronunciations = parse_cmudict(cmudict_path)
-    vi = parse_en_vi(en_vi_path)
     with psycopg.connect(database_url) as conn:
-        terms = extract_content_terms(content_rows(conn))
-        terms = expand_with_base_forms(terms, wordnet)
-        rows, skipped = prepare_rows(wordnet, terms, pronunciations, vi)
+        rows, skipped, content_terms = gather_rows(conn)
         if args.limit:
             rows = rows[:args.limit]
-        report(rows, skipped, len(terms))
+        report(rows, skipped, content_terms)
         if args.apply and not args.dry_run:
             apply_rows(conn, rows, refresh=args.refresh)
     return 0

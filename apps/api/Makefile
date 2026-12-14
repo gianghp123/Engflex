@@ -83,7 +83,8 @@ minimal-pair-audio:
 seed-stories:
 	@uv run --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests scripts/seed_stories.py
 
-# Local content seed from the private bundle: exams (TOEIC + IELTS) and stories, idempotent.
+# Local content seed from the private bundle: exams (TOEIC + IELTS), stories,
+# and the preinstalled dictionary lexicon, idempotent.
 # Prerequisites: `make migration-up` and `docker compose up -d minio minio-init`.
 # Build + upload once per seed refresh: `make seed-bundle seed-upload`.
 seed-bundle:

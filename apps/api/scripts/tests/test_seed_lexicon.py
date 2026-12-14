@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import seed_lexicon
@@ -301,3 +302,28 @@ class FullLexiconTests(unittest.TestCase):
         got = seed_lexicon.parse_en_vi(path)
         self.assertEqual(got["fire"]["senses"][0], {"pos": "n", "definition": "Lửa, ánh lửa."})
         self.assertEqual(got["fire"]["senses"][1]["definition"], "Sự cháy.")
+
+
+class GatherRowsTests(unittest.TestCase):
+    def test_gather_rows_wires_parse_content_and_prepare(self):
+        wordnet = {
+            "run": {"pos": "v", "senses": [
+                {"definition": "move fast on foot", "examples": [], "synonyms": [], "antonyms": []},
+            ]},
+        }
+        conn = object()
+        with mock.patch.object(seed_lexicon, "fetch_inputs", return_value=("w", "c", "v")) as fetch, \
+                mock.patch.object(seed_lexicon, "parse_wordnet", return_value=wordnet) as parse_wn, \
+                mock.patch.object(seed_lexicon, "parse_cmudict", return_value={}), \
+                mock.patch.object(seed_lexicon, "parse_en_vi", return_value={}), \
+                mock.patch.object(seed_lexicon, "content_rows", return_value=iter([("B1", "She runs daily.")])) as content:
+            rows, skipped, content_terms = seed_lexicon.gather_rows(conn)
+        fetch.assert_called_once_with()
+        parse_wn.assert_called_once_with("w")
+        content.assert_called_once_with(conn)
+        self.assertEqual(1, len(rows))
+        self.assertEqual("B1", rows[0]["cefr"])
+        self.assertEqual("run", rows[0]["term"])
+        self.assertEqual(0, skipped)
+        # she + runs + daily + the base form "run" added by expansion
+        self.assertEqual(4, content_terms)

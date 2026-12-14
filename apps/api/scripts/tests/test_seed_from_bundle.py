@@ -341,6 +341,75 @@ class BootstrapTests(unittest.TestCase):
             upload.assert_not_called()
 
 
+def lexicon_manifest():
+    return seed_bundle.SeedManifest(
+        schema_version=seed_bundle.SCHEMA_VERSION,
+        bundle_id="b1",
+        created_at="2026-12-05T00:00:00+00:00",
+        git_commit="abc",
+        objects=[
+            seed_bundle.SeedObject(
+                path="db/lexicon/vocabulary.json",
+                sha256=hashlib.sha256(b"[]").hexdigest(),
+                size=2,
+                content_type="application/json",
+                target=seed_bundle.SeedTarget(kind="seed"),
+            )
+        ],
+        imports=[
+            seed_bundle.SeedImport(kind="lexicon", path="db/lexicon/vocabulary.json")
+        ],
+    )
+
+
+class PlanLexiconTests(unittest.TestCase):
+    def test_plan_includes_lexicon_import_when_only(self):
+        planned = seed_from_bundle.plan(FakeConn(), lexicon_manifest(), {"lexicon"}, False)
+        self.assertEqual(
+            ["db/lexicon/vocabulary.json"], [i.path for i in planned["lexicon"]]
+        )
+
+    def test_plan_excludes_lexicon_unless_only(self):
+        planned = seed_from_bundle.plan(
+            FakeConn(), lexicon_manifest(), {"toeic", "stories", "ielts", "lesson-audio"}, False
+        )
+        self.assertEqual([], planned["lexicon"])
+
+    def test_default_only_covers_lexicon(self):
+        self.assertIn("lexicon", seed_from_bundle.DEFAULT_ONLY.split(","))
+
+
+class RunLexiconTests(unittest.TestCase):
+    def _bundle_dir(self, root: Path, rows: list[dict]) -> Path:
+        payload = root / "db/lexicon/vocabulary.json"
+        payload.parent.mkdir(parents=True, exist_ok=True)
+        payload.write_text(json.dumps(rows), encoding="utf-8")
+        return root
+
+    def test_run_lexicon_applies_bundle_rows(self):
+        rows = [{"term": "run", "definition": "move fast on foot", "details": {"ipa": "ɹʌn"}}]
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._bundle_dir(Path(directory), rows)
+            item = seed_bundle.SeedImport(kind="lexicon", path="db/lexicon/vocabulary.json")
+            conn = mock.Mock()
+            with mock.patch.object(seed_from_bundle.seed_lexicon, "apply_rows") as apply_rows:
+                seed_from_bundle.run_lexicon(conn, root, [item], apply=True)
+            apply_rows.assert_called_once_with(conn, rows)
+
+    def test_run_lexicon_dry_run_never_applies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._bundle_dir(Path(directory), [])
+            item = seed_bundle.SeedImport(kind="lexicon", path="db/lexicon/vocabulary.json")
+            with mock.patch.object(seed_from_bundle.seed_lexicon, "apply_rows") as apply_rows:
+                seed_from_bundle.run_lexicon(mock.Mock(), root, [item], apply=False)
+            apply_rows.assert_not_called()
+
+    def test_run_lexicon_noops_without_items(self):
+        with mock.patch.object(seed_from_bundle.seed_lexicon, "apply_rows") as apply_rows:
+            seed_from_bundle.run_lexicon(mock.Mock(), Path("/tmp/nowhere"), [], apply=True)
+        apply_rows.assert_not_called()
+
+
 class RunToeicTests(unittest.TestCase):
     def test_run_toeic_ensures_category_before_import(self):
         item = seed_bundle.SeedImport(

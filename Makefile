@@ -10,7 +10,8 @@ deploy:
 deploy-seed:
 	bash infrastructure/scripts/seed.sh
 
-# Local dev content seed: exams + stories into Postgres/MinIO, via the bundle consumer.
+# Local dev content seed: exams + stories + the preinstalled dictionary
+# (WordNet/CMUdict/EN-VI lexicon) into Postgres/MinIO, via the bundle consumer.
 seed-local:
 	$(MAKE) -C apps/api seed-local
 
