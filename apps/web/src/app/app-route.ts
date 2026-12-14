@@ -6,6 +6,7 @@ export const APP_ROUTES = {
 	MISTAKES: "/mistakes",
 	ABOUT: "/about",
 	PRICING: "/pricing",
+	CONTACT: "/contact",
 	ONBOARDING: "/onboarding",
 	NOTES: {
 		LIST: "/notes",

@@ -1,0 +1,23 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"contact": {
+		"meta": {
+			"title": "Liên hệ Engflex",
+			"description": "Liên hệ với nhóm phát triển Engflex."
+		},
+		"hero": {
+			"title": "Liên hệ với chúng tôi.",
+			"body": "Có câu hỏi, góp ý hay phát hiện lỗi? Gửi email cho chúng tôi, chúng tôi sẽ phản hồi sớm."
+		},
+		"card": {
+			"eyebrow": "Hỗ trợ",
+			"title": "Chúng tôi đọc mọi tin nhắn.",
+			"body": "Đây là địa chỉ email giả lập cho đồ án sinh viên — hiện chưa có người theo dõi phản hồi."
+		},
+		"closing": {
+			"title": "Sẵn sàng bắt đầu nói chưa?",
+			"body": "A1 đến C2 — bắt đầu từ đâu cũng được.",
+			"cta": "Bắt đầu"
+		}
+	}
+}
