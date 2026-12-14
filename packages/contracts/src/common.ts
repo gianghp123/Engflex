@@ -48,6 +48,12 @@ export const TermMaxLength = 255;
 export const MeaningMaxLength = 1000;
 export const TextMaxLength = 10000;
 /**
+ * TranslateTextMaxLength caps one selected passage sent to the LLM by
+ * POST /assist/translate. The binding tag on requests.Translate must equal
+ * it (guarded by assist/dtos/requests/limits_test.go).
+ */
+export const TranslateTextMaxLength = 280;
+/**
  * MaxTurnsPerBatch bounds one engine turn batch. A 45-minute session stays
  * well under 500 turns; the cap is a guard, not a limit.
  */

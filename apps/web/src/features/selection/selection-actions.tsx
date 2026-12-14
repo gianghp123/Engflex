@@ -3,8 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BookOpenText, Copy, Languages, NotebookPen } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CopyButton } from "#/components/common/copy-button";
-import { Button } from "#/components/ui/button";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -17,30 +15,30 @@ import {
 	PopoverAnchor,
 	PopoverContent,
 } from "#/components/ui/popover";
-import { useTranslateSelection } from "#/features/selection/queries";
+import { LookupPanel } from "#/features/lookup/components/lookup-panel";
+import { lookupModeFor } from "#/features/lookup/lookup";
 import {
 	cleanTerm,
-	isTermCandidate,
 	readSelection,
 	selectionContextSentence,
 	selectionRect,
 } from "#/features/selection/selection";
 import type { SelectionSource } from "#/features/selection/types";
-import { WordPanel } from "#/features/vocabulary/components/word-panel";
 import {
 	lookupVocabularyOptions,
 	useAddVocabularyWord,
 	useSaveUserVocabulary,
 } from "#/features/vocabulary/queries";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api";
-import { explanationLanguage } from "#/lib/language/explanation-language";
 import { m } from "#/paraglide/messages";
 
 /**
  * The right-click dock for readable content. Wraps a region; right-clicking
- * inside it shows Translate / Look up / Save word / Copy instead of the native menu.
- * Inputs and textareas keep their native menu (paste/cut/spellcheck). The
- * wrapper is `contents`, so it adds no box to the layout.
+ * inside it shows one shape-aware Look up/Translate action, Save word, and
+ * Copy instead of the native menu. Inputs and textareas keep their native
+ * menu (paste/cut/spellcheck). The wrapper is `contents`, so it adds no box
+ * to the layout.
  */
 export function SelectionActions({
 	source,
@@ -51,7 +49,7 @@ export function SelectionActions({
 	/**
 	 * Optional free path: the surface already holds a Vietnamese translation
 	 * for this text (video transcript / story sentence). When it returns a
-	 * non-null value the popover shows it and no LLM call is made.
+	 * non-null value the panel shows it and no LLM call is made.
 	 */
 	resolveStoredTranslation?: (raw: string) => string | null;
 	children: ReactNode;
@@ -63,12 +61,11 @@ export function SelectionActions({
 		context: string | null;
 		rect: DOMRect | null;
 	}>({ raw: "", term: "", context: null, rect: null });
-	const [translationOpen, setTranslationOpen] = useState(false);
-	const [storedTranslation, setStoredTranslation] = useState<string | null>(
-		null,
-	);
-	const [lookupOpen, setLookupOpen] = useState(false);
-	const translate = useTranslateSelection();
+	const [panelOpen, setPanelOpen] = useState(false);
+	const [panelStoredTranslation, setPanelStoredTranslation] = useState<
+		string | undefined
+	>(undefined);
+	const targetLanguage = useExplanationLanguageValue();
 	const queryClient = useQueryClient();
 	const save = useSaveUserVocabulary();
 	const add = useAddVocabularyWord();
@@ -141,6 +138,7 @@ export function SelectionActions({
 						sourceType: source.type,
 						sourceId: source.id,
 						note: captured.context ?? undefined,
+						encounteredForm: hit.matchedForm,
 					},
 					{
 						onSuccess: () =>
@@ -170,24 +168,21 @@ export function SelectionActions({
 		}
 	}
 
-	function startTranslation() {
-		if (!captured.raw) return;
-		const target = explanationLanguage();
+	function openPanel() {
 		const stored =
-			target === "vi"
-				? (resolveStoredTranslation?.(captured.raw) ?? null)
-				: null;
-		translate.reset();
-		setStoredTranslation(stored);
-		setTranslationOpen(true);
-		if (stored) return;
-		translate.mutate({
-			text: Array.from(captured.raw).slice(0, 280).join(""),
-			language: target,
-		});
+			targetLanguage === "vi"
+				? (resolveStoredTranslation?.(captured.raw) ?? undefined)
+				: undefined;
+		setPanelStoredTranslation(stored);
+		setPanelOpen(true);
 	}
 
-	const targetLanguage = explanationLanguage();
+	const termSelected = lookupModeFor(captured.raw) === "dictionary";
+	const canTranslate = targetLanguage !== "en";
+	const panelDisabled = !captured.raw || (!termSelected && !canTranslate);
+	const actionLabel = termSelected
+		? m["selection.lookUp"]()
+		: m["selection.translate"]();
 
 	return (
 		<>
@@ -203,21 +198,23 @@ export function SelectionActions({
 				</ContextMenuTrigger>
 				<ContextMenuContent>
 					<ContextMenuItem
-						disabled={!captured.raw || targetLanguage === "en"}
-						onSelect={startTranslation}
+						disabled={panelDisabled}
+						onSelect={openPanel}
+						title={
+							!termSelected && !canTranslate
+								? m["lookup.translation.unavailable"]()
+								: undefined
+						}
 					>
-						<Languages data-icon="inline-start" />
-						{m["selection.translate"]()}
+						{termSelected ? (
+							<BookOpenText data-icon="inline-start" />
+						) : (
+							<Languages data-icon="inline-start" />
+						)}
+						{actionLabel}
 					</ContextMenuItem>
 					<ContextMenuItem
-						disabled={!isTermCandidate(captured.term)}
-						onSelect={() => setLookupOpen(true)}
-					>
-						<BookOpenText data-icon="inline-start" />
-						{m["selection.lookUp"]()}
-					</ContextMenuItem>
-					<ContextMenuItem
-						disabled={!isTermCandidate(captured.term)}
+						disabled={!termSelected}
 						onSelect={() => void saveQuick()}
 					>
 						<NotebookPen data-icon="inline-start" />
@@ -234,77 +231,14 @@ export function SelectionActions({
 				</ContextMenuContent>
 			</ContextMenu>
 
-			{captured.raw && translationOpen ? (
+			{panelOpen && captured.raw ? (
 				<Popover
 					open
 					onOpenChange={(open) => {
 						if (!open) {
-							setTranslationOpen(false);
-							setStoredTranslation(null);
-							translate.reset();
+							setPanelOpen(false);
+							setPanelStoredTranslation(undefined);
 						}
-					}}
-				>
-					<PopoverAnchor asChild>
-						<span
-							aria-hidden
-							className="pointer-events-none fixed size-px"
-							style={{
-								left: captured.rect?.left ?? 0,
-								top: (captured.rect?.bottom ?? 0) + 8,
-							}}
-						/>
-					</PopoverAnchor>
-					<PopoverContent
-						align="start"
-						className="w-[min(20rem,calc(100vw-2rem))]"
-					>
-						<div className="flex flex-col gap-2">
-							<p className="text-xs font-bold text-muted-foreground">
-								{m["selection.resultTitle"]()}
-							</p>
-							{translate.isPending ? (
-								<p className="text-sm text-muted-foreground">
-									{m["selection.translating"]()}
-								</p>
-							) : null}
-							{translate.isError ? (
-								<p role="alert" className="text-sm text-destructive">
-									{m["selection.translateFailed"]()}
-								</p>
-							) : null}
-							{(storedTranslation ?? translate.data?.translation) ? (
-								<p className="whitespace-pre-wrap text-sm">
-									{storedTranslation ?? translate.data?.translation}
-								</p>
-							) : null}
-							<div className="flex justify-end gap-2">
-								<CopyButton
-									value={storedTranslation ?? translate.data?.translation ?? ""}
-									disabled={!(storedTranslation ?? translate.data)}
-								/>
-								<Button
-									type="button"
-									size="sm"
-									onClick={() => {
-										setTranslationOpen(false);
-										setStoredTranslation(null);
-										translate.reset();
-									}}
-								>
-									{m["selection.close"]()}
-								</Button>
-							</div>
-						</div>
-					</PopoverContent>
-				</Popover>
-			) : null}
-
-			{lookupOpen && captured.term ? (
-				<Popover
-					open
-					onOpenChange={(open) => {
-						if (!open) setLookupOpen(false);
 					}}
 				>
 					<PopoverAnchor asChild>
@@ -321,11 +255,14 @@ export function SelectionActions({
 						align="start"
 						className="w-[min(22rem,calc(100vw-2rem))] p-0"
 					>
-						<WordPanel
-							initialTerm={captured.term}
+						<LookupPanel
+							key={captured.raw}
+							initialText={captured.raw}
 							initialContext={captured.context ?? undefined}
 							source={source}
-							onSettled={() => setLookupOpen(false)}
+							storedTranslation={panelStoredTranslation}
+							autoTranslate={!termSelected && canTranslate}
+							onSettled={() => setPanelOpen(false)}
 						/>
 					</PopoverContent>
 				</Popover>

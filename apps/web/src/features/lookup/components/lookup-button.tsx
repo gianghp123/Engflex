@@ -16,15 +16,16 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "#/components/ui/popover";
-import { WordPanel } from "#/features/vocabulary/components/word-panel";
+import { LookupPanel } from "#/features/lookup/components/lookup-panel";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { m } from "#/paraglide/messages";
 
 /**
- * App-wide fast dictionary. Hidden on the timed exam-taking screens (same
- * focus-mode rule as ChatBubble); Ctrl/Cmd+K opens it anywhere else.
+ * App-wide fast lookup: dictionary or translation. Hidden on the timed
+ * exam-taking screens (same focus-mode rule as ChatBubble); Ctrl/Cmd+K opens
+ * it anywhere else.
  */
-export function DictionaryButton() {
+export function LookupButton() {
 	const matchRoute = useMatchRoute();
 	const isExamSession =
 		!!matchRoute({ to: APP_ROUTES.EXAMS.TOEIC.SESSION }) ||
@@ -58,7 +59,7 @@ export function DictionaryButton() {
 			type="button"
 			variant="ghost"
 			size="icon-sm"
-			aria-label={m["common.dictionary.trigger"]()}
+			aria-label={m["common.lookup.trigger"]()}
 			onClick={() => setOpen(true)}
 		>
 			<BookOpen />
@@ -71,12 +72,12 @@ export function DictionaryButton() {
 				<DialogTrigger asChild>{trigger}</DialogTrigger>
 				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0">
 					<DialogHeader className="sr-only">
-						<DialogTitle>{m["common.dictionary.trigger"]()}</DialogTitle>
+						<DialogTitle>{m["common.lookup.trigger"]()}</DialogTitle>
 						<DialogDescription>
-							{m["vocabulary.lookup.placeholder"]()}
+							{m["common.lookup.description"]()}
 						</DialogDescription>
 					</DialogHeader>
-					<WordPanel onSettled={() => setOpen(false)} />
+					<LookupPanel onSettled={() => setOpen(false)} />
 				</DialogContent>
 			</Dialog>
 		);
@@ -89,7 +90,7 @@ export function DictionaryButton() {
 				align="end"
 				className="w-[min(22rem,calc(100vw-2rem))] p-0"
 			>
-				<WordPanel onSettled={() => setOpen(false)} />
+				<LookupPanel onSettled={() => setOpen(false)} />
 			</PopoverContent>
 		</Popover>
 	);

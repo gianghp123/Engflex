@@ -5,8 +5,8 @@ import { LocaleSwitcher } from "#/components/layout/locale-switcher";
 import { ThemeToggle } from "#/components/ThemeToggle";
 import { Separator } from "#/components/ui/separator";
 import { SidebarTrigger } from "#/components/ui/sidebar";
+import { LookupButton } from "#/features/lookup/components/lookup-button";
 import { CreditsPill } from "#/features/payments/components/credits-pill";
-import { DictionaryButton } from "#/features/vocabulary/components/dictionary-button";
 
 /**
  * App header: sidebar trigger + current trail (pages publish it via
@@ -25,7 +25,7 @@ export function Topbar() {
 			/>
 			<PageCrumbs items={items} className="min-w-0 flex-1" />
 			<div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-				<DictionaryButton />
+				<LookupButton />
 				<CreditsPill />
 				<ExplanationLanguageControl />
 				<LocaleSwitcher />

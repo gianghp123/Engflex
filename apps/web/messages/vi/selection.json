@@ -2,15 +2,10 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "selection": {
     "translate": "Dịch",
-    "translating": "Đang dịch…",
-    "translateFailed": "Không dịch được. Vui lòng thử lại.",
-    "resultTitle": "Bản dịch",
     "copy": "Sao chép",
     "copied": "Đã sao chép",
     "copyFailed": "Không sao chép được.",
-    "close": "Đóng",
     "saveWord": "Lưu từ",
-    "lookupFailed": "Không tra được từ điển.",
     "lookUp": "Tra nghĩa"
   }
 }

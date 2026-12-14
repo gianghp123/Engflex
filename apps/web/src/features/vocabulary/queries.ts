@@ -133,13 +133,20 @@ export function useLookupVocabulary(term: string | null) {
 	});
 }
 
+export function vocabularySearchOptions(term: string) {
+	const search = term.trim();
+	return {
+		queryKey: ["vocabulary-search", search] as const,
+		queryFn: () => listVocabulary(1, 8, search),
+		staleTime: 30_000,
+	};
+}
+
 export function useVocabularySearch(term: string) {
 	const search = term.trim();
 	return useQuery({
-		queryKey: ["vocabulary-search", search],
-		queryFn: () => listVocabulary(1, 8, search),
+		...vocabularySearchOptions(search),
 		enabled: search.length > 0,
-		staleTime: 30_000,
 	});
 }
 
