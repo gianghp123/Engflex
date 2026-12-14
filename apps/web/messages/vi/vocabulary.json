@@ -35,11 +35,13 @@
     "card": {
       "listenUs": "Nghe phát âm (Mỹ)",
       "playTerm": "Nghe {term}",
-      "dueToday": "Đến hạn hôm nay",
+      "dueToday": "Đến hạn",
       "review": "Ôn tập",
       "savedForm": "Dạng đã lưu: {form}",
       "ipaSource": "Phiên âm từ Wiktionary",
-      "fullDefinition": "Định nghĩa đầy đủ"
+      "fullDefinition": "Định nghĩa đầy đủ",
+      "reviewAgain": "Ôn lại {date}",
+      "matured": "Đã thuộc"
     },
     "hub": {
       "title": "Thư viện từ vựng",
@@ -160,7 +162,10 @@
       },
       "dueInMinutes": "{count} phút",
       "dueInDays": "{count} ngày",
-      "stableCaption": "ôn lại sau 21 ngày trở lên"
+      "stableCaption": "ôn lại sau 21 ngày trở lên",
+      "dueInHours": "{count} giờ",
+      "dueInDay": "1 ngày",
+      "dueInHour": "1 giờ"
     },
     "limits": {
       "title": "Hạn chế mỗi ngày",

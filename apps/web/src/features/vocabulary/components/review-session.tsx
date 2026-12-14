@@ -158,9 +158,9 @@ export function ReviewSession() {
 				updated.srsDueAt &&
 				dueInMinutes(updated.srsDueAt) <= REQUEUE_MINUTES
 			) {
-				setRequeued((prev) =>
-					prev.includes(card.item.id) ? prev : [...prev, card.item.id],
-				);
+				// Re-serve per occurrence: a card can go through several
+				// learning steps in one session, each of them short-due.
+				setRequeued((prev) => [...prev, card.item.id]);
 			}
 			setTally((prev) => ({ ...prev, [g]: (prev[g] ?? 0) + 1 }));
 			setIndex((value) => value + 1);

@@ -22,7 +22,7 @@ func TestUserVocabularyFSRSFieldSet(t *testing.T) {
 		_, ok := s.FieldsByDBName[absent]
 		assert.False(t, ok, absent+" column must not exist on user_vocabulary")
 	}
-	for _, present := range []string{"state", "stability", "difficulty", "reps", "lapses", "srs_due_at", "last_reviewed_at"} {
+	for _, present := range []string{"state", "stability", "difficulty", "reps", "lapses", "srs_due_at", "last_reviewed_at", "remaining_steps"} {
 		_, ok := s.FieldsByDBName[present]
 		assert.True(t, ok, present+" column must exist on user_vocabulary")
 	}

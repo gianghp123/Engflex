@@ -117,6 +117,7 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		u.Difficulty = existing.Difficulty
 		u.Reps = existing.Reps
 		u.Lapses = existing.Lapses
+		u.RemainingSteps = existing.RemainingSteps
 		u.LastReviewedAt = existing.LastReviewedAt
 	} else {
 		now := time.Now().UTC()

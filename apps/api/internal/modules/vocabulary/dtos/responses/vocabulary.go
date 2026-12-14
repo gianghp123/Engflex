@@ -107,14 +107,3 @@ type VocabularyItemAudio struct {
 type VocabularyIPA struct {
 	IPA string `json:"ipa"`
 }
-
-// VocabularyStats aggregates the hub's four stat cards (computed by
-// services from user_vocabulary).
-type VocabularyStats struct {
-	TotalSaved      int `json:"totalSaved"`
-	Mastered        int `json:"mastered"`
-	NeedsReview     int `json:"needsReview"`
-	CustomAdditions int `json:"customAdditions"`
-	DueToday        int `json:"dueToday"`
-	RetentionPct    int `json:"retentionPct"`
-}

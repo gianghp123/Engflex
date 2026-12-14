@@ -165,18 +165,6 @@ export interface VocabularyItemAudio {
 export interface VocabularyIPA {
   ipa: string;
 }
-/**
- * VocabularyStats aggregates the hub's four stat cards (computed by
- * services from user_vocabulary).
- */
-export interface VocabularyStats {
-  totalSaved: number /* int */;
-  mastered: number /* int */;
-  needsReview: number /* int */;
-  customAdditions: number /* int */;
-  dueToday: number /* int */;
-  retentionPct: number /* int */;
-}
 
 //////////
 // source: vocabulary_category.go

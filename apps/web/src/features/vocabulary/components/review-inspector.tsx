@@ -24,7 +24,8 @@ export function ReviewInspector({
 	historyPending: boolean;
 }) {
 	const stabilityDays = userState.stability.toFixed(1);
-	const difficultyTen = (userState.difficulty / 10).toFixed(1);
+	// FSRS difficulty already lives on a 1–10 scale; render it as-is.
+	const difficultyTen = userState.difficulty.toFixed(1);
 	return (
 		<section className="surface-card flex flex-col gap-3 p-5">
 			<div className="flex items-center justify-between gap-2">

@@ -26,15 +26,18 @@ type UserVocabulary struct {
 	// FSRS scheduling state. State/Stability/Difficulty/Reps/Lapses mirror the
 	// go-fsrs Card; SRSDueAt is the card's Due, maintained by every review —
 	// the review loop owns these fields, Save only preserves them.
-	State          enums.CardState `gorm:"column:state;not null;default:'new'" json:"state"`
-	Stability      float64         `gorm:"column:stability;not null;default:0" json:"stability"`
-	Difficulty     float64         `gorm:"column:difficulty;not null;default:0" json:"difficulty"`
-	Reps           int             `gorm:"column:reps;not null;default:0" json:"reps"`
-	Lapses         int             `gorm:"column:lapses;not null;default:0" json:"lapses"`
-	SRSDueAt       *time.Time      `gorm:"column:srs_due_at" json:"srsDueAt"`
-	LastReviewedAt *time.Time      `gorm:"column:last_reviewed_at" json:"lastReviewedAt"`
-	CreatedAt      time.Time       `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt      time.Time       `gorm:"autoUpdateTime" json:"updatedAt"`
+	State      enums.CardState `gorm:"column:state;not null;default:'new'" json:"state"`
+	Stability  float64         `gorm:"column:stability;not null;default:0" json:"stability"`
+	Difficulty float64         `gorm:"column:difficulty;not null;default:0" json:"difficulty"`
+	Reps       int             `gorm:"column:reps;not null;default:0" json:"reps"`
+	Lapses     int             `gorm:"column:lapses;not null;default:0" json:"lapses"`
+	// RemainingSteps round-trips go-fsrs's learning-step position; without it
+	// a reloaded Learning card loses its in-session sub-steps entirely.
+	RemainingSteps int        `gorm:"column:remaining_steps;not null;default:0" json:"remainingSteps"`
+	SRSDueAt       *time.Time `gorm:"column:srs_due_at" json:"srsDueAt"`
+	LastReviewedAt *time.Time `gorm:"column:last_reviewed_at" json:"lastReviewedAt"`
+	CreatedAt      time.Time  `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt      time.Time  `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (UserVocabulary) TableName() string { return "user_vocabulary" }

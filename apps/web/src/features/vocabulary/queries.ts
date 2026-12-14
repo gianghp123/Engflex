@@ -52,8 +52,10 @@ function userVocabularyListQueryOptions() {
 	};
 }
 
-/** The review session's queue. staleTime 0: what is due changes with every
- *  grade, so the queue is always fetched fresh when the session opens. */
+/** The review session's queue. staleTime Infinity + gcTime 0: the cache
+ *  lives only for the mounted session — remounting always fetches fresh
+ *  (no completed session ever renders again), and a focus refetch can
+ *  never mutate `items` under the session's local index. */
 export function useReviewQueue() {
 	return useQuery({
 		queryKey: vocabularyKeys.reviewQueue,
@@ -63,6 +65,8 @@ export function useReviewQueue() {
 				// the API takes the negated form (UTC+7 → +420).
 				tzOffsetMin: -new Date().getTimezoneOffset(),
 			}),
+		staleTime: Number.POSITIVE_INFINITY,
+		gcTime: 0,
 	});
 }
 

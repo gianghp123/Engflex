@@ -143,6 +143,9 @@ func reviewCardDTO(card *services.ReviewCard) *responses.ReviewCard {
 	if card.State != nil {
 		var state responses.UserVocabularyState
 		_ = utils.Map(&state, card.State)
+		// The queue card already carries the item at the top level; the
+		// state's joined copy would double every card's payload.
+		state.Item = nil
 		dto.UserState = &state
 	}
 	for grade, due := range card.Previews {

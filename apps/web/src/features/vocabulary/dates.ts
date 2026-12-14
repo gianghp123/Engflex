@@ -1,11 +1,9 @@
-/** A word is due once its FSRS due date has arrived. Learning-step cards
- *  carry time-of-day dues, so comparisons stay timestamp-safe at the day
- *  boundary; the hub's count is day-granular by design (the review session
- *  uses the API's minute-accurate queue). */
-export function isDue(srsDueAt: string | undefined): boolean {
+/** A word is due once its FSRS due instant has arrived — a timestamp
+ *  comparison, so learning-step cards due minutes from now already read
+ *  as due here exactly as the session queue reports them. */
+export function isDue(srsDueAt: string | undefined, now = new Date()): boolean {
 	if (!srsDueAt) return false;
-	const today = new Date().toISOString().slice(0, 10);
-	return srsDueAt.slice(0, 10) <= today;
+	return new Date(srsDueAt).getTime() <= now.getTime();
 }
 
 /** Minutes until a due instant — negative once overdue. Drives the

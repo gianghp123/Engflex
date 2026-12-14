@@ -10,4 +10,3 @@ const (
 	VocabularySortAlpha    VocabularySort = "alphabetical"
 	VocabularySortInterval VocabularySort = "interval"
 )
-

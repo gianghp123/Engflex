@@ -13,18 +13,26 @@ const GRADE_LABELS: Record<ReviewGrade, () => string> = {
 };
 
 /** Human caption for one grade's preview due: minutes while the FSRS
- *  learning steps run, days afterwards. A re-queued card has no preview
- *  (the grade POST response carries only the new state), so captions are
- *  optional by design. */
+ *  learning steps run, then hours, then days. Singular/plural keys are
+ *  picked at the call site (Paraglide's ICU matcher inputs don't typecheck
+ *  here). A re-queued card has no preview (the grade POST response carries
+ *  only the new state), so captions are optional by design. */
 function caption(due: string | undefined): string {
 	if (!due) return "";
 	const minutes = dueInMinutes(due);
 	if (minutes < 90) {
 		return m["vocabulary.review.dueInMinutes"]({ count: Math.max(minutes, 1) });
 	}
-	return m["vocabulary.review.dueInDays"]({
-		count: Math.round(minutes / 1440),
-	});
+	if (minutes < 48 * 60) {
+		const hours = Math.max(1, Math.round(minutes / 60));
+		return hours === 1
+			? m["vocabulary.review.dueInHour"]({ count: 1 })
+			: m["vocabulary.review.dueInHours"]({ count: hours });
+	}
+	const days = Math.max(1, Math.round(minutes / 1440));
+	return days === 1
+		? m["vocabulary.review.dueInDay"]({ count: 1 })
+		: m["vocabulary.review.dueInDays"]({ count: days });
 }
 
 /**

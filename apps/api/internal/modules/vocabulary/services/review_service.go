@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sort"
 	"time"
 
 	fsrs "github.com/open-spaced-repetition/go-fsrs/v4"
@@ -113,21 +114,32 @@ func toFSRSRating(g enums.ReviewGrade) fsrs.Rating {
 	}
 }
 
-// toCard projects a persisted row onto the go-fsrs Card. Elapsed days are the
-// library's business (derived from LastReview); we carry only what we store.
+// toCard projects a persisted row onto the go-fsrs Card. RemainingSteps is
+// round-tripped from the row — without it a reloaded Learning/Relearning
+// card loses its in-session sub-steps and jumps to review on the next
+// grade. ScheduledDays (the interval the card currently waits on) is
+// derived from due and last review; the library re-derives elapsed days
+// from LastReview itself.
 func (s *reviewService) toCard(row *models.UserVocabulary) fsrs.Card {
 	card := fsrs.Card{
-		Stability:  row.Stability,
-		Difficulty: row.Difficulty,
-		Reps:       uint64(maxInt(row.Reps, 0)),
-		Lapses:     uint64(maxInt(row.Lapses, 0)),
-		State:      toFSRSState(row.State),
+		Stability:      row.Stability,
+		Difficulty:     row.Difficulty,
+		Reps:           uint64(maxInt(row.Reps, 0)),
+		Lapses:         uint64(maxInt(row.Lapses, 0)),
+		RemainingSteps: maxInt(row.RemainingSteps, 0),
+		State:          toFSRSState(row.State),
 	}
 	if row.SRSDueAt != nil {
 		card.Due = *row.SRSDueAt
 	}
 	if row.LastReviewedAt != nil {
 		card.LastReview = *row.LastReviewedAt
+		if row.SRSDueAt != nil {
+			days := int(row.SRSDueAt.Sub(*row.LastReviewedAt).Hours() / 24)
+			if days > 0 {
+				card.ScheduledDays = uint64(days)
+			}
+		}
 	}
 	return card
 }
@@ -182,29 +194,47 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 
 	remainingReviews := maxInt(0, settings.ReviewsPerDay-int(reviewed))
 	remainingNew := maxInt(0, settings.NewPerDay-int(introduced))
-	// Fetch a wider page than the serve limit: new cards beyond the day's
-	// budget are skipped below, and review-state cards due after them must
-	// still be reachable. Still bounded well under MaxPageSize.
-	rows, err := s.userVocab.ListDue(ctx, userID, minInt(limit*2, 50))
-	if err != nil {
-		appErr := common.FromDBError(err, "user vocabulary")
-		logger.Report(ctx, "list due words failed", appErr)
-		return nil, appErr
+	servedCap := minInt(limit, remainingReviews)
+
+	// Two constant queries, merged by due order in Go: review-state cards
+	// first-class, new cards only as far as the day's budget allows — a wall
+	// of never-reviewed rows can never crowd them out of the window.
+	reviewRows := []*models.UserVocabulary(nil)
+	newRows := []*models.UserVocabulary(nil)
+	if servedCap > 0 {
+		reviewRows, err = s.userVocab.ListDueReviewState(ctx, userID, servedCap)
+		if err != nil {
+			appErr := common.FromDBError(err, "user vocabulary")
+			logger.Report(ctx, "list due review cards failed", appErr)
+			return nil, appErr
+		}
+		if remainingNew > 0 {
+			newRows, err = s.userVocab.ListDueNew(ctx, userID, minInt(remainingNew, servedCap))
+			if err != nil {
+				appErr := common.FromDBError(err, "user vocabulary")
+				logger.Report(ctx, "list due new cards failed", appErr)
+				return nil, appErr
+			}
+		}
+	}
+	merged := make([]*models.UserVocabulary, 0, len(reviewRows)+len(newRows))
+	merged = append(merged, reviewRows...)
+	merged = append(merged, newRows...)
+	sort.Slice(merged, func(i, j int) bool {
+		a, b := merged[i], merged[j]
+		aDue, bDue := a.SRSDueAt, b.SRSDueAt
+		if aDue == nil || bDue == nil {
+			return bDue != nil && aDue == nil
+		}
+		return aDue.Before(*bDue)
+	})
+	if len(merged) > servedCap {
+		merged = merged[:servedCap]
 	}
 
 	now := time.Now().UTC()
-	served := make([]*ReviewCard, 0, len(rows))
-	servedNew := 0
-	for _, row := range rows {
-		if len(served) >= limit || len(served) >= remainingReviews {
-			break
-		}
-		if row.State == enums.CardStateNew {
-			if servedNew >= remainingNew {
-				continue // this fresh word waits for tomorrow's budget
-			}
-			servedNew++
-		}
+	served := make([]*ReviewCard, 0, len(merged))
+	for _, row := range merged {
 		preview, err := s.scheduler.Repeat(s.toCard(row), now)
 		if err != nil {
 			appErr := common.Internal()
@@ -245,7 +275,10 @@ func (s *reviewService) Grade(ctx context.Context, userID string, req requests.S
 
 	now := time.Now().UTC()
 	stateBefore := row.State
-	review, err := s.scheduler.Next(s.toCard(row), now, toFSRSRating(grade))
+	// The log pins the interval the card had actually waited on — read it
+	// off the pre-review card before the grade overwrites the row.
+	preCard := s.toCard(row)
+	review, err := s.scheduler.Next(preCard, now, toFSRSRating(grade))
 	if err != nil {
 		appErr := common.Internal()
 		logger.Report(ctx, "fsrs next failed", appErr, "itemID", req.ItemID)
@@ -270,7 +303,7 @@ func (s *reviewService) Grade(ctx context.Context, userID string, req requests.S
 		StateAfter:    fromFSRSState(card.State),
 		Stability:     card.Stability,
 		Difficulty:    card.Difficulty,
-		ScheduledDays: int(review.ReviewLog.ScheduledDays),
+		ScheduledDays: int(preCard.ScheduledDays),
 		ElapsedDays:   elapsed,
 		ReviewedAt:    now,
 	}
@@ -282,6 +315,7 @@ func (s *reviewService) Grade(ctx context.Context, userID string, req requests.S
 	row.SRSDueAt = &due
 	row.Reps = int(card.Reps)
 	row.Lapses = int(card.Lapses)
+	row.RemainingSteps = int(card.RemainingSteps)
 	row.LastReviewedAt = &now
 
 	if err := s.userVocab.ApplyReview(ctx, row, log); err != nil {

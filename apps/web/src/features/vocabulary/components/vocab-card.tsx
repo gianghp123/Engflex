@@ -7,7 +7,7 @@ import { CefrBadge } from "#/components/common/cefr-badge";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
-import { isDue } from "#/features/vocabulary/dates";
+import { isDue, isMature } from "#/features/vocabulary/dates";
 import {
 	pickDefinition,
 	useDefinitionLanguage,
@@ -17,7 +17,8 @@ import { m } from "#/paraglide/messages";
 
 export function VocabCard({ item }: { item: VocabularyItem }) {
 	const state = item.userState;
-	const due = isDue(state?.srsDueAt);
+	const mature = isMature(state);
+	const due = !mature && isDue(state?.srsDueAt);
 	const context = item.details?.contexts?.[0];
 	const ipa = item.details?.ipa ?? "";
 	const definitionLanguage = useDefinitionLanguage();
@@ -92,10 +93,22 @@ export function VocabCard({ item }: { item: VocabularyItem }) {
 			<span
 				className={cn(
 					"text-[11px] font-bold",
-					due ? "text-ai-coral" : "text-muted-foreground",
+					mature
+						? "text-accuracy"
+						: due
+							? "text-ai-coral"
+							: "text-muted-foreground",
 				)}
 			>
-				{due ? m["vocabulary.card.dueToday"]() : state?.srsDueAt?.slice(0, 10)}
+				{mature
+					? m["vocabulary.card.matured"]()
+					: due
+						? m["vocabulary.card.dueToday"]()
+						: state?.srsDueAt
+							? m["vocabulary.card.reviewAgain"]({
+									date: state.srsDueAt.slice(0, 10),
+								})
+							: null}
 			</span>
 		</article>
 	);

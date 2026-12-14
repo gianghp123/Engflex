@@ -1,4 +1,10 @@
 import type { Preferences, Profile, UserSettings } from "@engflex/contracts";
+import {
+	MaxNewPerDay,
+	MaxReviewsPerDay,
+	MinNewPerDay,
+	MinReviewsPerDay,
+} from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
 import { api } from "#/lib/api/api";
 
@@ -28,17 +34,29 @@ export function getUserSettings(): Promise<UserSettings> {
 	});
 }
 
-/** Update the daily review limits (PUT /profiles/settings). */
+/** Update the daily review limits (PUT /profiles/settings). The bounds are
+ *  the server's generated constants, so a client clamp can never drift from
+ *  the DB CHECK / binding tags. */
 export function updateUserSettings(settings: {
 	newPerDay: number;
 	reviewsPerDay: number;
 }): Promise<UserSettings> {
+	const clamped = {
+		newPerDay: Math.min(
+			Math.max(settings.newPerDay, MinNewPerDay),
+			MaxNewPerDay,
+		),
+		reviewsPerDay: Math.min(
+			Math.max(settings.reviewsPerDay, MinReviewsPerDay),
+			MaxReviewsPerDay,
+		),
+	};
 	return api<UserSettings>(
 		API_ROUTES.PROFILES.SETTINGS,
 		{
 			method: "PUT",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(settings),
+			body: JSON.stringify(clamped),
 		},
 		{ withCredentials: true },
 	);

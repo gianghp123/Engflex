@@ -35,11 +35,13 @@
     "card": {
       "listenUs": "Listen pronunciation (US)",
       "playTerm": "Play {term}",
-      "dueToday": "Due today",
+      "dueToday": "Due now",
       "review": "Review",
       "savedForm": "Saved form: {form}",
       "ipaSource": "IPA from Wiktionary",
-      "fullDefinition": "Full definition"
+      "fullDefinition": "Full definition",
+      "reviewAgain": "Review again {date}",
+      "matured": "Mastered"
     },
     "hub": {
       "title": "Vocabulary studio",
@@ -160,7 +162,10 @@
       },
       "dueInMinutes": "{count} min",
       "dueInDays": "{count} days",
-      "stableCaption": "reviewed every 21+ days"
+      "stableCaption": "reviewed every 21+ days",
+      "dueInHours": "{count} hours",
+      "dueInDay": "{count} day",
+      "dueInHour": "{count} hour"
     },
     "limits": {
       "title": "Daily limits",

@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 
 	"gorm.io/gorm"
@@ -17,7 +18,11 @@ type UserVocabularyRepository interface {
 	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error)
 	Get(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
 	CountByUser(ctx context.Context, userID string) (int64, error)
-	ListDue(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
+	// ListDueReviewState / ListDueNew split the due queue by lifecycle so the
+	// service can spend the day's new-card budget without a wall of new cards
+	// ever crowding due review cards out of the served window.
+	ListDueReviewState(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
+	ListDueNew(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
 	CountDue(ctx context.Context, userID string) (int64, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	// ApplyReview persists one grade atomically: the card row's new FSRS
@@ -83,14 +88,30 @@ func (r *userVocabularyRepository) CountByUser(ctx context.Context, userID strin
 	return n, nil
 }
 
-// ListDue serves the review queue: every word whose FSRS due has arrived
-// (new cards are born due), soonest first. One round trip with the item
-// attached, same as ListByUser.
-func (r *userVocabularyRepository) ListDue(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
+// ListDueReviewState serves the due queue's review/learning/relearning rows,
+// soonest first — the cards whose intervals the FSRS loop owns.
+func (r *userVocabularyRepository) ListDueReviewState(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
 	var out []*models.UserVocabulary
 	if err := r.db.WithContext(ctx).
 		Joins("Item").
-		Where("user_vocabulary.user_id = ? AND user_vocabulary.srs_due_at <= now()", userID).
+		Where("user_vocabulary.user_id = ? AND user_vocabulary.srs_due_at <= now() AND user_vocabulary.state <> ?",
+			userID, enums.CardStateNew).
+		Order("user_vocabulary.srs_due_at ASC").
+		Limit(limit).
+		Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListDueNew serves the due queue's never-reviewed rows, soonest first; the
+// service takes only as many as the day's new-card budget allows.
+func (r *userVocabularyRepository) ListDueNew(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
+	var out []*models.UserVocabulary
+	if err := r.db.WithContext(ctx).
+		Joins("Item").
+		Where("user_vocabulary.user_id = ? AND user_vocabulary.srs_due_at <= now() AND user_vocabulary.state = ?",
+			userID, enums.CardStateNew).
 		Order("user_vocabulary.srs_due_at ASC").
 		Limit(limit).
 		Find(&out).Error; err != nil {
@@ -150,6 +171,7 @@ func (r *userVocabularyRepository) Upsert(ctx context.Context, u *models.UserVoc
 			"difficulty":       gorm.Expr("EXCLUDED.difficulty"),
 			"reps":             gorm.Expr("EXCLUDED.reps"),
 			"lapses":           gorm.Expr("EXCLUDED.lapses"),
+			"remaining_steps":  gorm.Expr("EXCLUDED.remaining_steps"),
 			"srs_due_at":       gorm.Expr("EXCLUDED.srs_due_at"),
 			"last_reviewed_at": gorm.Expr("EXCLUDED.last_reviewed_at"),
 			"updated_at":       gorm.Expr("EXCLUDED.updated_at"),

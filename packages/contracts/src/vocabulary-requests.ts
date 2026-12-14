@@ -10,7 +10,7 @@
  */
 export interface SubmitReview {
   itemId: string;
-  grade: string;
+  grade: ReviewGrade;
   /**
    * TZOffsetMin negates the client's JS getTimezoneOffset() (a UTC+7
    * learner sends 420). Bounds are the extreme real-world offsets.

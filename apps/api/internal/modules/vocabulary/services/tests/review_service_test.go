@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -16,7 +17,13 @@ import (
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/services"
+	"engflex-api/internal/utils"
 )
+
+// utilsMustUUID keeps the repeat helper terse.
+func utilsMustUUID(raw string) string {
+	return utils.MustUUID(raw).String()
+}
 
 type reviewFixture struct {
 	svc       services.ReviewService
@@ -109,6 +116,49 @@ func TestGradeProperties(t *testing.T) {
 				assert.Greater(t, time.Until(*row.SRSDueAt), 24*time.Hour)
 			},
 		},
+		{
+			name: "again inside the learning steps keeps the card in-session",
+			row: func() *models.UserVocabulary {
+				row := reviewRow(enums.CardStateLearning, 1, 5, 1, 0)
+				row.RemainingSteps = 1 // mid-steps: one sub-step left before graduating
+				return row
+			}(),
+			grade: "again",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.Equal(t, enums.CardStateLearning, row.State, "a learning-step Again must not graduate to review")
+				require.NotNil(t, row.SRSDueAt)
+				assert.Less(t, time.Until(*row.SRSDueAt), 15*time.Minute)
+			},
+		},
+		{
+			name: "again inside the relearning steps keeps the card relearning",
+			row: func() *models.UserVocabulary {
+				row := reviewRow(enums.CardStateRelearning, 5, 6, 5, 1)
+				row.RemainingSteps = 1
+				return row
+			}(),
+			grade: "again",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.Equal(t, enums.CardStateRelearning, row.State, "a relearning-step Again must not graduate to review")
+				require.NotNil(t, row.SRSDueAt)
+				assert.Less(t, time.Until(*row.SRSDueAt), 15*time.Minute)
+			},
+		},
+		{
+			name: "the log pins the interval the card had actually waited on",
+			row: func() *models.UserVocabulary {
+				row := reviewRow(enums.CardStateReview, 30, 5, 6, 0)
+				last := time.Now().UTC().Add(-10 * 24 * time.Hour)
+				row.LastReviewedAt = &last
+				due := last.Add(30 * 24 * time.Hour)
+				row.SRSDueAt = &due
+				return row
+			}(),
+			grade: "good",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.Equal(t, 30, log.ScheduledDays, "the log must carry the pre-review scheduled interval, not zero")
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,7 +172,7 @@ func TestGradeProperties(t *testing.T) {
 				})
 
 			updated, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
-				ItemID: tc.row.ItemID, Grade: tc.grade,
+				ItemID: tc.row.ItemID, Grade: enums.ReviewGrade(tc.grade),
 			})
 			require.NoError(t, err)
 			require.NotNil(t, updated)
@@ -145,9 +195,9 @@ func TestGradeTwiceAppendsTwoLogs(t *testing.T) {
 			statesBefore = append(statesBefore, args[2].(*models.VocabularyReviewLog).StateBefore)
 		})
 
-	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: "good"})
+	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: enums.ReviewGradeGood})
 	require.NoError(t, err)
-	_, err = f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: "good"})
+	_, err = f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: enums.ReviewGradeGood})
 	require.NoError(t, err)
 
 	require.Len(t, statesBefore, 2)
@@ -161,7 +211,7 @@ func TestGradeUnknownCardIs404(t *testing.T) {
 		Return(nil, gorm.ErrRecordNotFound).Once()
 
 	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
-		ItemID: "22222222-2222-2222-2222-222222222222", Grade: "good",
+		ItemID: "22222222-2222-2222-2222-222222222222", Grade: enums.ReviewGradeGood,
 	})
 	requireAppError(t, err, 404)
 }
@@ -169,25 +219,40 @@ func TestGradeUnknownCardIs404(t *testing.T) {
 func TestGradeInvalidGradeIs400(t *testing.T) {
 	f := setupReview(t)
 	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
-		ItemID: "11111111-1111-1111-1111-111111111111", Grade: "five-star",
+		ItemID: "11111111-1111-1111-1111-111111111111", Grade: enums.ReviewGrade("five-star"),
 	})
 	requireAppError(t, err, 400)
 }
 
 func TestQueueCaps(t *testing.T) {
-	run := func(t *testing.T, name string, newIntroduced int, reviewsDone int, dueRows []*models.UserVocabulary, wantServed int) {
+	run := func(
+		t *testing.T,
+		name string,
+		newIntroduced int,
+		reviewsDone int,
+		reviewRows []*models.UserVocabulary,
+		newRows []*models.UserVocabulary,
+		wantServed int,
+	) {
 		t.Run(name, func(t *testing.T) {
 			f := setupReview(t)
 			f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 			f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(reviewsDone), nil).Once()
 			f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(newIntroduced), nil).Once()
-			f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(dueRows, nil).Once()
-			f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(dueRows)), nil).Once()
+			f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(reviewRows)+len(newRows)), nil).Once()
+			// With the day's review budget spent the service serves nothing
+			// and must not query either list.
+			if reviewsDone < 100 {
+				f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(reviewRows, nil).Once()
+				if newIntroduced < 20 {
+					f.userVocab.EXPECT().ListDueNew(gomockAny(), "user-1", mock.Anything).Return(newRows, nil).Once()
+				}
+			}
 
 			q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 			require.NoError(t, err)
 			assert.Len(t, q.Items, wantServed)
-			assert.Equal(t, len(dueRows), q.DueNow)
+			assert.Equal(t, len(reviewRows)+len(newRows), q.DueNow)
 			assert.Equal(t, 20, q.Limits.NewPerDay)
 			assert.Equal(t, 100, q.Limits.ReviewsPerDay)
 			for _, card := range q.Items {
@@ -197,32 +262,43 @@ func TestQueueCaps(t *testing.T) {
 		})
 	}
 
-	run(t, "day's new budget exhausted serves only review-state cards", 20, 0,
-		[]*models.UserVocabulary{
-			reviewRow(enums.CardStateNew, 0, 0, 0, 0),
-			reviewRow(enums.CardStateReview, 30, 5, 6, 0),
-			reviewRow(enums.CardStateLearning, 1, 5, 1, 0),
-		}, 2)
-	run(t, "day's review budget exhausted serves nothing", 0, 100,
-		[]*models.UserVocabulary{reviewRow(enums.CardStateReview, 30, 5, 6, 0)}, 0)
+	reviewCard := reviewRow(enums.CardStateReview, 30, 5, 6, 0)
+	learningCard := reviewRow(enums.CardStateLearning, 1, 5, 1, 0)
+	newCard := reviewRow(enums.CardStateNew, 0, 0, 0, 0)
+
 	run(t, "fresh day serves everything", 0, 0,
-		[]*models.UserVocabulary{
-			reviewRow(enums.CardStateNew, 0, 0, 0, 0),
-			reviewRow(enums.CardStateReview, 30, 5, 6, 0),
-		}, 2)
+		[]*models.UserVocabulary{reviewCard, learningCard},
+		[]*models.UserVocabulary{newCard}, 3)
+	run(t, "day's new budget spent still serves the review cards", 20, 0,
+		[]*models.UserVocabulary{reviewCard}, nil, 1)
+	run(t, "day's review budget spent serves nothing", 0, 100, nil, nil, 0)
+	// Review Focus 2's starvation shape: many new cards due EARLIER than the
+	// review cards must never crowd them out of the served window.
+	run(t, "a wall of new cards cannot starve due review cards", 0, 0,
+		[]*models.UserVocabulary{reviewCard},
+		repeatRows(newCard, 45), 20)
+}
+
+// repeatRows clones a row n times (distinct item ids) for volume cases.
+func repeatRows(tpl *models.UserVocabulary, n int) []*models.UserVocabulary {
+	rows := make([]*models.UserVocabulary, n)
+	for i := range rows {
+		row := *tpl
+		row.ItemID = utilsMustUUID(fmt.Sprintf("33333333-3333-3333-3333-%012d", i))
+		rows[i] = &row
+	}
+	return rows
 }
 
 // The queue never hands out more than its limit even when more is due.
 func TestQueueTruncatesToLimit(t *testing.T) {
 	f := setupReview(t)
-	rows := make([]*models.UserVocabulary, 25)
-	for i := range rows {
-		rows[i] = reviewRow(enums.CardStateReview, 30, 5, 6, 0)
-	}
+	rows := repeatRows(reviewRow(enums.CardStateReview, 30, 5, 6, 0), 25)
 	f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
-	f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(rows, nil).Once()
+	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(rows, nil).Once()
+	f.userVocab.EXPECT().ListDueNew(gomockAny(), "user-1", mock.Anything).Return(nil, nil).Once()
 	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(rows)), nil).Once()
 
 	q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
@@ -235,7 +311,7 @@ func TestQueueDBErrorIsReported(t *testing.T) {
 	f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
-	f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(nil, errors.New("boom")).Once()
+	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(nil, errors.New("boom")).Once()
 	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(0), nil).Once()
 
 	_, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
