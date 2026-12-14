@@ -108,15 +108,20 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 	}
 	u.SourceType = enums.VocabularySource(req.SourceType)
 	if existing != nil {
-		// Preserve the schedule and mastery; the request only edits what it names.
+		// Preserve the schedule and FSRS state; the request only edits what
+		// it names. The review loop owns these fields — Save never advances
+		// or resets them.
 		u.SRSDueAt = existing.SRSDueAt
-		u.Mastered = existing.Mastered
-		if req.Mastered != nil {
-			u.Mastered = *req.Mastered
-		}
+		u.State = existing.State
+		u.Stability = existing.Stability
+		u.Difficulty = existing.Difficulty
+		u.Reps = existing.Reps
+		u.Lapses = existing.Lapses
+		u.LastReviewedAt = existing.LastReviewedAt
 	} else {
 		now := time.Now().UTC()
 		u.SRSDueAt = &now
+		u.State = enums.CardStateNew
 	}
 	if err := s.repo.Upsert(ctx, u); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")

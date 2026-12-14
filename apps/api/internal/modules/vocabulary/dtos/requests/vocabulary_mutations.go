@@ -73,7 +73,6 @@ type SaveUserVocabulary struct {
 	SourceID        *string `json:"sourceId" binding:"omitempty,uuid"`
 	Note            *string `json:"note"`
 	EncounteredForm *string `json:"encounteredForm" binding:"omitempty,max=255"`
-	Mastered        *bool   `json:"mastered"`
 }
 
 // AddUserVocabularyWord adds a word by content: find-or-create the visible

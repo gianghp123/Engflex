@@ -1,0 +1,152 @@
+package controllers
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"engflex-api/internal/common"
+	"engflex-api/internal/modules/vocabulary/dtos/requests"
+	"engflex-api/internal/modules/vocabulary/dtos/responses"
+	"engflex-api/internal/modules/vocabulary/services"
+	"engflex-api/internal/server/middleware"
+	"engflex-api/internal/utils"
+)
+
+// ReviewController exposes the FSRS review loop over HTTP: the due queue,
+// the grading mutation, and one item's review history.
+type ReviewController struct {
+	service services.ReviewService
+}
+
+// NewReviewController wires the controller to the service.
+func NewReviewController(service services.ReviewService) *ReviewController {
+	return &ReviewController{service: service}
+}
+
+// Queue godoc
+// @Summary      Due-review queue for the session
+// @Description  Cards due now under the day's caps, each carrying the four
+// @Description  candidate dues so the grade buttons caption themselves.
+// @Tags         reviews
+// @Security     BearerAuth
+// @Produce      json
+// @Param        tzOffsetMin query int false "Client's negated getTimezoneOffset (minutes); defaults to UTC"
+// @Param        limit query int false "Session size cap (default 20, max 50)"
+// @Success      200 {object} common.ApiResponse{data=responses.ReviewQueue}
+// @Failure      401 {object} common.ApiResponse
+// @Failure      400 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-reviews/queue [get]
+func (h *ReviewController) Queue(c *gin.Context) {
+	var query struct {
+		TZOffsetMin *int `form:"tzOffsetMin" binding:"omitempty,min=-840,max=840"`
+		Limit       *int `form:"limit" binding:"omitempty,min=1,max=50"`
+	}
+	if err := c.ShouldBindQuery(&query); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	limit := common.MaxReviewQueue
+	if query.Limit != nil {
+		limit = *query.Limit
+	}
+	userID := middleware.UserID(c)
+	q, err := h.service.Queue(c.Request.Context(), userID, query.TZOffsetMin, limit)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	dto := responses.ReviewQueue{Items: make([]responses.ReviewCard, len(q.Items))}
+	dto.DueNow = q.DueNow
+	_ = utils.Map(&dto.Limits, q.Limits)
+	for i, card := range q.Items {
+		dto.Items[i] = *reviewCardDTO(card)
+	}
+	common.OK(c, "review queue", dto)
+}
+
+// Submit godoc
+// @Summary      Grade one card
+// @Description  Applies the FSRS rating server-side and persists the new card
+// @Description  state plus the review log in one transaction.
+// @Tags         reviews
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body requests.SubmitReview true "Grade one card"
+// @Success      200 {object} common.ApiResponse{data=responses.UserVocabularyState}
+// @Failure      400 {object} common.ApiResponse
+// @Failure      401 {object} common.ApiResponse
+// @Failure      404 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-reviews [post]
+func (h *ReviewController) Submit(c *gin.Context) {
+	var req requests.SubmitReview
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	userID := middleware.UserID(c)
+	updated, err := h.service.Grade(c.Request.Context(), userID, req)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.UserVocabularyState
+	_ = utils.Map(&dto, updated)
+	common.OK(c, "review graded", dto)
+}
+
+// ItemReviews godoc
+// @Summary      One word's review history (the inspector's log)
+// @Tags         reviews
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Vocabulary item id"
+// @Param        page query int false "Page number"
+// @Param        pageSize query int false "Page size"
+// @Success      200 {object} common.ApiResponse{data=[]responses.ReviewLog}
+// @Failure      400 {object} common.ApiResponse
+// @Failure      401 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-items/{id}/reviews [get]
+func (h *ReviewController) ItemReviews(c *gin.Context) {
+	itemID := c.Param("id")
+	if _, err := utils.ParseUUID(itemID); err != nil {
+		common.Fail(c, &common.InvalidIDError{Name: "itemId"})
+		return
+	}
+	page, pageSize := utils.ParsePagination(c)
+	userID := middleware.UserID(c)
+	logs, total, err := h.service.History(c.Request.Context(), userID, itemID, pageSize, utils.Offset(page, pageSize))
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto []responses.ReviewLog
+	_ = utils.MapSlice(&dto, logs)
+	common.Paginated(c, http.StatusText(http.StatusOK), dto, page, pageSize, total)
+}
+
+// reviewCardDTO maps one service aggregate onto the wire shape in a single
+// utils.Map per struct, copying the previews keys explicitly (the enum key
+// set has no map-mapping util).
+func reviewCardDTO(card *services.ReviewCard) *responses.ReviewCard {
+	dto := &responses.ReviewCard{Previews: map[string]time.Time{}}
+	if card.Item != nil {
+		var item responses.VocabularyItem
+		_ = utils.Map(&item, card.Item)
+		dto.Item = &item
+	}
+	if card.State != nil {
+		var state responses.UserVocabularyState
+		_ = utils.Map(&state, card.State)
+		dto.UserState = &state
+	}
+	for grade, due := range card.Previews {
+		dto.Previews[string(grade)] = due
+	}
+	return dto
+}

@@ -15,9 +15,14 @@ import (
 
 // RegisterRoutes mounts the caller's profile endpoints.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
-	svc := services.NewProfileService(repositories.NewUserProfileRepository(db))
+	svc := services.NewProfileService(
+		repositories.NewUserProfileRepository(db),
+		repositories.NewUserSettingsRepository(db),
+	)
 	ctl := controllers.NewProfileController(svc)
 	g := rg.Group("/profiles")
 	g.GET("/me", middleware.RequireAuth(), ctl.GetMe)
 	g.PUT("/me", middleware.RequireAuth(), ctl.UpdateMe)
+	g.GET("/settings", middleware.RequireAuth(), ctl.GetSettings)
+	g.PUT("/settings", middleware.RequireAuth(), ctl.UpdateSettings)
 }

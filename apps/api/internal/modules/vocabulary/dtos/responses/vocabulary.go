@@ -47,7 +47,9 @@ type VocabularyDetails struct {
 }
 
 // UserVocabularyState is the user's row over a shared item. ItemID is the
-// shared item (needed to correlate, display, and DELETE the row).
+// shared item (needed to correlate, display, and DELETE the row). The FSRS
+// fields are the scheduling state the review loop owns; mature is derived
+// from them (state = review with a ≥21-day interval), never stored.
 type UserVocabularyState struct {
 	// Item is the shared dictionary entry behind ItemID, joined server-side so
 	// the hub does not refetch the catalog and re-join by id.
@@ -58,10 +60,15 @@ type UserVocabularyState struct {
 	Note       *string                `json:"note"`
 	// EncounteredForm is the surface form the learner saved ("ran" for run);
 	// the enrolled headword remains Item.Term.
-	EncounteredForm *string    `json:"encounteredForm"`
-	Mastered        bool       `json:"mastered"`
-	SRSDueAt        *time.Time `json:"srsDueAt"`
-	CreatedAt       time.Time  `json:"createdAt"`
+	EncounteredForm *string         `json:"encounteredForm"`
+	State           enums.CardState `json:"state"`
+	Stability       float64         `json:"stability"`
+	Difficulty      float64         `json:"difficulty"`
+	Reps            int             `json:"reps"`
+	Lapses          int             `json:"lapses"`
+	SRSDueAt        *time.Time      `json:"srsDueAt"`
+	LastReviewedAt  *time.Time      `json:"lastReviewedAt"`
+	CreatedAt       time.Time       `json:"createdAt"`
 }
 
 // VocabularyItem is a vocabulary hub card / word detail payload.

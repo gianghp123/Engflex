@@ -34,4 +34,17 @@ const (
 	MaxUserDecks = 20
 	MaxDeckWords = 50
 	MaxUserWords = 100
+
+	// Review-loop caps. Defaults apply when the learner has no user_settings
+	// row; the bounds are the settings row's CHECK mirrored in the PUT
+	// /profiles/settings binding tags. MaxReviewQueue bounds one served
+	// session (guarded by common/tests/limits_test.go: must stay ≤
+	// MaxPageSize so the queue page logic stays honest).
+	MaxReviewQueue       = 20
+	DefaultNewPerDay     = 20
+	DefaultReviewsPerDay = 100
+	MinNewPerDay         = 5
+	MaxNewPerDay         = 100
+	MinReviewsPerDay     = 10
+	MaxReviewsPerDay     = 500
 )

@@ -24,3 +24,11 @@ type Profile struct {
 	CreatedAt             time.Time   `json:"createdAt"`
 	UpdatedAt             time.Time   `json:"updatedAt"`
 }
+
+// UserSettings is the central per-user app settings row. Absent row = the
+// service answers with the defaults (20 new / 100 reviews).
+type UserSettings struct {
+	NewPerDay     int       `json:"newPerDay"`
+	ReviewsPerDay int       `json:"reviewsPerDay"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+}

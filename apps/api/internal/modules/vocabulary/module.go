@@ -52,6 +52,11 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	stateSvc := services.NewUserVocabularyService(userRepo, itemRepo)
 	stateCtl := controllers.NewUserVocabularyController(stateSvc, dictSvc)
 
+	logRepo := repositories.NewVocabularyReviewLogRepository(db)
+	settingsRepo := repositories.NewUserSettingsRepository(db)
+	reviewSvc := services.NewReviewService(userRepo, logRepo, settingsRepo)
+	reviewCtl := controllers.NewReviewController(reviewSvc)
+
 	c := rg.Group("/vocabulary-categories")
 	c.GET("", middleware.RequireAuth(), categoryCtl.List)
 	c.GET("/:id", middleware.RequireAuth(), categoryCtl.GetByID)
@@ -87,6 +92,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
 	v.GET("/ipa", ipaHandlers...)
 	v.GET("/:id/audio", middleware.RequireAuth(), dictCtl.Audio)
+	// The inspector's review history for one word (the caller's own grades).
+	v.GET("/:id/reviews", middleware.RequireAuth(), reviewCtl.ItemReviews)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)
 	v.POST("", middleware.RequireAuth(), dictCtl.Create)
 	generate := []gin.HandlerFunc{middleware.RequireAuth()}
@@ -105,6 +112,12 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	u.POST("/words", middleware.RequireAuth(), stateCtl.AddWord)
 	u.PATCH("/:itemId/note", middleware.RequireAuth(), stateCtl.UpdateNote)
 	u.DELETE("/:itemId", middleware.RequireAuth(), stateCtl.Unsave)
+
+	// The FSRS review loop: a read-only queue and one grading mutation.
+	// Grading is the only place user_vocabulary's schedule advances.
+	rv := rg.Group("/vocabulary-reviews")
+	rv.GET("/queue", middleware.RequireAuth(), reviewCtl.Queue)
+	rv.POST("", middleware.RequireAuth(), reviewCtl.Submit)
 
 	admin := rg.Group("/admin")
 	admin.POST("/vocabulary-decks", middleware.RequireAuth(), middleware.RequireAdmin(), deckCtl.CreateSystemDeck)

@@ -17,7 +17,13 @@ type UserVocabularyRepository interface {
 	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*models.UserVocabulary, error)
 	Get(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
 	CountByUser(ctx context.Context, userID string) (int64, error)
+	ListDue(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
+	CountDue(ctx context.Context, userID string) (int64, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
+	// ApplyReview persists one grade atomically: the card row's new FSRS
+	// state plus the review log row. Repos do not run business rules; this
+	// exists purely so the two writes land together or not at all.
+	ApplyReview(ctx context.Context, u *models.UserVocabulary, log *models.VocabularyReviewLog) error
 	UpdateNote(ctx context.Context, userID, itemID string, note *string) error
 	FillNoteIfNull(ctx context.Context, userID, itemID string, note *string) error
 	Delete(ctx context.Context, userID, itemID string) error
@@ -77,6 +83,51 @@ func (r *userVocabularyRepository) CountByUser(ctx context.Context, userID strin
 	return n, nil
 }
 
+// ListDue serves the review queue: every word whose FSRS due has arrived
+// (new cards are born due), soonest first. One round trip with the item
+// attached, same as ListByUser.
+func (r *userVocabularyRepository) ListDue(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
+	var out []*models.UserVocabulary
+	if err := r.db.WithContext(ctx).
+		Joins("Item").
+		Where("user_vocabulary.user_id = ? AND user_vocabulary.srs_due_at <= now()", userID).
+		Order("user_vocabulary.srs_due_at ASC").
+		Limit(limit).
+		Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CountDue backs the hub's "due now" figure: every due row, not just the
+// served page.
+func (r *userVocabularyRepository) CountDue(ctx context.Context, userID string) (int64, error) {
+	var n int64
+	if err := r.db.WithContext(ctx).
+		Model(&models.UserVocabulary{}).
+		Where("user_id = ? AND srs_due_at <= now()", userID).
+		Count(&n).Error; err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// ApplyReview persists one grade atomically: the card row's new FSRS state
+// and the review log row. Omit(clause.Associations) keeps the read-only Item
+// relation out of the write path — a row read with the item attached must
+// never upsert the item again.
+func (r *userVocabularyRepository) ApplyReview(ctx context.Context, u *models.UserVocabulary, log *models.VocabularyReviewLog) error {
+	if _, err := parseID(u.ItemID, "itemId"); err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Omit(clause.Associations).Save(u).Error; err != nil {
+			return err
+		}
+		return tx.Create(log).Error
+	})
+}
+
 // Upsert saves per-user state over a shared item, updating an existing row.
 // The (user_id, item_id) PK makes re-saving idempotent; NOTE only fills a NULL
 // note (COALESCE), never replaces the learner's own.
@@ -87,14 +138,20 @@ func (r *userVocabularyRepository) Upsert(ctx context.Context, u *models.UserVoc
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}, {Name: "item_id"}},
 		// A re-save may fill a NULL note, but never replaces a learner's own
-		// note (spec Task 4 / Review Focus 4).
+		// note (spec Task 4 / Review Focus 4). Scheduling fields flow through
+		// EXCLUDED too: the service layer decides what a re-save preserves.
 		DoUpdates: clause.Assignments(map[string]interface{}{
 			"source_type":      gorm.Expr("EXCLUDED.source_type"),
 			"source_id":        gorm.Expr("EXCLUDED.source_id"),
 			"note":             gorm.Expr("COALESCE(user_vocabulary.note, EXCLUDED.note)"),
 			"encountered_form": gorm.Expr("COALESCE(user_vocabulary.encountered_form, EXCLUDED.encountered_form)"),
-			"mastered":         gorm.Expr("EXCLUDED.mastered"),
+			"state":            gorm.Expr("EXCLUDED.state"),
+			"stability":        gorm.Expr("EXCLUDED.stability"),
+			"difficulty":       gorm.Expr("EXCLUDED.difficulty"),
+			"reps":             gorm.Expr("EXCLUDED.reps"),
+			"lapses":           gorm.Expr("EXCLUDED.lapses"),
 			"srs_due_at":       gorm.Expr("EXCLUDED.srs_due_at"),
+			"last_reviewed_at": gorm.Expr("EXCLUDED.last_reviewed_at"),
 			"updated_at":       gorm.Expr("EXCLUDED.updated_at"),
 		}),
 	}).Create(u).Error

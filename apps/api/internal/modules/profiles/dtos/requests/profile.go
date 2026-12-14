@@ -10,3 +10,11 @@ type UpdateProfile struct {
 	DailyCommitmentMin int                   `json:"dailyCommitmentMin" binding:"omitempty,oneof=5 10 15 30"`
 	Topics             []enums.InterestTopic `json:"topics" binding:"omitempty,min=2"`
 }
+
+// UpdateUserSettings edits the central per-user app settings row. Bounds
+// mirror the user_settings CHECK constraints, guarded by common constants
+// (limits_test.go). Required fields: the two numbers are always sent whole.
+type UpdateUserSettings struct {
+	NewPerDay     int `json:"newPerDay" binding:"required,min=5,max=100"`
+	ReviewsPerDay int `json:"reviewsPerDay" binding:"required,min=10,max=500"`
+}

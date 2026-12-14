@@ -99,7 +99,7 @@ func TestCompleteOnboarding(t *testing.T) {
 			repo.On("GetByUserID", mock.Anything, profileUserID).Return(tt.existing, tt.loadErr)
 			repo.On("Upsert", mock.Anything, mock.Anything).Return(tt.upsertErr).Maybe()
 
-			svc := services.NewProfileService(repo)
+			svc := services.NewProfileService(repo, repomocks.NewMockUserSettingsRepository(t))
 			got, err := svc.CompleteOnboarding(context.Background(), profileUserID, tt.req)
 
 			if tt.wantErrStatus != 0 {
@@ -122,7 +122,7 @@ func TestGetProfileNotFound(t *testing.T) {
 	repo := repomocks.NewMockUserProfileRepository(t)
 	repo.On("GetByUserID", mock.Anything, profileUserID).Return(nil, gorm.ErrRecordNotFound)
 
-	svc := services.NewProfileService(repo)
+	svc := services.NewProfileService(repo, repomocks.NewMockUserSettingsRepository(t))
 	got, err := svc.GetProfile(context.Background(), profileUserID)
 
 	require.Nil(t, got)

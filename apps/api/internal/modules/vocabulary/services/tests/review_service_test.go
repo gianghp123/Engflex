@@ -1,0 +1,258 @@
+package tests
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"engflex-api/internal/common/enums"
+	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/modules/vocabulary/dtos/requests"
+	"engflex-api/internal/modules/vocabulary/services"
+)
+
+type reviewFixture struct {
+	svc       services.ReviewService
+	userVocab *mocks.MockUserVocabularyRepository
+	logs      *mocks.MockVocabularyReviewLogRepository
+	settings  *mocks.MockUserSettingsRepository
+}
+
+func setupReview(t *testing.T) *reviewFixture {
+	t.Helper()
+	f := &reviewFixture{
+		userVocab: mocks.NewMockUserVocabularyRepository(t),
+		logs:      mocks.NewMockVocabularyReviewLogRepository(t),
+		settings:  mocks.NewMockUserSettingsRepository(t),
+	}
+	f.svc = services.NewReviewService(f.userVocab, f.logs, f.settings)
+	return f
+}
+
+func reviewRow(state enums.CardState, stability, difficulty float64, reps, lapses int) *models.UserVocabulary {
+	now := time.Now().UTC()
+	due := now.Add(-time.Hour) // overdue: due-queue fodder
+	return &models.UserVocabulary{
+		UserID: "user-1", ItemID: "11111111-1111-1111-1111-111111111111",
+		SourceType: enums.VocabularySourceManual,
+		State:      state, Stability: stability, Difficulty: difficulty,
+		Reps: reps, Lapses: lapses,
+		SRSDueAt: &due,
+		Item:     &models.VocabularyItem{ID: "11111111-1111-1111-1111-111111111111", Term: "run"},
+	}
+}
+
+func defaultSettings() *models.UserSettings {
+	return &models.UserSettings{UserID: "user-1", NewPerDay: 20, ReviewsPerDay: 100}
+}
+
+// Grade expectations are properties, not pinned numbers: the library owns the
+// algorithm and may revise constants between FSRS model versions. What the
+// service owns — and what these cases pin — is the mapping (grade → fsrs
+// rating, fsrs state → enum, log bookkeeping) and the shapes a learner can
+// observe: Again re-queues within minutes, Good/Easy grow the interval.
+func TestGradeProperties(t *testing.T) {
+	cases := []struct {
+		name  string
+		row   *models.UserVocabulary
+		grade string
+		check func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog)
+	}{
+		{
+			name:  "again from review re-enters the same-session loop in minutes",
+			row:   reviewRow(enums.CardStateReview, 30, 5, 6, 0),
+			grade: "again",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.Equal(t, enums.CardStateRelearning, row.State)
+				require.NotNil(t, row.SRSDueAt)
+				assert.Less(t, time.Until(*row.SRSDueAt), 15*time.Minute, "Again must schedule minutes ahead, not days")
+				assert.Equal(t, 1, row.Lapses)
+				assert.Equal(t, enums.CardStateReview, log.StateBefore)
+				assert.Equal(t, enums.ReviewGradeAgain, log.Grade)
+			},
+		},
+		{
+			name:  "good from new starts the learning steps",
+			row:   reviewRow(enums.CardStateNew, 0, 0, 0, 0),
+			grade: "good",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.NotEqual(t, enums.CardStateNew, row.State)
+				require.NotNil(t, row.SRSDueAt)
+				assert.Less(t, time.Until(*row.SRSDueAt), time.Hour, "a fresh card's first Good stays inside the session")
+				assert.Equal(t, enums.CardStateNew, log.StateBefore)
+			},
+		},
+		{
+			name:  "good on a stable review card grows the interval past a day",
+			row:   reviewRow(enums.CardStateReview, 30, 5, 6, 0),
+			grade: "good",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				assert.Equal(t, enums.CardStateReview, row.State)
+				require.NotNil(t, row.SRSDueAt)
+				assert.Greater(t, time.Until(*row.SRSDueAt), 24*time.Hour)
+				assert.Equal(t, 7, row.Reps)
+			},
+		},
+		{
+			name:  "easy schedules further than good",
+			row:   reviewRow(enums.CardStateReview, 30, 5, 6, 0),
+			grade: "easy",
+			check: func(t *testing.T, row *models.UserVocabulary, log *models.VocabularyReviewLog) {
+				require.NotNil(t, row.SRSDueAt)
+				assert.Greater(t, time.Until(*row.SRSDueAt), 24*time.Hour)
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setupReview(t)
+			f.userVocab.EXPECT().Get(gomockAny(), "user-1", tc.row.ItemID).Return(tc.row, nil).Once()
+			var captured *models.VocabularyReviewLog
+			f.userVocab.EXPECT().ApplyReview(gomockAny(), mock.Anything, mock.Anything).
+				Return(nil).Once().
+				Run(func(args mock.Arguments) {
+					captured = args[2].(*models.VocabularyReviewLog)
+				})
+
+			updated, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
+				ItemID: tc.row.ItemID, Grade: tc.grade,
+			})
+			require.NoError(t, err)
+			require.NotNil(t, updated)
+			require.NotNil(t, captured, "ApplyReview must persist a review log")
+			tc.check(t, updated, captured)
+		})
+	}
+}
+
+// A second grade of the same card is a legitimate new review: the log table
+// must stay complete, so the service appends rather than upserts.
+func TestGradeTwiceAppendsTwoLogs(t *testing.T) {
+	f := setupReview(t)
+	row := reviewRow(enums.CardStateNew, 0, 0, 0, 0)
+	f.userVocab.EXPECT().Get(gomockAny(), "user-1", row.ItemID).Return(row, nil).Times(2)
+	var statesBefore []enums.CardState
+	f.userVocab.EXPECT().ApplyReview(gomockAny(), mock.Anything, mock.Anything).
+		Return(nil).Times(2).
+		Run(func(args mock.Arguments) {
+			statesBefore = append(statesBefore, args[2].(*models.VocabularyReviewLog).StateBefore)
+		})
+
+	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: "good"})
+	require.NoError(t, err)
+	_, err = f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{ItemID: row.ItemID, Grade: "good"})
+	require.NoError(t, err)
+
+	require.Len(t, statesBefore, 2)
+	assert.Equal(t, enums.CardStateNew, statesBefore[0])
+	assert.Equal(t, enums.CardStateLearning, statesBefore[1], "the second grade sees the state the first one wrote")
+}
+
+func TestGradeUnknownCardIs404(t *testing.T) {
+	f := setupReview(t)
+	f.userVocab.EXPECT().Get(gomockAny(), "user-1", "22222222-2222-2222-2222-222222222222").
+		Return(nil, gorm.ErrRecordNotFound).Once()
+
+	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
+		ItemID: "22222222-2222-2222-2222-222222222222", Grade: "good",
+	})
+	requireAppError(t, err, 404)
+}
+
+func TestGradeInvalidGradeIs400(t *testing.T) {
+	f := setupReview(t)
+	_, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
+		ItemID: "11111111-1111-1111-1111-111111111111", Grade: "five-star",
+	})
+	requireAppError(t, err, 400)
+}
+
+func TestQueueCaps(t *testing.T) {
+	run := func(t *testing.T, name string, newIntroduced int, reviewsDone int, dueRows []*models.UserVocabulary, wantServed int) {
+		t.Run(name, func(t *testing.T) {
+			f := setupReview(t)
+			f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+			f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(reviewsDone), nil).Once()
+			f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(newIntroduced), nil).Once()
+			f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(dueRows, nil).Once()
+			f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(dueRows)), nil).Once()
+
+			q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
+			require.NoError(t, err)
+			assert.Len(t, q.Items, wantServed)
+			assert.Equal(t, len(dueRows), q.DueNow)
+			assert.Equal(t, 20, q.Limits.NewPerDay)
+			assert.Equal(t, 100, q.Limits.ReviewsPerDay)
+			for _, card := range q.Items {
+				require.NotNil(t, card.Previews)
+				assert.Len(t, card.Previews, 4, "every grade button gets its preview due")
+			}
+		})
+	}
+
+	run(t, "day's new budget exhausted serves only review-state cards", 20, 0,
+		[]*models.UserVocabulary{
+			reviewRow(enums.CardStateNew, 0, 0, 0, 0),
+			reviewRow(enums.CardStateReview, 30, 5, 6, 0),
+			reviewRow(enums.CardStateLearning, 1, 5, 1, 0),
+		}, 2)
+	run(t, "day's review budget exhausted serves nothing", 0, 100,
+		[]*models.UserVocabulary{reviewRow(enums.CardStateReview, 30, 5, 6, 0)}, 0)
+	run(t, "fresh day serves everything", 0, 0,
+		[]*models.UserVocabulary{
+			reviewRow(enums.CardStateNew, 0, 0, 0, 0),
+			reviewRow(enums.CardStateReview, 30, 5, 6, 0),
+		}, 2)
+}
+
+// The queue never hands out more than its limit even when more is due.
+func TestQueueTruncatesToLimit(t *testing.T) {
+	f := setupReview(t)
+	rows := make([]*models.UserVocabulary, 25)
+	for i := range rows {
+		rows[i] = reviewRow(enums.CardStateReview, 30, 5, 6, 0)
+	}
+	f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
+	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
+	f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(rows, nil).Once()
+	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(rows)), nil).Once()
+
+	q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
+	require.NoError(t, err)
+	assert.Len(t, q.Items, 20)
+}
+
+func TestQueueDBErrorIsReported(t *testing.T) {
+	f := setupReview(t)
+	f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
+	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
+	f.userVocab.EXPECT().ListDue(gomockAny(), "user-1", mock.Anything).Return(nil, errors.New("boom")).Once()
+	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(0), nil).Once()
+
+	_, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
+	requireAppError(t, err, 500)
+}
+
+func TestHistory(t *testing.T) {
+	f := setupReview(t)
+	itemID := "11111111-1111-1111-1111-111111111111"
+	f.logs.EXPECT().ListByItem(gomockAny(), "user-1", itemID, 20, 0).Return([]*models.VocabularyReviewLog{}, nil).Once()
+	f.logs.EXPECT().CountByItem(gomockAny(), "user-1", itemID).Return(int64(0), nil).Once()
+
+	logs, total, err := f.svc.History(context.Background(), "user-1", itemID, 20, 0)
+	require.NoError(t, err)
+	assert.Empty(t, logs)
+	assert.Zero(t, total)
+}
+
+// gomockAny keeps the matcher call sites terse.
+func gomockAny() interface{} { return mock.Anything }
