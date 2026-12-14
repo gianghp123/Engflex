@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
@@ -10,9 +11,11 @@ import { useUpdateSavedNote } from "#/features/bookmarks/queries";
 import { AcousticBreakdownCard } from "#/features/vocabulary/components/acoustic-breakdown-card";
 import { CollocationsGrid } from "#/features/vocabulary/components/collocations-grid";
 import { ContextsSection } from "#/features/vocabulary/components/contexts-section";
+import { LongDefinitionSection } from "#/features/vocabulary/components/long-definition-section";
 import { MorphologyCard } from "#/features/vocabulary/components/morphology-card";
 import { PersonalNoteCard } from "#/features/vocabulary/components/personal-note-card";
 import { WordHeroCard } from "#/features/vocabulary/components/word-hero-card";
+import { WordRelations } from "#/features/vocabulary/components/word-relations";
 import {
 	useSaveUserVocabulary,
 	useVocabularyItemDetail,
@@ -49,6 +52,15 @@ function WordDetailPage() {
 	);
 	if (!item) return null;
 	const details = item.details;
+	const wordForms = details?.wordForms ?? [];
+	const contextForms = wordForms.flatMap((form) => form.forms);
+	const hasMorphology =
+		wordForms.some((form) => form.forms.length > 0) ||
+		(details?.etymology.trim().length ?? 0) > 0;
+	const hasAcoustic =
+		(details?.syllables.trim().length ?? 0) > 0 ||
+		(details?.stressTip.trim().length ?? 0) > 0 ||
+		(details?.commonSlip.trim().length ?? 0) > 0;
 
 	const userState = item.userState;
 
@@ -81,29 +93,42 @@ function WordDetailPage() {
 
 			{details ? (
 				<>
-					<ContextsSection term={item.term} contexts={details.contexts} />
+					<ContextsSection
+						term={item.term}
+						forms={contextForms}
+						contexts={details.contexts}
+					/>
+					<WordRelations
+						synonyms={details.synonyms}
+						antonyms={details.antonyms}
+					/>
 					<CollocationsGrid collocations={details.collocations} />
-					<div className="grid gap-5 lg:grid-cols-2">
-						<MorphologyCard
-							wordForms={details.wordForms}
-							etymology={details.etymology}
-						/>
-						<AcousticBreakdownCard
-							syllables={details.syllables}
-							stressTip={details.stressTip}
-							commonSlip={details.commonSlip}
-						/>
-					</div>
-					{details.longDefinition ? (
-						<section className="rounded-xl border bg-card p-5">
-							<h2 className="text-sm font-bold tracking-tight text-foreground">
-								{m["vocabulary.card.fullDefinition"]()}
-							</h2>
-							<p className="mt-2 text-sm text-muted-foreground">
-								{details.longDefinition}
-							</p>
-						</section>
+					{hasMorphology || hasAcoustic ? (
+						<div
+							className={cn(
+								"grid gap-5",
+								hasMorphology && hasAcoustic && "lg:grid-cols-2",
+							)}
+						>
+							{hasMorphology ? (
+								<MorphologyCard
+									wordForms={wordForms}
+									etymology={details.etymology}
+								/>
+							) : null}
+							{hasAcoustic ? (
+								<AcousticBreakdownCard
+									syllables={details.syllables}
+									stressTip={details.stressTip}
+									commonSlip={details.commonSlip}
+								/>
+							) : null}
+						</div>
 					) : null}
+					<LongDefinitionSection
+						text={details.longDefinition}
+						primary={item.definition}
+					/>
 				</>
 			) : null}
 

@@ -3,7 +3,7 @@
   "vocabulary": {
     "detail": {
       "saveNote": "Save note",
-      "contextsTitle": "Real engineering contexts",
+      "contextsTitle": "Usage examples",
       "collocationsTitle": "Essential engineering collocations",
       "morphologyTitle": "Word morphology & forms",
       "origin": "Origin",
@@ -11,6 +11,8 @@
       "syllables": "Syllables:",
       "stressTip": "Stress tip",
       "commonSlip": "Common non-native slip: ",
+      "relationsTitle": "Related words",
+      "noDefinition": "No definition yet.",
       "noteTitle": "Your personal note",
       "addedOn": "Added {date}",
       "noNote": "No note yet.",
@@ -19,7 +21,6 @@
     },
     "card": {
       "listenUs": "Listen pronunciation (US)",
-      "listenUk": "Listen (UK)",
       "playTerm": "Play {term}",
       "markMastered": "Mark mastered",
       "retained": "Retained",

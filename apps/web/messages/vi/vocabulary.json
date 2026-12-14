@@ -3,7 +3,7 @@
   "vocabulary": {
     "detail": {
       "saveNote": "Lưu ghi chú",
-      "contextsTitle": "Bối cảnh kỹ thuật thực tế",
+      "contextsTitle": "Ví dụ sử dụng",
       "collocationsTitle": "Các cụm từ kỹ thuật thiết yếu",
       "morphologyTitle": "Cấu tạo & nguồn gốc từ",
       "origin": "Nguồn gốc",
@@ -11,6 +11,8 @@
       "syllables": "Âm tiết:",
       "stressTip": "Mẹo nhấn trọng âm",
       "commonSlip": "Lỗi thường gặp: ",
+      "relationsTitle": "Từ liên quan",
+      "noDefinition": "Chưa có định nghĩa.",
       "noteTitle": "Ghi chú cá nhân",
       "addedOn": "Đã thêm {date}",
       "noNote": "Chưa có ghi chú.",
@@ -19,7 +21,6 @@
     },
     "card": {
       "listenUs": "Nghe phát âm (Mỹ)",
-      "listenUk": "Nghe (Anh)",
       "playTerm": "Nghe {term}",
       "markMastered": "Đánh dấu đã thuộc",
       "retained": "Đã thuộc",

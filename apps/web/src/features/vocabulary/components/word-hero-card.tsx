@@ -1,12 +1,16 @@
 import type { VocabularyItem } from "@engflex/contracts";
 import { cn } from "cn";
 import { Check, Share2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { CopyButton } from "#/components/common/copy-button";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
+import { ArticulationView } from "#/features/vocabulary/articulation/articulation-view";
+import { ipaPhones } from "#/features/vocabulary/articulation/poses";
+import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-span";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { m } from "#/paraglide/messages";
 
@@ -19,6 +23,11 @@ export function WordHeroCard({
 }) {
 	const state = item.userState;
 	const mastered = state?.mastered ?? false;
+	const ipa = item.details?.ipa || item.details?.pronunciations?.[0] || "";
+	const phones = ipa ? ipaPhones(ipa) : [];
+	const span = useVoicedSpan(vocabAudioSrc(item));
+	const [playId, setPlayId] = useState(0);
+	const definition = (item.definition ?? "").trim();
 
 	async function copy(value: string, message: string) {
 		try {
@@ -45,12 +54,12 @@ export function WordHeroCard({
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
-				{item.details?.ipa ? (
+				{ipa ? (
 					<span
 						className="chip font-mono text-xs break-all"
 						title={m["vocabulary.card.ipaSource"]()}
 					>
-						/{item.details.ipa}/
+						/{ipa}/
 					</span>
 				) : null}
 				<AudioButton
@@ -58,16 +67,20 @@ export function WordHeroCard({
 					src={vocabAudioSrc(item)}
 					word={item.term}
 					accent="us"
+					onPlay={() => setPlayId((value) => value + 1)}
 				/>
-				<AudioButton
-					label={m["vocabulary.card.listenUk"]()}
-					word={item.term}
-					accent="uk"
-				/>
+				{phones.length > 0 ? (
+					<ArticulationView
+						phones={phones}
+						playId={playId}
+						delayMs={span?.delayMs}
+						durationMs={span?.durationMs}
+					/>
+				) : null}
 			</div>
 
 			<p className="text-[15px] font-medium text-muted-foreground">
-				{item.definition}
+				{definition || m["vocabulary.detail.noDefinition"]()}
 			</p>
 
 			<div className="flex flex-wrap items-center gap-2 border-t-2 border-border pt-4">
@@ -86,7 +99,9 @@ export function WordHeroCard({
 						? m["vocabulary.card.mastered"]()
 						: m["vocabulary.card.markAsMastered"]()}
 				</Button>
-				<CopyButton value={`${item.term} — ${item.definition}`} />
+				<CopyButton
+					value={definition ? `${item.term} — ${definition}` : item.term}
+				/>
 				<Button
 					type="button"
 					variant="ghost"
