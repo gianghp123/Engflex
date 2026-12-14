@@ -1,9 +1,22 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "vocabulary": {
+    "definitionLanguage": {
+      "label": "Ngôn ngữ định nghĩa",
+      "english": "Tiếng Anh",
+      "vietnamese": "Tiếng Việt",
+      "en": "EN",
+      "vi": "VI"
+    },
+    "formOf": {
+      "label": "{formType} của {term}",
+      "unknown": "dạng của {term}",
+      "see": "Xem {term}"
+    },
     "detail": {
       "saveNote": "Lưu ghi chú",
       "contextsTitle": "Ví dụ sử dụng",
+      "pronunciationTitle": "Phát âm",
       "collocationsTitle": "Các cụm từ kỹ thuật thiết yếu",
       "morphologyTitle": "Cấu tạo & nguồn gốc từ",
       "origin": "Nguồn gốc",
@@ -28,7 +41,7 @@
       "review": "Ôn tập",
       "mastered": "Đã thuộc",
       "markAsMastered": "Đánh dấu đã thuộc",
-      "share": "Chia sẻ",
+      "savedForm": "Dạng đã lưu: {form}",
       "ipaSource": "Phiên âm từ Wiktionary",
       "fullDefinition": "Định nghĩa đầy đủ"
     },
@@ -110,13 +123,11 @@
       "phrasalVerb": "Cụm động từ"
     },
     "lookup": {
-      "placeholder": "Tra một từ…",
       "recents": "Từ vừa tra",
       "recentsEmpty": "Chưa có từ nào",
       "noResults": "Không có trong từ điển — lưu thành từ của bạn",
       "hear": "Nghe",
       "soundChips": "Âm",
-      "fromForm": "từ \"{term}\"",
       "save": "Lưu từ",
       "saved": "Đã lưu",
       "open": "Mở trang từ",
@@ -127,9 +138,9 @@
       "savedToast": "Đã lưu vào danh sách từ",
       "stubSavedToast": "Đã lưu — nghĩa sẽ được bổ sung",
       "searching": "Đang tra…",
+      "failed": "Không tra được từ điển.",
       "synonyms": "Từ đồng nghĩa",
-      "antonyms": "Từ trái nghĩa",
-      "replay": "Phát lại khẩu hình"
+      "antonyms": "Từ trái nghĩa"
     }
   }
 }

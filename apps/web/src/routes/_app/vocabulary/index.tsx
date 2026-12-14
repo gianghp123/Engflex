@@ -10,6 +10,7 @@ import { ProgressBar } from "#/components/common/progress-bar";
 import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
+import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
 import {
 	DEFAULT_VOCAB_FILTERS,
@@ -21,6 +22,7 @@ import {
 	useMyVocabularyItems,
 	useSaveUserVocabulary,
 } from "#/features/vocabulary/queries";
+import { isRelatedForm } from "#/features/vocabulary/word-forms";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_app/vocabulary/")({
@@ -61,9 +63,12 @@ function VocabularyPage() {
 		totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
 
 	const visible = items.filter((item) => {
-		if (filters.search.trim()) {
-			const haystack = `${item.term} ${item.definition}`.toLowerCase();
-			if (!haystack.includes(filters.search.trim().toLowerCase())) return false;
+		const query = filters.search.trim().toLowerCase();
+		if (query) {
+			const haystack =
+				`${item.term} ${item.definition} ${item.definitionVi}`.toLowerCase();
+			const inflected = !query.includes(" ") && isRelatedForm(query, item.term);
+			if (!haystack.includes(query) && !inflected) return false;
 		}
 		if (item.cefr !== filters.cefr && filters.cefr !== "all") return false;
 		if (
@@ -129,7 +134,6 @@ function VocabularyPage() {
 							<Button
 								type="button"
 								variant="outline"
-								size="sm"
 								className="btn btn-outline"
 								onClick={() =>
 									setFilters((current) => ({ ...current, sort: "interval" }))
@@ -156,6 +160,10 @@ function VocabularyPage() {
 					</div>
 				</div>
 			)}
+
+			<div className="flex justify-end">
+				<DefinitionLanguageToggle />
+			</div>
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
 
@@ -210,7 +218,7 @@ function VocabularyPage() {
 						{m["vocabulary.addWord.description"]()}
 					</p>
 				</div>
-				<div className="[&_button]:btn [&_button]:btn-primary">
+				<div>
 					<AddWordDialog />
 				</div>
 			</section>

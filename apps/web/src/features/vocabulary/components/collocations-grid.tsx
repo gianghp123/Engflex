@@ -13,7 +13,7 @@ export function CollocationsGrid({
 			<h2 className="text-sm font-bold tracking-tight text-foreground">
 				{m["vocabulary.detail.collocationsTitle"]()}
 			</h2>
-			<div className="grid gap-3 md:grid-cols-2">
+			<div className="grid gap-3">
 				{collocations.map((collocation) => (
 					<div
 						key={collocation.phrase}

@@ -9,6 +9,11 @@ import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { isDue } from "#/features/vocabulary/dates";
+import {
+	pickDefinition,
+	useDefinitionLanguage,
+} from "#/features/vocabulary/definition-language";
+import { ensureVocabularyAudio } from "#/features/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
 export function VocabCard({
@@ -23,6 +28,8 @@ export function VocabCard({
 	const due = isDue(state?.srsDueAt);
 	const context = item.details?.contexts?.[0];
 	const ipa = item.details?.ipa ?? "";
+	const definitionLanguage = useDefinitionLanguage();
+	const definition = pickDefinition(definitionLanguage, item);
 
 	return (
 		<article className="surface-card flex flex-col gap-3 p-5">
@@ -37,6 +44,11 @@ export function VocabCard({
 							title={m["vocabulary.card.ipaSource"]()}
 						>
 							/{ipa}/
+						</p>
+					) : null}
+					{state?.encounteredForm ? (
+						<p className="text-[11px] font-medium text-muted-foreground">
+							{m["vocabulary.card.savedForm"]({ form: state.encounteredForm })}
 						</p>
 					) : null}
 				</div>
@@ -72,11 +84,13 @@ export function VocabCard({
 						{item.partOfSpeech}
 					</span>
 				) : null}
-				{state ? <SourcePill source={state.sourceType} /> : null}
+				{state && state.sourceType !== "manual" ? (
+					<SourcePill source={state.sourceType} />
+				) : null}
 			</div>
 
 			<p className="text-[15px] font-medium text-muted-foreground">
-				{item.definition}
+				{definition}
 			</p>
 
 			{context ? (
@@ -90,8 +104,9 @@ export function VocabCard({
 					label={m["vocabulary.card.playTerm"]({ term: item.term })}
 					src={vocabAudioSrc(item)}
 					word={item.term}
+					onRequestSrc={() => ensureVocabularyAudio(item.id)}
 				/>
-				<CefrBadge value={item.cefr} />
+				{item.cefr ? <CefrBadge value={item.cefr} /> : null}
 				{state?.sourceId ? (
 					<span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted-foreground">
 						{state.sourceType === "lesson"
@@ -99,7 +114,7 @@ export function VocabCard({
 							: m["vocabulary.sourceLine.note"]({ id: state.sourceId })}
 					</span>
 				) : null}
-				<Button asChild size="sm" className="btn btn-primary ml-auto">
+				<Button asChild className="btn btn-primary ml-auto">
 					<Link to={APP_ROUTES.VOCABULARY.DETAIL} params={{ itemId: item.id }}>
 						{m["vocabulary.card.review"]()}
 					</Link>

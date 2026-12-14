@@ -1,9 +1,22 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "vocabulary": {
+    "definitionLanguage": {
+      "label": "Definition language",
+      "english": "English",
+      "vietnamese": "Vietnamese",
+      "en": "EN",
+      "vi": "VI"
+    },
+    "formOf": {
+      "label": "{formType} of {term}",
+      "unknown": "form of {term}",
+      "see": "See {term}"
+    },
     "detail": {
       "saveNote": "Save note",
       "contextsTitle": "Usage examples",
+      "pronunciationTitle": "Pronunciation",
       "collocationsTitle": "Essential engineering collocations",
       "morphologyTitle": "Word morphology & forms",
       "origin": "Origin",
@@ -28,7 +41,7 @@
       "review": "Review",
       "mastered": "Mastered",
       "markAsMastered": "Mark as mastered",
-      "share": "Share",
+      "savedForm": "Saved form: {form}",
       "ipaSource": "IPA from Wiktionary",
       "fullDefinition": "Full definition"
     },
@@ -110,13 +123,11 @@
       "phrasalVerb": "Phrasal verb"
     },
     "lookup": {
-      "placeholder": "Search a word…",
       "recents": "Recent words",
       "recentsEmpty": "No recent words yet",
       "noResults": "No dictionary entry — save it as your own word",
       "hear": "Hear",
       "soundChips": "Sounds",
-      "fromForm": "from {term}",
       "save": "Save word",
       "saved": "Saved",
       "open": "Open page",
@@ -127,9 +138,9 @@
       "savedToast": "Saved to your vocabulary",
       "stubSavedToast": "Saved — definition to be filled in",
       "searching": "Searching…",
+      "failed": "Couldn’t check the dictionary.",
       "synonyms": "Synonyms",
-      "antonyms": "Antonyms",
-      "replay": "Replay the mouth movement"
+      "antonyms": "Antonyms"
     }
   }
 }

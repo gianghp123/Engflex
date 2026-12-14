@@ -6,6 +6,7 @@ import type {
 	UserVocabularyState,
 	VocabularyIPA,
 	VocabularyItem,
+	VocabularyItemAudio,
 	VocabularyLookup,
 	WordDraft,
 } from "@engflex/contracts";
@@ -14,6 +15,13 @@ import { api, apiPage } from "#/lib/api";
 
 export function getVocabularyItem(id: string): Promise<VocabularyItem> {
 	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.BY_ID(id));
+}
+
+/** Generates/caches a word MP3 on the server and returns its media key. */
+export function ensureVocabularyAudio(id: string): Promise<string> {
+	return api<VocabularyItemAudio>(API_ROUTES.VOCABULARY_ITEMS.AUDIO(id)).then(
+		(data) => data.audioUs,
+	);
 }
 
 /** Published catalog search used by the fast dictionary panel's suggestions. */

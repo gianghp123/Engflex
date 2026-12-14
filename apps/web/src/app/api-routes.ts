@@ -23,6 +23,7 @@ export const API_ROUTES = {
 		LOOKUP: "/vocabulary-items/lookup",
 		IPA: "/vocabulary-items/ipa",
 		GENERATE: "/vocabulary-items/generate",
+		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
 	},
 	VOCABULARY_DECKS: {

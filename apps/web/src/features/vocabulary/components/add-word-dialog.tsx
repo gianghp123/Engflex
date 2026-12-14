@@ -114,7 +114,7 @@ export function AddWordDialog({
 	const [form, setForm] = useState(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
 	const [checking, setChecking] = useState(false);
-	// The dialog is mounted eagerly by WordPanel; re-seed it when the caller
+	// The dialog is mounted eagerly by LookupPanel; re-seed it when the caller
 	// opens it for a new term instead of keeping the first render's value.
 	useEffect(() => {
 		if (!open) return;
