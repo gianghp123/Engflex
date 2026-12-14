@@ -44,11 +44,11 @@ export function ChatBubble() {
 	return (
 		<div
 			ref={containerRef}
-			className="fixed right-5 bottom-28 z-50 flex flex-col items-end gap-3"
+			className="fixed bottom-0 right-0 my-5 z-50 flex flex-col items-end gap-3"
 		>
 			{open ? (
 				<div className="h-[480px] max-h-[calc(100dvh-12rem)] w-[360px] max-w-[calc(100vw-2.5rem)]">
-					<ChatRoom onClose={() => setOpen(false)} />
+					<ChatRoom />
 				</div>
 			) : null}
 			<Button

@@ -95,11 +95,11 @@ func (s *CatalogService) parseCatalogTest(ctx context.Context, test *models.Exam
 	return test, nil
 }
 
-func (s *CatalogService) ListCategories(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error) {
-	if examType != "" && examType != enums.ExamTypeTOEIC && examType != enums.ExamTypeIELTS {
+func (s *CatalogService) ListCategories(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error) {
+	if f.Type != "" && f.Type != enums.ExamTypeTOEIC && f.Type != enums.ExamTypeIELTS {
 		return nil, common.BadRequest("invalid exam type")
 	}
-	categories, err := s.categories.List(ctx, examType)
+	categories, err := s.categories.List(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
 		logger.Report(ctx, "list exam categories failed", appErr)

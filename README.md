@@ -552,6 +552,11 @@ Pronunciation artifact preparation
 terraform apply
   ├── Provision Coolify resources and application configuration
   ├── Configure PostgreSQL, Redis, MinIO, domains, and environment variables
+  ├── On a fresh environment, create + deploy the web compose app without
+  │   docker_compose_domains first, then apply its service domain map
+  │   (Coolify only accepts it after a deployment loads docker_compose_raw)
+  ├── Create the monitoring service from inline compose/configs and map Grafana
+  │   with the service URL (no git checkout or host bind mounts at runtime)
   ├── Roll out the API, web, voice-engine, pronunciation, and monitoring deployments
   │   (Terraform-owned deployments; no manual deploy triggers)
   └── Configure the voice engine with external ExpressTURN relay credentials

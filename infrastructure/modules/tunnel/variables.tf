@@ -49,6 +49,15 @@ variable "app_name" {
   type        = string
 }
 
+variable "extra_routes" {
+  description = "Additional public hostnames routed through this tunnel. An optional path regex limits the route to matching requests; everything else falls through to the 404 catch-all."
+  type = list(object({
+    hostname = string
+    path     = optional(string)
+  }))
+  default = []
+}
+
 variable "instant_deploy" {
   description = "Boot immediately on creation (default false)"
   type        = bool

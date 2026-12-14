@@ -22,6 +22,12 @@ variable "git_branch" {
   type        = string
 }
 
+variable "compose_domains_enabled" {
+  description = "Write docker_compose_domains on the git-sourced web compose app. deploy.sh disables this for the first apply of a fresh environment because Coolify only accepts the domains after a deployment loads docker_compose_raw."
+  type        = bool
+  default     = true
+}
+
 variable "server_ip" {
   type = string # e.g. "192.168.1.50"
 }

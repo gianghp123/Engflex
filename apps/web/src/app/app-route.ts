@@ -3,7 +3,6 @@ export const APP_ROUTES = {
 	/** Public landing page — the front door for signed-out visitors. */
 	LANDING: "/",
 	HOME: "/home",
-	MISTAKES: "/mistakes",
 	ABOUT: "/about",
 	PRICING: "/pricing",
 	CONTACT: "/contact",
@@ -54,10 +53,6 @@ export const APP_ROUTES = {
 	},
 	MEDIA: {
 		DETAIL: "/api/media/$",
-	},
-	/** Static audio under `public/` — not a backend path. */
-	AUDIO: {
-		MINIMAL_PAIRS: "/audio/minimal-pairs",
 	},
 	EXAMS: {
 		TOEIC: {

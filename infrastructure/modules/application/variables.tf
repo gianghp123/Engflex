@@ -56,6 +56,12 @@ variable "domains" {
   default = []
 }
 
+variable "redeploy_on_domains" {
+  description = "Redeploy when the domain list changes (the new Traefik host rule is baked into the container labels at deploy time)"
+  type        = bool
+  default     = false
+}
+
 # call sites use the default.
 variable "is_force_https_enabled" {
   type    = bool

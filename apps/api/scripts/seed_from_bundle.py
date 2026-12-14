@@ -245,10 +245,11 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
     return result
 
 
-def run_toeic(bundle_dir: Path, items, apply: bool) -> None:
+def run_toeic(conn, bundle_dir: Path, items, apply: bool) -> None:
     test_ids = [Path(item.path).name for item in items]
     if not test_ids:
         return
+    seed_local.ensure_category(conn, seed_local.TOEIC_CATEGORY, apply)
     command = [
         sys.executable,
         str(API_DIR / "scripts/import_study4_previews.py"),
@@ -344,7 +345,7 @@ def main() -> None:
                     )
                     print(f"copied {copied} runtime object(s)")
                     verify_runtime_objects(client, manifest, runtime_buckets)
-                run_toeic(download_dir, planned["toeic"], apply=True)
+                run_toeic(conn, download_dir, planned["toeic"], apply=True)
                 run_stories(conn, download_dir, planned["stories"], apply=True)
                 run_ielts(conn, download_dir, planned["ielts"], apply=True)
     finally:

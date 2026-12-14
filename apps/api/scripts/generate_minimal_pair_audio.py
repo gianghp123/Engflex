@@ -1,17 +1,20 @@
-"""Generate the static one-word MP3s for the minimal-pairs card.
+"""Generate the one-word MP3s for the minimal-pairs card and upload to MinIO.
 
 The web card mirrors the Go pair list in
 internal/voice/pronunciation/minimal_pairs.go; this script reads that list so
 the audio set cannot drift from the content. Each unique word is synthesized
-with the lesson-model voice (en-US-JennyNeural) and written to
-apps/web/public/audio/minimal-pairs/<slug>.mp3. Re-runs are idempotent.
+with the lesson-model voice (en-US-JennyNeural), staged under
+apps/web/public/audio/minimal-pairs/<slug>.mp3 (gitignored), and uploaded to
+the lesson-audio bucket as minimal-pairs/<slug>.mp3 — the web serves it at
+/api/media/minimal-pairs/<slug>.mp3. Re-runs are idempotent (overwrite).
 
 The slug rule must match wordAudioSrc() in
 apps/web/src/features/lessons/components/speaking/minimal-pairs-card.tsx:
 lowercase, then every run of non-[a-z0-9] becomes "-".
 
 Usage (from apps/api):
-    uv run --with edge-tts scripts/generate_minimal_pair_audio.py [--force]
+    uv run --with edge-tts --with minio --with python-dotenv \
+        scripts/generate_minimal_pair_audio.py [--force] [--skip-upload]
 """
 
 from __future__ import annotations
@@ -19,10 +22,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import io
+import os
 import re
+import sys
 from pathlib import Path
 
 import edge_tts
+from dotenv import load_dotenv
 
 VOICE = "en-US-JennyNeural"
 API_DIR = Path(__file__).resolve().parents[1]
@@ -56,7 +62,35 @@ async def synth(word: str) -> bytes:
     return data
 
 
-async def main(force: bool) -> None:
+def upload_all(all_words: list[str]) -> None:
+    """PUT every staged MP3 to lesson-audio/minimal-pairs/<slug>.mp3."""
+    from minio import Minio
+
+    load_dotenv(API_DIR / ".env")
+    endpoint = os.environ.get("MINIO_ENDPOINT", "http://localhost:9000")
+    client = Minio(
+        endpoint.replace("http://", "").replace("https://", ""),
+        access_key=os.environ["MINIO_ROOT_USER"],
+        secret_key=os.environ["MINIO_ROOT_PASSWORD"],
+        secure=endpoint.startswith("https://"),
+    )
+    bucket = os.environ.get("MINIO_BUCKET", "lesson-audio")
+    if not client.bucket_exists(bucket):
+        sys.exit(f"bucket {bucket!r} does not exist — run `docker compose up -d minio minio-init`")
+    for word in all_words:
+        name = f"{slug(word)}.mp3"
+        data = (OUT_DIR / name).read_bytes()
+        client.put_object(
+            bucket,
+            f"minimal-pairs/{name}",
+            io.BytesIO(data),
+            length=len(data),
+            content_type="audio/mpeg",
+        )
+    print(f"uploaded {len(all_words)} object(s) to {bucket}/minimal-pairs/")
+
+
+async def main(force: bool, skip_upload: bool) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     all_words = words()
     todo = [
@@ -75,6 +109,8 @@ async def main(force: bool) -> None:
             f"  {word} -> {path.relative_to(API_DIR.parent)} "
             f"({path.stat().st_size} bytes)"
         )
+    if not skip_upload:
+        upload_all(all_words)
 
 
 if __name__ == "__main__":
@@ -82,5 +118,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--force", action="store_true", help="re-synthesize existing files"
     )
+    parser.add_argument(
+        "--skip-upload",
+        action="store_true",
+        help="generate local files only; do not upload to MinIO",
+    )
     args = parser.parse_args()
-    asyncio.run(main(args.force))
+    asyncio.run(main(args.force, args.skip_upload))

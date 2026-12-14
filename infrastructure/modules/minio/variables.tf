@@ -15,6 +15,12 @@ variable "minio_host" {
   type = string
 }
 
+# Console hostname WITHOUT scheme; routed to the service's :9001 via an
+# explicit-port URL entry so browsers land on the console, not the API.
+variable "minio_console_host" {
+  type = string
+}
+
 variable "root_password" {
   type      = string
   sensitive = true

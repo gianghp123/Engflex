@@ -138,21 +138,22 @@ func TestScenarioList_AdminSeesDrafts(t *testing.T) {
 func TestScenarioTopicsPreview(t *testing.T) {
 	b2 := "B2"
 	tests := []struct {
-		name         string
-		previewK     int
-		difficulty   *string
-		search       string
-		setup        func(*repomocks.MockScenarioTopicRepository)
-		wantTopics   int
-		wantPreviews []int
-		wantShort    []string
-		wantErr      int
+		name          string
+		previewK      int
+		difficulty    *string
+		search        string
+		onlyPublished bool
+		setup         func(*repomocks.MockScenarioTopicRepository)
+		wantTopics    int
+		wantPreviews  []int
+		wantShort     []string
+		wantErr       int
 	}{
 		{
 			name:     "zero k clamps to three and banners carry topics with previews",
 			previewK: 0,
 			setup: func(topics *repomocks.MockScenarioTopicRepository) {
-				topics.On("ListWithPreview", mock.Anything, 3, (*string)(nil), "").
+				topics.On("ListWithPreview", mock.Anything, repositories.ScenarioTopicPreviewFilter{PreviewK: 3}).
 					Return([]*models.ScenarioTopic{
 						{
 							ID: "t1", Slug: "job-interviews", ShortName: "Job interviews", Position: 1,
@@ -176,7 +177,19 @@ func TestScenarioTopicsPreview(t *testing.T) {
 			difficulty: &b2,
 			search:     "pitch",
 			setup: func(topics *repomocks.MockScenarioTopicRepository) {
-				topics.On("ListWithPreview", mock.Anything, 6, &b2, "pitch").
+				topics.On("ListWithPreview", mock.Anything, repositories.ScenarioTopicPreviewFilter{PreviewK: 6, Difficulty: &b2, Search: "pitch"}).
+					Return([]*models.ScenarioTopic{}, nil).Once()
+			},
+			wantTopics:   0,
+			wantPreviews: []int{},
+			wantShort:    []string{},
+		},
+		{
+			name:          "learner scope forwards onlyPublished",
+			previewK:      3,
+			onlyPublished: true,
+			setup: func(topics *repomocks.MockScenarioTopicRepository) {
+				topics.On("ListWithPreview", mock.Anything, repositories.ScenarioTopicPreviewFilter{PreviewK: 3, OnlyPublished: true}).
 					Return([]*models.ScenarioTopic{}, nil).Once()
 			},
 			wantTopics:   0,
@@ -187,7 +200,7 @@ func TestScenarioTopicsPreview(t *testing.T) {
 			name:     "repo failure maps to 500",
 			previewK: 3,
 			setup: func(topics *repomocks.MockScenarioTopicRepository) {
-				topics.On("ListWithPreview", mock.Anything, 3, (*string)(nil), "").
+				topics.On("ListWithPreview", mock.Anything, repositories.ScenarioTopicPreviewFilter{PreviewK: 3}).
 					Return(nil, boomErr{}).Once()
 			},
 			wantErr: http.StatusInternalServerError,
@@ -200,7 +213,9 @@ func TestScenarioTopicsPreview(t *testing.T) {
 			tt.setup(topics)
 			svc := services.NewScenarioService(repomocks.NewMockScenarioRepository(t), topics)
 
-			got, err := svc.ListTopicsWithPreview(context.Background(), tt.previewK, tt.difficulty, tt.search)
+			got, err := svc.ListTopicsWithPreview(context.Background(), repositories.ScenarioTopicPreviewFilter{
+				PreviewK: tt.previewK, Difficulty: tt.difficulty, Search: tt.search, OnlyPublished: tt.onlyPublished,
+			})
 
 			if tt.wantErr != 0 {
 				requireAppError(t, err, tt.wantErr)

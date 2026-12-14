@@ -1,3 +1,13 @@
+locals {
+  primary_hostname = "${var.app_name}.${var.cloudflare_zone}"
+  proxy_service    = "http://localhost:80"
+  # The primary hostname already owns its DNS record; extra routes only fill in
+  # the rest. toset also collapses a hostname listed twice in extra_routes.
+  extra_hostnames = toset([
+    for r in var.extra_routes : r.hostname if r.hostname != local.primary_hostname
+  ])
+}
+
 resource "cloudflare_zero_trust_tunnel_cloudflared" "this" {
   account_id = var.cloudflare_account_id
   name       = var.cloudflare_tunnel_name
@@ -20,21 +30,39 @@ resource "cloudflare_dns_record" "this" {
   proxied = true
 }
 
-# Published application route: everything for this hostname goes to the
-# Coolify proxy.
+resource "cloudflare_dns_record" "extra" {
+  for_each = local.extra_hostnames
+
+  zone_id = var.cloudflare_zone_id
+  name    = each.value
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.this.id}.cfargotunnel.com"
+  type    = "CNAME"
+  ttl     = 1
+  proxied = true
+}
+
+# Published application route: everything for the primary hostname goes to the
+# Coolify proxy. Extra routes come next (a path regex narrows a route to one
+# request path); the final catch-all answers anything else with 404.
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.this.id
   account_id = var.cloudflare_account_id
   config = {
-    ingress = [
-      {
-        hostname = "${var.app_name}.${var.cloudflare_zone}"
-        service  = "http://localhost:80"
-      },
-      {
+    ingress = concat(
+      [{
+        hostname = local.primary_hostname
+        service  = local.proxy_service
+      }],
+      [
+        for r in var.extra_routes : merge(
+          { hostname = r.hostname, service = local.proxy_service },
+          r.path == null ? {} : { path = r.path },
+        )
+      ],
+      [{
         service = "http_status:404"
-      }
-    ]
+      }],
+    )
   }
 }
 

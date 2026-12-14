@@ -9,6 +9,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/scenarios/dtos/requests"
 	"engflex-api/internal/modules/scenarios/dtos/responses"
@@ -94,7 +95,15 @@ func (h *ScenarioController) TopicsWithPreview(c *gin.Context) {
 		}
 	}
 	search := strings.TrimSpace(c.Query("search"))
-	topics, err := h.service.ListTopicsWithPreview(c.Request.Context(), previewK, difficulty, search)
+	// Visibility policy lives here: learners preview published scenarios
+	// only, admins keep draft previews for authoring.
+	f := repositories.ScenarioTopicPreviewFilter{
+		PreviewK:      previewK,
+		Difficulty:    difficulty,
+		Search:        search,
+		OnlyPublished: middleware.Role(c) != enums.UserRoleAdmin,
+	}
+	topics, err := h.service.ListTopicsWithPreview(c.Request.Context(), f)
 	if err != nil {
 		common.Fail(c, err)
 		return

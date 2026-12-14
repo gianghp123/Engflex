@@ -341,6 +341,29 @@ class BootstrapTests(unittest.TestCase):
             upload.assert_not_called()
 
 
+class RunToeicTests(unittest.TestCase):
+    def test_run_toeic_ensures_category_before_import(self):
+        item = seed_bundle.SeedImport(
+            kind="toeic",
+            path="study4/tests/6854",
+            slug="toeic-lr-collection-1-test-3",
+            source_key="study4_6854",
+        )
+        conn = mock.Mock()
+        with mock.patch.object(
+            seed_from_bundle.seed_local, "ensure_category"
+        ) as ensure, mock.patch.object(
+            seed_from_bundle.subprocess, "run"
+        ) as run:
+            seed_from_bundle.run_toeic(
+                conn, Path("/tmp/bundle"), [item], apply=True
+            )
+        ensure.assert_called_once_with(
+            conn, seed_from_bundle.seed_local.TOEIC_CATEGORY, True
+        )
+        run.assert_called_once()
+
+
 class PlanOnlyTests(unittest.TestCase):
     def test_default_only_plans_stories(self):
         only = {"toeic", "stories", "ielts", "lesson-audio"}

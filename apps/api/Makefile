@@ -58,9 +58,9 @@ seed-ipa:
 seed-audio:
 	@uv run --with edge-tts --with minio --with "psycopg[binary]" --with python-dotenv scripts/seed_audio.py
 
-# Generate the static one-word MP3s used by the minimal-pairs card.
+# Generate the one-word MP3s for the minimal-pairs card and upload to MinIO lesson-audio/minimal-pairs/.
 minimal-pair-audio:
-	@uv run --with edge-tts scripts/generate_minimal_pair_audio.py
+	@uv run --with edge-tts --with minio --with python-dotenv scripts/generate_minimal_pair_audio.py
 
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:

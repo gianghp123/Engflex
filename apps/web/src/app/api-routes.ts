@@ -144,8 +144,6 @@ export const API_ROUTES = {
 	},
 	PROGRESS: {
 		SUMMARY: "/progress",
-		ERRORS: "/progress/errors",
-		MISTAKES: "/progress/mistakes",
 	},
 	VIDEOS: {
 		LIST: "/video-exercises",

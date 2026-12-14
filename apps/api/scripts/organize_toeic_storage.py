@@ -11,23 +11,36 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 
+import psycopg
 from dotenv import load_dotenv
 from PIL import Image
-import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
-
 from publish_toeic_media import media_assets
-from toeic_storage import BUCKET, SEED_BUCKET, ensure_bucket, media_key, media_labels, minio_client, publish_json, relocate_content, test_prefix, verify_object
+from toeic_storage import (
+    BUCKET,
+    SEED_BUCKET,
+    ensure_bucket,
+    media_key,
+    media_labels,
+    minio_client,
+    publish_json,
+    relocate_content,
+    test_prefix,
+    verify_object,
+)
 
 LEGACY_PREFIX = "exams/toeic/"
 
 
 def connect():
-    # Match the Go API: DB_* settings win over the convenience DATABASE_URL.
+    # Explicit DATABASE_URL wins: deploy-seed sets it and then loads
+    # apps/api/.env, whose DB_* dev values must not override the deployed DB.
+    if os.getenv("DATABASE_URL"):
+        return psycopg.connect(os.environ["DATABASE_URL"])
     if os.getenv("DB_HOST") or os.getenv("DB_NAME"):
         return psycopg.connect(host=os.getenv("DB_HOST", "localhost"), port=os.getenv("DB_PORT", "5777"), user=os.getenv("DB_USER", "postgres"), password=os.getenv("DB_PASSWORD", "postgres"), dbname=os.getenv("DB_NAME", "engflex"))
-    return psycopg.connect(os.environ["DATABASE_URL"])
+    raise SystemExit("DATABASE_URL or DB_* is required")
 
 
 def write_state(directory, state):
