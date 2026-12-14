@@ -31,7 +31,7 @@ func TestUserVocabularyListJoinsItem(t *testing.T) {
 		item := &models.VocabularyItem{
 			Term:            term,
 			Definition:      "joined definition for " + name,
-			CEFR:            enums.CEFRB2,
+			CEFR:            cefrPtr(enums.CEFRB2),
 			Status:          enums.PublishStatusPublished,
 			CreatedByUserID: &user,
 		}

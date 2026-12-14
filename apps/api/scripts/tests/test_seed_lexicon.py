@@ -174,7 +174,7 @@ class UpsertSqlTests(unittest.TestCase):
     def test_refresh_upsert_replaces_seed_owned_fields(self):
         sql = seed_lexicon.REFRESH_SQL
         self.assertIn("definition     = EXCLUDED.definition", sql)
-        self.assertIn("cefr           = EXCLUDED.cefr", sql)
+        self.assertIn("cefr           = COALESCE(EXCLUDED.cefr, vocabulary_items.cefr)", sql)
         self.assertIn("vocabulary_items.details || EXCLUDED.details", sql)
 
 
@@ -228,15 +228,76 @@ class ContentExtractionTests(unittest.TestCase):
         self.assertEqual(seed_lexicon.extract_content_terms(rows),
                          {"she": "B2", "runs": "B2", "daily": "B2", "run": "A2"})
 
-    def test_prepare_rows_only_keeps_wordnet_lemmas(self):
+    def test_prepare_rows_uses_content_cefr_and_skips_stopwords(self):
         wordnet = {
             "run": {"pos": "v", "senses": [{"definition": "move fast", "examples": [], "synonyms": [], "antonyms": []}]},
             "the": {"pos": "n", "senses": [{"definition": "a article", "examples": [], "synonyms": [], "antonyms": []}]},
         }
-        rows, skipped = seed_lexicon.prepare_rows({"run": "A2", "zzyzx": "B1", "the": "A1"}, wordnet, {})
+        rows, skipped = seed_lexicon.prepare_rows(wordnet, {"run": "A2", "zzyzx": "B1", "the": "A1"}, {})
         self.assertEqual([r["term"] for r in rows], ["run"])
-        self.assertEqual(skipped, 2)
+        self.assertEqual(rows[0]["cefr"], "A2")
+        self.assertEqual(skipped, 1)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FullLexiconTests(unittest.TestCase):
+    def _entry(self, definition):
+        return {"pos": "n", "senses": [{"definition": definition, "examples": [], "synonyms": [], "antonyms": []}]}
+
+    def test_build_row_allows_unranked_cefr(self):
+        row = seed_lexicon.build_row("fire", self._entry("combustion"), [], None)
+        self.assertIsNone(row["cefr"])
+
+    def test_build_row_merges_vietnamese_senses(self):
+        vi = {"senses": [
+            {"pos": "n", "definition": "Lửa, ánh lửa."},
+            {"pos": "n", "definition": "Sự cháy."},
+        ]}
+        row = seed_lexicon.build_row("fire", self._entry("combustion"), [], None, vi)
+        self.assertEqual(row["definition_vi"], "Lửa, ánh lửa.")
+        self.assertEqual(row["details"]["longDefinitionVi"], "2. Sự cháy.")
+
+    def test_full_seed_includes_words_outside_content(self):
+        wordnet = {
+            "fire": self._entry("combustion"),
+            "burn": self._entry("be on fire"),
+            "run": self._entry("move fast"),
+            "the": self._entry("article"),
+        }
+        vi = {"fire": {"senses": [{"pos": "n", "definition": "Lửa, ánh lửa."}]}}
+        rows, skipped = seed_lexicon.prepare_rows(wordnet, {"run": "A2"}, {}, vi)
+        by_term = {row["term"]: row for row in rows}
+        self.assertEqual(set(by_term), {"fire", "burn", "run"})
+        self.assertIsNone(by_term["fire"]["cefr"])
+        self.assertEqual(by_term["run"]["cefr"], "A2")
+        self.assertEqual(by_term["fire"]["definition_vi"], "Lửa, ánh lửa.")
+        self.assertEqual(skipped, 1)  # stopword
+
+    def test_vietnamese_sense_matches_primary_wordnet_pos(self):
+        vi = {"senses": [
+            {"pos": "n", "definition": "noun gloss"},
+            {"pos": "v", "definition": "verb gloss"},
+        ]}
+        row = seed_lexicon.build_row("fire", {"pos": "v", "senses": [{"definition": "ignite"}]}, [], None, vi)
+        self.assertEqual(row["definition_vi"], "verb gloss")
+        self.assertEqual(row["details"]["longDefinitionVi"], "2. noun gloss")
+
+    def test_parse_en_vi_keeps_first_sense_and_long_definition(self):
+        import sqlite3
+        with tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False) as fh:
+            path = fh.name
+        self.addCleanup(lambda: Path(path).unlink(missing_ok=True))
+        con = sqlite3.connect(path)
+        con.execute("CREATE TABLE entries (word TEXT, content TEXT)")
+        con.execute(
+            "INSERT INTO entries VALUES (?, ?)",
+            ("fire", '[{"pos":"n","definition":"Lửa, ánh lửa."},{"pos":"n","definition":"Sự cháy."}]'),
+        )
+        con.commit()
+        con.close()
+        got = seed_lexicon.parse_en_vi(path)
+        self.assertEqual(got["fire"]["senses"][0], {"pos": "n", "definition": "Lửa, ánh lửa."})
+        self.assertEqual(got["fire"]["senses"][1]["definition"], "Sự cháy.")

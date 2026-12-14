@@ -41,7 +41,7 @@ func TestSavedLibraryPostgres(t *testing.T) {
 		Status: enums.PublishStatusDraft,
 	}
 	require.NoError(t, tx.Create(draftVideo).Error)
-	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: enums.CEFR("B1"), Status: enums.PublishStatusPublished}
+	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: cefrPtr(enums.CEFR("B1")), Status: enums.PublishStatusPublished}
 	require.NoError(t, tx.Create(word).Error)
 	created := time.Now().UTC().Truncate(time.Second)
 	due := created.Add(time.Hour)
@@ -144,3 +144,5 @@ func TestSavedLibraryPostgres(t *testing.T) {
 		})
 	}
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

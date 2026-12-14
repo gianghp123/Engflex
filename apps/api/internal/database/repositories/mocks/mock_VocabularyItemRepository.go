@@ -513,6 +513,69 @@ func (_c *MockVocabularyItemRepository_ListByTermKeyPrefix_Call) RunAndReturn(ru
 	return _c
 }
 
+// SetAudioUS provides a mock function for the type MockVocabularyItemRepository
+func (_mock *MockVocabularyItemRepository) SetAudioUS(ctx context.Context, id string, key string) error {
+	ret := _mock.Called(ctx, id, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetAudioUS")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, id, key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockVocabularyItemRepository_SetAudioUS_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetAudioUS'
+type MockVocabularyItemRepository_SetAudioUS_Call struct {
+	*mock.Call
+}
+
+// SetAudioUS is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - key string
+func (_e *MockVocabularyItemRepository_Expecter) SetAudioUS(ctx any, id any, key any) *MockVocabularyItemRepository_SetAudioUS_Call {
+	return &MockVocabularyItemRepository_SetAudioUS_Call{Call: _e.mock.On("SetAudioUS", ctx, id, key)}
+}
+
+func (_c *MockVocabularyItemRepository_SetAudioUS_Call) Run(run func(ctx context.Context, id string, key string)) *MockVocabularyItemRepository_SetAudioUS_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_SetAudioUS_Call) Return(err error) *MockVocabularyItemRepository_SetAudioUS_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_SetAudioUS_Call) RunAndReturn(run func(ctx context.Context, id string, key string) error) *MockVocabularyItemRepository_SetAudioUS_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockVocabularyItemRepository
 func (_mock *MockVocabularyItemRepository) Update(ctx context.Context, i *models.VocabularyItem) error {
 	ret := _mock.Called(ctx, i)

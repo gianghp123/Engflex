@@ -17,7 +17,7 @@ import (
 )
 
 func vocabItem(term string) *models.VocabularyItem {
-	return &models.VocabularyItem{Term: term, CEFR: enums.CEFRB1, Status: enums.PublishStatusPublished}
+	return &models.VocabularyItem{Term: term, CEFR: cefrPtr(enums.CEFRB1), Status: enums.PublishStatusPublished}
 }
 
 // TestVocabularyItemService_ListFuzzyFill pins the tier-2 search rule: fuzzy
@@ -113,3 +113,5 @@ func TestVocabularyItemService_ListFuzzyFillRepoError(t *testing.T) {
 	_, _, err := svc.List(context.Background(), req, false)
 	require.Error(t, err)
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

@@ -121,6 +121,37 @@ func TestUserVocabularyService_Save_Idempotent(t *testing.T) {
 	}
 }
 
+func TestUserVocabularyService_Save_EncounteredForm(t *testing.T) {
+	userID := "user_1"
+	itemID := "11111111-1111-1111-1111-111111111111"
+	row := &models.UserVocabulary{UserID: userID, ItemID: itemID}
+	repo := mocks.NewMockUserVocabularyRepository(t)
+	itemRepo := mocks.NewMockVocabularyItemRepository(t)
+	itemRepo.On("GetByID", mock.Anything, itemID).
+		Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)
+	repo.On("Get", mock.Anything, userID, itemID).
+		Return(nil, gorm.ErrRecordNotFound).Once()
+	repo.On("CountByUser", mock.Anything, userID).Return(int64(0), nil)
+	var saved *models.UserVocabulary
+	repo.On("Upsert", mock.Anything, mock.MatchedBy(func(u *models.UserVocabulary) bool {
+		saved = u
+		return u.EncounteredForm != nil && *u.EncounteredForm == "ran"
+	})).Return(nil)
+	repo.On("Get", mock.Anything, userID, itemID).Return(row, nil)
+	svc := services.NewUserVocabularyService(repo, itemRepo)
+
+	encountered := "ran"
+	got, err := svc.Save(context.Background(), userID, requests.SaveUserVocabulary{
+		ItemID: itemID, SourceType: "manual", EncounteredForm: &encountered,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, itemID, got.ItemID)
+	require.NotNil(t, saved)
+	require.NotNil(t, saved.EncounteredForm)
+	assert.Equal(t, "ran", *saved.EncounteredForm)
+}
+
 func TestUserVocabularyService_Save_BadItemID(t *testing.T) {
 	repo := mocks.NewMockUserVocabularyRepository(t)
 	itemRepo := mocks.NewMockVocabularyItemRepository(t)

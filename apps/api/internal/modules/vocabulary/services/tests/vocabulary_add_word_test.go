@@ -55,7 +55,8 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			check: func(t *testing.T, got *models.VocabularyItem, created *models.VocabularyItem) {
 				require.NotNil(t, created)
 				assert.Equal(t, "Give Up", created.Term, "display case is preserved")
-				assert.Equal(t, enums.CEFRB2, created.CEFR)
+				require.NotNil(t, created.CEFR)
+				assert.Equal(t, enums.CEFRB2, *created.CEFR)
 				require.NotNil(t, created.CreatedByUserID)
 				assert.Equal(t, user, *created.CreatedByUserID)
 				assert.Equal(t, enums.PublishStatusPublished, created.Status)

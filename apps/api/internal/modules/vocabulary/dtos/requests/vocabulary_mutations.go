@@ -68,11 +68,12 @@ type UpdateVocabularyItem struct {
 
 // SaveUserVocabulary saves per-user state over a shared item (idempotent).
 type SaveUserVocabulary struct {
-	ItemID     string  `json:"itemId" binding:"required,uuid"`
-	SourceType string  `json:"sourceType" binding:"required,oneof=lesson conversation video manual story"`
-	SourceID   *string `json:"sourceId" binding:"omitempty,uuid"`
-	Note       *string `json:"note"`
-	Mastered   *bool   `json:"mastered"`
+	ItemID          string  `json:"itemId" binding:"required,uuid"`
+	SourceType      string  `json:"sourceType" binding:"required,oneof=lesson conversation video manual story"`
+	SourceID        *string `json:"sourceId" binding:"omitempty,uuid"`
+	Note            *string `json:"note"`
+	EncounteredForm *string `json:"encounteredForm" binding:"omitempty,max=255"`
+	Mastered        *bool   `json:"mastered"`
 }
 
 // AddUserVocabularyWord adds a word by content: find-or-create the visible
@@ -95,21 +96,22 @@ type AddUserVocabularyWord struct {
 // The barrel resolves the duplicate TS name in favour of the response copy;
 // structural typing keeps them assignable.
 type VocabularyDetails struct {
-	IPA            string              `json:"ipa"`
-	AudioUS        string              `json:"audioUs"`
-	AudioUK        string              `json:"audioUk"`
-	Syllables      string              `json:"syllables"`
-	StressTip      string              `json:"stressTip"`
-	CommonSlip     string              `json:"commonSlip"`
-	LongDefinition string              `json:"longDefinition"`
-	Etymology      string              `json:"etymology"`
-	Contexts       []VocabularyContext `json:"contexts"`
-	Collocations   []Collocation       `json:"collocations"`
-	WordForms      []WordForm          `json:"wordForms"`
-	Pronunciations []string            `json:"pronunciations,omitempty"`
-	Synonyms       []string            `json:"synonyms,omitempty"`
-	Antonyms       []string            `json:"antonyms,omitempty"`
-	Stub           bool                `json:"stub,omitempty"`
+	IPA              string              `json:"ipa"`
+	AudioUS          string              `json:"audioUs"`
+	AudioUK          string              `json:"audioUk"`
+	Syllables        string              `json:"syllables"`
+	StressTip        string              `json:"stressTip"`
+	CommonSlip       string              `json:"commonSlip"`
+	LongDefinition   string              `json:"longDefinition"`
+	LongDefinitionVI string              `json:"longDefinitionVi,omitempty"`
+	Etymology        string              `json:"etymology"`
+	Contexts         []VocabularyContext `json:"contexts"`
+	Collocations     []Collocation       `json:"collocations"`
+	WordForms        []WordForm          `json:"wordForms"`
+	Pronunciations   []string            `json:"pronunciations,omitempty"`
+	Synonyms         []string            `json:"synonyms,omitempty"`
+	Antonyms         []string            `json:"antonyms,omitempty"`
+	Stub             bool                `json:"stub,omitempty"`
 }
 
 type VocabularyContext struct {

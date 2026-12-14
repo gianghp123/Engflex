@@ -116,6 +116,7 @@ export interface SaveUserVocabulary {
   sourceType: string;
   sourceId?: string;
   note?: string;
+  encounteredForm?: string;
   mastered?: boolean;
 }
 /**
@@ -148,6 +149,7 @@ export interface VocabularyDetails {
   stressTip: string;
   commonSlip: string;
   longDefinition: string;
+  longDefinitionVi?: string;
   etymology: string;
   contexts: VocabularyContext[];
   collocations: Collocation[];

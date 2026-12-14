@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
@@ -15,11 +17,18 @@ import (
 // VocabularyItemController exposes the shared dictionary.
 type VocabularyItemController struct {
 	items services.VocabularyItemService
+	audio services.WordAudioService
 }
 
-// NewVocabularyItemController wires the controller to the service.
-func NewVocabularyItemController(items services.VocabularyItemService) *VocabularyItemController {
-	return &VocabularyItemController{items: items}
+// NewVocabularyItemController wires the controller to the service. The audio
+// service is optional so existing lookup/list tests stay focused; the module
+// always supplies it.
+func NewVocabularyItemController(items services.VocabularyItemService, audio ...services.WordAudioService) *VocabularyItemController {
+	ctl := &VocabularyItemController{items: items}
+	if len(audio) > 0 {
+		ctl.audio = audio[0]
+	}
+	return ctl
 }
 
 // List godoc
@@ -142,6 +151,28 @@ func (h *VocabularyItemController) Lookup(c *gin.Context) {
 	}
 	if matchedForm != "" {
 		dto.MatchedForm = matchedForm
+		if item != nil {
+			formType := ""
+			for _, group := range item.Details.WordForms {
+				for _, form := range group.Forms {
+					if strings.EqualFold(form, matchedForm) {
+						formType = group.FormType
+						break
+					}
+				}
+				if formType != "" {
+					break
+				}
+			}
+			if formType == "" {
+				pos := ""
+				if item.PartOfSpeech != nil {
+					pos = string(*item.PartOfSpeech)
+				}
+				formType = utils.FormTypeFor(item.Term, pos, matchedForm)
+			}
+			dto.FormType = formType
+		}
 	}
 	if item != nil {
 		dto.Item = &responses.VocabularyItem{}
@@ -151,6 +182,33 @@ func (h *VocabularyItemController) Lookup(c *gin.Context) {
 		}
 	}
 	common.OK(c, "vocabulary lookup", dto)
+}
+
+// Audio godoc
+// @Summary      Get or lazily synthesize a word's audio
+// @Description  Returns the cached lesson-audio object key. On a miss the pronounce container synthesizes a 16 kHz WAV, uploads it to MinIO, and records the key on details.audioUs.
+// @Tags         vocabulary-items
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "vocabulary item id"
+// @Success      200 {object} common.ApiResponse{data=responses.VocabularyItemAudio}
+// @Router       /vocabulary-items/{id}/audio [get]
+func (h *VocabularyItemController) Audio(c *gin.Context) {
+	item, err := h.items.GetByID(c.Request.Context(), c.Param("id"), middleware.UserID(c), false)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	if h.audio == nil {
+		common.Fail(c, common.ServiceUnavailable("word audio unavailable"))
+		return
+	}
+	key, err := h.audio.Ensure(c.Request.Context(), item)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "vocabulary item audio", responses.VocabularyItemAudio{AudioUS: key})
 }
 
 // Update godoc

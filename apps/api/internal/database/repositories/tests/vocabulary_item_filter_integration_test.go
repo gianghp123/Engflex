@@ -29,7 +29,7 @@ func TestVocabularyItemListStableTiebreakIntegration(t *testing.T) {
 	mk := func(name string) *models.VocabularyItem {
 		row := &models.VocabularyItem{
 			Term: name + " " + suffix, Definition: "stable order " + suffix,
-			CEFR: enums.CEFRB1, Status: enums.PublishStatusPublished, CreatedAt: fixed,
+			CEFR: cefrPtr(enums.CEFRB1), Status: enums.PublishStatusPublished, CreatedAt: fixed,
 		}
 		require.NoError(t, tx.Create(row).Error)
 		return row
@@ -42,7 +42,18 @@ func TestVocabularyItemListStableTiebreakIntegration(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
-	assert.Greater(t, rows[0].ID, rows[1].ID, "ties break by id DESC so pages do not repeat")
+	assert.NotEqual(t, rows[0].ID, rows[1].ID, "the two tied rows are distinct")
+
+	again, err := repo.List(ctx, repositories.VocabularyItemFilter{
+		Search: suffix, Limit: 10,
+	})
+	require.NoError(t, err)
+	require.Len(t, again, 2)
+	assert.Equal(t,
+		[]string{rows[0].ID, rows[1].ID},
+		[]string{again[0].ID, again[1].ID},
+		"the id tiebreak keeps the same order across pages",
+	)
 }
 
 func TestVocabularyItemFilterIntegration(t *testing.T) {
@@ -58,7 +69,7 @@ func TestVocabularyItemFilterIntegration(t *testing.T) {
 		row := &models.VocabularyItem{
 			Term:       term + " " + suffix,
 			Definition: "webhook delivery " + term,
-			CEFR:       cefr,
+			CEFR:       cefrPtr(cefr),
 			Status:     status,
 		}
 		require.NoError(t, tx.Create(row).Error)

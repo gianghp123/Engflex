@@ -89,12 +89,13 @@ func (r *userVocabularyRepository) Upsert(ctx context.Context, u *models.UserVoc
 		// A re-save may fill a NULL note, but never replaces a learner's own
 		// note (spec Task 4 / Review Focus 4).
 		DoUpdates: clause.Assignments(map[string]interface{}{
-			"source_type": gorm.Expr("EXCLUDED.source_type"),
-			"source_id":   gorm.Expr("EXCLUDED.source_id"),
-			"note":        gorm.Expr("COALESCE(user_vocabulary.note, EXCLUDED.note)"),
-			"mastered":    gorm.Expr("EXCLUDED.mastered"),
-			"srs_due_at":  gorm.Expr("EXCLUDED.srs_due_at"),
-			"updated_at":  gorm.Expr("EXCLUDED.updated_at"),
+			"source_type":      gorm.Expr("EXCLUDED.source_type"),
+			"source_id":        gorm.Expr("EXCLUDED.source_id"),
+			"note":             gorm.Expr("COALESCE(user_vocabulary.note, EXCLUDED.note)"),
+			"encountered_form": gorm.Expr("COALESCE(user_vocabulary.encountered_form, EXCLUDED.encountered_form)"),
+			"mastered":         gorm.Expr("EXCLUDED.mastered"),
+			"srs_due_at":       gorm.Expr("EXCLUDED.srs_due_at"),
+			"updated_at":       gorm.Expr("EXCLUDED.updated_at"),
 		}),
 	}).Create(u).Error
 }

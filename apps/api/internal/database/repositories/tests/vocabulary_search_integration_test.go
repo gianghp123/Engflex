@@ -34,7 +34,7 @@ func TestVocabularySearchRankingIntegration(t *testing.T) {
 	unrelated := "zzunrelated"
 	for _, term := range []string{exact, prefix, substring, unrelated} {
 		require.NoError(t, tx.Create(&models.VocabularyItem{
-			Term: term, Definition: "ranking fixture", CEFR: enums.CEFRB1,
+			Term: term, Definition: "ranking fixture", CEFR: cefrPtr(enums.CEFRB1),
 			Status: enums.PublishStatusPublished,
 		}).Error)
 	}
@@ -52,3 +52,5 @@ func TestVocabularySearchRankingIntegration(t *testing.T) {
 	assert.Equal(t, exact, prefixRows[0].Term)
 	assert.Equal(t, prefix, prefixRows[1].Term)
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

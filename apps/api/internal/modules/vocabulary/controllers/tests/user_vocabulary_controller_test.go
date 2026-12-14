@@ -65,7 +65,7 @@ func TestUserVocabularyController_List(t *testing.T) {
 					ID:         "11111111-1111-4111-8111-111111111111",
 					Term:       "give up",
 					Definition: "to stop trying",
-					CEFR:       enums.CEFRB2,
+					CEFR:       cefrPtr(enums.CEFRB2),
 					Status:     enums.PublishStatusPublished,
 				},
 			}},
@@ -136,3 +136,5 @@ func TestUserVocabularyController_List(t *testing.T) {
 		})
 	}
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

@@ -37,6 +37,7 @@ export interface VocabularyDetails {
   stressTip: string;
   commonSlip: string;
   longDefinition: string;
+  longDefinitionVi?: string;
   etymology: string;
   contexts: VocabularyContext[];
   collocations: Collocation[];
@@ -60,6 +61,11 @@ export interface UserVocabularyState {
   sourceType: VocabularySource;
   sourceId?: string;
   note?: string;
+  /**
+   * EncounteredForm is the surface form the learner saved ("ran" for run);
+   * the enrolled headword remains Item.Term.
+   */
+  encounteredForm?: string;
   mastered: boolean;
   srsDueAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
@@ -71,8 +77,9 @@ export interface VocabularyItem {
   id: string;
   term: string;
   partOfSpeech?: VocabularyPartOfSpeech;
-  cefr: CEFR;
+  cefr?: CEFR;
   definition: string;
+  definitionVi: string;
   status: PublishStatus;
   details?: VocabularyDetails;
   userState?: UserVocabularyState;
@@ -81,13 +88,21 @@ export interface VocabularyItem {
  * VocabularyLookup is the dock's dictionary answer. Item is omitted when the
  * term is not in the dictionary; Personal labels the caller's own entry.
  * MatchedForm is set only when an inflected surface form resolved to a base
- * headword ("running" → run), so the UI can say "from running".
+ * headword ("running" → run), so the UI can say "from running"; FormType
+ * labels that surface ("present participle") for a form-of card.
  */
 export interface VocabularyLookup {
   item?: VocabularyItem;
   personal: boolean;
   saved: boolean;
   matchedForm?: string;
+  formType?: string;
+}
+/**
+ * VocabularyItemAudio is the cached audio key returned after on-demand TTS.
+ */
+export interface VocabularyItemAudio {
+  audioUs: string;
 }
 /**
  * VocabularyIPA is the dictionary provider's answer for a term. An empty IPA

@@ -5,6 +5,8 @@
 package vocabulary
 
 import (
+	"log/slog"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -15,10 +17,12 @@ import (
 	"engflex-api/internal/modules/vocabulary/controllers"
 	"engflex-api/internal/modules/vocabulary/services"
 	"engflex-api/internal/server/middleware"
+	"engflex-api/internal/storage"
+	"engflex-api/internal/voice"
 )
 
 // RegisterRoutes mounts the vocabulary endpoints under /api/v1.
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, generateLimiter gin.HandlerFunc, dictClient dictionary.Client, ipaLimiter gin.HandlerFunc) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, voiceCfg config.VoiceConfig, minioCfg config.MinioConfig, generateLimiter gin.HandlerFunc, dictClient dictionary.Client, ipaLimiter gin.HandlerFunc) {
 	categorySvc := services.NewVocabularyCategoryService(repositories.NewVocabularyCategoryRepository(db))
 	categoryCtl := controllers.NewVocabularyCategoryController(categorySvc)
 
@@ -31,7 +35,13 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, g
 	itemRepo := repositories.NewVocabularyItemRepository(db)
 	userRepo := repositories.NewUserVocabularyRepository(db)
 	dictSvc := services.NewVocabularyItemService(itemRepo, userRepo)
-	dictCtl := controllers.NewVocabularyItemController(dictSvc)
+	audioStore, err := storage.NewClient(minioCfg)
+	if err != nil {
+		slog.Warn("vocabulary: word audio caching disabled", "error", err)
+		audioStore = nil
+	}
+	audioSvc := services.NewWordAudioService(itemRepo, voice.NewHTTPTTSClient(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout), audioStore)
+	dictCtl := controllers.NewVocabularyItemController(dictSvc, audioSvc)
 
 	ipaSvc := services.NewVocabularyIPAService(itemRepo, dictClient)
 	ipaCtl := controllers.NewVocabularyIPAController(ipaSvc)
@@ -76,6 +86,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, g
 	}
 	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
 	v.GET("/ipa", ipaHandlers...)
+	v.GET("/:id/audio", middleware.RequireAuth(), dictCtl.Audio)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)
 	v.POST("", middleware.RequireAuth(), dictCtl.Create)
 	generate := []gin.HandlerFunc{middleware.RequireAuth()}

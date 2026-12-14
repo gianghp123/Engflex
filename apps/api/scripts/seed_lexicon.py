@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -25,9 +26,16 @@ CMUDICT_COMMIT = "74790861f652b15e4ac49015a90074ad62a27690"
 CMUDICT_URL = f"https://raw.githubusercontent.com/cmusphinx/cmudict/{CMUDICT_COMMIT}/cmudict.dict"  # BSD-2-Clause
 CMUDICT_SHA256 = "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22"
 
+# Engclaw's installed English–Vietnamese pack, built from Wiktionary/kaikki
+# (CC BY-SA 4.0). Pinned by repository revision and SHA-256; the seed reads its
+# `entries` table directly. The project is private, not published.
+EN_VI_URL = "https://huggingface.co/datasets/pikann/engclaw-dictionaries/resolve/3201ac44f957b0c902a6d38f2798d44ed59b90ba/packs/pack-en-vi.dict.sqlite"
+EN_VI_SHA256 = "a5c1658a7a55bc92a6ee679069220b8d0ba55be805b972a3f57ca2b68f678bab"
+
 DATA_DIR = Path(__file__).resolve().parent / "data" / "lexicon"
 WORDNET_PATH = DATA_DIR / "english-wordnet-2024.xml.gz"
 CMUDICT_PATH = DATA_DIR / "cmudict.dict"
+EN_VI_PATH = DATA_DIR / "pack-en-vi.dict.sqlite"
 
 # LMF part-of-speech codes we can store. Unknown codes are skipped, never
 # guessed (the DB's CHECK would reject a guess anyway).
@@ -46,6 +54,7 @@ ARPABET_TO_IPA = {
 }
 
 DETAIL_FIELD_CAP = 400
+DEFINITION_CAP = 1000
 CONTEXTS_CAP = 4
 LIST_CAP = 8
 PRONUNCIATIONS_CAP = 3
@@ -97,11 +106,12 @@ def _download(url: str, dest: Path, sha256: str, force: bool = False) -> Path:
     return dest
 
 
-def fetch_inputs(force: bool = False) -> tuple[Path, Path]:
-    """Download (or reuse) both inputs, verifying the pinned hashes."""
+def fetch_inputs(force: bool = False) -> tuple[Path, Path, Path]:
+    """Download (or reuse) all inputs, verifying the pinned hashes."""
     return (
         _download(WORDNET_URL, WORDNET_PATH, WORDNET_SHA256, force=force),
         _download(CMUDICT_URL, CMUDICT_PATH, CMUDICT_SHA256, force=force),
+        _download(EN_VI_URL, EN_VI_PATH, EN_VI_SHA256, force=force),
     )
 
 
@@ -230,6 +240,40 @@ def parse_cmudict(path: Path) -> dict[str, list[list[str]]]:
     return pronunciations
 
 
+def parse_en_vi(path: Path) -> dict[str, dict]:
+    """English headword → Vietnamese senses, each with its part of speech.
+
+    Reads the pinned Wiktionary pack's `entries` table. Only display text is
+    kept, never HTML; the caller chooses the sense matching WordNet's primary
+    POS before falling back to the first sense.
+    """
+    out: dict[str, dict] = {}
+    con = sqlite3.connect(path)
+    try:
+        for word, content in con.execute("SELECT word, content FROM entries"):
+            term = (word or "").strip().lower()
+            if not term or term in out:
+                continue
+            try:
+                senses = json.loads(content)
+            except (TypeError, json.JSONDecodeError):
+                continue
+            kept: list[dict] = []
+            for sense in senses if isinstance(senses, list) else []:
+                definition = (sense.get("definition") or "").strip()
+                pos = (sense.get("pos") or "").strip()
+                if not definition:
+                    continue
+                item = {"pos": pos, "definition": definition[:DEFINITION_CAP]}
+                if item not in kept:
+                    kept.append(item)
+            if kept:
+                out[term] = {"senses": kept}
+    finally:
+        con.close()
+    return out
+
+
 def _cap(text: str) -> str:
     text = (text or "").strip()
     return text[:DETAIL_FIELD_CAP]
@@ -246,7 +290,7 @@ def _unique_capped(values, cap: int) -> list[str]:
     return out
 
 
-def build_row(term: str, entry: dict, prons: list[list[str]], cefr: str) -> dict:
+def build_row(term: str, entry: dict, prons: list[list[str]], cefr: str | None, vi: dict | None = None) -> dict:
     """The exact vocabulary_items payload for one term (Task 6 upserts it)."""
     senses = [s for s in entry.get("senses", []) if _cap(s.get("definition", ""))]
     primary = senses[0] if senses else {"definition": "", "examples": [], "synonyms": [], "antonyms": []}
@@ -287,10 +331,29 @@ def build_row(term: str, entry: dict, prons: list[list[str]], cefr: str) -> dict
         details["synonyms"] = synonyms
     if antonyms:
         details["antonyms"] = antonyms
+    entry_pos = entry.get("pos", "")
+    vi_senses = (vi or {}).get("senses", [])
+    ordered_vi = [s for s in vi_senses if s.get("pos") == entry_pos]
+    ordered_vi += [s for s in vi_senses if s.get("pos") != entry_pos]
+    vi_definitions: list[str] = []
+    for sense in ordered_vi:
+        definition = (sense.get("definition") or "").strip()
+        if definition and definition not in vi_definitions:
+            vi_definitions.append(definition)
+    if vi_definitions:
+        long_lines_vi = []
+        for index, definition in enumerate(vi_definitions[1:], start=2):
+            line = f"{index}. {_cap(definition)}"
+            if len("\n".join(long_lines_vi + [line])) > DETAIL_FIELD_CAP:
+                break
+            long_lines_vi.append(line)
+        if long_lines_vi:
+            details["longDefinitionVi"] = "\n".join(long_lines_vi)
 
     return {
         "term": term,
         "definition": _cap(primary["definition"]),
+        "definition_vi": vi_definitions[0][:DEFINITION_CAP] if vi_definitions else "",
         "cefr": cefr,
         "part_of_speech": WORDNET_MAP.get(entry.get("pos", "")),
         "status": "published",
@@ -557,20 +620,19 @@ def extract_content_terms(rows) -> dict[str, str]:
     return terms
 
 
-def prepare_rows(terms_cefr: dict[str, str], wordnet: dict[str, dict],
-                 pronunciations: dict[str, list[list[str]]]) -> tuple[list[dict], int]:
-    """Intersect content terms with WordNet lemmas; the rest stay stubs."""
+def prepare_rows(wordnet: dict[str, dict], terms_cefr: dict[str, str],
+                 pronunciations: dict[str, list[list[str]]],
+                 vi: dict[str, dict] | None = None) -> tuple[list[dict], int]:
+    """Build every WordNet lemma; content CEFR wins, the rest stay unranked."""
+    vi = vi or {}
     rows = []
     skipped = 0
-    for term in sorted(terms_cefr):
+    for term in sorted(wordnet):
         if term in STOPWORDS:
             skipped += 1
             continue
-        entry = wordnet.get(term)
-        if entry is None:
-            skipped += 1
-            continue
-        row = build_row(term, entry, pronunciations.get(term, []), terms_cefr[term])
+        entry = wordnet[term]
+        row = build_row(term, entry, pronunciations.get(term, []), terms_cefr.get(term), vi.get(term))
         if not row["definition"]:
             skipped += 1
             continue
@@ -653,10 +715,12 @@ def _fingerprint(conn) -> str:
 
 UPSERT_SQL = """
 INSERT INTO vocabulary_items
-  (term, definition, cefr, part_of_speech, status, details, created_at, updated_at)
-VALUES (%s, %s, %s, %s, 'published', %s, now(), now())
+  (term, definition, definition_vi, cefr, part_of_speech, status, details, created_at, updated_at)
+VALUES (%s, %s, %s, %s, %s, 'published', %s, now(), now())
 ON CONFLICT (term_key) WHERE created_by_user_id IS NULL DO UPDATE SET
   definition     = COALESCE(NULLIF(vocabulary_items.definition, ''), EXCLUDED.definition),
+  definition_vi  = COALESCE(NULLIF(vocabulary_items.definition_vi, ''), EXCLUDED.definition_vi),
+  cefr           = COALESCE(vocabulary_items.cefr, EXCLUDED.cefr),
   part_of_speech = COALESCE(vocabulary_items.part_of_speech, EXCLUDED.part_of_speech),
   -- Postgres || lets the RIGHT operand win: existing keys are preserved,
   -- the seed only fills gaps.
@@ -670,11 +734,12 @@ WHERE vocabulary_items.status = 'published'
 # while still preserving admin-only detail keys.
 REFRESH_SQL = """
 INSERT INTO vocabulary_items
-  (term, definition, cefr, part_of_speech, status, details, created_at, updated_at)
-VALUES (%s, %s, %s, %s, 'published', %s, now(), now())
+  (term, definition, definition_vi, cefr, part_of_speech, status, details, created_at, updated_at)
+VALUES (%s, %s, %s, %s, %s, 'published', %s, now(), now())
 ON CONFLICT (term_key) WHERE created_by_user_id IS NULL DO UPDATE SET
   definition     = EXCLUDED.definition,
-  cefr           = EXCLUDED.cefr,
+  definition_vi  = COALESCE(EXCLUDED.definition_vi, vocabulary_items.definition_vi),
+  cefr           = COALESCE(EXCLUDED.cefr, vocabulary_items.cefr),
   part_of_speech = EXCLUDED.part_of_speech,
   details        = vocabulary_items.details || EXCLUDED.details,
   updated_at     = now()
@@ -688,7 +753,8 @@ def apply_rows(conn, rows: list[dict], refresh: bool = False) -> None:
     before = _fingerprint(conn)
     sql = REFRESH_SQL if refresh else UPSERT_SQL
     params = [
-        (row["term"], row["definition"], row["cefr"], row["part_of_speech"], Jsonb(row["details"]))
+        (row["term"], row["definition"], row["definition_vi"], row["cefr"],
+         row["part_of_speech"], Jsonb(row["details"]))
         for row in rows
     ]
     with conn.cursor() as cur:
@@ -705,21 +771,26 @@ def apply_rows(conn, rows: list[dict], refresh: bool = False) -> None:
 def report(rows: list[dict], skipped: int, content_terms: int) -> None:
     by_cefr: dict[str, int] = {}
     for row in rows:
-        by_cefr[row["cefr"]] = by_cefr.get(row["cefr"], 0) + 1
+        key = row["cefr"] or "unranked"
+        by_cefr[key] = by_cefr.get(key, 0) + 1
     print(f"content tokens: {content_terms}")
     print(f"rows to upsert: {len(rows)}")
-    print(f"skipped (no WordNet entry / no gloss): {skipped}")
-    print("per CEFR: " + ", ".join(f"{level}={by_cefr.get(level, 0)}" for level in CEFR_ORDER))
+    print(f"skipped (stopword / no gloss): {skipped}")
+    print("per CEFR: " + ", ".join(f"{level}={by_cefr.get(level, 0)}" for level in CEFR_ORDER + ["unranked"]))
+    vi = sum(1 for row in rows if row["definition_vi"])
+    print(f"rows with Vietnamese definition: {vi}")
     multi = sum(1 for row in rows if row["details"].get("longDefinition"))
-    print(f"multi-sense rows (longDefinition): {multi}")
+    multi_vi = sum(1 for row in rows if row["details"].get("longDefinitionVi"))
+    print(f"multi-sense rows (longDefinition/longDefinitionVi): {multi}/{multi_vi}")
     print("sample rows:")
-    highlights = [row for row in rows if row["term"] in {"run", "go", "study", "account"}]
+    highlights = [row for row in rows if row["term"] in {"run", "go", "fire", "burn", "study", "account"}]
     rest = [row for row in rows if row not in highlights][: max(0, 10 - len(highlights))]
     for row in highlights + rest:
         details = row["details"]
         synonyms = ", ".join(details.get("synonyms", [])[:3])
-        print(f"  - {row['term']} [{row['cefr']}/{row['part_of_speech'] or '-'}] "
-              f"{row['definition'][:70]} ipa={details.get('ipa', '-')} syn={synonyms or '-'}")
+        print(f"  - {row['term']} [{row['cefr'] or 'unranked'}/{row['part_of_speech'] or '-'}] "
+              f"{row['definition'][:70]} vi={row['definition_vi'][:40] or '-'} "
+              f"ipa={details.get('ipa', '-')} syn={synonyms or '-'}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -737,13 +808,14 @@ def main(argv: list[str] | None = None) -> int:
 
     import psycopg
 
-    wordnet_path, cmudict_path = fetch_inputs()
+    wordnet_path, cmudict_path, en_vi_path = fetch_inputs()
     wordnet = parse_wordnet(wordnet_path)
     pronunciations = parse_cmudict(cmudict_path)
+    vi = parse_en_vi(en_vi_path)
     with psycopg.connect(database_url) as conn:
         terms = extract_content_terms(content_rows(conn))
         terms = expand_with_base_forms(terms, wordnet)
-        rows, skipped = prepare_rows(terms, wordnet, pronunciations)
+        rows, skipped = prepare_rows(wordnet, terms, pronunciations, vi)
         if args.limit:
             rows = rows[:args.limit]
         report(rows, skipped, len(terms))

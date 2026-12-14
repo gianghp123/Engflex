@@ -14,7 +14,7 @@ import (
 
 // VocabularyItemFilter is the dictionary list predicate. OnlyPublished forces
 // the published scope for learners; otherwise Status (admin only) narrows to
-// one publish state. Search matches term or definition.
+// one publish state. Search matches term, English definition, or Vietnamese definition.
 type VocabularyItemFilter struct {
 	Search        string
 	CEFR          enums.CEFR
@@ -40,6 +40,7 @@ type VocabularyItemRepository interface {
 	GetVisibleByTermKey(ctx context.Context, userID, termKey string) (*models.VocabularyItem, error)
 	Create(ctx context.Context, i *models.VocabularyItem) error
 	Update(ctx context.Context, i *models.VocabularyItem) error
+	SetAudioUS(ctx context.Context, id, key string) error
 	Delete(ctx context.Context, id string) error
 	WithTx(tx *gorm.DB) VocabularyItemRepository
 }
@@ -74,7 +75,7 @@ func applyVocabularyItemFilters(q *gorm.DB, f VocabularyItemFilter) *gorm.DB {
 	}
 	if f.Search != "" {
 		like := "%" + escapeLike(f.Search) + "%"
-		q = q.Where(`term ILIKE ? ESCAPE '\' OR definition ILIKE ? ESCAPE '\'`, like, like)
+		q = q.Where(`term ILIKE ? ESCAPE '\' OR definition ILIKE ? ESCAPE '\' OR definition_vi ILIKE ? ESCAPE '\'`, like, like, like)
 	}
 	return q
 }
@@ -161,6 +162,25 @@ func (r *vocabularyItemRepository) Create(ctx context.Context, i *models.Vocabul
 
 func (r *vocabularyItemRepository) Update(ctx context.Context, i *models.VocabularyItem) error {
 	result := r.db.WithContext(ctx).Save(i)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// SetAudioUS records the generated/clip object key without touching the rest
+// of details, so concurrent edits to the article cannot be lost.
+func (r *vocabularyItemRepository) SetAudioUS(ctx context.Context, id, key string) error {
+	if _, err := parseID(id, "id"); err != nil {
+		return err
+	}
+	result := r.db.WithContext(ctx).
+		Model(&models.VocabularyItem{}).
+		Where("id = ?", id).
+		Update("details", gorm.Expr("details || jsonb_build_object('audioUs', ?::text)", key))
 	if result.Error != nil {
 		return result.Error
 	}

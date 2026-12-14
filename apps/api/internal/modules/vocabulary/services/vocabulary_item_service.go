@@ -143,7 +143,7 @@ func (s *vocabularyItemService) fillFuzzy(ctx context.Context, items []*models.V
 		if seen[termKey] || termKey == key {
 			continue
 		}
-		if f.CEFR != "" && cand.CEFR != f.CEFR {
+		if f.CEFR != "" && (cand.CEFR == nil || *cand.CEFR != f.CEFR) {
 			continue
 		}
 		distance := utils.Levenshtein(termKey, key)
@@ -190,9 +190,35 @@ func (s *vocabularyItemService) GetByID(ctx context.Context, id, userID string, 
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("vocabulary item not found")
 	}
+	s.enrichWordForms(ctx, m)
 	slog.InfoContext(ctx, "vocabulary item found", "id", m.ID)
 	return m, nil
 }
+
+// enrichWordForms fills the read-only morphology the detail screen renders
+// when the stored entry has none. Seed rows carry WordNet/CMUdict data but no
+// forms; LLM-authored rows already have richer stored forms, which win.
+func (s *vocabularyItemService) enrichWordForms(ctx context.Context, m *models.VocabularyItem) {
+	if len(m.Details.WordForms) > 0 {
+		return
+	}
+	pos := ""
+	if m.PartOfSpeech != nil {
+		pos = string(*m.PartOfSpeech)
+	}
+	groups := utils.WordFormGroups(m.Term, pos)
+	if len(groups) == 0 {
+		return
+	}
+	var forms []models.WordForm
+	if err := utils.MapSlice(&forms, groups); err != nil {
+		logger.Report(ctx, "map generated word forms failed", err, "term", m.Term)
+		return
+	}
+	m.Details.WordForms = forms
+}
+
+func cefrPointer(value enums.CEFR) *enums.CEFR { return &value }
 
 // Create adds the caller's own custom word. Always published: no review
 // step for personal words.
@@ -202,7 +228,7 @@ func (s *vocabularyItemService) Create(ctx context.Context, userID string, req r
 		logger.Report(ctx, "map create vocabulary item failed", err)
 		return nil, common.Internal()
 	}
-	i.CEFR = enums.CEFR(req.CEFR)
+	i.CEFR = cefrPointer(enums.CEFR(req.CEFR))
 	i.Details.IPA = strings.TrimSpace(req.IPA)
 	if userID != "" {
 		uid := userID
@@ -226,7 +252,7 @@ func (s *vocabularyItemService) CreateSystemEntry(ctx context.Context, req reque
 		logger.Report(ctx, "map create system vocabulary item failed", err)
 		return nil, common.Internal()
 	}
-	i.CEFR = enums.CEFR(req.CEFR)
+	i.CEFR = cefrPointer(enums.CEFR(req.CEFR))
 	i.Details.IPA = strings.TrimSpace(req.IPA)
 	i.Status = enums.PublishStatusDraft
 	if err := s.repo.Create(ctx, i); err != nil {
@@ -259,7 +285,7 @@ func (s *vocabularyItemService) Update(ctx context.Context, id string, req reque
 		i.Definition = *req.Definition
 	}
 	if req.CEFR != nil {
-		i.CEFR = enums.CEFR(*req.CEFR)
+		i.CEFR = cefrPointer(enums.CEFR(*req.CEFR))
 	}
 	if req.PartOfSpeech != nil {
 		i.PartOfSpeech = req.PartOfSpeech
@@ -392,7 +418,7 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 		item = &models.VocabularyItem{
 			Term:       term,
 			Definition: req.Definition,
-			CEFR:       enums.CEFR(req.CEFR),
+			CEFR:       cefrPointer(enums.CEFR(req.CEFR)),
 			Status:     enums.PublishStatusPublished,
 		}
 		uid := userID

@@ -26,7 +26,7 @@ func TestUserVocabularyUpsertNoteIntegration(t *testing.T) {
 
 	item := &models.VocabularyItem{
 		Term:       "coalesce-" + time.Now().UTC().Format("150405.000000000"),
-		Definition: "note fixture", CEFR: enums.CEFRB1, Status: enums.PublishStatusPublished,
+		Definition: "note fixture", CEFR: cefrPtr(enums.CEFRB1), Status: enums.PublishStatusPublished,
 	}
 	require.NoError(t, tx.Create(item).Error)
 
@@ -56,4 +56,47 @@ func TestUserVocabularyUpsertNoteIntegration(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got.Note)
 	assert.Equal(t, other, *got.Note, "a NULL note is filled by the next enroll")
+}
+
+// TestUserVocabularyUpsertEncounteredFormIntegration pins the same
+// fill-only-if-empty rule for the saved surface form.
+func TestUserVocabularyUpsertEncounteredFormIntegration(t *testing.T) {
+	db := newIntegrationDB(t)
+	ctx := context.Background()
+	tx := db.Begin()
+	require.NoError(t, tx.Error)
+	t.Cleanup(func() { _ = tx.Rollback().Error })
+
+	item := &models.VocabularyItem{
+		Term:       "encounter-" + time.Now().UTC().Format("150405.000000000"),
+		Definition: "form fixture", CEFR: cefrPtr(enums.CEFRB1), Status: enums.PublishStatusPublished,
+	}
+	require.NoError(t, tx.Create(item).Error)
+
+	repo := repositories.NewUserVocabularyRepository(tx)
+	ran := "ran"
+	runs := "runs"
+	now := time.Now().UTC()
+	row := func(form *string) *models.UserVocabulary {
+		return &models.UserVocabulary{
+			UserID: "form-user", ItemID: item.ID, SourceType: enums.VocabularySourceManual,
+			EncounteredForm: form, SRSDueAt: &now,
+		}
+	}
+
+	require.NoError(t, repo.Upsert(ctx, row(&ran)))
+	require.NoError(t, repo.Upsert(ctx, row(&runs)))
+
+	got, err := repo.Get(ctx, "form-user", item.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.EncounteredForm)
+	assert.Equal(t, ran, *got.EncounteredForm, "the first encountered form is kept")
+
+	require.NoError(t, tx.Exec("UPDATE user_vocabulary SET encountered_form = NULL WHERE user_id = ? AND item_id = ?", "form-user", item.ID).Error)
+	require.NoError(t, repo.Upsert(ctx, row(&runs)))
+
+	got, err = repo.Get(ctx, "form-user", item.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.EncounteredForm)
+	assert.Equal(t, runs, *got.EncounteredForm, "a NULL form is filled by the next enroll")
 }
