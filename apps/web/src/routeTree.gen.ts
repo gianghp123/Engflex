@@ -41,6 +41,7 @@ import { Route as AppStoriesSlugRouteImport } from './routes/_app/stories/$slug'
 import { Route as AppVideosIndexRouteImport } from './routes/_app/videos/index'
 import { Route as AppVocabularyIndexRouteImport } from './routes/_app/vocabulary/index'
 import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabulary/$itemId'
+import { Route as AppVocabularyReviewRouteImport } from './routes/_app/vocabulary/review'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
 import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
@@ -230,6 +231,11 @@ const AppVocabularyIndexRoute = AppVocabularyIndexRouteImport.update({
 const AppVocabularyItemIdRoute = AppVocabularyItemIdRouteImport.update({
   id: '/vocabulary/$itemId',
   path: '/vocabulary/$itemId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppVocabularyReviewRoute = AppVocabularyReviewRouteImport.update({
+  id: '/vocabulary/review',
+  path: '/vocabulary/review',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppVoiceIndexRoute = AppVoiceIndexRouteImport.update({
@@ -431,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
@@ -494,6 +501,7 @@ export interface FileRoutesByTo {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
@@ -560,6 +568,7 @@ export interface FileRoutesById {
   '/_app/payments/usage': typeof AppPaymentsUsageRoute
   '/_app/stories/$slug': typeof AppStoriesSlugRoute
   '/_app/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/_app/vocabulary/review': typeof AppVocabularyReviewRoute
   '/_app/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
@@ -626,6 +635,7 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
@@ -689,6 +699,7 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
@@ -754,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/payments/usage'
     | '/_app/stories/$slug'
     | '/_app/vocabulary/$itemId'
+    | '/_app/vocabulary/review'
     | '/_app/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
@@ -1037,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVocabularyItemIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/vocabulary/review': {
+      id: '/_app/vocabulary/review'
+      path: '/vocabulary/review'
+      fullPath: '/vocabulary/review'
+      preLoaderRoute: typeof AppVocabularyReviewRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/voice/': {
       id: '/_app/voice/'
       path: '/voice'
@@ -1264,6 +1283,7 @@ interface AppRouteRouteChildren {
   AppPaymentsUsageRoute: typeof AppPaymentsUsageRoute
   AppStoriesSlugRoute: typeof AppStoriesSlugRoute
   AppVocabularyItemIdRoute: typeof AppVocabularyItemIdRoute
+  AppVocabularyReviewRoute: typeof AppVocabularyReviewRoute
   AppVoicePreviewRoute: typeof AppVoicePreviewRoute
   AppLessonsIndexRoute: typeof AppLessonsIndexRoute
   AppNotesIndexRoute: typeof AppNotesIndexRoute
@@ -1304,6 +1324,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppPaymentsUsageRoute: AppPaymentsUsageRoute,
   AppStoriesSlugRoute: AppStoriesSlugRoute,
   AppVocabularyItemIdRoute: AppVocabularyItemIdRoute,
+  AppVocabularyReviewRoute: AppVocabularyReviewRoute,
   AppVoicePreviewRoute: AppVoicePreviewRoute,
   AppLessonsIndexRoute: AppLessonsIndexRoute,
   AppNotesIndexRoute: AppNotesIndexRoute,

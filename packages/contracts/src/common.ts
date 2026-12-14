@@ -73,6 +73,20 @@ export const VideoPreviewMax = 32;
 export const MaxUserDecks = 20;
 export const MaxDeckWords = 50;
 export const MaxUserWords = 100;
+/**
+ * Review-loop caps. Defaults apply when the learner has no user_settings
+ * row; the bounds are the settings row's CHECK mirrored in the PUT
+ * /profiles/settings binding tags. MaxReviewQueue bounds one served
+ * session (guarded by common/tests/limits_test.go: must stay ≤
+ * MaxPageSize so the queue page logic stays honest).
+ */
+export const MaxReviewQueue = 20;
+export const DefaultNewPerDay = 20;
+export const DefaultReviewsPerDay = 100;
+export const MinNewPerDay = 5;
+export const MaxNewPerDay = 100;
+export const MinReviewsPerDay = 10;
+export const MaxReviewsPerDay = 500;
 
 //////////
 // source: list.go

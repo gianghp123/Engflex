@@ -35,12 +35,8 @@
     "card": {
       "listenUs": "Nghe phát âm (Mỹ)",
       "playTerm": "Nghe {term}",
-      "markMastered": "Đánh dấu đã thuộc",
-      "retained": "Đã thuộc",
       "dueToday": "Đến hạn hôm nay",
       "review": "Ôn tập",
-      "mastered": "Đã thuộc",
-      "markAsMastered": "Đánh dấu đã thuộc",
       "savedForm": "Dạng đã lưu: {form}",
       "ipaSource": "Phiên âm từ Wiktionary",
       "fullDefinition": "Định nghĩa đầy đủ"
@@ -73,7 +69,6 @@
       "cefrAll": "Tất cả",
       "sort": {
         "recent": "Gần đây",
-        "mastery": "Mức độ thuộc",
         "alphabetical": "Theo bảng chữ cái",
         "interval": "Ưu tiên ôn tập"
       }
@@ -141,6 +136,46 @@
       "failed": "Không tra được từ điển.",
       "synonyms": "Từ đồng nghĩa",
       "antonyms": "Từ trái nghĩa"
+    },
+    "review": {
+      "title": "Ôn tập từ vựng",
+      "empty": "Không có từ nào đến hạn",
+      "emptyHint": "Tất cả từ đã có lịch. Quay lại sau nhé.",
+      "back": "Về kho từ vựng",
+      "reveal": "Xem nghĩa",
+      "progress": "{done}/{total}",
+      "sessionDone": "Hoàn tất phiên ôn",
+      "gradedAgain": "Đã ôn {count} từ",
+      "states": {
+        "new": "Từ mới",
+        "learning": "Đang học",
+        "review": "Ôn định kỳ",
+        "relearning": "Học lại"
+      },
+      "grades": {
+        "again": "Quên",
+        "hard": "Khó",
+        "good": "Tốt",
+        "easy": "Dễ"
+      },
+      "dueInMinutes": "{count} phút",
+      "dueInDays": "{count} ngày",
+      "stableCaption": "ôn lại sau 21 ngày trở lên"
+    },
+    "limits": {
+      "title": "Hạn chế mỗi ngày",
+      "newPerDay": "Từ mới mỗi ngày",
+      "reviewsPerDay": "Số lượt ôn mỗi ngày",
+      "save": "Lưu",
+      "loadError": "Không tải được cài đặt."
+    },
+    "inspector": {
+      "stability": "Độ bền trí nhớ",
+      "difficulty": "Độ khó",
+      "reps": "Số lần ôn (lapse)",
+      "lastReviewed": "Ôn gần nhất",
+      "days": "{count} ngày",
+      "intervalDays": "khoảng {count} ngày"
     }
   }
 }

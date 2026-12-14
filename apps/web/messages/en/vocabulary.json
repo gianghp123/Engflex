@@ -35,12 +35,8 @@
     "card": {
       "listenUs": "Listen pronunciation (US)",
       "playTerm": "Play {term}",
-      "markMastered": "Mark mastered",
-      "retained": "Retained",
       "dueToday": "Due today",
       "review": "Review",
-      "mastered": "Mastered",
-      "markAsMastered": "Mark as mastered",
       "savedForm": "Saved form: {form}",
       "ipaSource": "IPA from Wiktionary",
       "fullDefinition": "Full definition"
@@ -73,7 +69,6 @@
       "cefrAll": "All",
       "sort": {
         "recent": "Recent",
-        "mastery": "Mastery status",
         "alphabetical": "Alphabetical",
         "interval": "Interval urgency"
       }
@@ -141,6 +136,46 @@
       "failed": "Couldn’t check the dictionary.",
       "synonyms": "Synonyms",
       "antonyms": "Antonyms"
+    },
+    "review": {
+      "title": "Review your vocabulary",
+      "empty": "Nothing due right now",
+      "emptyHint": "Every word is scheduled ahead. Come back later.",
+      "back": "Back to vocabulary",
+      "reveal": "Show meaning",
+      "progress": "{done}/{total}",
+      "sessionDone": "Session complete",
+      "gradedAgain": "Reviewed {count} words",
+      "states": {
+        "new": "New",
+        "learning": "Learning",
+        "review": "Scheduled",
+        "relearning": "Relearning"
+      },
+      "grades": {
+        "again": "Again",
+        "hard": "Hard",
+        "good": "Good",
+        "easy": "Easy"
+      },
+      "dueInMinutes": "{count} min",
+      "dueInDays": "{count} days",
+      "stableCaption": "reviewed every 21+ days"
+    },
+    "limits": {
+      "title": "Daily limits",
+      "newPerDay": "New words per day",
+      "reviewsPerDay": "Reviews per day",
+      "save": "Save",
+      "loadError": "Could not load your settings."
+    },
+    "inspector": {
+      "stability": "Stability",
+      "difficulty": "Difficulty",
+      "reps": "Reviews (lapses)",
+      "lastReviewed": "Last reviewed",
+      "days": "{count} days",
+      "intervalDays": "{count}-day interval"
     }
   }
 }

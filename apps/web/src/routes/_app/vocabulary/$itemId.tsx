@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
-import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -17,11 +16,12 @@ import { ContextsSection } from "#/features/vocabulary/components/contexts-secti
 import { LongDefinitionSection } from "#/features/vocabulary/components/long-definition-section";
 import { MorphologyCard } from "#/features/vocabulary/components/morphology-card";
 import { PersonalNoteCard } from "#/features/vocabulary/components/personal-note-card";
+import { ReviewInspector } from "#/features/vocabulary/components/review-inspector";
 import { WordHeroCard } from "#/features/vocabulary/components/word-hero-card";
 import { WordRelations } from "#/features/vocabulary/components/word-relations";
 import { useDefinitionLanguage } from "#/features/vocabulary/definition-language";
 import {
-	useSaveUserVocabulary,
+	useReviewHistory,
 	useVocabularyItemDetail,
 	vocabularyItemQueryOptions,
 } from "#/features/vocabulary/queries";
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_app/vocabulary/$itemId")({
 function WordDetailPage() {
 	const { itemId } = Route.useParams();
 	const itemQuery = useVocabularyItemDetail(itemId);
-	const saveState = useSaveUserVocabulary();
+	const reviewHistory = useReviewHistory(itemId);
 	const updateNote = useUpdateSavedNote();
 	const definitionLanguage = useDefinitionLanguage();
 
@@ -82,22 +82,6 @@ function WordDetailPage() {
 			(details?.collocations?.length ?? 0) > 0,
 	);
 
-	const userState = item.userState;
-
-	function toggleMastered() {
-		if (!userState) return;
-		saveState.mutate(
-			{
-				itemId,
-				sourceType: userState.sourceType,
-				sourceId: userState.sourceId,
-				note: userState.note,
-				mastered: !userState.mastered,
-			},
-			{ onError: () => toast.error(m["common.toast.error"]()) },
-		);
-	}
-
 	return (
 		<PageLayout
 			action={
@@ -116,7 +100,6 @@ function WordDetailPage() {
 			>
 				<WordHeroCard
 					item={item}
-					onToggleMastered={toggleMastered}
 					onPlay={() => setPlayId((value) => value + 1)}
 				/>
 
@@ -176,14 +159,21 @@ function WordDetailPage() {
 			</div>
 
 			{item.userState ? (
-				<PersonalNoteCard
-					note={item.userState.note}
-					createdAt={item.userState.createdAt}
-					pending={updateNote.isPending}
-					onSave={(note) =>
-						updateNote.mutateAsync({ target: { vocabId: itemId }, note })
-					}
-				/>
+				<>
+					<ReviewInspector
+						userState={item.userState}
+						history={reviewHistory.data?.items ?? []}
+						historyPending={reviewHistory.isPending}
+					/>
+					<PersonalNoteCard
+						note={item.userState.note}
+						createdAt={item.userState.createdAt}
+						pending={updateNote.isPending}
+						onSave={(note) =>
+							updateNote.mutateAsync({ target: { vocabId: itemId }, note })
+						}
+					/>
+				</>
 			) : itemQuery.userStateError ? (
 				<QueryErrorCard
 					onRetry={() => void itemQuery.refetchUserState()}

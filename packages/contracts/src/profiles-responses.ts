@@ -24,3 +24,12 @@ export interface Profile {
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
 }
+/**
+ * UserSettings is the central per-user app settings row. Absent row = the
+ * service answers with the defaults (20 new / 100 reviews).
+ */
+export interface UserSettings {
+  newPerDay: number /* int */;
+  reviewsPerDay: number /* int */;
+  updatedAt: string /* RFC3339 */;
+}

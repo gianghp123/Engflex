@@ -1,7 +1,6 @@
 import type { VocabularyItem } from "@engflex/contracts";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Check, CircleCheck } from "lucide-react";
 import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
@@ -16,15 +15,8 @@ import {
 import { ensureVocabularyAudio } from "#/features/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
-export function VocabCard({
-	item,
-	onToggleMastered,
-}: {
-	item: VocabularyItem;
-	onToggleMastered: () => void;
-}) {
+export function VocabCard({ item }: { item: VocabularyItem }) {
 	const state = item.userState;
-	const mastered = state?.mastered ?? false;
 	const due = isDue(state?.srsDueAt);
 	const context = item.details?.contexts?.[0];
 	const ipa = item.details?.ipa ?? "";
@@ -52,30 +44,6 @@ export function VocabCard({
 						</p>
 					) : null}
 				</div>
-				{mastered ? (
-					<span className="chip shrink-0 border-cefr-b1-border bg-cefr-b1-bg px-2 py-0.5 text-xs text-cefr-b1">
-						<Check className="size-3.5" />
-						{m["vocabulary.card.mastered"]()}
-					</span>
-				) : due ? (
-					<button
-						type="button"
-						onClick={onToggleMastered}
-						className="chip chip-accent shrink-0 px-2 py-0.5 text-xs"
-					>
-						<CircleCheck className="size-3.5" />
-						{m["vocabulary.card.markMastered"]()}
-					</button>
-				) : (
-					<button
-						type="button"
-						onClick={onToggleMastered}
-						className="chip shrink-0 px-2 py-0.5 text-xs hover:border-primary"
-					>
-						<Check className="size-3.5" />
-						{m["vocabulary.card.markMastered"]()}
-					</button>
-				)}
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5">
@@ -124,18 +92,10 @@ export function VocabCard({
 			<span
 				className={cn(
 					"text-[11px] font-bold",
-					mastered
-						? "text-accuracy"
-						: due
-							? "text-ai-coral"
-							: "text-muted-foreground",
+					due ? "text-ai-coral" : "text-muted-foreground",
 				)}
 			>
-				{mastered
-					? m["vocabulary.card.retained"]()
-					: due
-						? m["vocabulary.card.dueToday"]()
-						: state?.srsDueAt?.slice(0, 10)}
+				{due ? m["vocabulary.card.dueToday"]() : state?.srsDueAt?.slice(0, 10)}
 			</span>
 		</article>
 	);

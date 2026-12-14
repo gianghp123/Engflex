@@ -10,6 +10,7 @@ export const API_ROUTES = {
 	PROFILES: {
 		ME: "/profiles/me",
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
+		SETTINGS: "/profiles/settings",
 	},
 	PRONUNCIATION: {
 		RESPEAK: "/pronunciation/respeak",
@@ -25,6 +26,11 @@ export const API_ROUTES = {
 		GENERATE: "/vocabulary-items/generate",
 		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
+		REVIEWS: (id: ApiId) => `/vocabulary-items/${id}/reviews`,
+	},
+	VOCABULARY_REVIEWS: {
+		QUEUE: "/vocabulary-reviews/queue",
+		SUBMIT: "/vocabulary-reviews",
 	},
 	VOCABULARY_DECKS: {
 		LIST: "/vocabulary-decks",

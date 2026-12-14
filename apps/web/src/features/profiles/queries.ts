@@ -1,5 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { getProfile, updateProfile } from "#/features/profiles/service";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	getProfile,
+	getUserSettings,
+	updateProfile,
+	updateUserSettings,
+} from "#/features/profiles/service";
 
 export const profileKeys = {
 	me: ["profile", "me"] as const,
@@ -32,4 +37,29 @@ export function useProfile() {
 /** Completes onboarding; the caller handles navigation. */
 export function useUpdateProfile() {
 	return useMutation({ mutationFn: updateProfile });
+}
+
+export const settingsKeys = {
+	me: ["settings", "me"] as const,
+};
+
+/** The caller's app settings (review caps today). Defaults come from the
+ *  server, so the row's absence is invisible here. */
+export function useUserSettings() {
+	return useQuery({
+		queryKey: settingsKeys.me,
+		staleTime: 60_000,
+		queryFn: () => getUserSettings(),
+	});
+}
+
+/** Saves the settings; the caller owns pending UI via the returned mutation. */
+export function useUpdateUserSettings() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: updateUserSettings,
+		onSuccess: (data) => {
+			void queryClient.setQueryData(settingsKeys.me, data);
+		},
+	});
 }

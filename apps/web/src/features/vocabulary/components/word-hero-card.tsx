@@ -1,11 +1,8 @@
 import type { VocabularyItem } from "@engflex/contracts";
-import { cn } from "cn";
-import { Check } from "lucide-react";
 import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { CopyButton } from "#/components/common/copy-button";
 import { SourcePill } from "#/components/common/source-pill";
-import { Button } from "#/components/ui/button";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
 import { FormOfCard } from "#/features/vocabulary/components/form-of-card";
@@ -17,22 +14,19 @@ import { m } from "#/paraglide/messages";
 /**
  * The detail page's dictionary entry head: headword with its IPA directly
  * beneath it (dictionary grammar), meta row, a hairline, then the definition
- * as the body. The mastered toggle anchors to the headword row; the
- * articulation plate lives in the page's reference rail, so playback state is
- * lifted to the page — this component only reports that playback started.
+ * as the body. The articulation plate lives in the page's reference rail, so
+ * playback state is lifted to the page — this component only reports that
+ * playback started.
  */
 export function WordHeroCard({
 	item,
-	onToggleMastered,
 	onPlay,
 }: {
 	item: VocabularyItem;
-	onToggleMastered: () => void;
 	/** Word audio actually started; the page advances the shared plate clock. */
 	onPlay: () => void;
 }) {
 	const state = item.userState;
-	const mastered = state?.mastered ?? false;
 	const ipa = item.details?.ipa || item.details?.pronunciations?.[0] || "";
 	const definitionLanguage = useDefinitionLanguage();
 	const definition = (
@@ -95,22 +89,6 @@ export function WordHeroCard({
 						/>
 					) : null}
 				</div>
-				<Button
-					type="button"
-					size="sm"
-					variant={mastered ? "outline" : "default"}
-					onClick={onToggleMastered}
-					className={cn(
-						"btn btn-wrap shrink-0",
-						mastered ? "btn-outline" : "btn-primary",
-						mastered && "text-accuracy",
-					)}
-				>
-					<Check data-icon="inline-start" />
-					{mastered
-						? m["vocabulary.card.mastered"]()
-						: m["vocabulary.card.markAsMastered"]()}
-				</Button>
 			</div>
 
 			<div className="border-t-2 border-border/60" aria-hidden="true" />

@@ -26,6 +26,7 @@ export const APP_ROUTES = {
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		DETAIL: "/vocabulary/$itemId",
+		REVIEW: "/vocabulary/review",
 	},
 	VOICE: {
 		LIST: "/voice",

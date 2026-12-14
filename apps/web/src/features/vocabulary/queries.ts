@@ -8,6 +8,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { savedLibraryKey } from "#/features/bookmarks/service";
 import {
 	addVocabularyWord,
+	fetchReviewHistory,
+	fetchReviewQueue,
 	generateWordDraft,
 	getVocabularyIPA,
 	getVocabularyItem,
@@ -15,12 +17,15 @@ import {
 	listVocabulary,
 	lookupVocabulary,
 	saveUserVocabulary,
+	submitReview,
 	unsaveUserVocabulary,
 } from "#/features/vocabulary/service";
 
 export const vocabularyKeys = {
 	item: (id: string) => ["vocabulary-item", id] as const,
 	userVocabulary: ["user-vocabulary"] as const,
+	reviewQueue: ["vocabulary-review-queue"] as const,
+	reviewHistory: (id: string) => ["vocabulary-review-history", id] as const,
 };
 
 export function vocabularyItemQueryOptions(id: string) {
@@ -45,6 +50,40 @@ function userVocabularyListQueryOptions() {
 		// (pinned by the guard test in Task 6).
 		queryFn: () => listUserVocabulary(1, MaxPageSize),
 	};
+}
+
+/** The review session's queue. staleTime 0: what is due changes with every
+ *  grade, so the queue is always fetched fresh when the session opens. */
+export function useReviewQueue() {
+	return useQuery({
+		queryKey: vocabularyKeys.reviewQueue,
+		queryFn: () =>
+			fetchReviewQueue({
+				// JS getTimezoneOffset is minutes BEHIND UTC (UTC+7 → -420);
+				// the API takes the negated form (UTC+7 → +420).
+				tzOffsetMin: -new Date().getTimezoneOffset(),
+			}),
+	});
+}
+
+/** Grades one card. The saved-list cache is invalidated so the hub's due
+ *  count and the detail page reflect the new schedule; the queue itself is
+ *  NOT invalidated — the session advances from the response. */
+export function useSubmitReview() {
+	const invalidate = useInvalidateVocabulary();
+	return useMutation({
+		mutationFn: submitReview,
+		onSuccess: invalidate,
+	});
+}
+
+/** One word's review history for the detail-page inspector. */
+export function useReviewHistory(id: string | undefined) {
+	return useQuery({
+		queryKey: vocabularyKeys.reviewHistory(id ?? "none"),
+		queryFn: () => fetchReviewHistory(id ?? "", 1, 20),
+		enabled: !!id,
+	});
 }
 
 function attachUserState(

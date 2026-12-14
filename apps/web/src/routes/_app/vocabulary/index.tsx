@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { LibraryBig, Pencil } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { EmptyList } from "#/components/common/empty-list";
 import { MoMascot } from "#/components/common/mo-mascot";
@@ -11,17 +11,15 @@ import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
 import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
+import { ReviewSettingsRow } from "#/features/vocabulary/components/review-settings-row";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
 import {
 	DEFAULT_VOCAB_FILTERS,
 	VocabFilterBar,
 	type VocabFilters,
 } from "#/features/vocabulary/components/vocab-filter-bar";
-import { isDue } from "#/features/vocabulary/dates";
-import {
-	useMyVocabularyItems,
-	useSaveUserVocabulary,
-} from "#/features/vocabulary/queries";
+import { isDue, isMature } from "#/features/vocabulary/dates";
+import { useMyVocabularyItems } from "#/features/vocabulary/queries";
 import { isRelatedForm } from "#/features/vocabulary/word-forms";
 import { m } from "#/paraglide/messages";
 
@@ -34,25 +32,13 @@ function VocabularyPage() {
 	const [filters, setFilters] = useState<VocabFilters>(DEFAULT_VOCAB_FILTERS);
 	const { items, isPending, isError, isFetching, refetch } =
 		useMyVocabularyItems();
-	const saveState = useSaveUserVocabulary();
-
-	function toggleMastered(itemId: string) {
-		const item = items.find((candidate) => candidate.id === itemId);
-		if (!item?.userState) return;
-		saveState.mutate(
-			{
-				itemId,
-				sourceType: item.userState.sourceType,
-				sourceId: item.userState.sourceId,
-				note: item.userState.note,
-				mastered: !item.userState.mastered,
-			},
-			{ onError: () => toast.error(m["common.toast.error"]()) },
-		);
-	}
 
 	const totalSaved = items.length;
-	const masteredCount = items.filter((item) => item.userState?.mastered).length;
+	// Mastery is derived from the FSRS state, never stored: a word whose
+	// review interval has grown past 21 days reads as "đã thuộc". The hub
+	// computes it locally — the interval of a saved word is known only to
+	// the learner's row, and one unfiltered page already carries them all.
+	const matureCount = items.filter((item) => isMature(item.userState)).length;
 	const dueToday = items.filter((item) =>
 		isDue(item.userState?.srsDueAt),
 	).length;
@@ -60,7 +46,7 @@ function VocabularyPage() {
 		(item) => item.userState?.sourceType === "manual",
 	).length;
 	const masteryPct =
-		totalSaved > 0 ? Math.round((masteredCount / totalSaved) * 100) : 0;
+		totalSaved > 0 ? Math.round((matureCount / totalSaved) * 100) : 0;
 
 	const visible = items.filter((item) => {
 		const query = filters.search.trim().toLowerCase();
@@ -82,12 +68,6 @@ function VocabularyPage() {
 	const sorted = [...visible];
 	if (filters.sort === "alphabetical") {
 		sorted.sort((a, b) => a.term.localeCompare(b.term));
-	} else if (filters.sort === "mastery") {
-		sorted.sort(
-			(a, b) =>
-				Number(b.userState?.mastered ?? false) -
-				Number(a.userState?.mastered ?? false),
-		);
 	} else if (filters.sort === "interval") {
 		sorted.sort((a, b) =>
 			(a.userState?.srsDueAt ?? "9999").localeCompare(
@@ -114,9 +94,11 @@ function VocabularyPage() {
 						<ProgressBar value={masteryPct} tone="accuracy" />
 						<span className="text-xs font-medium text-muted-foreground">
 							{m["vocabulary.hub.masteredOf"]({
-								done: masteredCount,
+								done: matureCount,
 								total: totalSaved,
 							})}
+							{" · "}
+							{m["vocabulary.review.stableCaption"]()}
 						</span>
 					</div>
 					<div className="surface-card flex flex-col gap-2 p-5">
@@ -131,15 +113,10 @@ function VocabularyPage() {
 							</span>
 						</span>
 						<div className="mt-auto">
-							<Button
-								type="button"
-								variant="outline"
-								className="btn btn-outline"
-								onClick={() =>
-									setFilters((current) => ({ ...current, sort: "interval" }))
-								}
-							>
-								{m["vocabulary.hub.reviewNow"]()}
+							<Button asChild variant="outline" className="btn btn-outline">
+								<Link to={APP_ROUTES.VOCABULARY.REVIEW}>
+									{m["vocabulary.hub.reviewNow"]()}
+								</Link>
 							</Button>
 						</div>
 					</div>
@@ -167,6 +144,8 @@ function VocabularyPage() {
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
 
+			<ReviewSettingsRow />
+
 			{isError ? (
 				<QueryErrorCard
 					title={m["vocabulary.hub.loadError"]()}
@@ -181,11 +160,7 @@ function VocabularyPage() {
 			) : (
 				<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 					{sorted.map((item) => (
-						<VocabCard
-							key={item.id}
-							item={item}
-							onToggleMastered={() => toggleMastered(item.id)}
-						/>
+						<VocabCard key={item.id} item={item} />
 					))}
 				</div>
 			)}

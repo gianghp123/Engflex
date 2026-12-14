@@ -20,7 +20,6 @@ import { m } from "#/paraglide/messages";
 
 const SORT_MESSAGES: Record<VocabularySort, () => string> = {
 	recent: () => m["vocabulary.filter.sort.recent"](),
-	mastery: () => m["vocabulary.filter.sort.mastery"](),
 	alphabetical: () => m["vocabulary.filter.sort.alphabetical"](),
 	interval: () => m["vocabulary.filter.sort.interval"](),
 };

@@ -2,6 +2,9 @@ import type {
 	AddUserVocabularyWord,
 	GenerateWordDraft,
 	Pagination,
+	ReviewGrade,
+	ReviewLog,
+	ReviewQueue,
 	SaveUserVocabulary,
 	UserVocabularyState,
 	VocabularyIPA,
@@ -89,4 +92,43 @@ export function addVocabularyWord(
 		method: "POST",
 		body: JSON.stringify(payload),
 	});
+}
+
+/** The due-review queue: served cards under the day's caps, each with the
+ *  four candidate dues for the grade-button captions. */
+export function fetchReviewQueue(params?: {
+	tzOffsetMin?: number;
+	limit?: number;
+}): Promise<ReviewQueue> {
+	return api<ReviewQueue>(API_ROUTES.VOCABULARY_REVIEWS.QUEUE, undefined, {
+		query: params,
+	});
+}
+
+/** Grades one card server-side; the response carries the card's new state
+ *  (its new due drives the session's learning-step re-queue). */
+export function submitReview(payload: {
+	itemId: string;
+	grade: ReviewGrade;
+	tzOffsetMin?: number;
+}): Promise<UserVocabularyState> {
+	return api<UserVocabularyState>(API_ROUTES.VOCABULARY_REVIEWS.SUBMIT, {
+		method: "POST",
+		body: JSON.stringify(payload),
+	});
+}
+
+/** One word's review history for the detail-page inspector. */
+export function fetchReviewHistory(
+	itemId: string,
+	page: number,
+	pageSize: number,
+): Promise<{ items: ReviewLog[]; pagination: Pagination }> {
+	return apiPage<ReviewLog>(
+		API_ROUTES.VOCABULARY_ITEMS.REVIEWS(itemId),
+		undefined,
+		{
+			query: { page, pageSize },
+		},
+	);
 }

@@ -1,4 +1,4 @@
-import type { Preferences, Profile } from "@engflex/contracts";
+import type { Preferences, Profile, UserSettings } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
 import { api } from "#/lib/api/api";
 
@@ -17,6 +17,28 @@ export function updateProfile(preferences: Preferences): Promise<Profile> {
 			method: "PUT",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(preferences),
+		},
+		{ withCredentials: true },
+	);
+}
+/** The caller's app settings; the server answers defaults when unset. */
+export function getUserSettings(): Promise<UserSettings> {
+	return api<UserSettings>(API_ROUTES.PROFILES.SETTINGS, undefined, {
+		withCredentials: true,
+	});
+}
+
+/** Update the daily review limits (PUT /profiles/settings). */
+export function updateUserSettings(settings: {
+	newPerDay: number;
+	reviewsPerDay: number;
+}): Promise<UserSettings> {
+	return api<UserSettings>(
+		API_ROUTES.PROFILES.SETTINGS,
+		{
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(settings),
 		},
 		{ withCredentials: true },
 	);
