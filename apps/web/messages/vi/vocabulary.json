@@ -17,7 +17,7 @@
       "saveNote": "Lưu ghi chú",
       "contextsTitle": "Ví dụ sử dụng",
       "pronunciationTitle": "Phát âm",
-      "collocationsTitle": "Các cụm từ kỹ thuật thiết yếu",
+      "collocationsTitle": "Các cụm từ hay đi cùng",
       "morphologyTitle": "Cấu tạo & nguồn gốc từ",
       "origin": "Nguồn gốc",
       "acousticTitle": "Phân tích âm thanh",
@@ -36,7 +36,7 @@
       "listenUs": "Nghe phát âm (Mỹ)",
       "playTerm": "Nghe {term}",
       "dueToday": "Đến hạn",
-      "review": "Ôn tập",
+      "view": "Xem từ",
       "savedForm": "Dạng đã lưu: {form}",
       "ipaSource": "Phiên âm từ Wiktionary",
       "fullDefinition": "Định nghĩa đầy đủ",
@@ -45,10 +45,10 @@
     },
     "hub": {
       "title": "Thư viện từ vựng",
-      "subtitle": "Ôn thuật ngữ kỹ thuật, quản lý cụm từ bạn tự thêm và theo dõi mức độ ghi nhớ.",
+      "subtitle": "Ôn lại từ đã lưu, quản lý cụm từ bạn tự thêm và theo dõi bạn nhớ tốt đến đâu.",
       "loadError": "Không tải được danh sách từ vựng đã lưu.",
-      "emptyTitle": "Không có thuật ngữ nào khớp bộ lọc",
-      "showing": "Hiển thị {shown}/{total} thẻ thuật ngữ",
+      "emptyTitle": "Không có từ nào khớp bộ lọc",
+      "showing": "Hiển thị {shown}/{total} thẻ từ vựng",
       "reviewNow": "Ôn ngay",
       "masteredOf": "{done} trên {total} đã thuộc"
     },
@@ -60,7 +60,7 @@
       "customSub": "Ghi chú của bạn"
     },
     "filter": {
-      "search": "Tìm thuật ngữ",
+      "search": "Tìm từ hoặc cụm từ",
       "source": {
         "all": "Tất cả từ vựng",
         "lesson": "Từ bài học",
@@ -82,13 +82,9 @@
       "manual": "Tùy chỉnh",
       "story": "Từ truyện"
     },
-    "sourceLine": {
-      "lesson": "Từ bài học: {id}",
-      "note": "Ghi chú: {id}"
-    },
     "addWord": {
-      "button": "Thêm từ tùy chỉnh",
-      "title": "Thêm cụm từ kỹ thuật tùy chỉnh",
+      "button": "Thêm từ của bạn",
+      "title": "Thêm từ của bạn",
       "description": "Lưu vào danh sách cá nhân của bạn.",
       "termLabel": "Từ hoặc cụm từ",
       "ipaLabel": "Phiên âm IPA",
@@ -145,7 +141,6 @@
       "emptyHint": "Tất cả từ đã có lịch. Quay lại sau nhé.",
       "back": "Về kho từ vựng",
       "reveal": "Xem nghĩa",
-      "progress": "{done}/{total}",
       "sessionDone": "Hoàn tất phiên ôn",
       "gradedAgain": "Đã ôn {count} từ",
       "states": {
@@ -166,13 +161,6 @@
       "dueInHours": "{count} giờ",
       "dueInDay": "1 ngày",
       "dueInHour": "1 giờ"
-    },
-    "limits": {
-      "title": "Hạn chế mỗi ngày",
-      "newPerDay": "Từ mới mỗi ngày",
-      "reviewsPerDay": "Số lượt ôn mỗi ngày",
-      "save": "Lưu",
-      "loadError": "Không tải được cài đặt."
     },
     "inspector": {
       "stability": "Độ bền trí nhớ",

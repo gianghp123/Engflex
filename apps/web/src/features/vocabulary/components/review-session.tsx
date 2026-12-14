@@ -17,7 +17,6 @@ import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-spa
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { ArticulationPlate } from "#/features/vocabulary/components/articulation-plate";
 import { ReviewGradeButtons } from "#/features/vocabulary/components/review-grade-buttons";
-import { ReviewLimitsPopover } from "#/features/vocabulary/components/review-limits-popover";
 import {
 	ReviewStateChip,
 	ReviewSummary,
@@ -104,7 +103,7 @@ type SessionCard = {
  */
 function SessionRunner({
 	cards: queueCards,
-	counts,
+	counts: initialCounts,
 	submit,
 }: {
 	cards: ReviewCard[];
@@ -113,6 +112,11 @@ function SessionRunner({
 }) {
 	const definitionLanguage = useDefinitionLanguage();
 	const [index, setIndex] = useState(0);
+	/** The remaining trio, Anki-style: seeded from the server (learning
+	 *  steps due later today already count red) and updated per grade —
+	 *  the graded card leaves its old bucket; a learning step puts it
+	 *  straight back into red, a same-day review due goes to green. */
+	const [counts, setCounts] = useState(initialCounts);
 	/** Re-serve occurrences: one per short learning-step due, in order. */
 	const [requeued, setRequeued] = useState<string[]>([]);
 	/** Latest known state per item id (the grade response's new state). */
@@ -161,6 +165,28 @@ function SessionRunner({
 				tzOffsetMin: -new Date().getTimezoneOffset(),
 			});
 			setGradedStates((prev) => new Map(prev).set(card.item.id, updated));
+			// Live trio, Anki-style: the graded card leaves its old bucket
+			// (every served card was due), then lands where its new state puts
+			// it — a learning/relearning step returns within minutes, so red
+			// regains it; a review due later today goes green; anything due
+			// beyond today leaves the trio entirely.
+			setCounts((prev) => {
+				const next = { ...prev };
+				const oldState = card.userState.state;
+				if (oldState === "new") next.new -= 1;
+				else if (oldState === "learning" || oldState === "relearning")
+					next.learning -= 1;
+				else next.review -= 1;
+				if (updated.state === "learning" || updated.state === "relearning")
+					next.learning += 1;
+				else if (
+					updated.state === "review" &&
+					updated.srsDueAt &&
+					dueInMinutes(updated.srsDueAt) <= 0
+				)
+					next.review += 1;
+				return next;
+			});
 			if (
 				updated.srsDueAt &&
 				dueInMinutes(updated.srsDueAt) <= REQUEUE_MINUTES
@@ -235,11 +261,11 @@ function SessionRunner({
 	return (
 		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			{/* Stats row: the Anki-style remaining trio (new + learning +
-			    review), session progress, and the limits one popover away —
-			    Anki's options live in the study flow, not on the hub. The
-			    colors reuse the app's own system (accuracy blue / coral red /
-			    primary violet) instead of importing a green it doesn't own. */}
-			<div className="flex items-center justify-between gap-3">
+			    review) — the session's whole scoreboard, updated live per
+			    grade. The colors reuse the app's own system (accuracy blue /
+			    coral red / primary violet) instead of importing a green it
+			    doesn't own. */}
+			<div className="flex items-center justify-end">
 				<span className="font-mono text-sm font-semibold">
 					<span className="text-accuracy">{counts.new}</span>
 					<span className="text-muted-foreground"> + </span>
@@ -247,12 +273,6 @@ function SessionRunner({
 					<span className="text-muted-foreground"> + </span>
 					<span className="text-primary">{counts.review}</span>
 				</span>
-				<div className="flex items-center gap-3">
-					<span className="text-xs font-semibold text-muted-foreground">
-						{m["vocabulary.review.progress"]({ done: index, total })}
-					</span>
-					<ReviewLimitsPopover />
-				</div>
 			</div>
 
 			{/* The study surface sits directly on the page — no card chrome.
@@ -294,6 +314,14 @@ function SessionRunner({
 					delayMs={span?.delayMs}
 					className="w-full max-w-[18rem]"
 				/>
+
+				<span className="font-mono text-sm font-semibold">
+					<span className="text-accuracy">{counts.new}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-ai-coral">{counts.learning}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-primary">{counts.review}</span>
+				</span>
 
 				{revealed ? (
 					<div className="flex w-full flex-col items-center gap-4">

@@ -1,8 +1,9 @@
 import type { LandingCatalog } from "@engflex/contracts";
 
-/** Snapshot used only when GET /marketing/landing is unreachable. The live
- *  landing path always reads the API; this keeps the front door usable during
- *  an API outage. Update it only when the published inventory changes. */
+/** The landing page's fixed catalog — the front door renders this snapshot
+ *  directly and never fetches, so the advertised numbers are the curated
+ *  inventory, not live database drift. Update it only when the published
+ *  inventory changes. */
 export const FALLBACK_CATALOG: LandingCatalog = {
 	lessons: {
 		total: 18,

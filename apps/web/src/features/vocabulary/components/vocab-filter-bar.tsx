@@ -6,7 +6,6 @@ import type {
 import { CEFR_VALUES } from "@engflex/contracts";
 import { cn } from "cn";
 import { Search } from "lucide-react";
-import { Kbd } from "#/components/common/kbd";
 import { Input } from "#/components/ui/input";
 import {
 	Select,
@@ -17,6 +16,7 @@ import {
 } from "#/components/ui/select";
 import { enumOptions } from "#/lib/enum-options";
 import { m } from "#/paraglide/messages";
+import { DefinitionLanguageToggle } from "./definition-language-toggle";
 
 const SORT_MESSAGES: Record<VocabularySort, () => string> = {
 	recent: () => m["vocabulary.filter.sort.recent"](),
@@ -78,9 +78,6 @@ export function VocabFilterBar({
 						placeholder={m["vocabulary.filter.search"]()}
 						className="field pr-8 sm:pr-14 pl-8"
 					/>
-					<span className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:inline-flex">
-						<Kbd>⌘K</Kbd>
-					</span>
 				</div>
 				<Select
 					value={filters.sort}
@@ -101,22 +98,25 @@ export function VocabFilterBar({
 				</Select>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-2">
-				{SOURCE_TABS.map((tab) => (
-					<button
-						key={tab.value}
-						type="button"
-						onClick={() => onChange({ ...filters, source: tab.value })}
-						className={cn(
-							"chip px-3 py-1 text-xs transition",
-							filters.source === tab.value
-								? "chip-selected"
-								: "hover:border-primary",
-						)}
-					>
-						{tab.label()}
-					</button>
-				))}
+			<div className="flex w-full justify-between">
+				<div className="flex flex-wrap items-center gap-2">
+					{SOURCE_TABS.map((tab) => (
+						<button
+							key={tab.value}
+							type="button"
+							onClick={() => onChange({ ...filters, source: tab.value })}
+							className={cn(
+								"chip px-3 py-1 text-xs transition",
+								filters.source === tab.value
+									? "chip-selected"
+									: "hover:border-primary",
+							)}
+						>
+							{tab.label()}
+						</button>
+					))}
+				</div>
+				<DefinitionLanguageToggle />
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">

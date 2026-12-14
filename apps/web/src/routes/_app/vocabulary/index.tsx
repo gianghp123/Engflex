@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LibraryBig, Pencil } from "lucide-react";
+import { LibraryBig, Plus } from "lucide-react";
 import { useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
@@ -10,7 +10,6 @@ import { ProgressBar } from "#/components/common/progress-bar";
 import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
-import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
 import {
 	DEFAULT_VOCAB_FILTERS,
@@ -29,6 +28,7 @@ export const Route = createFileRoute("/_app/vocabulary/")({
 function VocabularyPage() {
 	useBreadcrumbs([{ label: m["nav.item.vocabulary"]() }]);
 	const [filters, setFilters] = useState<VocabFilters>(DEFAULT_VOCAB_FILTERS);
+	const [addOpen, setAddOpen] = useState(false);
 	const { items, isPending, isError, isFetching, refetch } =
 		useMyVocabularyItems();
 
@@ -130,16 +130,27 @@ function VocabularyPage() {
 						<span className="text-sm font-medium text-muted-foreground">
 							{m["vocabulary.stats.customSub"]()}
 						</span>
-						<span className="tile mt-auto bg-secondary text-secondary-foreground">
-							<Pencil className="size-5" />
-						</span>
+						<div className="mt-auto">
+							{/* The add dialog moved here from the removed bottom banner —
+							    same tile look, now the trigger. Icon-only, so the label is
+							    carried by aria-label/title. The tile geometry is spelled
+							    out rather than reusing the `tile` utility because the cva
+							    size/rounding must be beaten deterministically via twMerge. */}
+							<Button
+								type="button"
+								variant="secondary"
+								size="icon"
+								aria-label={m["vocabulary.addWord.button"]()}
+								title={m["vocabulary.addWord.button"]()}
+								onClick={() => setAddOpen(true)}
+								className="size-[38px] rounded-[13px] shadow-[0_3px_0_rgba(0,0,0,0.2)]"
+							>
+								<Plus className="size-5" />
+							</Button>
+						</div>
 					</div>
 				</div>
 			)}
-
-			<div className="flex justify-end">
-				<DefinitionLanguageToggle />
-			</div>
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
 
@@ -171,29 +182,8 @@ function VocabularyPage() {
 				</p>
 			)}
 
-			<section className="surface-card flex flex-col gap-4 p-5 md:flex-row md:items-center">
-				<span
-					className="inline-flex h-16 w-16 shrink-0 items-center justify-center"
-					style={{
-						background: "var(--secondary)",
-						borderRadius: 13,
-						boxShadow: "0 3px 0 rgba(0,0,0,.2)",
-					}}
-				>
-					<MoMascot variant="nice" size={52} />
-				</span>
-				<div className="min-w-0 flex-1">
-					<h2 className="text-lg font-bold text-foreground">
-						{m["vocabulary.addWord.title"]()}
-					</h2>
-					<p className="text-[15px] font-medium text-muted-foreground">
-						{m["vocabulary.addWord.description"]()}
-					</p>
-				</div>
-				<div>
-					<AddWordDialog />
-				</div>
-			</section>
+			{/* Opened from the "+" tile in the stats row above. */}
+			<AddWordDialog open={addOpen} onOpenChange={setAddOpen} />
 		</PageLayout>
 	);
 }

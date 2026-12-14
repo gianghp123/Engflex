@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
@@ -24,9 +25,11 @@ type UserVocabularyRepository interface {
 	ListDueReviewState(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
 	ListDueNew(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
 	// CountDueByLifecycle splits the due set into the three lifecycle
-	// buckets (new / learning+relearning / review) — one filtered query,
-	// three scalars. The session's remaining-counts row reads these.
-	CountDueByLifecycle(ctx context.Context, userID string) (newCount, learningCount, reviewCount int64, err error)
+	// buckets (new / learning+relearning / review), all bounded by
+	// `dueBefore` — the study-day end. The learning bucket therefore counts
+	// steps landing later TODAY (Anki shows them in red immediately), not
+	// only strictly-due-now ones.
+	CountDueByLifecycle(ctx context.Context, userID string, dueBefore time.Time) (newCount, learningCount, reviewCount int64, err error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	// ApplyReview persists one grade atomically: the card row's new FSRS
 	// state plus the review log row. Repos do not run business rules; this
@@ -123,9 +126,10 @@ func (r *userVocabularyRepository) ListDueNew(ctx context.Context, userID string
 	return out, nil
 }
 
-// CountDueByLifecycle splits the due set into the three lifecycle buckets —
-// one filtered query, three scalars (no aggregate row structs needed).
-func (r *userVocabularyRepository) CountDueByLifecycle(ctx context.Context, userID string) (int64, int64, int64, error) {
+// CountDueByLifecycle splits the due set into the three lifecycle buckets,
+// each bounded by dueBefore (the study-day end): the learning bucket counts
+// steps landing later today, exactly as Anki's remaining trio shows them.
+func (r *userVocabularyRepository) CountDueByLifecycle(ctx context.Context, userID string, dueBefore time.Time) (int64, int64, int64, error) {
 	var newCount, learningCount, reviewCount int64
 	err := r.db.WithContext(ctx).
 		Model(&models.UserVocabulary{}).
@@ -135,7 +139,7 @@ func (r *userVocabularyRepository) CountDueByLifecycle(ctx context.Context, user
 				"COUNT(*) FILTER (WHERE state = ?) AS review_count",
 			enums.CardStateNew, enums.CardStateLearning, enums.CardStateRelearning, enums.CardStateReview,
 		).
-		Where("user_id = ? AND srs_due_at <= now()", userID).
+		Where("user_id = ? AND srs_due_at <= ?", userID, dueBefore).
 		Row().Scan(&newCount, &learningCount, &reviewCount)
 	if err != nil {
 		return 0, 0, 0, err

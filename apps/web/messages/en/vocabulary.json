@@ -17,7 +17,7 @@
       "saveNote": "Save note",
       "contextsTitle": "Usage examples",
       "pronunciationTitle": "Pronunciation",
-      "collocationsTitle": "Essential engineering collocations",
+      "collocationsTitle": "Common collocations",
       "morphologyTitle": "Word morphology & forms",
       "origin": "Origin",
       "acousticTitle": "Acoustic breakdown",
@@ -36,7 +36,7 @@
       "listenUs": "Listen pronunciation (US)",
       "playTerm": "Play {term}",
       "dueToday": "Due now",
-      "review": "Review",
+      "view": "View word",
       "savedForm": "Saved form: {form}",
       "ipaSource": "IPA from Wiktionary",
       "fullDefinition": "Full definition",
@@ -45,10 +45,10 @@
     },
     "hub": {
       "title": "Vocabulary studio",
-      "subtitle": "Review technical terminology, manage custom engineering phrases, and track active recall retention.",
+      "subtitle": "Review the words you've saved, manage your own custom phrases, and track how well they stick.",
       "loadError": "Could not load your saved vocabulary.",
-      "emptyTitle": "No term matches current filters",
-      "showing": "Showing {shown} of {total} terminology cards",
+      "emptyTitle": "No saved word matches current filters",
+      "showing": "Showing {shown} of {total} saved words",
       "reviewNow": "Review now",
       "masteredOf": "{done} of {total} mastered"
     },
@@ -60,7 +60,7 @@
       "customSub": "User-created notes"
     },
     "filter": {
-      "search": "Search terminology",
+      "search": "Search your words",
       "source": {
         "all": "All vocabulary",
         "lesson": "From lessons",
@@ -82,13 +82,9 @@
       "manual": "Custom",
       "story": "From story"
     },
-    "sourceLine": {
-      "lesson": "From lesson: {id}",
-      "note": "Note: {id}"
-    },
     "addWord": {
       "button": "Add custom word",
-      "title": "Add custom engineering phrase",
+      "title": "Add your own word",
       "description": "Saved to your personal list with a Custom source.",
       "termLabel": "Term or phrase",
       "ipaLabel": "IPA",
@@ -145,7 +141,6 @@
       "emptyHint": "Every word is scheduled ahead. Come back later.",
       "back": "Back to vocabulary",
       "reveal": "Show meaning",
-      "progress": "{done}/{total}",
       "sessionDone": "Session complete",
       "gradedAgain": "Reviewed {count} words",
       "states": {
@@ -166,13 +161,6 @@
       "dueInHours": "{count} hours",
       "dueInDay": "{count} day",
       "dueInHour": "{count} hour"
-    },
-    "limits": {
-      "title": "Daily limits",
-      "newPerDay": "New words per day",
-      "reviewsPerDay": "Reviews per day",
-      "save": "Save",
-      "loadError": "Could not load your settings."
     },
     "inspector": {
       "stability": "Stability",

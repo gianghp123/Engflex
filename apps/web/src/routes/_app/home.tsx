@@ -1,7 +1,6 @@
 import { useUser } from "@clerk/tanstack-react-start";
 import { createFileRoute } from "@tanstack/react-router";
 import { BookOpenText, Flame } from "lucide-react";
-import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
@@ -19,10 +18,9 @@ export const Route = createFileRoute("/_app/home")({
 });
 
 function DashboardPage() {
-	useBreadcrumbs([
-		{ label: m["nav.item.home"](), to: APP_ROUTES.HOME },
-		{ label: m["nav.group.practice"]() },
-	]);
+	// Single crumb: the dashboard IS home — a self-link plus the sidebar group
+	// label ("Trang chủ > Luyện tập hằng ngày") read as a broken trail.
+	useBreadcrumbs([{ label: m["nav.item.home"]() }]);
 	const { user } = useUser();
 	const firstName = user?.firstName;
 	const progress = useProgress();

@@ -240,7 +240,7 @@ func TestQueueCaps(t *testing.T) {
 			f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 			f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(reviewsDone), nil).Once()
 			f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(newIntroduced), nil).Once()
-			f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").
+			f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1", mock.Anything).
 				Return(lifecycleCounts[0], lifecycleCounts[1], lifecycleCounts[2], nil).Once()
 			// With the day's review budget spent the service serves nothing
 			// and must not query either list.
@@ -303,7 +303,7 @@ func TestQueueTruncatesToLimit(t *testing.T) {
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(rows, nil).Once()
 	f.userVocab.EXPECT().ListDueNew(gomockAny(), "user-1", mock.Anything).Return(nil, nil).Once()
-	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").Return(int64(0), int64(0), int64(len(rows)), nil).Once()
+	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1", mock.Anything).Return(int64(0), int64(0), int64(len(rows)), nil).Once()
 
 	q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 	require.NoError(t, err)
@@ -316,7 +316,7 @@ func TestQueueDBErrorIsReported(t *testing.T) {
 	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(nil, errors.New("boom")).Once()
-	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").Return(int64(0), int64(0), int64(0), nil).Once()
+	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1", mock.Anything).Return(int64(0), int64(0), int64(0), nil).Once()
 
 	_, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 	requireAppError(t, err, 500)

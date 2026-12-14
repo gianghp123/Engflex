@@ -8,7 +8,7 @@
     },
     "hub": {
       "title": "Học hằng ngày",
-      "moBody": "15 đến 25 phút luyện nói, nghe và tranh luận kỹ thuật có chủ đích mỗi ngày.",
+      "moBody": "Mỗi ngày 15–25 phút luyện nói, nghe và hội thoại có chủ đích.",
       "inFlight": "Đang học",
       "overall": "Tiến độ chung của phần",
       "resume": "Học tiếp {unit}",
@@ -24,7 +24,7 @@
       "coach": "Huấn luyện Mo",
       "steady": "Tốc độ ổn định",
       "calmTip": "Mẹo giữ bình tĩnh của Mo",
-      "calmQuote": "Hãy hít thở giữa các câu. Vội vàng không làm code deploy nhanh hơn.",
+      "calmQuote": "Hãy hít thở giữa các câu. Vội vàng cũng chẳng giúp bạn nói nhanh hơn.",
       "startLesson": "Bắt đầu bài học (Phần {number}: {part})",
       "continueLesson": "Học tiếp (Phần {number}: {part})",
       "activitiesTitle": "Hoạt động trong bài",

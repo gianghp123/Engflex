@@ -8,7 +8,7 @@
     },
     "hub": {
       "title": "Daily Learning",
-      "moBody": "15 to 25 minutes of intentional speaking, listening, and technical debate every day.",
+      "moBody": "15 to 25 minutes of intentional speaking, listening, and conversation every day.",
       "inFlight": "In flight",
       "overall": "Overall section completion",
       "resume": "Resume {unit}",
@@ -24,7 +24,7 @@
       "coach": "Coach Mo",
       "steady": "Steady speed",
       "calmTip": "Mo's calm tip",
-      "calmQuote": "Take a breath between sentences. Rushing doesn't make code deploy faster.",
+      "calmQuote": "Take a breath between sentences. Rushing doesn't get the words out any faster.",
       "startLesson": "Start lesson (Part {number}: {part})",
       "continueLesson": "Continue lesson (Part {number}: {part})",
       "activitiesTitle": "Lesson activities",

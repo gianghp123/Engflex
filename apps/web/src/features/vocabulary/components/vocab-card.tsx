@@ -76,16 +76,9 @@ export function VocabCard({ item }: { item: VocabularyItem }) {
 					onRequestSrc={() => ensureVocabularyAudio(item.id)}
 				/>
 				{item.cefr ? <CefrBadge value={item.cefr} /> : null}
-				{state?.sourceId ? (
-					<span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted-foreground">
-						{state.sourceType === "lesson"
-							? m["vocabulary.sourceLine.lesson"]({ id: state.sourceId })
-							: m["vocabulary.sourceLine.note"]({ id: state.sourceId })}
-					</span>
-				) : null}
 				<Button asChild className="btn btn-primary ml-auto">
 					<Link to={APP_ROUTES.VOCABULARY.DETAIL} params={{ itemId: item.id }}>
-						{m["vocabulary.card.review"]()}
+						{m["vocabulary.card.view"]()}
 					</Link>
 				</Button>
 			</div>

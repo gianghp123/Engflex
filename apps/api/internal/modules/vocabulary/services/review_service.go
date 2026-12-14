@@ -196,7 +196,7 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 		logger.Report(ctx, "count new introductions for caps failed", appErr)
 		return nil, appErr
 	}
-	newDue, learningDue, reviewDue, err := s.userVocab.CountDueByLifecycle(ctx, userID)
+	newDue, learningDue, reviewDue, err := s.userVocab.CountDueByLifecycle(ctx, userID, dayStart.Add(24*time.Hour))
 	if err != nil {
 		appErr := common.FromDBError(err, "user vocabulary")
 		logger.Report(ctx, "count due words failed", appErr)
