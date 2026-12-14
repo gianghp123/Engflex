@@ -1,0 +1,96 @@
+import { useMatchRoute } from "@tanstack/react-router";
+import { BookOpen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { APP_ROUTES } from "#/app/app-route";
+import { Button } from "#/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "#/components/ui/dialog";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#/components/ui/popover";
+import { WordPanel } from "#/features/vocabulary/components/word-panel";
+import { useIsMobile } from "#/hooks/use-mobile";
+import { m } from "#/paraglide/messages";
+
+/**
+ * App-wide fast dictionary. Hidden on the timed exam-taking screens (same
+ * focus-mode rule as ChatBubble); Ctrl/Cmd+K opens it anywhere else.
+ */
+export function DictionaryButton() {
+	const matchRoute = useMatchRoute();
+	const isExamSession =
+		!!matchRoute({ to: APP_ROUTES.EXAMS.TOEIC.SESSION }) ||
+		!!matchRoute({ to: APP_ROUTES.EXAMS.IELTS.SESSION });
+	const [open, setOpen] = useState(false);
+	const isMobile = useIsMobile();
+
+	useEffect(() => {
+		if (isExamSession) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey)) return;
+			if (event.key.toLowerCase() !== "k") return;
+			const target = event.target;
+			if (
+				target instanceof HTMLElement &&
+				target.closest("input, textarea, [contenteditable], select")
+			) {
+				return;
+			}
+			event.preventDefault();
+			setOpen((value) => !value);
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [isExamSession]);
+
+	if (isExamSession) return null;
+
+	const trigger = (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon"
+			aria-label={m["common.dictionary.trigger"]()}
+			onClick={() => setOpen(true)}
+		>
+			<BookOpen />
+		</Button>
+	);
+
+	if (isMobile) {
+		return (
+			<Dialog open={open} onOpenChange={setOpen}>
+				<DialogTrigger asChild>{trigger}</DialogTrigger>
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0">
+					<DialogHeader className="sr-only">
+						<DialogTitle>{m["common.dictionary.trigger"]()}</DialogTitle>
+						<DialogDescription>
+							{m["vocabulary.lookup.placeholder"]()}
+						</DialogDescription>
+					</DialogHeader>
+					<WordPanel onSettled={() => setOpen(false)} />
+				</DialogContent>
+			</Dialog>
+		);
+	}
+
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger asChild>{trigger}</PopoverTrigger>
+			<PopoverContent
+				align="end"
+				className="w-[min(22rem,calc(100vw-2rem))] p-0"
+			>
+				<WordPanel onSettled={() => setOpen(false)} />
+			</PopoverContent>
+		</Popover>
+	);
+}

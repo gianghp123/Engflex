@@ -12,6 +12,7 @@ import {
 	getVocabularyIPA,
 	getVocabularyItem,
 	listUserVocabulary,
+	listVocabulary,
 	lookupVocabulary,
 	saveUserVocabulary,
 	unsaveUserVocabulary,
@@ -117,12 +118,28 @@ export function useUnsaveUserVocabulary() {
 	});
 }
 
+export function lookupVocabularyOptions(term: string) {
+	return {
+		queryKey: ["vocabulary-lookup", term] as const,
+		queryFn: () => lookupVocabulary(term),
+		staleTime: 60_000,
+	};
+}
+
 export function useLookupVocabulary(term: string | null) {
 	return useQuery({
-		queryKey: ["vocabulary-lookup", term ?? ""],
-		queryFn: () => lookupVocabulary(term ?? ""),
+		...lookupVocabularyOptions(term ?? ""),
 		enabled: !!term,
-		staleTime: 60_000,
+	});
+}
+
+export function useVocabularySearch(term: string) {
+	const search = term.trim();
+	return useQuery({
+		queryKey: ["vocabulary-search", search],
+		queryFn: () => listVocabulary(1, 8, search),
+		enabled: search.length > 0,
+		staleTime: 30_000,
 	});
 }
 

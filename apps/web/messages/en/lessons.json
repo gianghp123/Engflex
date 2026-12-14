@@ -143,7 +143,15 @@
       "micDenied": "Microphone unavailable. Please allow microphone access and try again.",
       "uploadFailed": "Upload failed. Please try recording again.",
       "coachFlagged": "Fix the highlighted words below.",
-      "showingErrors": "Showing {shown} of {total} — highest confidence"
+      "showingErrors": "Showing {shown} of {total} — highest confidence",
+      "curves": {
+        "title": "Pitch & alignment",
+        "alignment": "Word alignment",
+        "pitch": "Your pitch",
+        "match": "matched",
+        "mismatch": "off"
+      },
+      "autoStopped": "Stopped after a pause — check your recording"
     },
     "listening": {
       "title": "Listening",

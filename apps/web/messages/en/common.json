@@ -62,6 +62,13 @@
     "dev": {
       "title": "Under construction",
       "body": "This corner of the app is still being built. Check back soon!"
+    },
+    "articulation": {
+      "mouthAlt": "Mouth shape for {shape}",
+      "tongueAlt": "Tongue position for {phone}"
+    },
+    "dictionary": {
+      "trigger": "Dictionary"
     }
   }
 }

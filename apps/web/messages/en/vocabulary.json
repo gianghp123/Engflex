@@ -90,10 +90,9 @@
       "generate": "Generate details",
       "generateFailed": "Couldn’t generate details. Please try again.",
       "detailsTitle": "Word details",
-      "addToVocabulary": "Add to my words",
-      "saved": "Already in your words",
       "limitReached": "Your word list is full ({max} words) — delete a word to save another.",
-      "failed": "Couldn’t save that word. Please try again."
+      "failed": "Couldn’t save that word. Please try again.",
+      "existsInDictionary": "This word is already in the dictionary — use the dictionary panel to save it."
     },
     "pos": {
       "noun": "Noun",
@@ -108,6 +107,28 @@
       "phrase": "Phrase",
       "idiom": "Idiom",
       "phrasalVerb": "Phrasal verb"
+    },
+    "lookup": {
+      "placeholder": "Search a word…",
+      "recents": "Recent words",
+      "recentsEmpty": "No recent words yet",
+      "noResults": "No dictionary entry — save it as your own word",
+      "hear": "Hear",
+      "soundChips": "Sounds",
+      "fromForm": "from {term}",
+      "save": "Save word",
+      "saved": "Saved",
+      "open": "Open page",
+      "remove": "Remove",
+      "saveAsMyWord": "Save as my word",
+      "generate": "Generate explanation",
+      "createOwn": "Create my own word",
+      "savedToast": "Saved to your vocabulary",
+      "stubSavedToast": "Saved — definition to be filled in",
+      "searching": "Searching…",
+      "synonyms": "Synonyms",
+      "antonyms": "Antonyms",
+      "replay": "Replay the mouth movement"
     }
   }
 }

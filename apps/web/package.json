@@ -16,7 +16,8 @@
     "lint": "biome lint",
     "check": "biome check",
     "check:conventions": "node scripts/check-conventions.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:articulation": "node scripts/check-articulation.mjs"
   },
   "dependencies": {
     "@clerk/localizations": "^4.23.0",

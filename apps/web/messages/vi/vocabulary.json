@@ -90,10 +90,9 @@
       "generate": "Tạo thông tin",
       "generateFailed": "Không tạo được thông tin. Vui lòng thử lại.",
       "detailsTitle": "Thông tin từ",
-      "addToVocabulary": "Thêm vào từ của tôi",
-      "saved": "Đã có trong danh sách của bạn",
       "limitReached": "Danh sách từ của bạn đã đầy ({max} từ) — hãy xóa một từ để thêm từ mới.",
-      "failed": "Không lưu được từ này. Vui lòng thử lại."
+      "failed": "Không lưu được từ này. Vui lòng thử lại.",
+      "existsInDictionary": "Từ này đã có trong từ điển — dùng bảng tra từ để lưu."
     },
     "pos": {
       "noun": "Danh từ",
@@ -108,6 +107,28 @@
       "phrase": "Cụm từ",
       "idiom": "Thành ngữ",
       "phrasalVerb": "Cụm động từ"
+    },
+    "lookup": {
+      "placeholder": "Tra một từ…",
+      "recents": "Từ vừa tra",
+      "recentsEmpty": "Chưa có từ nào",
+      "noResults": "Không có trong từ điển — lưu thành từ của bạn",
+      "hear": "Nghe",
+      "soundChips": "Âm",
+      "fromForm": "từ \"{term}\"",
+      "save": "Lưu từ",
+      "saved": "Đã lưu",
+      "open": "Mở trang từ",
+      "remove": "Bỏ khỏi danh sách",
+      "saveAsMyWord": "Lưu thành từ của bạn",
+      "generate": "Tạo giải thích",
+      "createOwn": "Tạo từ thủ công",
+      "savedToast": "Đã lưu vào danh sách từ",
+      "stubSavedToast": "Đã lưu — nghĩa sẽ được bổ sung",
+      "searching": "Đang tra…",
+      "synonyms": "Từ đồng nghĩa",
+      "antonyms": "Từ trái nghĩa",
+      "replay": "Phát lại khẩu hình"
     }
   }
 }

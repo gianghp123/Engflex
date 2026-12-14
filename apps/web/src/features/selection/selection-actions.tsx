@@ -1,4 +1,6 @@
-import { Copy, Languages, NotebookPen } from "lucide-react";
+import { MaxUserWords } from "@engflex/contracts";
+import { useQueryClient } from "@tanstack/react-query";
+import { BookOpenText, Copy, Languages, NotebookPen } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "#/components/common/copy-button";
@@ -24,13 +26,19 @@ import {
 	selectionRect,
 } from "#/features/selection/selection";
 import type { SelectionSource } from "#/features/selection/types";
-import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
+import { WordPanel } from "#/features/vocabulary/components/word-panel";
+import {
+	lookupVocabularyOptions,
+	useAddVocabularyWord,
+	useSaveUserVocabulary,
+} from "#/features/vocabulary/queries";
+import { ApiError } from "#/lib/api";
 import { explanationLanguage } from "#/lib/language/explanation-language";
 import { m } from "#/paraglide/messages";
 
 /**
  * The right-click dock for readable content. Wraps a region; right-clicking
- * inside it shows Translate / Save word / Copy instead of the native menu.
+ * inside it shows Translate / Look up / Save word / Copy instead of the native menu.
  * Inputs and textareas keep their native menu (paste/cut/spellcheck). The
  * wrapper is `contents`, so it adds no box to the layout.
  */
@@ -59,8 +67,11 @@ export function SelectionActions({
 	const [storedTranslation, setStoredTranslation] = useState<string | null>(
 		null,
 	);
-	const [savedOpen, setSavedOpen] = useState(false);
+	const [lookupOpen, setLookupOpen] = useState(false);
 	const translate = useTranslateSelection();
+	const queryClient = useQueryClient();
+	const save = useSaveUserVocabulary();
+	const add = useAddVocabularyWord();
 
 	// Text controls keep the browser's own menu: the dock's selection-based
 	// actions cannot see input/textarea selections, and paste/cut/spellcheck
@@ -109,6 +120,56 @@ export function SelectionActions({
 		);
 	}
 
+	async function saveQuick() {
+		const term = captured.term;
+		if (!term) return;
+		const onError = (err: unknown) => {
+			if (err instanceof ApiError && err.status === 422) {
+				toast.error(
+					m["vocabulary.addWord.limitReached"]({ max: MaxUserWords }),
+				);
+				return;
+			}
+			toast.error(m["common.toast.error"]());
+		};
+		try {
+			const hit = await queryClient.fetchQuery(lookupVocabularyOptions(term));
+			if (hit.item) {
+				save.mutate(
+					{
+						itemId: hit.item.id,
+						sourceType: source.type,
+						sourceId: source.id,
+						note: captured.context ?? undefined,
+					},
+					{
+						onSuccess: () =>
+							toast.success(m["common.toast.addedToVocabulary"]()),
+						onError,
+					},
+				);
+				return;
+			}
+			add.mutate(
+				{
+					term,
+					definition: "",
+					cefr: "B1",
+					context: captured.context ?? "",
+					sourceType: source.type,
+					sourceId: source.id,
+				},
+				{
+					onSuccess: () =>
+						toast.success(m["vocabulary.lookup.stubSavedToast"]()),
+					onError,
+				},
+			);
+		} catch {
+			toast.error(m["common.toast.error"]());
+		}
+	}
+
 	function startTranslation() {
 		if (!captured.raw) return;
 		const target = explanationLanguage();
@@ -150,7 +211,14 @@ export function SelectionActions({
 					</ContextMenuItem>
 					<ContextMenuItem
 						disabled={!isTermCandidate(captured.term)}
-						onSelect={() => setSavedOpen(true)}
+						onSelect={() => setLookupOpen(true)}
+					>
+						<BookOpenText data-icon="inline-start" />
+						{m["selection.lookUp"]()}
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!isTermCandidate(captured.term)}
+						onSelect={() => void saveQuick()}
 					>
 						<NotebookPen data-icon="inline-start" />
 						{m["selection.saveWord"]()}
@@ -232,15 +300,35 @@ export function SelectionActions({
 				</Popover>
 			) : null}
 
-			{savedOpen && captured.term ? (
-				<AddWordDialog
-					key={`${captured.term}:${captured.context ?? ""}`}
-					open={savedOpen}
-					onOpenChange={setSavedOpen}
-					initialTerm={captured.term}
-					initialContext={captured.context ?? undefined}
-					source={source}
-				/>
+			{lookupOpen && captured.term ? (
+				<Popover
+					open
+					onOpenChange={(open) => {
+						if (!open) setLookupOpen(false);
+					}}
+				>
+					<PopoverAnchor asChild>
+						<span
+							aria-hidden
+							className="pointer-events-none fixed size-px"
+							style={{
+								left: captured.rect?.left ?? 0,
+								top: (captured.rect?.bottom ?? 0) + 8,
+							}}
+						/>
+					</PopoverAnchor>
+					<PopoverContent
+						align="start"
+						className="w-[min(22rem,calc(100vw-2rem))] p-0"
+					>
+						<WordPanel
+							initialTerm={captured.term}
+							initialContext={captured.context ?? undefined}
+							source={source}
+							onSettled={() => setLookupOpen(false)}
+						/>
+					</PopoverContent>
+				</Popover>
 			) : null}
 		</>
 	);

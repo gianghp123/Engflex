@@ -163,7 +163,8 @@
         "stop": "Dừng ghi âm",
         "playback": "Phát lại ghi âm",
         "micDenied": "Không dùng được micro. Hãy cấp quyền micro rồi thử lại.",
-        "scoreFailed": "Không thể chấm điểm bản ghi âm này. Vui lòng thử lại."
+        "scoreFailed": "Không thể chấm điểm bản ghi âm này. Vui lòng thử lại.",
+        "autoStopped": "Đã dừng sau khi im lặng — kiểm tra bản ghi"
       },
       "transcript": {
         "phonetic": "IPA",

@@ -143,7 +143,15 @@
       "micDenied": "Không dùng được micro. Hãy cấp quyền micro rồi thử lại.",
       "uploadFailed": "Tải lên thất bại. Hãy ghi âm lại.",
       "coachFlagged": "Sửa các từ được đánh dấu bên dưới.",
-      "showingErrors": "Đang hiển thị {shown}/{total} lỗi — độ tin cậy cao nhất"
+      "showingErrors": "Đang hiển thị {shown}/{total} lỗi — độ tin cậy cao nhất",
+      "curves": {
+        "title": "Ngữ điệu & đọc khớp",
+        "alignment": "Khớp từ",
+        "pitch": "Đường cao độ của bạn",
+        "match": "khớp",
+        "mismatch": "lệch"
+      },
+      "autoStopped": "Đã dừng sau khi im lặng — kiểm tra bản ghi"
     },
     "listening": {
       "title": "Luyện nghe",

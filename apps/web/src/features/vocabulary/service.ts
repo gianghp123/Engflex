@@ -16,6 +16,17 @@ export function getVocabularyItem(id: string): Promise<VocabularyItem> {
 	return api<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.BY_ID(id));
 }
 
+/** Published catalog search used by the fast dictionary panel's suggestions. */
+export function listVocabulary(
+	page: number,
+	pageSize: number,
+	search: string,
+): Promise<{ items: VocabularyItem[]; pagination: Pagination }> {
+	return apiPage<VocabularyItem>(API_ROUTES.VOCABULARY_ITEMS.LIST, undefined, {
+		query: { page, pageSize, search },
+	});
+}
+
 export function listUserVocabulary(
 	page: number,
 	pageSize: number,

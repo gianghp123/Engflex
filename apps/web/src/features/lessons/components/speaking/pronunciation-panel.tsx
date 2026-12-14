@@ -5,7 +5,10 @@ import { useRef, useState } from "react";
 import { MoMascot, type MoVariant } from "#/components/common/mo-mascot";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { Button } from "#/components/ui/button";
+import { ArticulationView } from "#/features/vocabulary/articulation/articulation-view";
+import { ipaPhones } from "#/features/vocabulary/articulation/poses";
 import { m } from "#/paraglide/messages";
+import { CurvesSection } from "./curves-section";
 
 /**
  * PronunciationView is the subset every feedback surface can provide. A
@@ -21,6 +24,9 @@ export interface PronunciationView {
 	referencePhones?: ReferencePhone[] | null;
 	totalErrors?: number | null;
 	tip?: string | null;
+	modelCurve?: number[] | null;
+	learnerCurve?: number[] | null;
+	prosody?: { f0: number[]; energy: number[] } | null;
 }
 
 /** Go nil slices arrive as `null` — every list below null-guards before use. */
@@ -88,6 +94,10 @@ interface WordChip {
 	heard: string | null;
 	/** Flagged chips: the confident phone substitutions to fix. */
 	phones: MispronouncedWord["phones"];
+	/** Flagged chips: the server's coaching line for this word. */
+	tip: string | null;
+	/** Target IPA without slashes, for the chip-tap articulation. */
+	expectedIpa: string | null;
 }
 
 /** Strip punctuation for matching only — the display token keeps it. */
@@ -135,6 +145,8 @@ function buildChips(
 					status: "good" as ChipStatus,
 					subline: null,
 					heard: null,
+					tip: null,
+					expectedIpa: null,
 				};
 			}
 			const error = byWord.get(match) ?? null;
@@ -146,6 +158,8 @@ function buildChips(
 					status: "good" as ChipStatus,
 					subline,
 					heard: null,
+					tip: null,
+					expectedIpa: expected || null,
 				};
 			}
 			if (error.heard.length === 0) {
@@ -154,6 +168,8 @@ function buildChips(
 					status: "missing" as ChipStatus,
 					subline,
 					heard: null,
+					tip: error.tip ?? null,
+					expectedIpa: expected || null,
 				};
 			}
 			const phoneDiffs = (error.phones ?? []).filter(
@@ -167,6 +183,8 @@ function buildChips(
 				subline,
 				heard: `/${error.heard}/`,
 				phones: phoneDiffs,
+				tip: error.tip ?? null,
+				expectedIpa: expected || null,
 			};
 		});
 }
@@ -178,6 +196,9 @@ const CHIP_TONE: Record<ChipStatus, string> = {
 };
 
 function ChipView({ chip }: { chip: WordChip }) {
+	const [open, setOpen] = useState(false);
+	const [playId, setPlayId] = useState(0);
+	const articulation = chip.expectedIpa ? ipaPhones(chip.expectedIpa) : [];
 	const pill = (
 		<span
 			className={cn(
@@ -216,13 +237,44 @@ function ChipView({ chip }: { chip: WordChip }) {
 				))}
 			</span>
 		) : null;
-	return (
-		<span className="flex flex-col items-center justify-start gap-1">
+	const body = (
+		<>
 			{pill}
 			{sub}
+		</>
+	);
+	return (
+		<div className="flex flex-col items-center justify-start gap-1">
+			{articulation.length ? (
+				<button
+					type="button"
+					className="flex flex-col items-center gap-1"
+					aria-expanded={open}
+					onClick={() => {
+						setOpen((value) => !value);
+						setPlayId((value) => value + 1);
+					}}
+				>
+					{body}
+				</button>
+			) : (
+				body
+			)}
 			{heard}
 			{diffs}
-		</span>
+			{chip.tip ? (
+				<span className="max-w-52 text-center text-[11px] leading-snug text-muted-foreground">
+					{chip.tip}
+				</span>
+			) : null}
+			{open && articulation.length ? (
+				<ArticulationView
+					phones={articulation}
+					playId={playId}
+					holdPhones={articulation}
+				/>
+			) : null}
+		</div>
 	);
 }
 
@@ -267,9 +319,9 @@ function SelfPlayback({ url }: { url: string }) {
 /**
  * Mo coach panel: coaching bubble, score + band, recipe bars, one chip per
  * reference word, self-playback. Never shows acousticDistance, raw error
- * rates, confidence numbers, the ASR transcript, or the deferred
- * curves/prosody; the flagged chips and phone diffs carry the actionable
- * detail.
+ * rates, confidence numbers, or the ASR transcript; flagged chips and phone
+ * diffs carry the actionable detail, and the curves section shows the
+ * alignment/pitch data the engine already sends.
  */
 export function PronunciationPanel({
 	result,
@@ -349,9 +401,17 @@ export function PronunciationPanel({
 			</div>
 			<div className="flex flex-wrap items-start gap-x-3 gap-y-2">
 				{chips.map((chip) => (
-					<ChipView key={chip.key} chip={chip} />
+					<ChipView
+						key={`${chip.key}-${result.score}-${result.errors?.length ?? 0}`}
+						chip={chip}
+					/>
 				))}
 			</div>
+			<CurvesSection
+				modelCurve={result.modelCurve ?? undefined}
+				learnerCurve={result.learnerCurve ?? undefined}
+				prosody={result.prosody ?? undefined}
+			/>
 			{selfAudioUrl ? <SelfPlayback url={selfAudioUrl} /> : null}
 		</div>
 	);

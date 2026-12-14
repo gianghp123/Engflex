@@ -62,6 +62,13 @@
     "dev": {
       "title": "Đang xây dựng",
       "body": "Góc này của app vẫn đang làm dở. Bạn quay lại sau nhé!"
+    },
+    "articulation": {
+      "mouthAlt": "Khẩu hình cho {shape}",
+      "tongueAlt": "Vị trí lưỡi cho {phone}"
+    },
+    "dictionary": {
+      "trigger": "Tra từ nhanh"
     }
   }
 }
