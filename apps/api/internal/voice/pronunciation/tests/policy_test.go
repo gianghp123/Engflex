@@ -31,9 +31,9 @@ func TestGateErrors(t *testing.T) {
 			name: "drops words below the word floor",
 			input: []pronunciation.MispronouncedWord{
 				word("think", pronunciation.MinWordConfidence-0.01),
-				word("she", pronunciation.MinWordConfidence),
+				word("ship", pronunciation.MinWordConfidence),
 			},
-			want: []string{"she"},
+			want: []string{"ship"},
 		},
 		{
 			name: "prunes phones below the phone floor",
@@ -79,6 +79,66 @@ func TestGateErrors(t *testing.T) {
 			if tt.name == "prunes phones below the phone floor" {
 				require.Len(t, got[0].Phones, 1)
 				assert.Equal(t, "ɪ", got[0].Phones[0].Expected)
+			}
+		})
+	}
+}
+
+func TestGateErrorsExclusions(t *testing.T) {
+	phone := func(expected, heard string, confidence float64) pronunciation.PhoneDetail {
+		return pronunciation.PhoneDetail{Expected: expected, Heard: heard, Confidence: confidence}
+	}
+	word := func(name string, confidence float64, phones ...pronunciation.PhoneDetail) pronunciation.MispronouncedWord {
+		return pronunciation.MispronouncedWord{Word: name, Confidence: confidence, Phones: phones}
+	}
+	tests := []struct {
+		name       string
+		input      []pronunciation.MispronouncedWord
+		wantErrors int
+		wantPhones int
+	}{
+		{
+			name: "reduced vowel phone pruned, other evidence survives",
+			input: []pronunciation.MispronouncedWord{word("good", 0.99,
+				phone("ʊ", "ə", 0.95), phone("d", "w", 1.0))},
+			wantErrors: 1, wantPhones: 1,
+		},
+		{
+			name: "schwa expected is never a finding",
+			input: []pronunciation.MispronouncedWord{word("about", 0.99,
+				phone("ə", "ʌ", 0.99))},
+			wantErrors: 0,
+		},
+		{
+			name: "i to eɪ confusion pruned",
+			input: []pronunciation.MispronouncedWord{word("sheep", 0.99,
+				phone("i", "eɪ", 0.9))},
+			wantErrors: 0,
+		},
+		{
+			name: "function word never consumes a slot",
+			input: []pronunciation.MispronouncedWord{word("the", 1.0,
+				phone("ð", "z", 1.0))},
+			wantErrors: 0,
+		},
+		{
+			name: "content word with the same phone is kept",
+			input: []pronunciation.MispronouncedWord{word("brother", 1.0,
+				phone("ð", "z", 1.0))},
+			wantErrors: 1, wantPhones: 1,
+		},
+		{
+			name:       "an error with no phone details is not dropped",
+			input:      []pronunciation.MispronouncedWord{word("suddenly", 0.9)},
+			wantErrors: 1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := pronunciation.GateErrors(tt.input)
+			assert.Len(t, got, tt.wantErrors)
+			if tt.wantErrors > 0 && tt.wantPhones > 0 {
+				assert.Len(t, got[0].Phones, tt.wantPhones)
 			}
 		})
 	}

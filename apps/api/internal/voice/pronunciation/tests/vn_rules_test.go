@@ -41,3 +41,43 @@ func TestCoachingTip(t *testing.T) {
 		})
 	}
 }
+
+func TestCoachingTipForPhone(t *testing.T) {
+	tests := []struct {
+		name     string
+		expected string
+		heard    string
+		want     string
+	}{
+		{name: "vest v heard w", expected: "v", heard: "w", want: "lower lip"},
+		{name: "zip z heard s", expected: "z", heard: "s", want: "Buzz"},
+		{name: "big b heard p", expected: "b", heard: "p", want: "humming"},
+		{name: "fan f heard p", expected: "f", heard: "p", want: "teeth"},
+		{name: "bat t heard k", expected: "t", heard: "k", want: "tongue-tip"},
+		{name: "cat t heard p", expected: "t", heard: "p", want: "tongue-tip"},
+		{name: "good d heard w", expected: "d", heard: "w", want: "ridge"},
+		{name: "sing ng heard l", expected: "ŋ", heard: "l", want: "back of the mouth"},
+		{name: "sheep length", expected: "iː", heard: "ɪ", want: "long"},
+		{name: "cat ae heard e", expected: "æ", heard: "e", want: "jaw"},
+		{name: "theta understood", expected: "θ", heard: "t", want: "between the teeth"},
+		{name: "eth understood", expected: "ð", heard: "d", want: "teeth"},
+		{name: "esh understood", expected: "ʃ", heard: "s", want: "Round"},
+		{name: "affricate understood", expected: "tʃ", heard: "tr", want: "one sound"},
+		{name: "l understood", expected: "l", heard: "n", want: "ridge"},
+		{name: "eng understood", expected: "ŋ", heard: "n", want: "back of your mouth"},
+		{name: "clean phone has no tip", expected: "v", heard: "v"},
+		{name: "unknown contrast has no tip", expected: "ɡ", heard: "k"},
+		{name: "empty heard has no tip", expected: "v", heard: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := pronunciation.CoachingTipForPhone(tt.expected, tt.heard)
+			if tt.want == "" {
+				assert.Empty(t, got)
+				return
+			}
+			require.NotEmpty(t, got)
+			assert.Contains(t, got, tt.want)
+		})
+	}
+}

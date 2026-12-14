@@ -90,9 +90,28 @@ func (s *scorer) Score(ctx context.Context, expectedText string, audio []byte, m
 		return nil, common.Internal()
 	}
 	for i := range out.Errors {
-		out.Errors[i].Tip = CoachingTip(out.Errors[i].Expected, out.Errors[i].Heard)
+		out.Errors[i].Tip = worstPhoneTip(out.Errors[i])
 	}
 	return &out, nil
+}
+
+// worstPhoneTip picks the highest-confidence mismatching phone that has a
+// rule; the whole-word coaching line is the fallback (final-drop etc.).
+func worstPhoneTip(e MispronouncedWord) string {
+	worstConfidence := -1.0
+	worst := ""
+	for _, phone := range e.Phones {
+		if phone.Expected == phone.Heard {
+			continue
+		}
+		if tip := CoachingTipForPhone(phone.Expected, phone.Heard); tip != "" && phone.Confidence > worstConfidence {
+			worstConfidence, worst = phone.Confidence, tip
+		}
+	}
+	if worst != "" {
+		return worst
+	}
+	return CoachingTip(e.Expected, e.Heard)
 }
 
 // mapEngineError maps the refusals /pronounce can produce; anything else is

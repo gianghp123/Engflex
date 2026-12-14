@@ -47,3 +47,46 @@ func dropsFinalConsonant(expected, heard string) bool {
 	}
 	return !strings.HasSuffix(heard, string(last))
 }
+
+// phoneTipRule covers one expected→heard phone substitution. heard == "" means
+// any substitution of expected. Anchors mirror the minimal-pair list.
+type phoneTipRule struct {
+	expected string
+	heard    string
+	tip      string
+}
+
+var phoneTipRules = []phoneTipRule{
+	{"v", "w", "Bite your lower lip against the top teeth for /v/ (vest); round both lips for /w/ (west)."},
+	{"z", "s", "Buzz with your voice for /z/ (zip); /s/ (sip) is whisper only."},
+	{"b", "p", "Keep the throat humming for /b/ (big); /p/ (pig) pops with air only."},
+	{"f", "p", "Touch the top teeth with the lower lip for /f/ (fan); /p/ (pan) closes both lips."},
+	{"θ", "t", "Put the tongue tip between the teeth for /θ/ (think), not behind it for /t/ (tink)."},
+	{"ð", "d", "Touch the tongue to the teeth and voice /ð/ (they), not /d/ (day)."},
+	{"ʃ", "s", "Round the lips and pull the tongue back for /ʃ/ (she), not /s/ (see)."},
+	{"tʃ", "tr", "Say /tʃ/ as one sound (chew), not /tr/ (true)."},
+	{"l", "n", "Lift the tongue tip to the ridge for /l/ (light), not /n/ (night)."},
+	{"ŋ", "n", "End with /ŋ/ at the back of your mouth (sing), not /n/ (sin)."},
+	{"iː", "ɪ", "Stretch /iː/ long (sheep); /ɪ/ (ship) is short and relaxed."},
+	{"æ", "e", "Open the jaw wider for /æ/ (cat) than for /e/ (set)."},
+	{"t", "k", "End with a crisp tongue-tip /t/ (bat), not a back-of-mouth /k/ (back)."},
+	{"t", "p", "End with a tongue-tip /t/ (cat), not a lip-pop /p/ (cap)."},
+	{"d", "w", "Keep the tongue tip at the ridge for /d/ (good); do not round the lips for /w/."},
+	{"ŋ", "l", "End with /ŋ/ at the back of the mouth (sing), not a tongue-tip /l/ (sill)."},
+}
+
+// CoachingTipForPhone returns the coaching line for a single expected→heard
+// phone substitution, "" when no rule covers it.
+func CoachingTipForPhone(expected, heard string) string {
+	expected = strings.TrimSpace(expected)
+	heard = strings.TrimSpace(heard)
+	if expected == "" || heard == "" || expected == heard {
+		return ""
+	}
+	for _, rule := range phoneTipRules {
+		if rule.expected == expected && (rule.heard == "" || rule.heard == heard) {
+			return rule.tip
+		}
+	}
+	return ""
+}
