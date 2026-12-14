@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { AudioButton } from "#/components/common/audio-button";
 import { CardShell } from "#/components/common/card-shell";
-import { CefrBadge } from "#/components/common/cefr-badge";
 import { Kbd } from "#/components/common/kbd";
 import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
@@ -17,10 +16,7 @@ import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-spa
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { ArticulationPlate } from "#/features/vocabulary/components/articulation-plate";
 import { ReviewGradeButtons } from "#/features/vocabulary/components/review-grade-buttons";
-import {
-	ReviewStateChip,
-	ReviewSummary,
-} from "#/features/vocabulary/components/review-summary";
+import { ReviewSummary } from "#/features/vocabulary/components/review-summary";
 import { dueInMinutes } from "#/features/vocabulary/dates";
 import {
 	pickDefinition,
@@ -246,9 +242,6 @@ function SessionRunner({
 		return <ReviewSummary tally={tally} />;
 	}
 
-	// A re-queued card serves its graded state (the POST response), so the
-	// chip reflects what the server recorded, not the stale queue copy.
-	const state = gradedStates.get(card.item.id) ?? card.userState;
 	const definition = pickDefinition(definitionLanguage, card.item);
 	const ipa = card.item.details?.ipa ?? "";
 	const context = card.item.details?.contexts?.[0];
@@ -259,55 +252,30 @@ function SessionRunner({
 			);
 
 	return (
-		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-			{/* Stats row: the Anki-style remaining trio (new + learning +
-			    review) — the session's whole scoreboard, updated live per
-			    grade. The colors reuse the app's own system (accuracy blue /
-			    coral red / primary violet) instead of importing a green it
-			    doesn't own. */}
-			<div className="flex items-center justify-end">
-				<span className="font-mono text-sm font-semibold">
-					<span className="text-accuracy">{counts.new}</span>
-					<span className="text-muted-foreground"> + </span>
-					<span className="text-ai-coral">{counts.learning}</span>
-					<span className="text-muted-foreground"> + </span>
-					<span className="text-primary">{counts.review}</span>
-				</span>
-			</div>
-
-			{/* The study surface sits directly on the page — no card chrome.
-			    The term is the whole screen's job, the way Anki keeps the
-			    question area bare. */}
-			<div className="flex flex-col items-center gap-5 py-6">
-				<div className="flex flex-col items-center gap-2">
-					<h2 className="break-words text-center text-4xl font-bold text-foreground sm:text-5xl">
-						{card.item.term}
-					</h2>
-					<div className="flex items-center gap-2">
-						{ipa ? (
-							<p className="font-mono text-sm text-muted-foreground">/{ipa}/</p>
-						) : null}
-						<AudioButton
-							label={m["vocabulary.card.playTerm"]({ term: card.item.term })}
-							src={vocabAudioSrc(card.item)}
-							word={card.item.term}
-							onRequestSrc={() => ensureVocabularyAudio(card.item.id)}
-							onPlay={() => setPlayId((value) => value + 1)}
-						/>
-					</div>
-					<div className="flex items-center gap-2">
-						<ReviewStateChip state={state.state} />
-						{card.item.partOfSpeech ? (
-							<span className="chip bg-accent px-1.5 py-0 text-[11px]">
-								{card.item.partOfSpeech}
-							</span>
-						) : null}
-						{card.item.cefr ? <CefrBadge value={card.item.cefr} /> : null}
-					</div>
+		/* Anki's review geometry: the question floats centered in the
+		   viewport, the answer appears beneath it, and the bottom cluster —
+		   Show Answer / the four grades with the remaining trio under them —
+		   sits pinned at the bottom. No card chrome; the page is the card. */
+		<div className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col">
+			<div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center">
+				<h2 className="break-words text-4xl font-bold text-foreground sm:text-5xl">
+					{card.item.term}
+				</h2>
+				<div className="flex items-center gap-2">
+					{ipa ? (
+						<p className="font-mono text-sm text-muted-foreground">/{ipa}/</p>
+					) : null}
+					<AudioButton
+						label={m["vocabulary.card.playTerm"]({ term: card.item.term })}
+						src={vocabAudioSrc(card.item)}
+						word={card.item.term}
+						onRequestSrc={() => ensureVocabularyAudio(card.item.id)}
+						onPlay={() => setPlayId((value) => value + 1)}
+					/>
 				</div>
 
-				{/* The mouth UI: how this word is physically shaped, always on
-				    the card — the audio drives the plate clock. */}
+				{/* The mouth UI: how this word is physically shaped — the
+				    audio drives the plate clock. */}
 				<ArticulationPlate
 					ipa={ipa}
 					playId={playId}
@@ -315,30 +283,25 @@ function SessionRunner({
 					className="w-full max-w-[18rem]"
 				/>
 
-				<span className="font-mono text-sm font-semibold">
-					<span className="text-accuracy">{counts.new}</span>
-					<span className="text-muted-foreground"> + </span>
-					<span className="text-ai-coral">{counts.learning}</span>
-					<span className="text-muted-foreground"> + </span>
-					<span className="text-primary">{counts.review}</span>
-				</span>
-
 				{revealed ? (
-					<div className="flex w-full flex-col items-center gap-4">
-						<p className="text-center text-xl font-medium text-foreground">
-							{definition}
-						</p>
+					<div className="flex flex-col items-center gap-3">
+						<p className="text-xl font-medium text-foreground">{definition}</p>
 						{context ? (
 							<div className="bubble bubble-partner text-left text-[15px]">
 								“{context.quote}”
 							</div>
 						) : null}
-						<ReviewGradeButtons
-							previews={previews as Partial<Record<ReviewGrade, string>>}
-							pending={submit.isPending}
-							onGrade={(g) => void grade(g)}
-						/>
 					</div>
+				) : null}
+			</div>
+
+			<div className="flex flex-col items-center gap-4 pb-6">
+				{revealed ? (
+					<ReviewGradeButtons
+						previews={previews as Partial<Record<ReviewGrade, string>>}
+						pending={submit.isPending}
+						onGrade={(g) => void grade(g)}
+					/>
 				) : (
 					<Button
 						type="button"
@@ -349,6 +312,18 @@ function SessionRunner({
 						<Kbd>␣</Kbd>
 					</Button>
 				)}
+
+				{/* The remaining trio, Anki's bottom-center scoreboard —
+				    rendered once. Colors reuse the app's own system (accuracy
+				    blue / coral red / primary violet) instead of importing a
+				    green it doesn't own. */}
+				<span className="font-mono text-sm font-semibold">
+					<span className="text-accuracy">{counts.new}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-ai-coral">{counts.learning}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-primary">{counts.review}</span>
+				</span>
 			</div>
 		</div>
 	);
