@@ -16,15 +16,12 @@ export function PartShell({
 	detail,
 	part,
 	onSelect,
-	headerExtra,
 	children,
 }: {
 	lessonId: string;
 	detail: LessonDetail;
 	part: ActivityType;
 	onSelect: (part: ActivityType) => void;
-	/** Rendered at the end of the step row — page-level help actions. */
-	headerExtra?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -49,11 +46,8 @@ export function PartShell({
 					currentPart={part}
 					onSelect={onSelect}
 				/>
-				<span className="flex items-center gap-2">
-					<span className="chip px-3 py-1 text-xs">
-						<CefrBadge value={detail.cefrLevel} />
-					</span>
-					{headerExtra}
+				<span className="chip px-3 py-1 text-xs">
+					<CefrBadge value={detail.cefrLevel} />
 				</span>
 			</div>
 			{children}

@@ -28,8 +28,7 @@
       "label": "Explanation language",
       "aiTrigger": "AI language",
       "changed": "AI feedback will use the new language for new responses.",
-      "hint": "AI tips, reasons, recaps and study plans use this language. English corrections, rewrites and examples stay English.",
-      "dontAskAgain": "Don't ask again"
+      "hint": "AI tips, reasons, recaps and study plans use this language. English corrections, rewrites and examples stay English."
     },
     "pager": {
       "previous": "Previous",
@@ -37,7 +36,6 @@
     },
     "toast": {
       "copiedClipboard": "Copied to clipboard",
-      "linkCopied": "Link copied",
       "clipboardUnavailable": "Clipboard unavailable in this browser",
       "addedToVocabulary": "Added to your vocabulary",
       "error": "Something went wrong, please try again"
@@ -67,8 +65,9 @@
       "mouthAlt": "Mouth shape for {shape}",
       "tongueAlt": "Tongue position for {phone}"
     },
-    "dictionary": {
-      "trigger": "Dictionary"
+    "lookup": {
+      "trigger": "Look up or translate",
+      "description": "Search a word or translate a sentence."
     }
   }
 }

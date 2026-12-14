@@ -82,8 +82,8 @@ export function analyzeTurn(
 	position: number,
 ): Promise<Feedback> {
 	// The body carries only the explanation language, and it is read here at
-	// request time: the first-use pick stores the choice, so every later call
-	// picks it up without a value threaded through the call chain.
+	// request time from the topbar explanation-language setting, so every
+	// call picks it up without a value threaded through the call chain.
 	return api<Feedback>(
 		API_ROUTES.CONVERSATIONS.ANALYZE_TURN(conversationId, position),
 		{

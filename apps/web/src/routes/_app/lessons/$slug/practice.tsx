@@ -16,7 +16,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { LanguagePicker } from "#/components/common/language-picker";
 import { PageSplit } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { CheckQuestionPanel } from "#/features/lessons/components/check-question-panel";
@@ -50,10 +49,7 @@ import {
 	partNumbersFor,
 } from "#/features/lessons/store";
 import { SelectionActions } from "#/features/selection/selection-actions";
-import {
-	useExplanationLanguage,
-	useExplanationLanguageValue,
-} from "#/hooks/use-explanation-language";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api/api";
 import {
 	languageDisplayName,
@@ -170,8 +166,6 @@ function PracticeInner({
 	// on hard loads. In-flight token dips are covered by the
 	// retry-except-404 in the query options instead.
 
-	const { asking, withLanguage, confirm, dismiss, reopen } =
-		useExplanationLanguage("writing");
 	const openQuery = useQuery({
 		...openAttemptQueryOptions(lessonId),
 		enabled: isLoaded,
@@ -252,16 +246,6 @@ function PracticeInner({
 				detail={detail}
 				part={currentPart}
 				onSelect={selectPart}
-				headerExtra={
-					<LanguagePicker
-						open={asking}
-						onOpenChange={(next) => {
-							if (next) reopen();
-							else dismiss();
-						}}
-						onConfirm={confirm}
-					/>
-				}
 			>
 				{currentPart === "reading" &&
 				activity?.reading &&
@@ -296,7 +280,6 @@ function PracticeInner({
 				{currentPart === "writing" && activity?.writing ? (
 					<WritingActivity
 						key={`${activity.id}:${attemptId ?? "none"}`}
-						withLanguage={withLanguage}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
@@ -651,7 +634,6 @@ function ListeningActivity({
 }
 
 function WritingActivity({
-	withLanguage,
 	lessonId,
 	slug,
 	activity,
@@ -660,7 +642,6 @@ function WritingActivity({
 	attemptId,
 	activityState,
 }: {
-	withLanguage: (action: () => void) => void;
 	lessonId: string;
 	slug: string;
 	activity: Activity;
@@ -714,28 +695,24 @@ function WritingActivity({
 		saveState.mutate,
 	]);
 
-	// The first Check writing on this browser picks the explanation language
-	// first; later submits run straight through.
 	function handleSubmit() {
 		if (!attemptId || score.isPending) return;
-		withLanguage(() =>
-			score.mutate(
-				{ activityId: activity.id, attemptId, text },
-				{
-					onSuccess: (value) => {
-						setSessionResult(value);
-						setSessionStored(true);
-						saveState.mutate({
-							activityId: activity.id,
-							attemptId,
-							state: {},
-						});
-					},
-					onError: () => {
-						toast.error(m["lessons.writing.score.failed"]());
-					},
+		score.mutate(
+			{ activityId: activity.id, attemptId, text },
+			{
+				onSuccess: (value) => {
+					setSessionResult(value);
+					setSessionStored(true);
+					saveState.mutate({
+						activityId: activity.id,
+						attemptId,
+						state: {},
+					});
 				},
-			),
+				onError: () => {
+					toast.error(m["lessons.writing.score.failed"]());
+				},
+			},
 		);
 	}
 
