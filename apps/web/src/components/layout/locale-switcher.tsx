@@ -7,7 +7,7 @@ import { getLocale, locales, setLocale } from "#/paraglide/runtime";
 export function LocaleSwitcher() {
 	const current = getLocale();
 	return (
-		<span className="flex h-8 items-center gap-1 rounded-full border bg-card px-1 text-xs shadow-xs">
+		<span className="flex h-8 items-center gap-1 rounded-full bg-card px-1 text-xs shadow-xs">
 			<Languages className="ml-1 hidden size-[15px] text-muted-foreground md:block" />
 			{locales.map((locale) => (
 				<Button

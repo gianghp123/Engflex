@@ -196,4 +196,5 @@ const NAV = [
 	{ to: APP_ROUTES.LANDING, label: m["landing.nav.home"], exact: true },
 	{ to: APP_ROUTES.PRICING, label: m["landing.nav.pricing"], exact: false },
 	{ to: APP_ROUTES.ABOUT, label: m["landing.nav.about"], exact: false },
+	{ to: APP_ROUTES.CONTACT, label: m["landing.nav.contact"], exact: false },
 ] as const;
