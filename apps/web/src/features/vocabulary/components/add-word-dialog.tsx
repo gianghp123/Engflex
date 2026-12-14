@@ -248,7 +248,11 @@ export function AddWordDialog({
 	return (
 		<>
 			{controlled ? null : (
-				<Button type="button" onClick={() => setOpen(true)}>
+				<Button
+					type="button"
+					className="btn btn-primary"
+					onClick={() => setOpen(true)}
+				>
 					<Plus data-icon="inline-start" />
 					{m["vocabulary.addWord.button"]()}
 				</Button>

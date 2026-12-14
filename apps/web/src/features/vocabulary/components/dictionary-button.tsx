@@ -57,7 +57,7 @@ export function DictionaryButton() {
 		<Button
 			type="button"
 			variant="ghost"
-			size="icon"
+			size="icon-sm"
 			aria-label={m["common.dictionary.trigger"]()}
 			onClick={() => setOpen(true)}
 		>

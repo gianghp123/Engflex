@@ -292,7 +292,6 @@ function SelfPlayback({ url }: { url: string }) {
 			/>
 			<Button
 				type="button"
-				size="sm"
 				className="btn btn-primary"
 				onClick={() => {
 					const audio = ref.current;

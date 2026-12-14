@@ -68,7 +68,6 @@ export function WritingEditorCard({
 						<SubmitButton
 							type="button"
 							variant="ghost"
-							size="sm"
 							className="btn btn-outline w-full text-ai-coral sm:w-auto"
 							pending={deletePending}
 							disabled={pending}
@@ -81,7 +80,6 @@ export function WritingEditorCard({
 						<Button
 							type="button"
 							variant="ghost"
-							size="sm"
 							className="btn btn-outline w-full sm:w-auto"
 							onClick={onClear}
 							disabled={pending}
@@ -93,7 +91,6 @@ export function WritingEditorCard({
 				{submitted && !pending ? (
 					<Button
 						type="button"
-						size="sm"
 						className="btn btn-primary w-full sm:w-auto"
 						onClick={onRevise}
 					>
@@ -103,7 +100,6 @@ export function WritingEditorCard({
 				) : (
 					<SubmitButton
 						type="button"
-						size="sm"
 						className="btn btn-primary w-full sm:w-auto"
 						onClick={onSubmit}
 						disabled={words === 0}

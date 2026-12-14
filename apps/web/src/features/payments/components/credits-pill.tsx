@@ -17,7 +17,7 @@ export function CreditsPill() {
 		<Link
 			to={APP_ROUTES.PAYMENTS.USAGE}
 			aria-label={label}
-			className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-card px-2.5 py-1 text-xs shadow-xs hover:bg-accent"
+			className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-card px-2.5 text-xs shadow-xs hover:bg-accent"
 		>
 			<Sparkles
 				aria-hidden

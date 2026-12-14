@@ -231,7 +231,6 @@ export function SpeakingActivity({
 						{!recording && !scored ? (
 							<SubmitButton
 								type="button"
-								size="sm"
 								className="btn btn-primary"
 								disabled={state.status === "ready" || attemptId === null}
 								pending={attempt.isPending}
@@ -243,7 +242,6 @@ export function SpeakingActivity({
 						{recording ? (
 							<Button
 								type="button"
-								size="sm"
 								className="btn btn-primary"
 								disabled={attempt.isPending}
 								onClick={stop}
@@ -256,7 +254,6 @@ export function SpeakingActivity({
 								<Button
 									type="button"
 									variant="outline"
-									size="sm"
 									className="btn btn-outline"
 									disabled={attempt.isPending}
 									onClick={retry}
@@ -265,7 +262,6 @@ export function SpeakingActivity({
 								</Button>
 								<Button
 									type="button"
-									size="sm"
 									className="btn btn-primary"
 									disabled={attempt.isPending}
 									onClick={next}

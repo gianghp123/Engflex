@@ -41,7 +41,6 @@ export function ActivityRow({
 			<SubmitButton
 				type="button"
 				variant="outline"
-				size="sm"
 				className="btn btn-outline sm:ml-auto"
 				onClick={onStart}
 				pending={startPending}
