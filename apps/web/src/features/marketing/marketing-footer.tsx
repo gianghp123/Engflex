@@ -3,6 +3,11 @@ import { APP_ROUTES } from "#/app/app-route";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { m } from "#/paraglide/messages";
 
+/** The fake support address shown in the footer and on the Contact page —
+ *  kept here, since every marketing page already depends on this file, so
+ *  the Contact page importing it back does not create a cycle. */
+export const CONTACT_EMAIL = "support@engflex.com";
+
 /**
  * The dark closing band, footer included.
  *
@@ -311,14 +316,17 @@ export function MarketingFooter({ children }: { children?: ReactNode }) {
 						</h4>
 						<ul>
 							<li>
-								<span className="l-pending" title={m["landing.nav.pending"]()}>
+								<a href={APP_ROUTES.CONTACT}>
 									{m["landing.footer.help.contact"]()}
-								</span>
+								</a>
 							</li>
 							<li>
 								<span className="l-pending" title={m["landing.nav.pending"]()}>
 									{m["landing.footer.help.report"]()}
 								</span>
+							</li>
+							<li>
+								<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
 							</li>
 						</ul>
 					</div>
