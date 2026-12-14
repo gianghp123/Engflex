@@ -30,9 +30,12 @@ type ReviewService interface {
 	Queue(ctx context.Context, userID string, tzOffsetMin *int, limit int) (*ReviewQueue, error)
 	// Grade applies one rating server-authoritatively.
 	Grade(ctx context.Context, userID string, req requests.SubmitReview) (*models.UserVocabulary, error)
-	// Forget resets one card to a fresh new card (due now, memory wiped) —
-	// the inspector's "re-learn from zero" action.
+	// Forget resets one card to a fresh new card (due now, memory wiped).
 	Forget(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
+	// Relearn resets the chosen cards and answers with a ready-to-serve
+	// scoped session payload (per-grade previews included). It bypasses the
+	// daily queue caps: the learner picked these words explicitly.
+	Relearn(ctx context.Context, userID string, itemIDs []string) (*ReviewQueue, error)
 	// Today lists the words graded within the learner's study day — the
 	// empty session's fast-forget list.
 	Today(ctx context.Context, userID string, tzOffsetMin *int) ([]*models.UserVocabulary, error)
@@ -68,14 +71,12 @@ type reviewService struct {
 	userVocab repositories.UserVocabularyRepository
 	logs      repositories.VocabularyReviewLogRepository
 	settings  repositories.UserSettingsRepository
-	// scheduler is stateless FSRS math over immutable default weights; safe
-	// to share across calls.
-	scheduler *fsrs.FSRS
 }
 
-// NewReviewService builds the review loop over its three repositories. The
-// FSRS scheduler comes preconfigured with the default (population-trained)
-// weights; per-user training is a future optimizer pass over review logs.
+// NewReviewService builds the review loop over its three repositories.
+// Scheduling parameters come from the learner's settings row per call (see
+// schedulerFor); the weights stay the library's population default, and
+// per-user weight training is a future optimizer pass over review logs.
 func NewReviewService(
 	userVocab repositories.UserVocabularyRepository,
 	logs repositories.VocabularyReviewLogRepository,
@@ -85,8 +86,18 @@ func NewReviewService(
 		userVocab: userVocab,
 		logs:      logs,
 		settings:  settings,
-		scheduler: fsrs.NewFSRS(fsrs.DefaultParam()),
 	}
+}
+
+// schedulerFor builds a stateless FSRS scheduler from the learner's settings
+// row: desired retention and the maximum interval are per-user settings, not
+// hardcoded library defaults. The library validates the parameters and falls
+// back to its defaults for anything out of range.
+func schedulerFor(settings *models.UserSettings) *fsrs.FSRS {
+	params := fsrs.DefaultParam()
+	params.RequestRetention = settings.RequestRetention
+	params.MaximumInterval = float64(settings.MaximumInterval)
+	return fsrs.NewFSRS(params)
 }
 
 func toFSRSState(s enums.CardState) fsrs.State {
@@ -164,9 +175,11 @@ func (s *reviewService) settingsOrDefault(ctx context.Context, userID string) (*
 	got, err := s.settings.Get(ctx, userID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return &models.UserSettings{
-			UserID:        userID,
-			NewPerDay:     common.DefaultNewPerDay,
-			ReviewsPerDay: common.DefaultReviewsPerDay,
+			UserID:           userID,
+			NewPerDay:        common.DefaultNewPerDay,
+			ReviewsPerDay:    common.DefaultReviewsPerDay,
+			RequestRetention: common.DefaultRequestRetention,
+			MaximumInterval:  common.DefaultMaximumInterval,
 		}, nil
 	}
 	if err != nil {
@@ -182,6 +195,7 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 	if err != nil {
 		return nil, err
 	}
+	scheduler := schedulerFor(settings)
 	offset := 0
 	if tzOffsetMin != nil {
 		offset = *tzOffsetMin
@@ -249,22 +263,13 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 	now := time.Now().UTC()
 	served := make([]*ReviewCard, 0, len(merged))
 	for _, row := range merged {
-		preview, err := s.scheduler.Repeat(s.toCard(row), now)
+		card, err := s.reviewCard(scheduler, row, now)
 		if err != nil {
 			appErr := common.Internal()
 			logger.Report(ctx, "fsrs preview failed", appErr, "itemID", row.ItemID)
 			return nil, appErr
 		}
-		served = append(served, &ReviewCard{
-			Item:  row.Item,
-			State: row,
-			Previews: map[enums.ReviewGrade]time.Time{
-				enums.ReviewGradeAgain: preview[fsrs.Again].Card.Due,
-				enums.ReviewGradeHard:  preview[fsrs.Hard].Card.Due,
-				enums.ReviewGradeGood:  preview[fsrs.Good].Card.Due,
-				enums.ReviewGradeEasy:  preview[fsrs.Easy].Card.Due,
-			},
-		})
+		served = append(served, card)
 	}
 
 	slog.InfoContext(ctx, "review queue built",
@@ -296,12 +301,17 @@ func (s *reviewService) Grade(ctx context.Context, userID string, req requests.S
 		return nil, appErr
 	}
 
+	settings, err := s.settingsOrDefault(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	scheduler := schedulerFor(settings)
 	now := time.Now().UTC()
 	stateBefore := row.State
 	// The log pins the interval the card had actually waited on — read it
 	// off the pre-review card before the grade overwrites the row.
 	preCard := s.toCard(row)
-	review, err := s.scheduler.Next(preCard, now, toFSRSRating(grade))
+	review, err := scheduler.Next(preCard, now, toFSRSRating(grade))
 	if err != nil {
 		appErr := common.Internal()
 		logger.Report(ctx, "fsrs next failed", appErr, "itemID", req.ItemID)
@@ -395,14 +405,108 @@ func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*mod
 		logger.Report(ctx, "get card for forget failed", appErr, "itemID", itemID)
 		return nil, appErr
 	}
+	settings, err := s.settingsOrDefault(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
-	review, err := s.scheduler.Forget(s.toCard(row), now, true)
+	review, err := schedulerFor(settings).Forget(s.toCard(row), now, true)
 	if err != nil {
 		appErr := common.Internal()
 		logger.Report(ctx, "fsrs forget failed", appErr, "itemID", itemID)
 		return nil, appErr
 	}
-	card := review.Card
+	if err := s.persistForgotten(ctx, row, review.Card); err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "review forgotten", "itemID", itemID,
+		"stateBefore", fromFSRSState(review.ReviewLog.State))
+	return row, nil
+}
+
+// Relearn resets every chosen card and answers with a scoped session: the
+// same shape Queue returns, with the trio seeded as all-new. It deliberately
+// bypasses the daily caps (an explicit selection must never be swallowed by
+// a spent cap) and returns the cards in the caller's order.
+func (s *reviewService) Relearn(ctx context.Context, userID string, itemIDs []string) (*ReviewQueue, error) {
+	ids := make([]string, 0, len(itemIDs))
+	seen := make(map[string]struct{}, len(itemIDs))
+	for _, id := range itemIDs {
+		if _, err := utils.ParseUUID(id); err != nil {
+			return nil, common.BadRequest("itemId is not a valid uuid")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, common.BadRequest("itemIds must not be empty")
+	}
+	if len(ids) > common.MaxRelearnWords {
+		return nil, common.BadRequest("too many items to relearn at once")
+	}
+
+	settings, err := s.settingsOrDefault(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.userVocab.ListByItemIDs(ctx, userID, ids)
+	if err != nil {
+		appErr := common.FromDBError(err, "vocabulary item")
+		logger.Report(ctx, "load relearn cards failed", appErr)
+		return nil, appErr
+	}
+	byID := make(map[string]*models.UserVocabulary, len(rows))
+	for _, row := range rows {
+		byID[row.ItemID] = row
+	}
+	// Resolve every card before writing: one missing word is a 404 with no
+	// partial reset behind it.
+	ordered := make([]*models.UserVocabulary, 0, len(ids))
+	for _, id := range ids {
+		row, ok := byID[id]
+		if !ok {
+			return nil, common.NotFound("vocabulary item not found")
+		}
+		ordered = append(ordered, row)
+	}
+
+	scheduler := schedulerFor(settings)
+	now := time.Now().UTC()
+	cards := make([]*ReviewCard, 0, len(ordered))
+	for _, row := range ordered {
+		review, err := scheduler.Forget(s.toCard(row), now, true)
+		if err != nil {
+			appErr := common.Internal()
+			logger.Report(ctx, "fsrs forget failed", appErr, "itemID", row.ItemID)
+			return nil, appErr
+		}
+		if err := s.persistForgotten(ctx, row, review.Card); err != nil {
+			return nil, err
+		}
+		card, err := s.reviewCard(scheduler, row, now)
+		if err != nil {
+			appErr := common.Internal()
+			logger.Report(ctx, "fsrs preview failed", appErr, "itemID", row.ItemID)
+			return nil, appErr
+		}
+		cards = append(cards, card)
+	}
+	slog.InfoContext(ctx, "review cards relearned", "count", len(cards))
+	return &ReviewQueue{
+		Items:  cards,
+		Counts: ReviewCounts{New: len(cards)},
+		Limits: settings,
+	}, nil
+}
+
+// persistForgotten writes the FSRS forget result onto the row and persists
+// it. LastReviewedAt stays: the library preserves LastReview, and "last
+// reviewed" keeps meaning the last GRADE. A fresh struct keeps the joined
+// Item association out of the upsert.
+func (s *reviewService) persistForgotten(ctx context.Context, row *models.UserVocabulary, card fsrs.Card) error {
 	row.State = fromFSRSState(card.State)
 	row.Stability = card.Stability
 	row.Difficulty = card.Difficulty
@@ -411,9 +515,6 @@ func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*mod
 	row.Reps = int(card.Reps)
 	row.Lapses = int(card.Lapses)
 	row.RemainingSteps = int(card.RemainingSteps)
-	// LastReviewedAt stays: the library preserves LastReview, and the
-	// inspector's "last reviewed" keeps meaning the last GRADE.
-
 	u := &models.UserVocabulary{
 		UserID:          row.UserID,
 		ItemID:          row.ItemID,
@@ -430,12 +531,29 @@ func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*mod
 	}
 	if err := s.userVocab.Upsert(ctx, u); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
-		logger.Report(ctx, "apply forget failed", appErr, "itemID", itemID)
-		return nil, appErr
+		logger.Report(ctx, "apply forget failed", appErr, "itemID", row.ItemID)
+		return appErr
 	}
-	slog.InfoContext(ctx, "review forgotten", "itemID", itemID,
-		"stateBefore", fromFSRSState(review.ReviewLog.State))
-	return row, nil
+	return nil
+}
+
+// reviewCard builds one served card: the row content/state plus the four
+// candidate dues the grade buttons caption themselves with.
+func (s *reviewService) reviewCard(scheduler *fsrs.FSRS, row *models.UserVocabulary, now time.Time) (*ReviewCard, error) {
+	preview, err := scheduler.Repeat(s.toCard(row), now)
+	if err != nil {
+		return nil, err
+	}
+	return &ReviewCard{
+		Item:  row.Item,
+		State: row,
+		Previews: map[enums.ReviewGrade]time.Time{
+			enums.ReviewGradeAgain: preview[fsrs.Again].Card.Due,
+			enums.ReviewGradeHard:  preview[fsrs.Hard].Card.Due,
+			enums.ReviewGradeGood:  preview[fsrs.Good].Card.Due,
+			enums.ReviewGradeEasy:  preview[fsrs.Easy].Card.Due,
+		},
+	}, nil
 }
 
 // Today lists the words graded within the learner's study day (04:00

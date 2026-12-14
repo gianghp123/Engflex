@@ -469,6 +469,80 @@ func (_c *MockUserVocabularyRepository_Get_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// ListByItemIDs provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListByItemIDs(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, itemIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListByItemIDs")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, itemIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, itemIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string) error); ok {
+		r1 = returnFunc(ctx, userID, itemIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListByItemIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByItemIDs'
+type MockUserVocabularyRepository_ListByItemIDs_Call struct {
+	*mock.Call
+}
+
+// ListByItemIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - itemIDs []string
+func (_e *MockUserVocabularyRepository_Expecter) ListByItemIDs(ctx any, userID any, itemIDs any) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	return &MockUserVocabularyRepository_ListByItemIDs_Call{Call: _e.mock.On("ListByItemIDs", ctx, userID, itemIDs)}
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) Run(run func(ctx context.Context, userID string, itemIDs []string)) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) RunAndReturn(run func(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListByUser provides a mock function for the type MockUserVocabularyRepository
 func (_mock *MockUserVocabularyRepository) ListByUser(ctx context.Context, userID string, limit int, offset int) ([]*models.UserVocabulary, error) {
 	ret := _mock.Called(ctx, userID, limit, offset)

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories/mocks"
@@ -56,7 +57,13 @@ func reviewRow(state enums.CardState, stability, difficulty float64, reps, lapse
 }
 
 func defaultSettings() *models.UserSettings {
-	return &models.UserSettings{UserID: "user-1", NewPerDay: 20, ReviewsPerDay: 100}
+	return &models.UserSettings{
+		UserID:           "user-1",
+		NewPerDay:        common.DefaultNewPerDay,
+		ReviewsPerDay:    common.DefaultReviewsPerDay,
+		RequestRetention: common.DefaultRequestRetention,
+		MaximumInterval:  common.DefaultMaximumInterval,
+	}
 }
 
 // Grade expectations are properties, not pinned numbers: the library owns the
@@ -162,6 +169,7 @@ func TestGradeProperties(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setupReview(t)
+			f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 			f.userVocab.EXPECT().Get(gomockAny(), "user-1", tc.row.ItemID).Return(tc.row, nil).Once()
 			var captured *models.VocabularyReviewLog
 			f.userVocab.EXPECT().ApplyReview(gomockAny(), mock.Anything, mock.Anything).
@@ -186,6 +194,7 @@ func TestGradeProperties(t *testing.T) {
 func TestGradeTwiceAppendsTwoLogs(t *testing.T) {
 	f := setupReview(t)
 	row := reviewRow(enums.CardStateNew, 0, 0, 0, 0)
+	f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Times(2)
 	f.userVocab.EXPECT().Get(gomockAny(), "user-1", row.ItemID).Return(row, nil).Times(2)
 	var statesBefore []enums.CardState
 	f.userVocab.EXPECT().ApplyReview(gomockAny(), mock.Anything, mock.Anything).
@@ -328,6 +337,7 @@ func TestForget(t *testing.T) {
 	t.Run("resets a stable review card to a fresh new card", func(t *testing.T) {
 		f := setupReview(t)
 		row := reviewRow(enums.CardStateReview, 30, 5, 6, 1)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 		f.userVocab.EXPECT().Get(gomockAny(), "user-1", row.ItemID).Return(row, nil).Once()
 		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).
 			Return(nil).Once().
@@ -396,3 +406,162 @@ func TestToday(t *testing.T) {
 
 // ptrInt keeps table rows terse.
 func ptrInt(v int) *int { return &v }
+
+// FSRS scheduling knobs come from the learner's settings row, not hardcoded
+// library defaults: a higher desired retention must tighten the next interval,
+// and MaximumInterval must cap it.
+func TestGradeHonorsFSRSSettings(t *testing.T) {
+	gradeGood := func(t *testing.T, settings *models.UserSettings) time.Time {
+		t.Helper()
+		f := setupReview(t)
+		row := reviewRow(enums.CardStateReview, 30, 5, 6, 0)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(settings, nil).Once()
+		f.userVocab.EXPECT().Get(gomockAny(), "user-1", row.ItemID).Return(row, nil).Once()
+		f.userVocab.EXPECT().ApplyReview(gomockAny(), mock.Anything, mock.Anything).Return(nil).Once()
+
+		updated, err := f.svc.Grade(context.Background(), "user-1", requests.SubmitReview{
+			ItemID: row.ItemID, Grade: enums.ReviewGradeGood,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, updated.SRSDueAt)
+		return *updated.SRSDueAt
+	}
+
+	t.Run("maximum interval caps the next due", func(t *testing.T) {
+		settings := defaultSettings()
+		settings.MaximumInterval = 1
+		due := gradeGood(t, settings)
+		assert.LessOrEqual(t, time.Until(due), 24*time.Hour+time.Minute)
+	})
+
+	t.Run("higher desired retention schedules sooner", func(t *testing.T) {
+		relaxed := defaultSettings()
+		relaxed.RequestRetention = 0.70
+		strict := defaultSettings()
+		strict.RequestRetention = 0.99
+		dueRelaxed := gradeGood(t, relaxed)
+		dueStrict := gradeGood(t, strict)
+		assert.True(t, dueStrict.Before(dueRelaxed),
+			"retention 0.99 (%s) must schedule sooner than 0.70 (%s)", dueStrict, dueRelaxed)
+	})
+}
+
+// Relearn is the today list's multi-select: forget every chosen card and
+// answer with a ready-to-serve scoped session payload (cards + previews +
+// a trio seeded with every chosen word as new). It bypasses the daily caps:
+// an explicit selection must never be swallowed by a spent cap.
+func TestRelearn(t *testing.T) {
+	const idA = "11111111-1111-1111-1111-111111111111"
+	const idB = "44444444-4444-4444-4444-444444444444"
+	makeRow := func(id string, state enums.CardState) *models.UserVocabulary {
+		row := reviewRow(state, 30, 5, 6, 1)
+		row.ItemID = id
+		row.Item = &models.VocabularyItem{ID: id, Term: "word-" + id[:4]}
+		return row
+	}
+
+	t.Run("forgets each chosen card and returns a session in request order", func(t *testing.T) {
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idB, idA}).
+			Return([]*models.UserVocabulary{makeRow(idA, enums.CardStateReview), makeRow(idB, enums.CardStateLearning)}, nil).Once()
+		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).Return(nil).Times(2).
+			Run(func(args mock.Arguments) {
+				u := args[1].(*models.UserVocabulary)
+				assert.Equal(t, enums.CardStateNew, u.State)
+				assert.Equal(t, 0, u.Reps)
+				assert.Equal(t, 0, u.Lapses)
+				require.NotNil(t, u.SRSDueAt)
+				assert.LessOrEqual(t, time.Until(*u.SRSDueAt), time.Minute, "a relearned card is due immediately")
+			})
+
+		q, err := f.svc.Relearn(context.Background(), "user-1", []string{idB, idA})
+		require.NoError(t, err)
+		require.Len(t, q.Items, 2)
+		assert.Equal(t, idB, q.Items[0].Item.ID)
+		assert.Equal(t, idA, q.Items[1].Item.ID)
+		for _, card := range q.Items {
+			assert.Len(t, card.Previews, 4, "every grade button gets its preview due")
+			assert.Equal(t, enums.CardStateNew, card.State.State)
+		}
+		assert.Equal(t, 2, q.Counts.New)
+		assert.Zero(t, q.Counts.Learning)
+		assert.Zero(t, q.Counts.Review)
+		assert.Equal(t, 20, q.Limits.NewPerDay)
+	})
+
+	t.Run("duplicate ids collapse to one card", func(t *testing.T) {
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idA}).
+			Return([]*models.UserVocabulary{makeRow(idA, enums.CardStateReview)}, nil).Once()
+		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).Return(nil).Once()
+
+		q, err := f.svc.Relearn(context.Background(), "user-1", []string{idA, idA})
+		require.NoError(t, err)
+		assert.Len(t, q.Items, 1)
+		assert.Equal(t, 1, q.Counts.New)
+	})
+
+	t.Run("compact payload drops no preview and keeps the item joined", func(t *testing.T) {
+		// Guard: the returned card carries Item + State (the controller maps
+		// both), and every grade key exists with a non-zero due.
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idA}).
+			Return([]*models.UserVocabulary{makeRow(idA, enums.CardStateReview)}, nil).Once()
+		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).Return(nil).Once()
+
+		q, err := f.svc.Relearn(context.Background(), "user-1", []string{idA})
+		require.NoError(t, err)
+		require.Len(t, q.Items, 1)
+		for _, grade := range []enums.ReviewGrade{enums.ReviewGradeAgain, enums.ReviewGradeHard, enums.ReviewGradeGood, enums.ReviewGradeEasy} {
+			due, ok := q.Items[0].Previews[grade]
+			require.True(t, ok, "grade %s preview missing", grade)
+			assert.False(t, due.IsZero())
+		}
+	})
+
+	t.Run("a missing card is 404 before any write", func(t *testing.T) {
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idA, idB}).
+			Return([]*models.UserVocabulary{makeRow(idA, enums.CardStateReview)}, nil).Once()
+
+		_, err := f.svc.Relearn(context.Background(), "user-1", []string{idA, idB})
+		requireAppError(t, err, 404)
+	})
+
+	t.Run("empty selection is 400", func(t *testing.T) {
+		f := setupReview(t)
+		_, err := f.svc.Relearn(context.Background(), "user-1", nil)
+		requireAppError(t, err, 400)
+	})
+
+	t.Run("malformed id is 400", func(t *testing.T) {
+		f := setupReview(t)
+		_, err := f.svc.Relearn(context.Background(), "user-1", []string{"nope"})
+		requireAppError(t, err, 400)
+	})
+
+	t.Run("repo error maps to 500", func(t *testing.T) {
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idA}).
+			Return(nil, errors.New("boom")).Once()
+
+		_, err := f.svc.Relearn(context.Background(), "user-1", []string{idA})
+		requireAppError(t, err, 500)
+	})
+
+	t.Run("upsert error maps to 500", func(t *testing.T) {
+		f := setupReview(t)
+		f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
+		f.userVocab.EXPECT().ListByItemIDs(gomockAny(), "user-1", []string{idA}).
+			Return([]*models.UserVocabulary{makeRow(idA, enums.CardStateReview)}, nil).Once()
+		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).Return(errors.New("boom")).Once()
+
+		_, err := f.svc.Relearn(context.Background(), "user-1", []string{idA})
+		requireAppError(t, err, 500)
+	})
+}

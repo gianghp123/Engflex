@@ -58,13 +58,38 @@ func (h *ReviewController) Queue(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	dto := responses.ReviewQueue{Items: make([]responses.ReviewCard, len(q.Items))}
-	_ = utils.Map(&dto.Counts, &q.Counts)
-	_ = utils.Map(&dto.Limits, q.Limits)
-	for i, card := range q.Items {
-		dto.Items[i] = *reviewCardDTO(card)
+	common.OK(c, "review queue", reviewQueueDTO(q))
+}
+
+// Relearn godoc
+// @Summary      Reset the chosen cards and start a scoped relearn session
+// @Description  Forgets every chosen card (memory wiped, due immediately) and
+// @Description  returns them as a session payload with per-grade previews.
+// @Description  Bypasses the daily queue caps — the learner picked these words.
+// @Tags         reviews
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body requests.RelearnReviews true "Cards to relearn"
+// @Success      200 {object} common.ApiResponse{data=responses.ReviewQueue}
+// @Failure      400 {object} common.ApiResponse
+// @Failure      401 {object} common.ApiResponse
+// @Failure      404 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-reviews/relearn [post]
+func (h *ReviewController) Relearn(c *gin.Context) {
+	var req requests.RelearnReviews
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
 	}
-	common.OK(c, "review queue", dto)
+	userID := middleware.UserID(c)
+	q, err := h.service.Relearn(c.Request.Context(), userID, req.ItemIDs)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "review cards relearned", reviewQueueDTO(q))
 }
 
 // Submit godoc
@@ -198,6 +223,18 @@ func (h *ReviewController) ItemReviews(c *gin.Context) {
 	var dto []responses.ReviewLog
 	_ = utils.MapSlice(&dto, logs)
 	common.Paginated(c, http.StatusText(http.StatusOK), dto, page, pageSize, total)
+}
+
+// reviewQueueDTO maps a service queue onto the wire shape once, for both the
+// daily queue and the scoped relearn payload.
+func reviewQueueDTO(q *services.ReviewQueue) responses.ReviewQueue {
+	dto := responses.ReviewQueue{Items: make([]responses.ReviewCard, len(q.Items))}
+	_ = utils.Map(&dto.Counts, &q.Counts)
+	_ = utils.Map(&dto.Limits, q.Limits)
+	for i, card := range q.Items {
+		dto.Items[i] = *reviewCardDTO(card)
+	}
+	return dto
 }
 
 // reviewCardDTO maps one service aggregate onto the wire shape in a single

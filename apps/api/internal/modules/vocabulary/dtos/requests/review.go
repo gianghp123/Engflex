@@ -13,8 +13,13 @@ type SubmitReview struct {
 	TZOffsetMin *int `json:"tzOffsetMin" binding:"omitempty,min=-840,max=840"`
 }
 
-// ForgetReview resets one card to a fresh new card (the inspector's
-// "re-learn from zero" action).
+// ForgetReview resets one card to a fresh new card.
 type ForgetReview struct {
 	ItemID string `json:"itemId" binding:"required,uuid"`
+}
+
+// RelearnReviews resets the chosen cards (the today list's multi-select) and
+// answers with a scoped session payload — see POST /vocabulary-reviews/relearn.
+type RelearnReviews struct {
+	ItemIDs []string `json:"itemIds" binding:"required,min=1,max=50,dive,uuid"`
 }

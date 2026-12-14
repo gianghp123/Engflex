@@ -91,9 +91,11 @@ func (s *ProfileService) GetUserSettings(ctx context.Context, userID string) (*m
 	got, err := s.settings.Get(ctx, userID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return &models.UserSettings{
-			UserID:        userID,
-			NewPerDay:     common.DefaultNewPerDay,
-			ReviewsPerDay: common.DefaultReviewsPerDay,
+			UserID:           userID,
+			NewPerDay:        common.DefaultNewPerDay,
+			ReviewsPerDay:    common.DefaultReviewsPerDay,
+			RequestRetention: common.DefaultRequestRetention,
+			MaximumInterval:  common.DefaultMaximumInterval,
 		}, nil
 	}
 	if err != nil {
@@ -110,9 +112,11 @@ func (s *ProfileService) GetUserSettings(ctx context.Context, userID string) (*m
 // against the common constants keeps the service honest for non-HTTP callers.
 func (s *ProfileService) UpdateUserSettings(ctx context.Context, userID string, req requests.UpdateUserSettings) (*models.UserSettings, error) {
 	if req.NewPerDay < common.MinNewPerDay || req.NewPerDay > common.MaxNewPerDay ||
-		req.ReviewsPerDay < common.MinReviewsPerDay || req.ReviewsPerDay > common.MaxReviewsPerDay {
+		req.ReviewsPerDay < common.MinReviewsPerDay || req.ReviewsPerDay > common.MaxReviewsPerDay ||
+		req.RequestRetention < common.MinRequestRetention || req.RequestRetention > common.MaxRequestRetention ||
+		req.MaximumInterval < common.MinMaximumInterval || req.MaximumInterval > common.MaxMaximumInterval {
 		// Pure validation 4xx stays silent (file precedent).
-		return nil, common.UnprocessableEntity("review limits out of bounds")
+		return nil, common.UnprocessableEntity("settings out of bounds")
 	}
 	got, err := s.settings.Get(ctx, userID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -124,6 +128,8 @@ func (s *ProfileService) UpdateUserSettings(ctx context.Context, userID string, 
 	}
 	got.NewPerDay = req.NewPerDay
 	got.ReviewsPerDay = req.ReviewsPerDay
+	got.RequestRetention = req.RequestRetention
+	got.MaximumInterval = req.MaximumInterval
 	got.UpdatedAt = time.Now().UTC()
 	if err := s.settings.Upsert(ctx, got); err != nil {
 		appErr := common.FromDBError(err, "user settings")
@@ -131,6 +137,7 @@ func (s *ProfileService) UpdateUserSettings(ctx context.Context, userID string, 
 		return nil, appErr
 	}
 	slog.InfoContext(ctx, "user settings updated", "userID", userID,
-		"newPerDay", got.NewPerDay, "reviewsPerDay", got.ReviewsPerDay)
+		"newPerDay", got.NewPerDay, "reviewsPerDay", got.ReviewsPerDay,
+		"requestRetention", got.RequestRetention, "maximumInterval", got.MaximumInterval)
 	return got, nil
 }

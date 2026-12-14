@@ -34,3 +34,14 @@ func TestNewReviewTablesRegistered(t *testing.T) {
 	assert.Equal(t, "vocabulary_review_logs", (&models.VocabularyReviewLog{}).TableName())
 	assert.Equal(t, "user_settings", (&models.UserSettings{}).TableName())
 }
+
+// The FSRS scheduling knobs live on user_settings; the review scheduler reads
+// them from there, so the columns are part of the model's contract.
+func TestUserSettingsFSRSColumns(t *testing.T) {
+	s, err := schema.Parse(&models.UserSettings{}, &sync.Map{}, schema.NamingStrategy{})
+	require.NoError(t, err)
+	for _, present := range []string{"request_retention", "maximum_interval"} {
+		_, ok := s.FieldsByDBName[present]
+		assert.True(t, ok, present+" column must exist on user_settings")
+	}
+}

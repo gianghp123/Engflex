@@ -1,6 +1,7 @@
 import type {
 	ReviewCard,
 	ReviewGrade,
+	ReviewQueue,
 	UserVocabularyState,
 } from "@engflex/contracts";
 import { useEffect, useState } from "react";
@@ -22,7 +23,6 @@ import {
 	useDefinitionLanguage,
 } from "#/features/vocabulary/definition-language";
 import {
-	useForgetReview,
 	useReviewQueue,
 	useReviewToday,
 	useSubmitReview,
@@ -86,7 +86,6 @@ export function ReviewSession() {
 			cards={queue.data.items}
 			counts={queue.data.counts}
 			submit={submit}
-			refetchQueue={() => queue.refetch()}
 		/>
 	);
 }
@@ -104,30 +103,36 @@ type SessionCard = {
  */
 function SessionRunner({
 	cards: queueCards,
-	counts: initialCounts,
+	counts: queueCounts,
 	submit,
-	refetchQueue,
 }: {
 	cards: ReviewCard[];
 	counts: { new: number; learning: number; review: number };
 	submit: ReturnType<typeof useSubmitReview>;
-	refetchQueue: () => Promise<unknown>;
 }) {
 	const definitionLanguage = useDefinitionLanguage();
-	const forget = useForgetReview();
 	const [index, setIndex] = useState(0);
+	/** A relearn selection seeds a scoped session: those cards replace the
+	 *  daily queue's payload for the rest of this mount. Null means the
+	 *  mount-time queue is what is being served. */
+	const [scoped, setScoped] = useState<{
+		cards: ReviewCard[];
+		counts: { new: number; learning: number; review: number };
+	} | null>(null);
+	const sessionCards = scoped?.cards ?? queueCards;
+	const sessionCounts = scoped?.counts ?? queueCounts;
 	/** The remaining trio, Anki-style: seeded from the server (learning
 	 *  steps due later today already count red) and updated per grade —
 	 *  the graded card leaves its old bucket; a learning step puts it
 	 *  straight back into red, a same-day review due goes to green. */
-	const [counts, setCounts] = useState(initialCounts);
-	// A fresh queue payload (the forget-and-restart flow refetches mid-mount)
-	// is server truth: re-seed the trio, or a stale seed grades into
-	// negative counts. Mid-session the queue is never refetched, so live
-	// per-grade updates are untouched.
+	const [counts, setCounts] = useState(sessionCounts);
+	// A new session seed (a fresh queue payload or a relearn selection) is
+	// server truth: re-seed the trio, or a stale seed grades into negative
+	// counts. Mid-session the seed never changes, so live per-grade updates
+	// are untouched.
 	useEffect(() => {
-		setCounts(initialCounts);
-	}, [initialCounts]);
+		setCounts(sessionCounts);
+	}, [sessionCounts]);
 	/** Re-serve occurrences: one per short learning-step due, in order. */
 	const [requeued, setRequeued] = useState<string[]>([]);
 	/** Latest known state per item id (the grade response's new state). */
@@ -144,13 +149,13 @@ function SessionRunner({
 	/** Served cards: the queue's order, then re-queue occurrences appended
 	 *  (content from the original entry, state from the grade response). */
 	const cards: SessionCard[] = [
-		...queueCards.map((card) => ({
+		...sessionCards.map((card) => ({
 			item: card.item as NonNullable<ReviewCard["item"]>,
 			userState: card.userState as NonNullable<ReviewCard["userState"]>,
 			previews: card.previews,
 		})),
 		...requeued.flatMap((id) => {
-			const found = queueCards.find((card) => card.item?.id === id);
+			const found = sessionCards.find((card) => card.item?.id === id);
 			if (!found?.item) return [];
 			return [
 				{
@@ -226,6 +231,18 @@ function SessionRunner({
 		}
 	}
 
+	/** Starts the scoped relearn session the server just built: reset every
+	 *  local session counter so the selected cards are served from index 0. */
+	function startRelearn(payload: ReviewQueue) {
+		setScoped({ cards: payload.items, counts: payload.counts });
+		setCounts(payload.counts);
+		setIndex(0);
+		setRequeued([]);
+		setGradedStates(new Map());
+		setTally({});
+		setRevealed(false);
+	}
+
 	// Keyboard flow, Anki-style: Space/Enter reveals, 1–4 grades. Re-bound
 	// every render so the closure sees the current card and revealed state.
 	useEffect(() => {
@@ -249,18 +266,7 @@ function SessionRunner({
 	});
 
 	if (total === 0) {
-		return (
-			<ReviewEmptyState
-				today={today}
-				forget={forget}
-				restartSession={async () => {
-					await refetchQueue();
-					setIndex(0);
-					setRequeued([]);
-					setGradedStates(new Map());
-				}}
-			/>
-		);
+		return <ReviewEmptyState today={today} onStart={startRelearn} />;
 	}
 	if (!card) {
 		return <ReviewSummary tally={tally} />;

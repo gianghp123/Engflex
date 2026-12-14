@@ -1,8 +1,17 @@
-import type { Preferences, Profile, UserSettings } from "@engflex/contracts";
+import type {
+	Preferences,
+	Profile,
+	UpdateUserSettings,
+	UserSettings,
+} from "@engflex/contracts";
 import {
+	MaxMaximumInterval,
 	MaxNewPerDay,
+	MaxRequestRetention,
 	MaxReviewsPerDay,
+	MinMaximumInterval,
 	MinNewPerDay,
+	MinRequestRetention,
 	MinReviewsPerDay,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
@@ -34,21 +43,32 @@ export function getUserSettings(): Promise<UserSettings> {
 	});
 }
 
-/** Update the daily review limits (PUT /profiles/settings). The bounds are
- *  the server's generated constants, so a client clamp can never drift from
- *  the DB CHECK / binding tags. */
-export function updateUserSettings(settings: {
-	newPerDay: number;
-	reviewsPerDay: number;
-}): Promise<UserSettings> {
-	const clamped = {
+/** Update the central app settings (PUT /profiles/settings): daily caps plus
+ *  the FSRS scheduling knobs. The bounds are the server's generated
+ *  constants, so a client clamp can never drift from the DB CHECK / binding
+ *  tags. */
+export function updateUserSettings(
+	settings: UpdateUserSettings,
+): Promise<UserSettings> {
+	const clamped: UpdateUserSettings = {
 		newPerDay: Math.min(
-			Math.max(settings.newPerDay, MinNewPerDay),
+			Math.max(Math.round(settings.newPerDay), MinNewPerDay),
 			MaxNewPerDay,
 		),
 		reviewsPerDay: Math.min(
-			Math.max(settings.reviewsPerDay, MinReviewsPerDay),
+			Math.max(Math.round(settings.reviewsPerDay), MinReviewsPerDay),
 			MaxReviewsPerDay,
+		),
+		requestRetention: Math.min(
+			Math.max(
+				Math.round(settings.requestRetention * 100) / 100,
+				MinRequestRetention,
+			),
+			MaxRequestRetention,
+		),
+		maximumInterval: Math.min(
+			Math.max(Math.round(settings.maximumInterval), MinMaximumInterval),
+			MaxMaximumInterval,
 		),
 	};
 	return api<UserSettings>(

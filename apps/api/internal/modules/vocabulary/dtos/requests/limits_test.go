@@ -31,3 +31,11 @@ func TestAddUserVocabularyWordBindingLimits(t *testing.T) {
 	require.Equal(t, common.TermMaxLength, tagRule(t, typ, "Term", "max"))
 	require.Equal(t, common.MeaningMaxLength, tagRule(t, typ, "Definition", "max"))
 }
+
+// The relearn batch cap is the binding tag's max; it must stay the common
+// constant so the service-side guard and the HTTP guard cannot drift.
+func TestRelearnReviewsBindingLimits(t *testing.T) {
+	typ := reflect.TypeOf(RelearnReviews{})
+	require.Equal(t, common.MaxRelearnWords, tagRule(t, typ, "ItemIDs", "max"))
+	require.Equal(t, 1, tagRule(t, typ, "ItemIDs", "min"))
+}

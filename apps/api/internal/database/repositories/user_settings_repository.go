@@ -40,9 +40,11 @@ func (r *userSettingsRepository) Upsert(ctx context.Context, s *models.UserSetti
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.Assignments(map[string]interface{}{
-			"new_per_day":     gorm.Expr("EXCLUDED.new_per_day"),
-			"reviews_per_day": gorm.Expr("EXCLUDED.reviews_per_day"),
-			"updated_at":      gorm.Expr("EXCLUDED.updated_at"),
+			"new_per_day":       gorm.Expr("EXCLUDED.new_per_day"),
+			"reviews_per_day":   gorm.Expr("EXCLUDED.reviews_per_day"),
+			"request_retention": gorm.Expr("EXCLUDED.request_retention"),
+			"maximum_interval":  gorm.Expr("EXCLUDED.maximum_interval"),
+			"updated_at":        gorm.Expr("EXCLUDED.updated_at"),
 		}),
 	}).Create(s).Error
 }

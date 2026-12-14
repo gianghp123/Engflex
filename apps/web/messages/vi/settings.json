@@ -1,0 +1,33 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settings": {
+    "nav": {
+      "label": "Cài đặt"
+    },
+    "page": {
+      "title": "Cài đặt",
+      "subtitle": "Điều chỉnh cách lịch ôn từ vựng được tính."
+    },
+    "review": {
+      "title": "Lịch ôn tập",
+      "hint": "Giới hạn mỗi ngày và mô hình trí nhớ FSRS. Thay đổi áp dụng từ phiên ôn kế tiếp.",
+      "loadError": "Không tải được cài đặt của bạn.",
+      "newPerDay": {
+        "label": "Từ mới mỗi ngày",
+        "hint": "Số từ chưa ôn lần nào mà một phiên có thể thêm mới (5–100)."
+      },
+      "reviewsPerDay": {
+        "label": "Lượt ôn mỗi ngày",
+        "hint": "Số từ đến hạn mà một phiên có thể phục vụ (10–500)."
+      },
+      "requestRetention": {
+        "label": "Độ ghi nhớ mong muốn",
+        "hint": "Xác suất bạn muốn nhớ một từ khi đến hạn ôn, 0.70–0.99. Càng cao càng phải ôn thường xuyên."
+      },
+      "maximumInterval": {
+        "label": "Khoảng cách tối đa",
+        "hint": "Số ngày dài nhất giữa hai lần ôn (1–36500)."
+      }
+    }
+  }
+}

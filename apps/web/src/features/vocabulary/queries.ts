@@ -11,13 +11,13 @@ import {
 	fetchReviewHistory,
 	fetchReviewQueue,
 	fetchReviewToday,
-	forgetReview,
 	generateWordDraft,
 	getVocabularyIPA,
 	getVocabularyItem,
 	listUserVocabulary,
 	listVocabulary,
 	lookupVocabulary,
+	relearnReviews,
 	saveUserVocabulary,
 	submitReview,
 	unsaveUserVocabulary,
@@ -216,12 +216,13 @@ export function useAddVocabularyWord() {
 	return useMutation({ mutationFn: addVocabularyWord, onSuccess: invalidate });
 }
 
-/** Resets one card to a fresh new card, due immediately — the inspector's
- *  "re-learn from zero" action. */
-export function useForgetReview() {
+/** Resets the chosen cards and returns their scoped relearn session payload.
+ *  The saved-list cache is invalidated so the hub's counts follow; the queue
+ *  cache is left alone — the session is seeded from the response. */
+export function useRelearnReviews() {
 	const invalidate = useInvalidateVocabulary();
 	return useMutation({
-		mutationFn: forgetReview,
+		mutationFn: relearnReviews,
 		onSuccess: invalidate,
 	});
 }

@@ -13,6 +13,7 @@ import {
 	House,
 	Info,
 	NotebookPen,
+	Settings,
 	ShieldCheck,
 	Sparkles,
 } from "lucide-react";
@@ -222,6 +223,14 @@ export function AppSidebar() {
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					) : null}
+					<SidebarMenuItem>
+						<SidebarMenuButton asChild tooltip={m["settings.nav.label"]()}>
+							<Link to={APP_ROUTES.SETTINGS} className="font-medium">
+								<Settings data-icon="inline-start" />
+								<span>{m["settings.nav.label"]()}</span>
+							</Link>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
 					<SidebarMenuItem>
 						<SidebarMenuButton asChild tooltip={m["about.crumb"]()}>
 							<Link to={APP_ROUTES.ABOUT} className="font-medium">

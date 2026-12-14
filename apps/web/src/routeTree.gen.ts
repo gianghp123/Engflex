@@ -20,6 +20,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminExamsRouteImport } from './routes/admin/exams'
 import { Route as AdminLessonsRouteImport } from './routes/admin/lessons'
@@ -126,6 +127,11 @@ const AppChatRoute = AppChatRouteImport.update({
 const AppHomeRoute = AppHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -421,6 +427,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -485,6 +492,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -552,6 +560,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/_app/chat': typeof AppChatRoute
   '/_app/home': typeof AppHomeRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -619,6 +628,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -683,6 +693,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -749,6 +760,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/_app/chat'
     | '/_app/home'
+    | '/_app/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -900,6 +912,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AppHomeRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/admin/': {
@@ -1279,6 +1298,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppHomeRoute: typeof AppHomeRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppPaymentsPricingRoute: typeof AppPaymentsPricingRoute
   AppPaymentsUsageRoute: typeof AppPaymentsUsageRoute
   AppStoriesSlugRoute: typeof AppStoriesSlugRoute
@@ -1320,6 +1340,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppHomeRoute: AppHomeRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppPaymentsPricingRoute: AppPaymentsPricingRoute,
   AppPaymentsUsageRoute: AppPaymentsUsageRoute,
   AppStoriesSlugRoute: AppStoriesSlugRoute,

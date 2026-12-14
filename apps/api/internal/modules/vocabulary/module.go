@@ -119,6 +119,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	rv.GET("/queue", middleware.RequireAuth(), reviewCtl.Queue)
 	rv.POST("", middleware.RequireAuth(), reviewCtl.Submit)
 	rv.POST("/forget", middleware.RequireAuth(), reviewCtl.Forget)
+	rv.POST("/relearn", middleware.RequireAuth(), reviewCtl.Relearn)
 	rv.GET("/today", middleware.RequireAuth(), reviewCtl.Today)
 
 	admin := rg.Group("/admin")

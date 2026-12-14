@@ -35,6 +35,10 @@ type UserVocabularyRepository interface {
 	// "learned today" list. The join lives here; the service never glues
 	// logs to cards by hand.
 	ListGradedSince(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error)
+	// ListByItemIDs loads an explicit set of the caller's rows with their
+	// dictionary content attached — the relearn batch's source. Order is not
+	// preserved by SQL; the service restores the requested order.
+	ListByItemIDs(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	// ApplyReview persists one grade atomically: the card row's new FSRS
 	// state plus the review log row. Repos do not run business rules; this
@@ -259,6 +263,20 @@ func (r *userVocabularyRepository) ListGradedSince(ctx context.Context, userID s
 		).
 		Order("user_vocabulary.last_reviewed_at DESC").
 		Limit(limit).
+		Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListByItemIDs loads an explicit set of the caller's rows with their
+// dictionary content attached — the one query behind an explicit relearn
+// selection.
+func (r *userVocabularyRepository) ListByItemIDs(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error) {
+	var out []*models.UserVocabulary
+	if err := r.db.WithContext(ctx).
+		Joins("Item").
+		Where("user_vocabulary.user_id = ? AND user_vocabulary.item_id IN ?", userID, itemIDs).
 		Find(&out).Error; err != nil {
 		return nil, err
 	}

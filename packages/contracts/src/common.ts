@@ -81,12 +81,30 @@ export const MaxUserWords = 100;
  * MaxPageSize so the queue page logic stays honest).
  */
 export const MaxReviewQueue = 20;
+/**
+ * MaxRelearnWords bounds one explicit relearn batch from the today list
+ * (the binding tag on requests.RelearnReviews mirrors it).
+ */
+export const MaxRelearnWords = 50;
 export const DefaultNewPerDay = 20;
 export const DefaultReviewsPerDay = 100;
 export const MinNewPerDay = 5;
 export const MaxNewPerDay = 100;
 export const MinReviewsPerDay = 10;
 export const MaxReviewsPerDay = 500;
+/**
+ * FSRS scheduling knobs, also per-user settings (user_settings columns
+ * added by migration 20261215130000). Bounds mirror the CHECK constraints
+ * and the PUT /profiles/settings binding tags; DefaultRequestRetention
+ * and DefaultMaximumInterval are go-fsrs's DefaultParam values, so an
+ * absent settings row schedules exactly as the library defaults do.
+ */
+export const DefaultRequestRetention = 0.90;
+export const MinRequestRetention = 0.70;
+export const MaxRequestRetention = 0.99;
+export const DefaultMaximumInterval = 36500;
+export const MinMaximumInterval = 1;
+export const MaxMaximumInterval = 36500;
 
 //////////
 // source: list.go

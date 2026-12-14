@@ -26,9 +26,12 @@ type Profile struct {
 }
 
 // UserSettings is the central per-user app settings row. Absent row = the
-// service answers with the defaults (20 new / 100 reviews).
+// service answers with the defaults (20 new / 100 reviews / 0.90 retention /
+// 36500-day max interval).
 type UserSettings struct {
-	NewPerDay     int       `json:"newPerDay"`
-	ReviewsPerDay int       `json:"reviewsPerDay"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	NewPerDay        int       `json:"newPerDay"`
+	ReviewsPerDay    int       `json:"reviewsPerDay"`
+	RequestRetention float64   `json:"requestRetention"`
+	MaximumInterval  int       `json:"maximumInterval"`
+	UpdatedAt        time.Time `json:"updatedAt"`
 }

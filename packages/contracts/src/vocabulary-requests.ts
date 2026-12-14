@@ -18,11 +18,17 @@ export interface SubmitReview {
   tzOffsetMin?: number /* int */;
 }
 /**
- * ForgetReview resets one card to a fresh new card (the inspector's
- * "re-learn from zero" action).
+ * ForgetReview resets one card to a fresh new card.
  */
 export interface ForgetReview {
   itemId: string;
+}
+/**
+ * RelearnReviews resets the chosen cards (the today list's multi-select) and
+ * answers with a scoped session payload — see POST /vocabulary-reviews/relearn.
+ */
+export interface RelearnReviews {
+  itemIds: string[];
 }
 
 //////////

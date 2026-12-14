@@ -74,6 +74,10 @@ func TestReviewLoopLimits(t *testing.T) {
 		require.GreaterOrEqual(t, common.MaxNewPerDay, common.DefaultNewPerDay)
 		require.LessOrEqual(t, common.MinReviewsPerDay, common.DefaultReviewsPerDay)
 		require.GreaterOrEqual(t, common.MaxReviewsPerDay, common.DefaultReviewsPerDay)
+		require.LessOrEqual(t, common.MinRequestRetention, common.DefaultRequestRetention)
+		require.GreaterOrEqual(t, common.MaxRequestRetention, common.DefaultRequestRetention)
+		require.LessOrEqual(t, common.MinMaximumInterval, common.DefaultMaximumInterval)
+		require.GreaterOrEqual(t, common.MaxMaximumInterval, common.DefaultMaximumInterval)
 	})
 	t.Run("queue cap fits the maximum page", func(t *testing.T) {
 		require.LessOrEqual(t, common.MaxReviewQueue, common.MaxPageSize)

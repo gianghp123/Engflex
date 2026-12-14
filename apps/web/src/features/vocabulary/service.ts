@@ -134,11 +134,12 @@ export function fetchReviewHistory(
 	);
 }
 
-/** Resets one card to a fresh new card (the inspector's reset action). */
-export function forgetReview(itemId: string): Promise<UserVocabularyState> {
-	return api<UserVocabularyState>(API_ROUTES.VOCABULARY_REVIEWS.FORGET, {
+/** Resets the chosen cards to fresh new cards and answers with a scoped
+ *  relearn session payload — list, previews, and the "all new" trio. */
+export function relearnReviews(itemIds: string[]): Promise<ReviewQueue> {
+	return api<ReviewQueue>(API_ROUTES.VOCABULARY_REVIEWS.RELEARN, {
 		method: "POST",
-		body: JSON.stringify({ itemId }),
+		body: JSON.stringify({ itemIds }),
 	});
 }
 

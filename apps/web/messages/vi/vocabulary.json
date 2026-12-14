@@ -147,7 +147,11 @@
       "dueInDay": "1 ngày",
       "dueInHour": "1 giờ",
       "todayTitle": "Đã ôn hôm nay",
-      "relearnToday": "Học lại"
+      "selectAll": "Chọn tất cả",
+      "clearSelection": "Bỏ chọn",
+      "relearnOne": "Ôn lại 1 từ",
+      "relearnMany": "Ôn lại {count} từ",
+      "relearn": "Ôn lại"
     }
   }
 }

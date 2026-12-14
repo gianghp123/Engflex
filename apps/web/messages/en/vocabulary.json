@@ -147,7 +147,11 @@
       "dueInDay": "{count} day",
       "dueInHour": "{count} hour",
       "todayTitle": "Reviewed today",
-      "relearnToday": "Redo"
+      "selectAll": "Select all",
+      "clearSelection": "Clear selection",
+      "relearnOne": "Relearn 1 word",
+      "relearnMany": "Relearn {count} words",
+      "relearn": "Relearn"
     }
   }
 }
