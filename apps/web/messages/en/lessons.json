@@ -48,7 +48,6 @@
       "stepOf": "Step {done} of {total}",
       "estDuration": "Est. {minutes} mins",
       "activitiesCount": "{count} activities",
-      "start": "Start",
       "meta": "{minutes} min",
       "activityDuration": "{minutes} mins"
     },
@@ -201,8 +200,7 @@
       "partsValue": "{done}/{total}",
       "partsHint": "Every graded part is saved to this run",
       "breakdown": "Part breakdown",
-      "unavailable": "AI feedback was unavailable for this part — retry the part to score it.",
-      "practiceAgain": "Practice again"
+      "unavailable": "AI feedback was unavailable for this part — retry the part to score it."
     },
     "minimalPairs": {
       "title": "Minimal pairs",

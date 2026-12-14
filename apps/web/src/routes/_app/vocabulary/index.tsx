@@ -127,7 +127,7 @@ function VocabularyPage() {
 						<span className="text-2xl font-bold text-foreground">
 							{dueToday}{" "}
 							<span className="text-sm font-medium text-muted-foreground">
-								{m["vocabulary.stats.needsReviewSub"]({ count: dueToday })}
+								{m["vocabulary.stats.needsReviewSub"]()}
 							</span>
 						</span>
 						<div className="mt-auto">

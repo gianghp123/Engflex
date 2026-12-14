@@ -58,11 +58,16 @@ export function LookupButton() {
 		<Button
 			type="button"
 			variant="ghost"
-			size="icon-sm"
+			size="sm"
 			aria-label={m["common.lookup.trigger"]()}
+			className="h-8 shrink-0 gap-1 whitespace-nowrap rounded-full border border-border bg-card px-2.5 text-xs shadow-xs hover:bg-accent hover:text-foreground dark:hover:bg-accent"
 			onClick={() => setOpen(true)}
 		>
-			<BookOpen />
+			<BookOpen
+				aria-hidden
+				className="size-3.5 shrink-0 text-muted-foreground"
+			/>
+			<span className="hidden sm:inline">{m["common.lookup.pill"]()}</span>
 		</Button>
 	);
 
@@ -70,7 +75,7 @@ export function LookupButton() {
 		return (
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogTrigger asChild>{trigger}</DialogTrigger>
-				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0">
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6">
 					<DialogHeader className="sr-only">
 						<DialogTitle>{m["common.lookup.trigger"]()}</DialogTitle>
 						<DialogDescription>

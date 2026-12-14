@@ -68,13 +68,6 @@ export function selectionContextSentence(region: HTMLElement): string | null {
 	return text.slice(start, end).trim().slice(0, MAX_CONTEXT);
 }
 
-/** Viewport rect of the current selection, for anchoring the popover. */
-export function selectionRect(): DOMRect | null {
-	const sel = window.getSelection();
-	if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
-	return sel.getRangeAt(0).getBoundingClientRect();
-}
-
 /** Nearest ancestor whose only child is one text node, else nearest block. */
 function textBlockOf(node: Node, region: HTMLElement): HTMLElement | null {
 	let el: HTMLElement | null =

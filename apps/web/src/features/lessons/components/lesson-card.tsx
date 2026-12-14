@@ -75,6 +75,11 @@ export function LessonCard({
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
 					<CefrBadge value={lesson.cefrLevel} />
+					{recommended && !locked ? (
+						<span className="chip chip-accent w-fit px-2 py-0.5 text-xs">
+							{m["lessons.status.recommended"]()}
+						</span>
+					) : null}
 				</div>
 				<LessonStatusPill
 					status={progress.status}
@@ -82,11 +87,7 @@ export function LessonCard({
 					locked={locked}
 				/>
 			</div>
-			{recommended && !locked ? (
-				<span className="chip chip-accent w-fit px-2 py-0.5 text-xs">
-					{m["lessons.status.recommended"]()}
-				</span>
-			) : null}
+
 			<h3 className="text-base font-bold text-foreground">{lesson.title}</h3>
 			<p className="text-[15px] leading-[22px] font-medium text-muted-foreground">
 				{lesson.description}

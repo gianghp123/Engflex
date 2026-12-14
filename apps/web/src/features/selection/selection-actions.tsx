@@ -11,17 +11,18 @@ import {
 	ContextMenuTrigger,
 } from "#/components/ui/context-menu";
 import {
-	Popover,
-	PopoverAnchor,
-	PopoverContent,
-} from "#/components/ui/popover";
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "#/components/ui/dialog";
 import { LookupPanel } from "#/features/lookup/components/lookup-panel";
 import { lookupModeFor } from "#/features/lookup/lookup";
 import {
 	cleanTerm,
 	readSelection,
 	selectionContextSentence,
-	selectionRect,
 } from "#/features/selection/selection";
 import type { SelectionSource } from "#/features/selection/types";
 import {
@@ -59,8 +60,7 @@ export function SelectionActions({
 		raw: string;
 		term: string;
 		context: string | null;
-		rect: DOMRect | null;
-	}>({ raw: "", term: "", context: null, rect: null });
+	}>({ raw: "", term: "", context: null });
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [panelStoredTranslation, setPanelStoredTranslation] = useState<
 		string | undefined
@@ -101,7 +101,6 @@ export function SelectionActions({
 			raw,
 			term: cleanTerm(raw),
 			context: selectionContextSentence(region),
-			rect: selectionRect(),
 		});
 	}
 
@@ -231,30 +230,23 @@ export function SelectionActions({
 				</ContextMenuContent>
 			</ContextMenu>
 
-			{panelOpen && captured.raw ? (
-				<Popover
-					open
-					onOpenChange={(open) => {
-						if (!open) {
-							setPanelOpen(false);
-							setPanelStoredTranslation(undefined);
-						}
-					}}
-				>
-					<PopoverAnchor asChild>
-						<span
-							aria-hidden
-							className="pointer-events-none fixed size-px"
-							style={{
-								left: captured.rect?.left ?? 0,
-								top: (captured.rect?.bottom ?? 0) + 8,
-							}}
-						/>
-					</PopoverAnchor>
-					<PopoverContent
-						align="start"
-						className="w-[min(22rem,calc(100vw-2rem))] p-0"
-					>
+			<Dialog
+				open={panelOpen && Boolean(captured.raw)}
+				onOpenChange={(open) => {
+					if (!open) {
+						setPanelOpen(false);
+						setPanelStoredTranslation(undefined);
+					}
+				}}
+			>
+				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 pt-6 sm:max-w-md">
+					<DialogHeader className="sr-only">
+						<DialogTitle>{actionLabel}</DialogTitle>
+						<DialogDescription>
+							{m["common.lookup.description"]()}
+						</DialogDescription>
+					</DialogHeader>
+					{captured.raw ? (
 						<LookupPanel
 							key={captured.raw}
 							initialText={captured.raw}
@@ -264,9 +256,9 @@ export function SelectionActions({
 							autoTranslate={!termSelected && canTranslate}
 							onSettled={() => setPanelOpen(false)}
 						/>
-					</PopoverContent>
-				</Popover>
-			) : null}
+					) : null}
+				</DialogContent>
+			</Dialog>
 		</>
 	);
 }

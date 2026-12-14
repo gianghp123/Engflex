@@ -57,7 +57,7 @@
     "stats": {
       "mastered": "Từ đã thuộc",
       "needsReview": "Cần ôn",
-      "needsReviewSub": "{count} từ đến hạn hôm nay",
+      "needsReviewSub": "từ đến hạn hôm nay",
       "custom": "Từ tự thêm",
       "customSub": "Ghi chú của bạn"
     },

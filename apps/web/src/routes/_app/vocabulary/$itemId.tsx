@@ -1,13 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
+import { BackButton } from "#/components/common/back-button";
 import { PageLayout } from "#/components/common/page-layout";
 import { QueryErrorCard } from "#/components/common/query-error-card";
-import { Button } from "#/components/ui/button";
 import { useUpdateSavedNote } from "#/features/bookmarks/queries";
 import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-span";
 import { vocabAudioSrc } from "#/features/vocabulary/audio";
@@ -102,12 +101,10 @@ function WordDetailPage() {
 	return (
 		<PageLayout
 			action={
-				<Button asChild variant="ghost" size="sm" className="w-fit">
-					<Link to={APP_ROUTES.VOCABULARY.LIST}>
-						<ArrowLeft data-icon="inline-start" />
-						{m["common.actions.back"]()}
-					</Link>
-				</Button>
+				<BackButton
+					to={APP_ROUTES.VOCABULARY.LIST}
+					label={m["common.actions.back"]()}
+				/>
 			}
 		>
 			<div

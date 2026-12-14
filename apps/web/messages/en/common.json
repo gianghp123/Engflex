@@ -67,6 +67,7 @@
     },
     "lookup": {
       "trigger": "Look up or translate",
+      "pill": "Look up",
       "description": "Search a word or translate a sentence."
     }
   }

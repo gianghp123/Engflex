@@ -15,10 +15,11 @@ import { ensureVocabularyAudio } from "#/features/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
 /**
- * The detail page's dictionary entry head: headword block (word, speaker,
- * meta, EN/VI), a hairline, then the definition as the body. The articulation
- * plate lives in the page's reference rail beside this card, so playback state
- * is lifted to the page — this component only reports that playback started.
+ * The detail page's dictionary entry head: headword with its IPA directly
+ * beneath it (dictionary grammar), meta row, a hairline, then the definition
+ * as the body. The mastered toggle anchors to the headword row; the
+ * articulation plate lives in the page's reference rail, so playback state is
+ * lifted to the page — this component only reports that playback started.
  */
 export function WordHeroCard({
 	item,
@@ -32,6 +33,7 @@ export function WordHeroCard({
 }) {
 	const state = item.userState;
 	const mastered = state?.mastered ?? false;
+	const ipa = item.details?.ipa || item.details?.pronunciations?.[0] || "";
 	const definitionLanguage = useDefinitionLanguage();
 	const definition = (
 		definitionLanguage === "vi" && item.definitionVi
@@ -51,12 +53,9 @@ export function WordHeroCard({
 	return (
 		<div className="surface-hero flex flex-col gap-4 p-5 sm:p-6">
 			<div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-						<h1
-							className="break-words text-3xl font-bold leading-none sm:text-4xl"
-							style={{ fontFamily: "var(--font-display)" }}
-						>
+						<h1 className="break-words text-3xl font-bold leading-none sm:text-4xl">
 							{item.term}
 						</h1>
 						<AudioButton
@@ -69,6 +68,14 @@ export function WordHeroCard({
 							className="shrink-0"
 						/>
 					</div>
+					{ipa ? (
+						<p
+							className="text-base font-bold text-muted-foreground"
+							title={m["vocabulary.card.ipaSource"]()}
+						>
+							/{ipa}/
+						</p>
+					) : null}
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground">
 						{item.partOfSpeech ? (
 							<span>{POS_LABELS[item.partOfSpeech]()}</span>
@@ -77,7 +84,7 @@ export function WordHeroCard({
 						{showSource ? (
 							<SourcePill source={state.sourceType} suffix={state.sourceId} />
 						) : null}
-						<DefinitionLanguageToggle className="ml-auto" />
+						<DefinitionLanguageToggle />
 					</div>
 					{encounteredForm ? (
 						<FormOfCard

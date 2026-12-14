@@ -48,12 +48,6 @@ export function ArticulationPlate({
 				<span className="art-plate-title">
 					{m["vocabulary.detail.pronunciationTitle"]()}
 				</span>
-				<span
-					className="art-plate-ipa"
-					title={m["vocabulary.card.ipaSource"]()}
-				>
-					/{ipa}/
-				</span>
 			</div>
 			<div className="art-plate-body">
 				<ArticulationView

@@ -48,7 +48,6 @@
       "stepOf": "Bước {done} trên {total}",
       "estDuration": "Khoảng {minutes} phút",
       "activitiesCount": "{count} hoạt động",
-      "start": "Bắt đầu",
       "meta": "{minutes} phút",
       "activityDuration": "{minutes} phút"
     },
@@ -201,8 +200,7 @@
       "partsValue": "{done}/{total}",
       "partsHint": "Mọi phần đã chấm đều được lưu trong lượt học này",
       "breakdown": "Chi tiết từng phần",
-      "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm.",
-      "practiceAgain": "Luyện lại"
+      "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm."
     },
     "minimalPairs": {
       "title": "Cặp âm tối thiểu",

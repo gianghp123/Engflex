@@ -1,6 +1,5 @@
 import { cn } from "cn";
 import { Send, Trash2 } from "lucide-react";
-import { CopyButton } from "#/components/common/copy-button";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -38,11 +37,10 @@ export function WritingEditorCard({
 
 	return (
 		<div className="surface-card flex h-full flex-col gap-3 p-5">
-			<div className="flex items-center justify-between gap-2">
+			<div className="flex items-center gap-2">
 				<h2 className="text-lg font-bold text-foreground">
 					{m["lessons.writing.responseTitle"]()}
 				</h2>
-				<CopyButton value={value} />
 			</div>
 			<Textarea
 				value={value}

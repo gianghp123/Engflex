@@ -67,6 +67,7 @@
     },
     "lookup": {
       "trigger": "Tra cứu hoặc dịch",
+      "pill": "Tra cứu",
       "description": "Tra một từ hoặc dịch một câu."
     }
   }

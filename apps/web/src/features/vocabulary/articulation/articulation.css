@@ -79,13 +79,6 @@
 	opacity: 0.6;
 	white-space: nowrap;
 }
-.art-plate-ipa {
-	font-size: 14px;
-	font-weight: 700;
-	color: var(--art-fg);
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
 .art-plate-body {
 	display: flex;
 	justify-content: center;

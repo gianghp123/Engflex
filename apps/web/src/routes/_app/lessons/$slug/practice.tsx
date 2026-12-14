@@ -145,17 +145,6 @@ function PracticeInner({
 	const fallback = detail.activities[0];
 	if (!fallback) throw new Error("practice: lesson has no activities");
 
-	// Always-on refresh guard: browsers show their own generic prompt text,
-	// so no message key exists for it. Cleanup detaches it on unmount so the
-	// prompt never leaks onto other pages.
-	useEffect(() => {
-		const handler = (event: BeforeUnloadEvent) => {
-			event.preventDefault();
-		};
-		window.addEventListener("beforeunload", handler);
-		return () => window.removeEventListener("beforeunload", handler);
-	}, []);
-
 	const { isLoaded } = useAuth();
 	// Read-only mount: the run is opened by the entry click (LessonHeader /
 	// ActivityRow) or the fallback card below. Remounts are pure reads by

@@ -57,7 +57,7 @@
     "stats": {
       "mastered": "Mastered words",
       "needsReview": "Needs review",
-      "needsReviewSub": "{count} due today",
+      "needsReviewSub": "due today",
       "custom": "Custom additions",
       "customSub": "User-created notes"
     },

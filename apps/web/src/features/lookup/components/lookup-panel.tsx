@@ -441,10 +441,7 @@ export function LookupPanel({
 						<div className="flex flex-col gap-2.5">
 							<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
 								<div className="flex min-w-0 flex-wrap items-center gap-x-2">
-									<h3
-										className="break-words text-2xl font-bold leading-tight"
-										style={{ fontFamily: "var(--font-display)" }}
-									>
+									<h3 className="break-words text-2xl font-bold leading-tight">
 										{item.term}
 									</h3>
 									<AudioButton
@@ -458,6 +455,14 @@ export function LookupPanel({
 								</div>
 								<DefinitionLanguageToggle className="ml-auto shrink-0" />
 							</div>
+							{ipa ? (
+								<p
+									className="text-sm font-bold text-muted-foreground"
+									title={m["vocabulary.card.ipaSource"]()}
+								>
+									/{ipa}/
+								</p>
+							) : null}
 							{item.partOfSpeech || item.cefr ? (
 								<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground">
 									{item.partOfSpeech ? (
