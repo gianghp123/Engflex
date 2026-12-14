@@ -123,7 +123,9 @@ export function LessonAttemptHistoryCard({
 			{history.completed.length > 0 ? (
 				<div className="surface-card flex flex-col gap-1 p-5">
 					<h3 className="text-base font-bold text-foreground">
-						{m["lessons.history.completedTitle"]()}
+						{history.completed.length === 1
+							? m["lessons.history.completedTitleOne"]()
+							: m["lessons.history.completedTitle"]()}
 					</h3>
 					{history.completed.map((item) => (
 						<CompletedRow key={item.attemptId} item={item} slug={slug} />

@@ -178,6 +178,7 @@
       "continueHint": "Continue where you left off.",
       "continue": "Continue lesson",
       "completedTitle": "Past attempts",
+      "completedTitleOne": "Past attempt",
       "recap": "View recap",
       "loadFailed": "Could not load attempt history."
     },

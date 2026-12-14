@@ -323,9 +323,11 @@ func (s *lessonActivityService) GetOpenProgress(ctx context.Context, userID, les
 }
 
 // ListProgress derives one summary per lesson from the caller's lesson
-// attempts. The newest attempt wins: a new open run puts the lesson back
-// into in_progress. Lessons with only abandoned runs are absent — the hub
-// renders them as not started.
+// attempts. The newest completed run is the representative when one exists,
+// so starting a replay (a fresh open run) never downgrades a completed
+// lesson back to in_progress; without a completed run the newest open run
+// represents in-progress lessons. Lessons with only abandoned runs are
+// absent — the hub renders them as not started.
 func (s *lessonActivityService) ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error) {
 	rows, err := s.attempts.ListLessonAttempts(ctx, userID)
 	if err != nil {
@@ -333,7 +335,7 @@ func (s *lessonActivityService) ListProgress(ctx context.Context, userID string)
 		logger.Report(ctx, "list lesson attempts failed", appErr, "userID", userID)
 		return nil, appErr
 	}
-	best := latestLessonAttempts(rows)
+	best := representativeLessonAttempts(rows)
 	out := make([]*responses.LessonProgressSummary, 0, len(best))
 	for lessonID, m := range best {
 		ids := make([]string, 0, 4)
@@ -486,15 +488,23 @@ func (s *lessonActivityService) summaryFor(m *models.Attempt, activities []*mode
 	}
 }
 
-// latestLessonAttempts keeps the newest attempt per lesson (rows arrive
-// newest-first). A new open run must put the lesson back into in_progress.
-func latestLessonAttempts(rows []*models.Attempt) map[string]*models.Attempt {
+// representativeLessonAttempts picks one attempt per lesson for hub
+// progress (rows arrive newest-first): the newest completed run when one
+// exists, otherwise the newest run. A replay's fresh open run therefore
+// never hides an earlier completion; the open run stays resumable via the
+// attempt-history read, which keeps open and completed runs separate.
+func representativeLessonAttempts(rows []*models.Attempt) map[string]*models.Attempt {
 	best := make(map[string]*models.Attempt, len(rows))
 	for _, m := range rows {
 		if m.LessonID == nil {
 			continue
 		}
-		if _, ok := best[*m.LessonID]; !ok {
+		current, ok := best[*m.LessonID]
+		if !ok {
+			best[*m.LessonID] = m
+			continue
+		}
+		if current.Status != enums.AttemptStatusCompleted && m.Status == enums.AttemptStatusCompleted {
 			best[*m.LessonID] = m
 		}
 	}
