@@ -165,7 +165,8 @@
       "stableCaption": "ôn lại sau 21 ngày trở lên",
       "dueInHours": "{count} giờ",
       "dueInDay": "1 ngày",
-      "dueInHour": "1 giờ"
+      "dueInHour": "1 giờ",
+      "subtitle": "Nhớ trước, xem nghĩa sau — chấm điểm bằng 4 nút (1–4)."
     },
     "limits": {
       "title": "Hạn chế mỗi ngày",

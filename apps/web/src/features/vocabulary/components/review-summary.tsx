@@ -29,7 +29,7 @@ export function ReviewSummary({
 		0,
 	);
 	return (
-		<article className="surface-card mx-auto flex max-w-md flex-col items-center gap-4 p-8 text-center">
+		<div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center">
 			<CircleCheck className="size-10 text-accuracy" />
 			<h2 className="text-lg font-bold text-foreground">
 				{m["vocabulary.review.sessionDone"]()}
@@ -51,7 +51,7 @@ export function ReviewSummary({
 					{m["vocabulary.review.back"]()}
 				</Link>
 			</Button>
-		</article>
+		</div>
 	);
 }
 

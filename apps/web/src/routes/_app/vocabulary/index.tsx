@@ -11,7 +11,6 @@ import { QueryErrorCard } from "#/components/common/query-error-card";
 import { Button } from "#/components/ui/button";
 import { AddWordDialog } from "#/features/vocabulary/components/add-word-dialog";
 import { DefinitionLanguageToggle } from "#/features/vocabulary/components/definition-language-toggle";
-import { ReviewSettingsRow } from "#/features/vocabulary/components/review-settings-row";
 import { VocabCard } from "#/features/vocabulary/components/vocab-card";
 import {
 	DEFAULT_VOCAB_FILTERS,
@@ -143,8 +142,6 @@ function VocabularyPage() {
 			</div>
 
 			<VocabFilterBar filters={filters} onChange={setFilters} />
-
-			<ReviewSettingsRow />
 
 			{isError ? (
 				<QueryErrorCard
