@@ -46,9 +46,6 @@ const GRADE_BY_KEY: Record<string, ReviewGrade> = {
 export function ReviewSession() {
 	const queue = useReviewQueue();
 	const submit = useSubmitReview();
-	const today = useReviewToday(
-		!queue.isPending && !queue.isError && queue.data.items.length === 0,
-	);
 
 	if (queue.isError) {
 		return (
@@ -89,7 +86,6 @@ export function ReviewSession() {
 			cards={queue.data.items}
 			counts={queue.data.counts}
 			submit={submit}
-			today={today}
 			refetchQueue={() => queue.refetch()}
 		/>
 	);
@@ -110,13 +106,11 @@ function SessionRunner({
 	cards: queueCards,
 	counts: initialCounts,
 	submit,
-	today,
 	refetchQueue,
 }: {
 	cards: ReviewCard[];
 	counts: { new: number; learning: number; review: number };
 	submit: ReturnType<typeof useSubmitReview>;
-	today: ReturnType<typeof useReviewToday>;
 	refetchQueue: () => Promise<unknown>;
 }) {
 	const definitionLanguage = useDefinitionLanguage();
@@ -165,6 +159,12 @@ function SessionRunner({
 	const total = cards.length;
 	const card: SessionCard | undefined = cards[index];
 	const span = useVoicedSpan(card ? vocabAudioSrc(card.item) : undefined);
+	// The empty-session's fast-forget list. Enabled whenever nothing is left
+	// to serve — either the queue mounted empty or the session just finished
+	// grading everything (the mount-time items list never shrinks, so this
+	// condition must live on `cards`, not on the queue payload). All hooks
+	// precede the early returns below.
+	const today = useReviewToday(total === 0);
 
 	async function grade(g: ReviewGrade) {
 		if (!card || submit.isPending) return;
