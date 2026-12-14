@@ -121,6 +121,13 @@ function SessionRunner({
 	 *  the graded card leaves its old bucket; a learning step puts it
 	 *  straight back into red, a same-day review due goes to green. */
 	const [counts, setCounts] = useState(initialCounts);
+	// A fresh queue payload (the forget-and-restart flow refetches mid-mount)
+	// is server truth: re-seed the trio, or a stale seed grades into
+	// negative counts. Mid-session the queue is never refetched, so live
+	// per-grade updates are untouched.
+	useEffect(() => {
+		setCounts(initialCounts);
+	}, [initialCounts]);
 	/** Re-serve occurrences: one per short learning-step due, in order. */
 	const [requeued, setRequeued] = useState<string[]>([]);
 	/** Latest known state per item id (the grade response's new state). */
@@ -195,6 +202,12 @@ function SessionRunner({
 					dueInMinutes(updated.srsDueAt) <= 0
 				)
 					next.review += 1;
+				// Defensive floor: the trio is a counter of remaining cards —
+				// it must never display negative even if local state and the
+				// server seed briefly disagree.
+				next.new = Math.max(0, next.new);
+				next.learning = Math.max(0, next.learning);
+				next.review = Math.max(0, next.review);
 				return next;
 			});
 			if (
