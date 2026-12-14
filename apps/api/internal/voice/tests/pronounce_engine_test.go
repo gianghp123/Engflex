@@ -59,8 +59,8 @@ func TestHTTPPronounceEngineRecordedMismatch(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	// PER 1.125 / WER 1.4286 both clip to zero: a fully-mismatched attempt
-	// scores 0.0, not the container's blended library score.
+	// The fully-wrong/silence floor: degraded input stays at zero rather than
+	// being rewarded by the calibrated acoustic feature.
 	assert.Equal(t, 0.0, got.Score)
 	assert.Equal(t, "THE WEATHER IS LOVELY IN PARIS THIS TIME OF YEAR", got.Transcription)
 	assert.Equal(t, 1.125, got.PhonemeErrorRate)
@@ -100,10 +100,9 @@ func TestHTTPPronounceEngineRecordedClean(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	// Learning score from the recorded rates: 0.6*95.83 + 0.4*85.71 = 91.78.
-	// A camelCase tag would parse PER/WER as 0 and score 100.0, so this pins
-	// the snake_case tags too.
-	assert.Equal(t, 91.78, got.Score)
+	// Calibrated regression over the recorded features; a camelCase tag would
+	// parse PER/WER as 0 and change this score, so it pins the snake_case tags.
+	assert.Equal(t, 72.02, got.Score)
 	assert.Equal(t, "GOOD MORNING MY NAME IS KENJI SOTTO", got.Transcription)
 	assert.Equal(t, 0.0417, got.PhonemeErrorRate)
 	assert.Equal(t, 0.1429, got.WordErrorRate)
@@ -128,18 +127,18 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 	}{
 		{
 			name: "blended rates",
-			body: `{"acoustic_distance":8.434,"transcribe":"HELLO","differences":{"phoneme_error_rate":0.125,"word_error_rate":0.2857,"errors":[]}}`,
-			want: 81.07,
+			body: `{"acoustic_distance":8.434,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":0.125,"word_error_rate":0.2857,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
+			want: 100.0,
 		},
 		{
-			name: "rates above one clip to zero",
-			body: `{"acoustic_distance":9.0,"transcribe":"HELLO","differences":{"phoneme_error_rate":1.75,"word_error_rate":1.5,"errors":[]}}`,
+			name: "rates above one lower the calibrated score",
+			body: `{"acoustic_distance":9.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":1.75,"word_error_rate":1.5,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
 			want: 0.0,
 		},
 		{
-			name: "perfect reading scores full",
-			body: `{"acoustic_distance":0.0,"transcribe":"HELLO","differences":{"phoneme_error_rate":0.0,"word_error_rate":0.0,"errors":[]}}`,
-			want: 100.0,
+			name: "perfect rates with expected words and duration evidence",
+			body: `{"acoustic_distance":0.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":0.0,"word_error_rate":0.0,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
+			want: 88.22,
 		},
 	}
 
@@ -179,7 +178,7 @@ func TestHTTPPronounceEngineNullAndMissing(t *testing.T) {
 			check: func(t *testing.T, got *responses.PronounceResult) {
 				t.Helper()
 				assert.Equal(t, "HI", got.Transcription)
-				assert.Equal(t, 100.0, got.Score)
+				assert.Equal(t, 0.0, got.Score)
 				assert.Equal(t, 0.0, got.PhonemeErrorRate)
 				assert.Equal(t, 0.0, got.WordErrorRate)
 				assert.Equal(t, 0.0, got.AcousticDistance)
@@ -353,4 +352,13 @@ func TestHTTPPronounceEngineNon2xx(t *testing.T) {
 			assert.Contains(t, string(status.Body), "detail")
 		})
 	}
+}
+
+func TestHTTPPronounceEngineSilenceFloor(t *testing.T) {
+	assessment := readRecorded(t, "container_pronunciation_v2.json")
+	phonemes := readRecorded(t, "container_phonemes.json")
+	engine := testPronounceEngine(t, recordedPronounceServer(t, assessment, phonemes))
+	got, err := engine.Pronounce(context.Background(), "good morning", "en", []byte("fake-webm"), "audio/webm")
+	require.NoError(t, err)
+	assert.Equal(t, 0.0, got.Score, "silence must not score as a near-model attempt")
 }

@@ -83,7 +83,7 @@ func newPronounceItemDetail(res *pronunciation.Result, referenceText string, tot
 		WER:           res.WordErrorRate,
 		Errors:        errs,
 		TotalErrors:   totalErrors,
-		EngineVersion: "openpronounce-v0.3.0",
+		EngineVersion: "openpronounce-v0.3.1-kokoro",
 		ReferenceHash: hex.EncodeToString(h[:])[:16],
 	}
 }

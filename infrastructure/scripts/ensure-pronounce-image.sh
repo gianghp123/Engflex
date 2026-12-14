@@ -7,14 +7,14 @@
 # Env overrides (used by tests): RECIPE_FILE, BUILD_CONTEXT, ARTIFACT_TAG.
 # NOTE: keep the ARTIFACT_TAG default in sync with the FROM tag in
 # infrastructure/composes/pronounce/Dockerfile (stub). The recipe hash covers
-# Dockerfile.artifact only — the recipe must stay self-contained (no COPY
-# from the build context) for the hash to remain a complete change detector.
+# Dockerfile.artifact plus the duration patch and boot wrapper it COPYs, so
+# the hash remains a complete change detector.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RECIPE_FILE="${RECIPE_FILE:-$REPO_ROOT/infrastructure/composes/pronounce/Dockerfile.artifact}"
 BUILD_CONTEXT="${BUILD_CONTEXT:-$REPO_ROOT/infrastructure/composes/pronounce}"
-ARTIFACT_TAG="${ARTIFACT_TAG:-127.0.0.1:5000/engflex-pronounce:v0.3.0}"
+ARTIFACT_TAG="${ARTIFACT_TAG:-127.0.0.1:5000/engflex-pronounce:v0.3.1-kokoro}"
 
 FORCE=0
 CHECK_ONLY=0
@@ -29,7 +29,9 @@ done
 [ -f "$RECIPE_FILE" ] || { echo "ERROR: recipe not found: $RECIPE_FILE" >&2; exit 1; }
 [ -d "$BUILD_CONTEXT" ] || { echo "ERROR: build context not found: $BUILD_CONTEXT" >&2; exit 1; }
 
-HASH=$(sha256sum "$RECIPE_FILE" | awk '{print $1}')
+# The duration patch is COPYed into the artifact, so it is part of the recipe
+# hash too; a stale label would otherwise keep an old image forever.
+HASH=$(cat "$RECIPE_FILE" "$BUILD_CONTEXT/pronunciation-durations.patch" "$BUILD_CONTEXT/pronounce_boot.py" | sha256sum | awk '{print $1}')
 
 REASON=""
 if [ "$FORCE" -eq 1 ]; then

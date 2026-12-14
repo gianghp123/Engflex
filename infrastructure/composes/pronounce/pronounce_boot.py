@@ -10,9 +10,9 @@ actually warm and Coolify's healthcheck keeps the service out of rotation
 until then. Restarts therefore take ~15-25 s longer before serving, and no
 user request ever pays the cold cost.
 
-Upstream code stays unmodified (frozen v0.3.0 artifact); this file only
-launches it. The TTS reference path is deliberately not warmed: it is
-network-backed (gTTS) and cached per text, not part of the cold-start cost.
+Upstream code stays unmodified (frozen artifact plus the durations patch); this
+file only launches it. The reference TTS path is warmed too: the artifact now
+ships Kokoro locally, so a cold pipeline would otherwise hit the first learner.
 
 Verified against the artifact: with ``HF_HUB_OFFLINE=1`` and no network both
 checkpoints load from the baked ``/models`` cache.
@@ -53,6 +53,9 @@ def prewarm() -> None:
     _phase("embedding checkpoint + inference", lambda: speech.extract_embeddings(silence, SAMPLE_RATE))
     _phase("phone checkpoint + inference", lambda: phones.recognize_phones(silence, SAMPLE_RATE, lang="en"))
     _phase("phonemizer path", lambda: speech.get_phonemes_with_word_mapping(WARM_PHRASE, "en"))
+    # Local Kokoro reference TTS (OPENPRONOUNCE_TTS=kokoro in the artifact).
+    from openpronounce import audio
+    _phase("reference TTS (Kokoro)", lambda: audio.text2speech(WARM_PHRASE, lang="en"))
     _phase("prosody: pitch contour (pyin/numba jit)",
            lambda: speech.interpolate_f0(speech.extract_f0(silence, SAMPLE_RATE)))
     _phase("prosody: energy", lambda: speech.extract_energy(silence))

@@ -310,5 +310,5 @@ func TestPronouncePersistsGatedDetail(t *testing.T) {
 	require.Len(t, item.Errors, 1)
 	assert.Equal(t, "please", item.Errors[0].Word)
 	assert.NotEmpty(t, item.ReferenceHash)
-	assert.Equal(t, "openpronounce-v0.3.0", item.EngineVersion)
+	assert.Equal(t, "openpronounce-v0.3.1-kokoro", item.EngineVersion)
 }

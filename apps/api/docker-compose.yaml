@@ -62,50 +62,18 @@ services:
   # Wav2Vec2 weights are bundled into the image and load once per container
   # start, so `restart: unless-stopped` keeps them warm across API/voice
   # restarts — no service pays the ~20 s load on its own boot.
-  # Compose builds the image from the pinned upstream tag on first `up`
-  # (one-time, ~5 GB, network needed); `make pronounce-warm` loads the weights.
+  # Compose builds the frozen artifact (local Kokoro + durations patch); run
+  # `make pronounce-artifact` once, then `make pronounce-warm` loads weights.
   openpronounce:
     profiles:
       - pronounce
     container_name: engflex_openpronounce
-    image: openpronounce:v0.3.0
+    image: openpronounce:v0.3.1-kokoro
     build:
-      context: https://github.com/Halleck45/OpenPronounce.git#v0.3.0
-      # Upstream v0.3.0's Dockerfile `pip install ".[app]"` cannot resolve
-      # against current PyPI — pip backtracks through every uvicorn release
-      # and fails (uvicorn>=0.23 unpinned; verified 2026-10-08). This mirrors
-      # upstream's Dockerfile exactly except for the uvicorn constraint.
-      dockerfile_inline: |
-        FROM python:3.12-slim
-
-        ENV PYTHONDONTWRITEBYTECODE=1 \
-            PYTHONUNBUFFERED=1 \
-            PIP_NO_CACHE_DIR=1 \
-            HF_HOME=/models \
-            PORT=8000
-
-        RUN apt-get update \
-            && apt-get install -y --no-install-recommends ffmpeg espeak-ng libsndfile1 \
-            && rm -rf /var/lib/apt/lists/*
-
-        WORKDIR /app
-
-        # CPU wheels of torch are much smaller than the default CUDA ones.
-        RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
-
-        COPY pyproject.toml README.md ./
-        COPY openpronounce ./openpronounce
-        RUN pip install ".[app]" "uvicorn[standard]<0.31"
-
-        RUN python -c "from openpronounce.speech import _load_models; _load_models()" \
-            && python -c "from openpronounce.phones import _load_model; _load_model()"
-
-        COPY server.py ./
-        COPY templates ./templates
-        COPY static ./static
-
-        EXPOSE 8000
-        CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+      # Same frozen artifact the production wrapper uses: local Kokoro plus
+      # the durations patch. Build it once with `make pronounce-artifact`.
+      context: ../../infrastructure/composes/pronounce
+      dockerfile: Dockerfile.artifact
     ports:
       - "${PRONOUNCE_PORT:-8001}:8000"
     environment:
