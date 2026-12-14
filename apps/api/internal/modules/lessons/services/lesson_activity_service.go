@@ -913,7 +913,7 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 		return nil, common.TooManyRequests("too many writing scores, retry shortly").WithCode(common.CodeRateLimited)
 	}
 	var out schemas.WritingFeedback
-	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.WritingFeedbackSchemaName, schemas.WritingFeedbackSchema); err != nil {
 		if _, aerr := s.mergeWritingUnavailable(ctx, am, id); aerr != nil {
 			return nil, aerr
 		}

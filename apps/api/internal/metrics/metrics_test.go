@@ -82,10 +82,6 @@ func (f *fakeVoiceClient) Offer(context.Context, string, string, []byte) ([]byte
 	return []byte(`{}`), f.offerStatus, f.offerErr
 }
 
-func (f *fakeVoiceClient) AnalyzeTurn(context.Context, voice.AnalyzeTurnRequest) (*voice.AnalyzeTurnResponse, error) {
-	return &voice.AnalyzeTurnResponse{}, nil
-}
-
 func (f *fakeVoiceClient) Transcript(context.Context, string, string, string) (*responses.TranscriptResult, error) {
 	return &responses.TranscriptResult{}, f.transcriptErr
 }

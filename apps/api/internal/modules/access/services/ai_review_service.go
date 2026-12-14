@@ -190,7 +190,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 		}
 		return nil, err
 	}
-	if err := s.llm.CompleteStructured(ctx, prompt, output, schemaName, schema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, output, schemaName, schema); err != nil {
 		if reservation != nil {
 			_ = s.usage.Release(ctx, reservation.ID)
 		}

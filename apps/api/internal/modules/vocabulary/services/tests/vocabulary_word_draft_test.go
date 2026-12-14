@@ -109,8 +109,8 @@ func TestGenerateWordDraft(t *testing.T) {
 			},
 			setup: func(client *llmmocks.MockLLMClient) {
 				client.On("CompleteStructured", mock.Anything,
-					mock.MatchedBy(func(prompt string) bool {
-						return strings.Contains(prompt, "Write the explanations in Vietnamese")
+					mock.MatchedBy(func(messages []llm.Message) bool {
+						return strings.Contains(messages[0].Content, "Write the explanations in Vietnamese")
 					}), mock.Anything, schemas.WordDraftSchemaName, mock.Anything).
 					Run(fill(valid)).Return(nil).Once()
 			},
@@ -126,8 +126,8 @@ func TestGenerateWordDraft(t *testing.T) {
 			},
 			setup: func(client *llmmocks.MockLLMClient) {
 				client.On("CompleteStructured", mock.Anything,
-					mock.MatchedBy(func(prompt string) bool {
-						return strings.Contains(prompt, "Write everything in English.")
+					mock.MatchedBy(func(messages []llm.Message) bool {
+						return strings.Contains(messages[0].Content, "Write everything in English.")
 					}), mock.Anything, schemas.WordDraftSchemaName, mock.Anything).
 					Run(fill(valid)).Return(nil).Once()
 			},

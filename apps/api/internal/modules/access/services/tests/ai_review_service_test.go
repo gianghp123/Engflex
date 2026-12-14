@@ -22,10 +22,14 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/llm"
 	llmmocks "engflex-api/internal/llm/mocks"
 	accessservices "engflex-api/internal/modules/access/services"
 	accessmocks "engflex-api/internal/modules/access/services/mocks"
 )
+
+// llmMessages avoids the local `llm` client variables shadowing the package name.
+type llmMessages = []llm.Message
 
 type fakeOutputs struct {
 	existing *models.AIOutput
@@ -171,8 +175,8 @@ func TestGenerateExamReviewLocalizesAndStoresLanguage(t *testing.T) {
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	var prompt string
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-			prompt = got
+		Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+			prompt = messages[0].Content
 		}).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-vi").Return(nil).Once()
 
@@ -210,8 +214,8 @@ func TestGenerateStudyPlanLocalizesAndStoresLanguage(t *testing.T) {
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	var prompt string
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-			prompt = got
+		Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+			prompt = messages[0].Content
 		}).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-plan-vi").Return(nil).Once()
 
