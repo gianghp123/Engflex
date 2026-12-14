@@ -7,6 +7,7 @@ import { CefrBadge } from "#/components/common/cefr-badge";
 import { CopyButton } from "#/components/common/copy-button";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
+import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { m } from "#/paraglide/messages";
 
 export function WordHeroCard({
@@ -52,8 +53,17 @@ export function WordHeroCard({
 						/{item.details.ipa}/
 					</span>
 				) : null}
-				<AudioButton label={m["vocabulary.card.listenUs"]()} />
-				<AudioButton label={m["vocabulary.card.listenUk"]()} />
+				<AudioButton
+					label={m["vocabulary.card.listenUs"]()}
+					src={vocabAudioSrc(item)}
+					word={item.term}
+					accent="us"
+				/>
+				<AudioButton
+					label={m["vocabulary.card.listenUk"]()}
+					word={item.term}
+					accent="uk"
+				/>
 			</div>
 
 			<p className="text-[15px] font-medium text-muted-foreground">

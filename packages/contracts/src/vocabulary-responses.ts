@@ -41,6 +41,10 @@ export interface VocabularyDetails {
   contexts: VocabularyContext[];
   collocations: Collocation[];
   wordForms: WordForm[];
+  pronunciations?: string[];
+  synonyms?: string[];
+  antonyms?: string[];
+  stub?: boolean;
 }
 /**
  * UserVocabularyState is the user's row over a shared item. ItemID is the
@@ -76,11 +80,14 @@ export interface VocabularyItem {
 /**
  * VocabularyLookup is the dock's dictionary answer. Item is omitted when the
  * term is not in the dictionary; Personal labels the caller's own entry.
+ * MatchedForm is set only when an inflected surface form resolved to a base
+ * headword ("running" → run), so the UI can say "from running".
  */
 export interface VocabularyLookup {
   item?: VocabularyItem;
   personal: boolean;
   saved: boolean;
+  matchedForm?: string;
 }
 /**
  * VocabularyIPA is the dictionary provider's answer for a term. An empty IPA

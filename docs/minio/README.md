@@ -46,8 +46,10 @@ MinIO
 │   │       ├── 0.mp3
 │   │       ├── 1.mp3
 │   │       └── ...                      # chỉ số item bắt đầu từ 0
-│   └── minimal-pairs/
-│       └── <slug>.mp3                   # một từ cho thẻ minimal-pairs
+│   ├── minimal-pairs/
+│   │   └── <slug>.mp3                   # một từ cho thẻ minimal-pairs
+│   └── vocab/
+│       └── <slug>.mp3                   # audio từ điển (Kokoro), details.audioUs
 │
 ├── stories/                              # bucket: media-only
 │   └── <story-slug>/                     # ví dụ: bearskin, cinderella

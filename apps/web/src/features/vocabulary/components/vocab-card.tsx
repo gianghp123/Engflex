@@ -7,6 +7,7 @@ import { AudioButton } from "#/components/common/audio-button";
 import { CefrBadge } from "#/components/common/cefr-badge";
 import { SourcePill } from "#/components/common/source-pill";
 import { Button } from "#/components/ui/button";
+import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { isDue } from "#/features/vocabulary/dates";
 import { m } from "#/paraglide/messages";
 
@@ -87,6 +88,8 @@ export function VocabCard({
 			<div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
 				<AudioButton
 					label={m["vocabulary.card.playTerm"]({ term: item.term })}
+					src={vocabAudioSrc(item)}
+					word={item.term}
 				/>
 				<CefrBadge value={item.cefr} />
 				{state?.sourceId ? (

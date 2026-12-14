@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -78,7 +79,8 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		return nil, common.UnprocessableEntity("word is not published yet")
 	}
 
-	_, err = s.repo.Get(ctx, userID, req.ItemID)
+	var existing *models.UserVocabulary
+	existing, err = s.repo.Get(ctx, userID, req.ItemID)
 	switch {
 	case err == nil:
 		// Already saved: re-saving (note/mastered edits) never counts
@@ -105,6 +107,17 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		return nil, common.Internal()
 	}
 	u.SourceType = enums.VocabularySource(req.SourceType)
+	if existing != nil {
+		// Preserve the schedule and mastery; the request only edits what it names.
+		u.SRSDueAt = existing.SRSDueAt
+		u.Mastered = existing.Mastered
+		if req.Mastered != nil {
+			u.Mastered = *req.Mastered
+		}
+	} else {
+		now := time.Now().UTC()
+		u.SRSDueAt = &now
+	}
 	if err := s.repo.Upsert(ctx, u); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
 		logger.Report(ctx, "save user vocabulary failed", appErr)

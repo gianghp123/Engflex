@@ -26,17 +26,21 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 	noun := "noun"
 
 	tests := []struct {
-		name       string
-		req        requests.AddUserVocabularyWord
-		item       *models.VocabularyItem
-		itemErr    error
-		createErr  error
-		created    *models.VocabularyItem
-		enrolled   bool
-		count      int64
-		wantSource enums.VocabularySource
-		wantStatus int
-		check      func(t *testing.T, got *models.VocabularyItem, created *models.VocabularyItem)
+		name             string
+		req              requests.AddUserVocabularyWord
+		item             *models.VocabularyItem
+		itemErr          error
+		createErr        error
+		created          *models.VocabularyItem
+		enrolled         bool
+		count            int64
+		wantSource       enums.VocabularySource
+		wantStatus       int
+		wantStub         *bool
+		wantEnrolledNote *string
+		preNote          *string
+		wantNoteFilled   *string
+		check            func(t *testing.T, got *models.VocabularyItem, created *models.VocabularyItem)
 	}{
 		{
 			name: "new term creates a private entry and enrols it",
@@ -60,6 +64,52 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 				require.NotEmpty(t, created.Details.Contexts, "the learner's sentence is kept")
 				assert.Equal(t, "Never give up on a hard bug.", created.Details.Contexts[0].Quote)
 			},
+		},
+		{
+			name: "stub create marks details.stub",
+			req: requests.AddUserVocabularyWord{
+				Term: "flimflam", Definition: "", CEFR: "B1",
+				Context: "That flimflam cost me a week.",
+			},
+			itemErr:    gorm.ErrRecordNotFound,
+			created:    &models.VocabularyItem{ID: itemID, Term: "flimflam"},
+			wantStub:   boolPtr(true),
+			wantSource: enums.VocabularySourceManual,
+		},
+		{
+			name: "normal create is not a stub",
+			req: requests.AddUserVocabularyWord{
+				Term: "flimflam", Definition: "a swindle", CEFR: "B1",
+			},
+			itemErr:    gorm.ErrRecordNotFound,
+			created:    &models.VocabularyItem{ID: itemID, Term: "flimflam"},
+			wantStub:   boolPtr(false),
+			wantSource: enums.VocabularySourceManual,
+		},
+		{
+			name: "enroll writes context into note when new",
+			req: requests.AddUserVocabularyWord{
+				Term: "bank", CEFR: "B1", Context: "She sat on the river bank.",
+			},
+			item:             &models.VocabularyItem{ID: itemID, Term: "bank"},
+			wantEnrolledNote: strPtr("She sat on the river bank."),
+		},
+		{
+			name: "blank context leaves note empty",
+			req:  requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1", Context: "   "},
+			item: &models.VocabularyItem{ID: itemID, Term: "bank"},
+		},
+		{
+			name:     "enroll fills a NULL note on re-save",
+			req:      requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1", Context: "She sat on the river bank."},
+			item:     &models.VocabularyItem{ID: itemID, Term: "bank"},
+			enrolled: true, preNote: nil, wantNoteFilled: strPtr("She sat on the river bank."),
+		},
+		{
+			name:     "enroll never overwrites an existing note",
+			req:      requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1", Context: "different sentence"},
+			item:     &models.VocabularyItem{ID: itemID, Term: "bank"},
+			enrolled: true, preNote: strPtr("my own note"),
 		},
 		{
 			name:     "personal hit is reused, never rewritten",
@@ -124,6 +174,12 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			wantSource: enums.VocabularySourceVideo,
 		},
 		{
+			name:       "a typed definition for an existing curated word is rejected",
+			req:        requests.AddUserVocabularyWord{Term: "bank", CEFR: "B1", Definition: "my own definition"},
+			item:       &models.VocabularyItem{ID: itemID, Term: "bank", Definition: "a financial institution"},
+			wantStatus: http.StatusConflict,
+		},
+		{
 			name:       "blank term is a 400",
 			req:        requests.AddUserVocabularyWord{Term: "   ", CEFR: "B2"},
 			wantStatus: http.StatusBadRequest,
@@ -169,6 +225,13 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 				requireAppError(t, err, http.StatusBadRequest)
 				return
 			}
+			if tt.wantStatus == http.StatusConflict {
+				itemRepo.On("GetVisibleByTermKey", mock.Anything, user, mock.Anything).
+					Return(tt.item, nil).Once()
+				_, err := svc.AddWord(context.Background(), user, tt.req)
+				requireAppError(t, err, http.StatusConflict)
+				return
+			}
 
 			itemRepo.On("GetVisibleByTermKey", mock.Anything, user, mock.Anything).
 				Return(tt.item, tt.itemErr).Once()
@@ -189,7 +252,12 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 			var enrolledRow *models.UserVocabulary
 			if tt.enrolled {
 				userRepo.On("Get", mock.Anything, user, itemID).
-					Return(&models.UserVocabulary{UserID: user, ItemID: itemID}, nil).Once()
+					Return(&models.UserVocabulary{UserID: user, ItemID: itemID, Note: tt.preNote}, nil).Once()
+				if tt.wantNoteFilled != nil {
+					userRepo.On("FillNoteIfNull", mock.Anything, user, itemID, mock.MatchedBy(func(note *string) bool {
+						return note != nil && *note == *tt.wantNoteFilled
+					})).Return(nil).Once()
+				}
 			} else {
 				userRepo.On("Get", mock.Anything, user, itemID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
@@ -213,9 +281,20 @@ func TestVocabularyItemService_AddWord(t *testing.T) {
 				require.NotNil(t, enrolledRow, "expected an enrolment")
 				assert.Equal(t, tt.wantSource, enrolledRow.SourceType)
 			}
+			if tt.wantStub != nil {
+				require.NotNil(t, got)
+				assert.Equal(t, *tt.wantStub, got.Details.Stub)
+			}
+			if tt.wantEnrolledNote != nil {
+				require.NotNil(t, enrolledRow, "expected an enrolment")
+				require.NotNil(t, enrolledRow.Note)
+				assert.Equal(t, *tt.wantEnrolledNote, *enrolledRow.Note)
+			}
 			if tt.check != nil {
 				tt.check(t, got, created)
 			}
 		})
 	}
 }
+
+func boolPtr(v bool) *bool { return &v }

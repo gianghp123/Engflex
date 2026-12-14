@@ -2,11 +2,14 @@ package repositories
 
 import (
 	"context"
+	"strings"
 
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/utils"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // VocabularyItemFilter is the dictionary list predicate. OnlyPublished forces
@@ -23,16 +26,16 @@ type VocabularyItemFilter struct {
 
 // VocabularyItemRepository is the DB access layer for the vocabulary_items table.
 //
-// The read surface arrives with the module that needs it: the vocabulary
-// module now queries this table, so List/Count/GetByID/Create are declared.
-// WithTx is present because every repository in this package carries it.
-// List/Count take the filter so draft entries never leak into a non-admin
-// page (the filter must happen before LIMIT/OFFSET, not after — otherwise
-// pages and counts drift). GetByID stays unfiltered; the service decides
-// visibility for a single fetch the same way it does for decks.
+// The read surface arrives with the module that needs it. List/Count take the
+// filter so draft entries never leak into a non-admin page (the filter must
+// happen before LIMIT/OFFSET, not after — otherwise pages and counts drift);
+// ListByTermKeyPrefix is the bounded candidate pool for fuzzy fills. GetByID
+// stays unfiltered; the service decides visibility for a single fetch the
+// same way it does for decks.
 type VocabularyItemRepository interface {
 	List(ctx context.Context, f VocabularyItemFilter) ([]*models.VocabularyItem, error)
 	Count(ctx context.Context, f VocabularyItemFilter) (int64, error)
+	ListByTermKeyPrefix(ctx context.Context, prefix string, limit int) ([]*models.VocabularyItem, error)
 	GetByID(ctx context.Context, id string) (*models.VocabularyItem, error)
 	GetVisibleByTermKey(ctx context.Context, userID, termKey string) (*models.VocabularyItem, error)
 	Create(ctx context.Context, i *models.VocabularyItem) error
@@ -55,6 +58,11 @@ func (r *vocabularyItemRepository) WithTx(tx *gorm.DB) VocabularyItemRepository 
 	return &vocabularyItemRepository{db: tx}
 }
 
+// escapeLike makes user text literal inside LIKE/ILIKE patterns.
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
 func applyVocabularyItemFilters(q *gorm.DB, f VocabularyItemFilter) *gorm.DB {
 	if f.OnlyPublished {
 		q = q.Where("status = ?", enums.PublishStatusPublished)
@@ -65,8 +73,8 @@ func applyVocabularyItemFilters(q *gorm.DB, f VocabularyItemFilter) *gorm.DB {
 		q = q.Where("cefr = ?", f.CEFR)
 	}
 	if f.Search != "" {
-		like := "%" + f.Search + "%"
-		q = q.Where("term ILIKE ? OR definition ILIKE ?", like, like)
+		like := "%" + escapeLike(f.Search) + "%"
+		q = q.Where(`term ILIKE ? ESCAPE '\' OR definition ILIKE ? ESCAPE '\'`, like, like)
 	}
 	return q
 }
@@ -74,10 +82,38 @@ func applyVocabularyItemFilters(q *gorm.DB, f VocabularyItemFilter) *gorm.DB {
 func (r *vocabularyItemRepository) List(ctx context.Context, f VocabularyItemFilter) ([]*models.VocabularyItem, error) {
 	var out []*models.VocabularyItem
 	q := applyVocabularyItemFilters(r.db.WithContext(ctx).Model(&models.VocabularyItem{}), f)
-	if err := q.Order("created_at DESC").Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
+	if f.Search != "" {
+		// Rank the page like the dictionary panel expects: exact term key,
+		// then prefix, then substring; shorter terms first inside a tier, with
+		// created_at/id as the final stable tiebreak. Fuzzy fills happen in the
+		// service, not here.
+		key := utils.TermKey(f.Search)
+		q = q.Clauses(clause.OrderBy{Expression: clause.Expr{
+			SQL:                `CASE WHEN term_key = ? THEN 0 WHEN term_key LIKE ? ESCAPE '\' THEN 1 ELSE 2 END, length(term_key), term_key, created_at DESC, id DESC`,
+			Vars:               []interface{}{key, escapeLike(key) + "%"},
+			WithoutParentheses: true,
+		}})
+	} else {
+		q = q.Order("created_at DESC").Order("id DESC")
+	}
+	if err := q.Limit(f.Limit).Offset(f.Offset).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// ListByTermKeyPrefix returns published curated headwords sharing a normalized
+// key prefix, shortest first. The service uses it as the candidate pool for
+// fuzzy suggestions; callers pass the prefix without a wildcard.
+func (r *vocabularyItemRepository) ListByTermKeyPrefix(ctx context.Context, prefix string, limit int) ([]*models.VocabularyItem, error) {
+	var rows []*models.VocabularyItem
+	err := r.db.WithContext(ctx).
+		Model(&models.VocabularyItem{}).
+		Where(`term_key LIKE ? ESCAPE '\'`, escapeLike(prefix)+"%").
+		Where("created_by_user_id IS NULL AND status = ?", enums.PublishStatusPublished).
+		Order("length(term_key)").Order("term_key").
+		Limit(limit).Find(&rows).Error
+	return rows, err
 }
 
 func (r *vocabularyItemRepository) Count(ctx context.Context, f VocabularyItemFilter) (int64, error) {

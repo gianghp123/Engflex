@@ -106,6 +106,10 @@ type VocabularyDetails struct {
 	Contexts       []VocabularyContext `json:"contexts"`
 	Collocations   []Collocation       `json:"collocations"`
 	WordForms      []WordForm          `json:"wordForms"`
+	Pronunciations []string            `json:"pronunciations,omitempty"`
+	Synonyms       []string            `json:"synonyms,omitempty"`
+	Antonyms       []string            `json:"antonyms,omitempty"`
+	Stub           bool                `json:"stub,omitempty"`
 }
 
 type VocabularyContext struct {

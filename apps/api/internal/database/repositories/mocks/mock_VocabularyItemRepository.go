@@ -439,6 +439,80 @@ func (_c *MockVocabularyItemRepository_List_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// ListByTermKeyPrefix provides a mock function for the type MockVocabularyItemRepository
+func (_mock *MockVocabularyItemRepository) ListByTermKeyPrefix(ctx context.Context, prefix string, limit int) ([]*models.VocabularyItem, error) {
+	ret := _mock.Called(ctx, prefix, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListByTermKeyPrefix")
+	}
+
+	var r0 []*models.VocabularyItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*models.VocabularyItem, error)); ok {
+		return returnFunc(ctx, prefix, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*models.VocabularyItem); ok {
+		r0 = returnFunc(ctx, prefix, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.VocabularyItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, prefix, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockVocabularyItemRepository_ListByTermKeyPrefix_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByTermKeyPrefix'
+type MockVocabularyItemRepository_ListByTermKeyPrefix_Call struct {
+	*mock.Call
+}
+
+// ListByTermKeyPrefix is a helper method to define mock.On call
+//   - ctx context.Context
+//   - prefix string
+//   - limit int
+func (_e *MockVocabularyItemRepository_Expecter) ListByTermKeyPrefix(ctx any, prefix any, limit any) *MockVocabularyItemRepository_ListByTermKeyPrefix_Call {
+	return &MockVocabularyItemRepository_ListByTermKeyPrefix_Call{Call: _e.mock.On("ListByTermKeyPrefix", ctx, prefix, limit)}
+}
+
+func (_c *MockVocabularyItemRepository_ListByTermKeyPrefix_Call) Run(run func(ctx context.Context, prefix string, limit int)) *MockVocabularyItemRepository_ListByTermKeyPrefix_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_ListByTermKeyPrefix_Call) Return(vocabularyItems []*models.VocabularyItem, err error) *MockVocabularyItemRepository_ListByTermKeyPrefix_Call {
+	_c.Call.Return(vocabularyItems, err)
+	return _c
+}
+
+func (_c *MockVocabularyItemRepository_ListByTermKeyPrefix_Call) RunAndReturn(run func(ctx context.Context, prefix string, limit int) ([]*models.VocabularyItem, error)) *MockVocabularyItemRepository_ListByTermKeyPrefix_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockVocabularyItemRepository
 func (_mock *MockVocabularyItemRepository) Update(ctx context.Context, i *models.VocabularyItem) error {
 	ret := _mock.Called(ctx, i)

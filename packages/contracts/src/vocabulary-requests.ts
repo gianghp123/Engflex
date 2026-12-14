@@ -152,6 +152,10 @@ export interface VocabularyDetails {
   contexts: VocabularyContext[];
   collocations: Collocation[];
   wordForms: WordForm[];
+  pronunciations?: string[];
+  synonyms?: string[];
+  antonyms?: string[];
+  stub?: boolean;
 }
 export interface VocabularyContext {
   label: string;

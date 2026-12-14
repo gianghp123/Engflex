@@ -178,6 +178,75 @@ func (_c *MockUserVocabularyRepository_Delete_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// FillNoteIfNull provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) FillNoteIfNull(ctx context.Context, userID string, itemID string, note *string) error {
+	ret := _mock.Called(ctx, userID, itemID, note)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FillNoteIfNull")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *string) error); ok {
+		r0 = returnFunc(ctx, userID, itemID, note)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserVocabularyRepository_FillNoteIfNull_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FillNoteIfNull'
+type MockUserVocabularyRepository_FillNoteIfNull_Call struct {
+	*mock.Call
+}
+
+// FillNoteIfNull is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - itemID string
+//   - note *string
+func (_e *MockUserVocabularyRepository_Expecter) FillNoteIfNull(ctx any, userID any, itemID any, note any) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	return &MockUserVocabularyRepository_FillNoteIfNull_Call{Call: _e.mock.On("FillNoteIfNull", ctx, userID, itemID, note)}
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) Run(run func(ctx context.Context, userID string, itemID string, note *string)) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 *string
+		if args[3] != nil {
+			arg3 = args[3].(*string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) Return(err error) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) RunAndReturn(run func(ctx context.Context, userID string, itemID string, note *string) error) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Get provides a mock function for the type MockUserVocabularyRepository
 func (_mock *MockUserVocabularyRepository) Get(ctx context.Context, userID string, itemID string) (*models.UserVocabulary, error) {
 	ret := _mock.Called(ctx, userID, itemID)

@@ -123,7 +123,7 @@ func (h *VocabularyItemController) CreateSystemEntry(c *gin.Context) {
 
 // Lookup godoc
 // @Summary      Look up one term in the dictionary
-// @Description  Exact normalized match: the caller's own entry first, else the published curated one. A miss returns 200 with no item.
+// @Description  Exact normalized match first, then inflection candidates; the caller's own entry wins, else the published curated one. matchedForm reports the surface form. A miss returns 200 with no item.
 // @Tags         vocabulary-items
 // @Security     BearerAuth
 // @Produce      json
@@ -131,7 +131,7 @@ func (h *VocabularyItemController) CreateSystemEntry(c *gin.Context) {
 // @Success      200 {object} common.ApiResponse{data=responses.VocabularyLookup}
 // @Router       /vocabulary-items/lookup [get]
 func (h *VocabularyItemController) Lookup(c *gin.Context) {
-	item, saved, err := h.items.Lookup(c.Request.Context(), middleware.UserID(c), c.Query("term"))
+	item, saved, matchedForm, err := h.items.Lookup(c.Request.Context(), middleware.UserID(c), c.Query("term"))
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -139,6 +139,9 @@ func (h *VocabularyItemController) Lookup(c *gin.Context) {
 	dto := responses.VocabularyLookup{
 		Personal: item != nil && item.CreatedByUserID != nil,
 		Saved:    saved,
+	}
+	if matchedForm != "" {
+		dto.MatchedForm = matchedForm
 	}
 	if item != nil {
 		dto.Item = &responses.VocabularyItem{}

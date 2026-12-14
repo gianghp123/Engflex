@@ -19,6 +19,7 @@ type UserVocabularyRepository interface {
 	CountByUser(ctx context.Context, userID string) (int64, error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	UpdateNote(ctx context.Context, userID, itemID string, note *string) error
+	FillNoteIfNull(ctx context.Context, userID, itemID string, note *string) error
 	Delete(ctx context.Context, userID, itemID string) error
 	WithTx(tx *gorm.DB) UserVocabularyRepository
 }
@@ -76,15 +77,25 @@ func (r *userVocabularyRepository) CountByUser(ctx context.Context, userID strin
 	return n, nil
 }
 
-// Upsert saves per-user state over a shared item, replacing any previous
-// row. The (user_id, item_id) PK makes re-saving idempotent.
+// Upsert saves per-user state over a shared item, updating an existing row.
+// The (user_id, item_id) PK makes re-saving idempotent; NOTE only fills a NULL
+// note (COALESCE), never replaces the learner's own.
 func (r *userVocabularyRepository) Upsert(ctx context.Context, u *models.UserVocabulary) error {
 	if _, err := parseID(u.ItemID, "itemId"); err != nil {
 		return err
 	}
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "user_id"}, {Name: "item_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"source_type", "source_id", "note", "mastered", "srs_due_at", "updated_at"}),
+		Columns: []clause.Column{{Name: "user_id"}, {Name: "item_id"}},
+		// A re-save may fill a NULL note, but never replaces a learner's own
+		// note (spec Task 4 / Review Focus 4).
+		DoUpdates: clause.Assignments(map[string]interface{}{
+			"source_type": gorm.Expr("EXCLUDED.source_type"),
+			"source_id":   gorm.Expr("EXCLUDED.source_id"),
+			"note":        gorm.Expr("COALESCE(user_vocabulary.note, EXCLUDED.note)"),
+			"mastered":    gorm.Expr("EXCLUDED.mastered"),
+			"srs_due_at":  gorm.Expr("EXCLUDED.srs_due_at"),
+			"updated_at":  gorm.Expr("EXCLUDED.updated_at"),
+		}),
 	}).Create(u).Error
 }
 
@@ -98,6 +109,22 @@ func (r *userVocabularyRepository) Delete(ctx context.Context, userID, itemID st
 	}
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// FillNoteIfNull fills a NULL note and never replaces an existing one.
+func (r *userVocabularyRepository) FillNoteIfNull(ctx context.Context, userID, itemID string, note *string) error {
+	if note == nil {
+		return nil
+	}
+	if _, err := parseID(itemID, "itemId"); err != nil {
+		return err
+	}
+	if err := r.db.WithContext(ctx).Model(&models.UserVocabulary{}).
+		Where("user_id = ? AND item_id = ? AND note IS NULL", userID, itemID).
+		Update("note", note).Error; err != nil {
+		return err
 	}
 	return nil
 }

@@ -39,6 +39,10 @@ type VocabularyDetails struct {
 	Contexts       []VocabularyContext `json:"contexts"`
 	Collocations   []Collocation       `json:"collocations"`
 	WordForms      []WordForm          `json:"wordForms"`
+	Pronunciations []string            `json:"pronunciations,omitempty"`
+	Synonyms       []string            `json:"synonyms,omitempty"`
+	Antonyms       []string            `json:"antonyms,omitempty"`
+	Stub           bool                `json:"stub,omitempty"`
 }
 
 // UserVocabularyState is the user's row over a shared item. ItemID is the
@@ -70,10 +74,13 @@ type VocabularyItem struct {
 
 // VocabularyLookup is the dock's dictionary answer. Item is omitted when the
 // term is not in the dictionary; Personal labels the caller's own entry.
+// MatchedForm is set only when an inflected surface form resolved to a base
+// headword ("running" → run), so the UI can say "from running".
 type VocabularyLookup struct {
-	Item     *VocabularyItem `json:"item,omitempty"`
-	Personal bool            `json:"personal"`
-	Saved    bool            `json:"saved"`
+	Item        *VocabularyItem `json:"item,omitempty"`
+	Personal    bool            `json:"personal"`
+	Saved       bool            `json:"saved"`
+	MatchedForm string          `json:"matchedForm,omitempty"`
 }
 
 // VocabularyIPA is the dictionary provider's answer for a term. An empty IPA
