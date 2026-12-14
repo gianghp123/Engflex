@@ -178,17 +178,19 @@ func (_c *MockUserVocabularyRepository_CountByUser_Call) RunAndReturn(run func(c
 	return _c
 }
 
-// CountDue provides a mock function for the type MockUserVocabularyRepository
-func (_mock *MockUserVocabularyRepository) CountDue(ctx context.Context, userID string) (int64, error) {
+// CountDueByLifecycle provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) CountDueByLifecycle(ctx context.Context, userID string) (int64, int64, int64, error) {
 	ret := _mock.Called(ctx, userID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CountDue")
+		panic("no return value specified for CountDueByLifecycle")
 	}
 
 	var r0 int64
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+	var r1 int64
+	var r2 int64
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, int64, int64, error)); ok {
 		return returnFunc(ctx, userID)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
@@ -196,27 +198,37 @@ func (_mock *MockUserVocabularyRepository) CountDue(ctx context.Context, userID 
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) int64); ok {
 		r1 = returnFunc(ctx, userID)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(int64)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string) int64); ok {
+		r2 = returnFunc(ctx, userID)
+	} else {
+		r2 = ret.Get(2).(int64)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, string) error); ok {
+		r3 = returnFunc(ctx, userID)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
 }
 
-// MockUserVocabularyRepository_CountDue_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountDue'
-type MockUserVocabularyRepository_CountDue_Call struct {
+// MockUserVocabularyRepository_CountDueByLifecycle_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountDueByLifecycle'
+type MockUserVocabularyRepository_CountDueByLifecycle_Call struct {
 	*mock.Call
 }
 
-// CountDue is a helper method to define mock.On call
+// CountDueByLifecycle is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-func (_e *MockUserVocabularyRepository_Expecter) CountDue(ctx any, userID any) *MockUserVocabularyRepository_CountDue_Call {
-	return &MockUserVocabularyRepository_CountDue_Call{Call: _e.mock.On("CountDue", ctx, userID)}
+func (_e *MockUserVocabularyRepository_Expecter) CountDueByLifecycle(ctx any, userID any) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	return &MockUserVocabularyRepository_CountDueByLifecycle_Call{Call: _e.mock.On("CountDueByLifecycle", ctx, userID)}
 }
 
-func (_c *MockUserVocabularyRepository_CountDue_Call) Run(run func(ctx context.Context, userID string)) *MockUserVocabularyRepository_CountDue_Call {
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) Run(run func(ctx context.Context, userID string)) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -234,12 +246,12 @@ func (_c *MockUserVocabularyRepository_CountDue_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockUserVocabularyRepository_CountDue_Call) Return(n int64, err error) *MockUserVocabularyRepository_CountDue_Call {
-	_c.Call.Return(n, err)
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) Return(newCount int64, learningCount int64, reviewCount int64, err error) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	_c.Call.Return(newCount, learningCount, reviewCount, err)
 	return _c
 }
 
-func (_c *MockUserVocabularyRepository_CountDue_Call) RunAndReturn(run func(ctx context.Context, userID string) (int64, error)) *MockUserVocabularyRepository_CountDue_Call {
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) RunAndReturn(run func(ctx context.Context, userID string) (int64, int64, int64, error)) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
 	_c.Call.Return(run)
 	return _c
 }

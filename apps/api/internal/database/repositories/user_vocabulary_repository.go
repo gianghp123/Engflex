@@ -23,7 +23,10 @@ type UserVocabularyRepository interface {
 	// ever crowding due review cards out of the served window.
 	ListDueReviewState(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
 	ListDueNew(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)
-	CountDue(ctx context.Context, userID string) (int64, error)
+	// CountDueByLifecycle splits the due set into the three lifecycle
+	// buckets (new / learning+relearning / review) — one filtered query,
+	// three scalars. The session's remaining-counts row reads these.
+	CountDueByLifecycle(ctx context.Context, userID string) (newCount, learningCount, reviewCount int64, err error)
 	Upsert(ctx context.Context, u *models.UserVocabulary) error
 	// ApplyReview persists one grade atomically: the card row's new FSRS
 	// state plus the review log row. Repos do not run business rules; this
@@ -120,17 +123,24 @@ func (r *userVocabularyRepository) ListDueNew(ctx context.Context, userID string
 	return out, nil
 }
 
-// CountDue backs the hub's "due now" figure: every due row, not just the
-// served page.
-func (r *userVocabularyRepository) CountDue(ctx context.Context, userID string) (int64, error) {
-	var n int64
-	if err := r.db.WithContext(ctx).
+// CountDueByLifecycle splits the due set into the three lifecycle buckets —
+// one filtered query, three scalars (no aggregate row structs needed).
+func (r *userVocabularyRepository) CountDueByLifecycle(ctx context.Context, userID string) (int64, int64, int64, error) {
+	var newCount, learningCount, reviewCount int64
+	err := r.db.WithContext(ctx).
 		Model(&models.UserVocabulary{}).
+		Select(
+			"COUNT(*) FILTER (WHERE state = ?) AS new_count, "+
+				"COUNT(*) FILTER (WHERE state IN (?, ?)) AS learning_count, "+
+				"COUNT(*) FILTER (WHERE state = ?) AS review_count",
+			enums.CardStateNew, enums.CardStateLearning, enums.CardStateRelearning, enums.CardStateReview,
+		).
 		Where("user_id = ? AND srs_due_at <= now()", userID).
-		Count(&n).Error; err != nil {
-		return 0, err
+		Row().Scan(&newCount, &learningCount, &reviewCount)
+	if err != nil {
+		return 0, 0, 0, err
 	}
-	return n, nil
+	return newCount, learningCount, reviewCount, nil
 }
 
 // ApplyReview persists one grade atomically: the card row's new FSRS state

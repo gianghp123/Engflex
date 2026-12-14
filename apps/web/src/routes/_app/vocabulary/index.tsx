@@ -106,13 +106,13 @@ function VocabularyPage() {
 							<span className="size-1.5 rounded-full bg-secondary" />
 						</span>
 						<span className="text-2xl font-bold text-foreground">
-							{dueToday}{" "}
-							<span className="text-sm font-medium text-muted-foreground">
-								{m["vocabulary.stats.needsReviewSub"]()}
-							</span>
+							{dueToday}
+						</span>
+						<span className="text-sm font-medium text-muted-foreground">
+							{m["vocabulary.stats.needsReviewSub"]()}
 						</span>
 						<div className="mt-auto">
-							<Button asChild variant="outline" className="btn btn-outline">
+							<Button className="btn btn-primary">
 								<Link to={APP_ROUTES.VOCABULARY.REVIEW}>
 									{m["vocabulary.hub.reviewNow"]()}
 								</Link>
@@ -127,7 +127,7 @@ function VocabularyPage() {
 						<span className="text-2xl font-bold text-foreground">
 							{customAdditions}
 						</span>
-						<span className="text-xs font-medium text-muted-foreground">
+						<span className="text-sm font-medium text-muted-foreground">
 							{m["vocabulary.stats.customSub"]()}
 						</span>
 						<span className="tile mt-auto bg-secondary text-secondary-foreground">

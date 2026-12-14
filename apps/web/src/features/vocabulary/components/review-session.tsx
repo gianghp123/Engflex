@@ -82,7 +82,13 @@ export function ReviewSession() {
 			/>
 		);
 	}
-	return <SessionRunner cards={queue.data.items} submit={submit} />;
+	return (
+		<SessionRunner
+			cards={queue.data.items}
+			counts={queue.data.counts}
+			submit={submit}
+		/>
+	);
 }
 
 type SessionCard = {
@@ -98,9 +104,11 @@ type SessionCard = {
  */
 function SessionRunner({
 	cards: queueCards,
+	counts,
 	submit,
 }: {
 	cards: ReviewCard[];
+	counts: { new: number; learning: number; review: number };
 	submit: ReturnType<typeof useSubmitReview>;
 }) {
 	const definitionLanguage = useDefinitionLanguage();
@@ -226,11 +234,19 @@ function SessionRunner({
 
 	return (
 		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-			{/* Stats row: where in the lifecycle, how far through, and the
-			    session's limits one popover away — Anki's options live in the
-			    study flow, not on the hub. */}
+			{/* Stats row: the Anki-style remaining trio (new + learning +
+			    review), session progress, and the limits one popover away —
+			    Anki's options live in the study flow, not on the hub. The
+			    colors reuse the app's own system (accuracy blue / coral red /
+			    primary violet) instead of importing a green it doesn't own. */}
 			<div className="flex items-center justify-between gap-3">
-				<ReviewStateChip state={state.state} />
+				<span className="font-mono text-sm font-semibold">
+					<span className="text-accuracy">{counts.new}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-ai-coral">{counts.learning}</span>
+					<span className="text-muted-foreground"> + </span>
+					<span className="text-primary">{counts.review}</span>
+				</span>
 				<div className="flex items-center gap-3">
 					<span className="text-xs font-semibold text-muted-foreground">
 						{m["vocabulary.review.progress"]({ done: index, total })}
@@ -260,6 +276,7 @@ function SessionRunner({
 						/>
 					</div>
 					<div className="flex items-center gap-2">
+						<ReviewStateChip state={state.state} />
 						{card.item.partOfSpeech ? (
 							<span className="chip bg-accent px-1.5 py-0 text-[11px]">
 								{card.item.partOfSpeech}

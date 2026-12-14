@@ -59,7 +59,7 @@ func (h *ReviewController) Queue(c *gin.Context) {
 		return
 	}
 	dto := responses.ReviewQueue{Items: make([]responses.ReviewCard, len(q.Items))}
-	dto.DueNow = q.DueNow
+	_ = utils.Map(&dto.Counts, &q.Counts)
 	_ = utils.Map(&dto.Limits, q.Limits)
 	for i, card := range q.Items {
 		dto.Items[i] = *reviewCardDTO(card)

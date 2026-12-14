@@ -42,11 +42,19 @@ type ReviewCard struct {
 	Previews map[enums.ReviewGrade]time.Time
 }
 
-// ReviewQueue is the session payload: served cards, the full due count (may
-// exceed the served list when caps truncate it), and the day's limits.
+// ReviewCounts is the Anki-style remaining trio: never-reviewed, in a
+// learning/relearning step, and scheduled-review cards due right now.
+type ReviewCounts struct {
+	New      int
+	Learning int
+	Review   int
+}
+
+// ReviewQueue is the session payload: served cards, the remaining trio (the
+// served list can be smaller when caps truncate it), and the day's limits.
 type ReviewQueue struct {
 	Items  []*ReviewCard
-	DueNow int
+	Counts ReviewCounts
 	Limits *models.UserSettings
 }
 
@@ -185,7 +193,7 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 		logger.Report(ctx, "count new introductions for caps failed", appErr)
 		return nil, appErr
 	}
-	dueNow, err := s.userVocab.CountDue(ctx, userID)
+	newDue, learningDue, reviewDue, err := s.userVocab.CountDueByLifecycle(ctx, userID)
 	if err != nil {
 		appErr := common.FromDBError(err, "user vocabulary")
 		logger.Report(ctx, "count due words failed", appErr)
@@ -253,8 +261,17 @@ func (s *reviewService) Queue(ctx context.Context, userID string, tzOffsetMin *i
 		})
 	}
 
-	slog.InfoContext(ctx, "review queue built", "dueNow", dueNow, "served", len(served))
-	return &ReviewQueue{Items: served, DueNow: int(dueNow), Limits: settings}, nil
+	slog.InfoContext(ctx, "review queue built",
+		"new", newDue, "learning", learningDue, "review", reviewDue, "served", len(served))
+	return &ReviewQueue{
+		Items: served,
+		Counts: ReviewCounts{
+			New:      int(newDue),
+			Learning: int(learningDue),
+			Review:   int(reviewDue),
+		},
+		Limits: settings,
+	}, nil
 }
 
 func (s *reviewService) Grade(ctx context.Context, userID string, req requests.SubmitReview) (*models.UserVocabulary, error) {

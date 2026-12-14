@@ -23,12 +23,21 @@ export interface ReviewLimits {
   reviewsPerDay: number /* int */;
 }
 /**
- * ReviewQueue is the session payload. DueNow may exceed len(Items): caps
- * truncate what the session serves, never what the hub reports.
+ * ReviewCounts is the Anki-style remaining trio the stats row renders.
+ */
+export interface ReviewCounts {
+  new: number /* int */;
+  learning: number /* int */;
+  review: number /* int */;
+}
+/**
+ * ReviewQueue is the session payload. The counts trio may exceed
+ * len(Items): caps truncate what the session serves, never what the row
+ * reports.
  */
 export interface ReviewQueue {
   items: ReviewCard[];
-  dueNow: number /* int */;
+  counts: ReviewCounts;
   limits: ReviewLimits;
 }
 /**

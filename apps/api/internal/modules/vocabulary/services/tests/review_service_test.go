@@ -230,6 +230,7 @@ func TestQueueCaps(t *testing.T) {
 		name string,
 		newIntroduced int,
 		reviewsDone int,
+		lifecycleCounts [3]int64,
 		reviewRows []*models.UserVocabulary,
 		newRows []*models.UserVocabulary,
 		wantServed int,
@@ -239,7 +240,8 @@ func TestQueueCaps(t *testing.T) {
 			f.settings.EXPECT().Get(gomockAny(), "user-1").Return(defaultSettings(), nil).Once()
 			f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(reviewsDone), nil).Once()
 			f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(newIntroduced), nil).Once()
-			f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(reviewRows)+len(newRows)), nil).Once()
+			f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").
+				Return(lifecycleCounts[0], lifecycleCounts[1], lifecycleCounts[2], nil).Once()
 			// With the day's review budget spent the service serves nothing
 			// and must not query either list.
 			if reviewsDone < 100 {
@@ -252,7 +254,9 @@ func TestQueueCaps(t *testing.T) {
 			q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 			require.NoError(t, err)
 			assert.Len(t, q.Items, wantServed)
-			assert.Equal(t, len(reviewRows)+len(newRows), q.DueNow)
+			assert.Equal(t, lifecycleCounts[0], int64(q.Counts.New), "remaining new cards")
+			assert.Equal(t, lifecycleCounts[1], int64(q.Counts.Learning), "cards in learning/relearning")
+			assert.Equal(t, lifecycleCounts[2], int64(q.Counts.Review), "review cards due")
 			assert.Equal(t, 20, q.Limits.NewPerDay)
 			assert.Equal(t, 100, q.Limits.ReviewsPerDay)
 			for _, card := range q.Items {
@@ -266,15 +270,15 @@ func TestQueueCaps(t *testing.T) {
 	learningCard := reviewRow(enums.CardStateLearning, 1, 5, 1, 0)
 	newCard := reviewRow(enums.CardStateNew, 0, 0, 0, 0)
 
-	run(t, "fresh day serves everything", 0, 0,
+	run(t, "fresh day serves everything", 0, 0, [3]int64{1, 1, 1},
 		[]*models.UserVocabulary{reviewCard, learningCard},
 		[]*models.UserVocabulary{newCard}, 3)
-	run(t, "day's new budget spent still serves the review cards", 20, 0,
+	run(t, "day's new budget spent still serves the review cards", 20, 0, [3]int64{5, 1, 1},
 		[]*models.UserVocabulary{reviewCard}, nil, 1)
-	run(t, "day's review budget spent serves nothing", 0, 100, nil, nil, 0)
+	run(t, "day's review budget spent serves nothing", 0, 100, [3]int64{2, 1, 1}, nil, nil, 0)
 	// Review Focus 2's starvation shape: many new cards due EARLIER than the
 	// review cards must never crowd them out of the served window.
-	run(t, "a wall of new cards cannot starve due review cards", 0, 0,
+	run(t, "a wall of new cards cannot starve due review cards", 0, 0, [3]int64{45, 1, 1},
 		[]*models.UserVocabulary{reviewCard},
 		repeatRows(newCard, 45), 20)
 }
@@ -299,7 +303,7 @@ func TestQueueTruncatesToLimit(t *testing.T) {
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(rows, nil).Once()
 	f.userVocab.EXPECT().ListDueNew(gomockAny(), "user-1", mock.Anything).Return(nil, nil).Once()
-	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(len(rows)), nil).Once()
+	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").Return(int64(0), int64(0), int64(len(rows)), nil).Once()
 
 	q, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 	require.NoError(t, err)
@@ -312,7 +316,7 @@ func TestQueueDBErrorIsReported(t *testing.T) {
 	f.logs.EXPECT().CountByUserSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.logs.EXPECT().CountNewIntroducedSince(gomockAny(), "user-1", mock.Anything).Return(int64(0), nil).Once()
 	f.userVocab.EXPECT().ListDueReviewState(gomockAny(), "user-1", mock.Anything).Return(nil, errors.New("boom")).Once()
-	f.userVocab.EXPECT().CountDue(gomockAny(), "user-1").Return(int64(0), nil).Once()
+	f.userVocab.EXPECT().CountDueByLifecycle(mock.Anything, "user-1").Return(int64(0), int64(0), int64(0), nil).Once()
 
 	_, err := f.svc.Queue(context.Background(), "user-1", nil, 20)
 	requireAppError(t, err, 500)

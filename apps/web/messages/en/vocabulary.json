@@ -165,8 +165,7 @@
       "stableCaption": "reviewed every 21+ days",
       "dueInHours": "{count} hours",
       "dueInDay": "{count} day",
-      "dueInHour": "{count} hour",
-      "subtitle": "Recall first, reveal after — grade yourself with the four buttons (1–4)."
+      "dueInHour": "{count} hour"
     },
     "limits": {
       "title": "Daily limits",

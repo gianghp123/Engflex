@@ -21,11 +21,19 @@ type ReviewLimits struct {
 	ReviewsPerDay int `json:"reviewsPerDay"`
 }
 
-// ReviewQueue is the session payload. DueNow may exceed len(Items): caps
-// truncate what the session serves, never what the hub reports.
+// ReviewCounts is the Anki-style remaining trio the stats row renders.
+type ReviewCounts struct {
+	New      int `json:"new"`
+	Learning int `json:"learning"`
+	Review   int `json:"review"`
+}
+
+// ReviewQueue is the session payload. The counts trio may exceed
+// len(Items): caps truncate what the session serves, never what the row
+// reports.
 type ReviewQueue struct {
 	Items  []ReviewCard `json:"items"`
-	DueNow int          `json:"dueNow"`
+	Counts ReviewCounts `json:"counts"`
 	Limits ReviewLimits `json:"limits"`
 }
 
