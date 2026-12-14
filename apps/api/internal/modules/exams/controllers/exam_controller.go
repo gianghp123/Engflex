@@ -7,6 +7,7 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
+	"engflex-api/internal/database/repositories"
 	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/dtos/responses"
@@ -54,7 +55,13 @@ func NewExamController(catalog *services.CatalogService, attempts *services.Atte
 // @Success 200 {object} common.ApiResponse{data=[]responses.Category}
 // @Router /exam-categories [get]
 func (h *ExamController) ListCategories(c *gin.Context) {
-	items, err := h.catalog.ListCategories(c.Request.Context(), enums.ExamType(c.Query("type")))
+	// Visibility policy lives here: learners see published counts only,
+	// admins keep totals so draft-only categories stay reachable.
+	f := repositories.ExamCategoryFilter{
+		Type:          enums.ExamType(c.Query("type")),
+		OnlyPublished: middleware.Role(c) != enums.UserRoleAdmin,
+	}
+	items, err := h.catalog.ListCategories(c.Request.Context(), f)
 	if err != nil {
 		common.Fail(c, err)
 		return

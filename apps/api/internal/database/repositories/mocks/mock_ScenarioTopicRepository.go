@@ -362,8 +362,8 @@ func (_c *MockScenarioTopicRepository_ListWithCounts_Call) RunAndReturn(run func
 }
 
 // ListWithPreview provides a mock function for the type MockScenarioTopicRepository
-func (_mock *MockScenarioTopicRepository) ListWithPreview(ctx context.Context, previewK int, difficulty *string, search string) ([]*models.ScenarioTopic, error) {
-	ret := _mock.Called(ctx, previewK, difficulty, search)
+func (_mock *MockScenarioTopicRepository) ListWithPreview(ctx context.Context, f repositories.ScenarioTopicPreviewFilter) ([]*models.ScenarioTopic, error) {
+	ret := _mock.Called(ctx, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListWithPreview")
@@ -371,18 +371,18 @@ func (_mock *MockScenarioTopicRepository) ListWithPreview(ctx context.Context, p
 
 	var r0 []*models.ScenarioTopic
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, *string, string) ([]*models.ScenarioTopic, error)); ok {
-		return returnFunc(ctx, previewK, difficulty, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioTopicPreviewFilter) ([]*models.ScenarioTopic, error)); ok {
+		return returnFunc(ctx, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, *string, string) []*models.ScenarioTopic); ok {
-		r0 = returnFunc(ctx, previewK, difficulty, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ScenarioTopicPreviewFilter) []*models.ScenarioTopic); ok {
+		r0 = returnFunc(ctx, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.ScenarioTopic)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int, *string, string) error); ok {
-		r1 = returnFunc(ctx, previewK, difficulty, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.ScenarioTopicPreviewFilter) error); ok {
+		r1 = returnFunc(ctx, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -396,36 +396,24 @@ type MockScenarioTopicRepository_ListWithPreview_Call struct {
 
 // ListWithPreview is a helper method to define mock.On call
 //   - ctx context.Context
-//   - previewK int
-//   - difficulty *string
-//   - search string
-func (_e *MockScenarioTopicRepository_Expecter) ListWithPreview(ctx any, previewK any, difficulty any, search any) *MockScenarioTopicRepository_ListWithPreview_Call {
-	return &MockScenarioTopicRepository_ListWithPreview_Call{Call: _e.mock.On("ListWithPreview", ctx, previewK, difficulty, search)}
+//   - f repositories.ScenarioTopicPreviewFilter
+func (_e *MockScenarioTopicRepository_Expecter) ListWithPreview(ctx any, f any) *MockScenarioTopicRepository_ListWithPreview_Call {
+	return &MockScenarioTopicRepository_ListWithPreview_Call{Call: _e.mock.On("ListWithPreview", ctx, f)}
 }
 
-func (_c *MockScenarioTopicRepository_ListWithPreview_Call) Run(run func(ctx context.Context, previewK int, difficulty *string, search string)) *MockScenarioTopicRepository_ListWithPreview_Call {
+func (_c *MockScenarioTopicRepository_ListWithPreview_Call) Run(run func(ctx context.Context, f repositories.ScenarioTopicPreviewFilter)) *MockScenarioTopicRepository_ListWithPreview_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 int
+		var arg1 repositories.ScenarioTopicPreviewFilter
 		if args[1] != nil {
-			arg1 = args[1].(int)
-		}
-		var arg2 *string
-		if args[2] != nil {
-			arg2 = args[2].(*string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg1 = args[1].(repositories.ScenarioTopicPreviewFilter)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -436,7 +424,7 @@ func (_c *MockScenarioTopicRepository_ListWithPreview_Call) Return(scenarioTopic
 	return _c
 }
 
-func (_c *MockScenarioTopicRepository_ListWithPreview_Call) RunAndReturn(run func(ctx context.Context, previewK int, difficulty *string, search string) ([]*models.ScenarioTopic, error)) *MockScenarioTopicRepository_ListWithPreview_Call {
+func (_c *MockScenarioTopicRepository_ListWithPreview_Call) RunAndReturn(run func(ctx context.Context, f repositories.ScenarioTopicPreviewFilter) ([]*models.ScenarioTopic, error)) *MockScenarioTopicRepository_ListWithPreview_Call {
 	_c.Call.Return(run)
 	return _c
 }

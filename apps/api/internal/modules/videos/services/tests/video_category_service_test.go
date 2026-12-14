@@ -13,6 +13,7 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/videos/dtos/requests"
 )
@@ -84,28 +85,31 @@ func TestVideoCategoryService_ListWithPreview(t *testing.T) {
 	categories := []*models.VideoCategoryCatalog{{VideoCategory: models.VideoCategory{ID: "55555555-0000-4000-8000-000000000001", Slug: "movie-short-clip", Name: "Movie short clip"}, VideoCount: 10}}
 
 	tests := []struct {
-		name       string
-		previewK   int
-		wantRepoK  int
-		repoErr    error
-		wantStatus int
+		name          string
+		previewK      int
+		onlyPublished bool
+		wantRepoK     int
+		repoErr       error
+		wantStatus    int
 	}{
 		{name: "non-positive falls back to the default", previewK: 0, wantRepoK: common.VideoPreviewDefault},
 		{name: "above the ceiling is clamped to the max", previewK: common.VideoPreviewMax + 1, wantRepoK: common.VideoPreviewMax},
 		{name: "in-range value passes through", previewK: 6, wantRepoK: 6},
+		{name: "learner scope forwards onlyPublished", previewK: 6, onlyPublished: true, wantRepoK: 6},
 		{name: "repository failure maps to 500", previewK: 6, wantRepoK: 6, repoErr: errors.New("db connection failure"), wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, mockRepo := setup(t)
+			wantFilter := repositories.VideoCategoryPreviewFilter{PreviewK: tt.wantRepoK, OnlyPublished: tt.onlyPublished}
 			if tt.repoErr != nil {
-				mockRepo.On("ListWithPreview", mock.Anything, tt.wantRepoK).Return(nil, tt.repoErr)
+				mockRepo.On("ListWithPreview", mock.Anything, wantFilter).Return(nil, tt.repoErr)
 			} else {
-				mockRepo.On("ListWithPreview", mock.Anything, tt.wantRepoK).Return(categories, nil)
+				mockRepo.On("ListWithPreview", mock.Anything, wantFilter).Return(categories, nil)
 			}
 
-			got, err := svc.ListWithPreview(context.Background(), tt.previewK)
+			got, err := svc.ListWithPreview(context.Background(), repositories.VideoCategoryPreviewFilter{PreviewK: tt.previewK, OnlyPublished: tt.onlyPublished})
 
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)

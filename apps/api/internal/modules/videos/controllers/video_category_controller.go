@@ -1,13 +1,16 @@
 package controllers
 
 import (
+	"github.com/gin-gonic/gin"
+
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/modules/videos/dtos/requests"
 	"engflex-api/internal/modules/videos/dtos/responses"
 	"engflex-api/internal/modules/videos/services"
+	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/utils"
-
-	"github.com/gin-gonic/gin"
 )
 
 type VideoCategoryController struct {
@@ -171,7 +174,13 @@ func (h *VideoCategoryController) ListWithPreview(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	categories, err := h.service.ListWithPreview(c.Request.Context(), req.PreviewK)
+	// Visibility policy lives here: learners see published previews only,
+	// admins keep draft previews for authoring.
+	f := repositories.VideoCategoryPreviewFilter{
+		PreviewK:      req.PreviewK,
+		OnlyPublished: middleware.Role(c) != enums.UserRoleAdmin,
+	}
+	categories, err := h.service.ListWithPreview(c.Request.Context(), f)
 	if err != nil {
 		common.Fail(c, err)
 		return

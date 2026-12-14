@@ -74,14 +74,14 @@ func (s *ScenarioService) List(ctx context.Context, req requests.ListScenarios, 
 // ListTopicsWithPreview returns every topic with up to previewK scenarios
 // attached. previewK is clamped (default 3, max 6): the browser is
 // preview-only, full paging stays on List.
-func (s *ScenarioService) ListTopicsWithPreview(ctx context.Context, previewK int, difficulty *string, search string) ([]*models.ScenarioTopic, error) {
-	if previewK < 1 {
-		previewK = 3
+func (s *ScenarioService) ListTopicsWithPreview(ctx context.Context, f repositories.ScenarioTopicPreviewFilter) ([]*models.ScenarioTopic, error) {
+	if f.PreviewK < 1 {
+		f.PreviewK = 3
 	}
-	if previewK > 6 {
-		previewK = 6
+	if f.PreviewK > 6 {
+		f.PreviewK = 6
 	}
-	out, err := s.topics.ListWithPreview(ctx, previewK, difficulty, search)
+	out, err := s.topics.ListWithPreview(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "scenario topic")
 		logger.Report(ctx, "list topics with preview failed", appErr)

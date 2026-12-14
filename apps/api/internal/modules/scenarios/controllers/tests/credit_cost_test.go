@@ -139,7 +139,7 @@ func TestScenarioTopicPreviewStampsCreditCost(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	scenarios := repomocks.NewMockScenarioRepository(t)
 	topics := repomocks.NewMockScenarioTopicRepository(t)
-	topics.On("ListWithPreview", mock.Anything, 3, (*string)(nil), "").
+	topics.On("ListWithPreview", mock.Anything, repositories.ScenarioTopicPreviewFilter{PreviewK: 3, OnlyPublished: true}).
 		Return([]*models.ScenarioTopic{{
 			ID: "t1", Slug: "job", Name: "Job", ShortName: "Job", Position: 1,
 			Scenarios: []*models.Scenario{publishedScenario("s1"), publishedScenario("s2")},

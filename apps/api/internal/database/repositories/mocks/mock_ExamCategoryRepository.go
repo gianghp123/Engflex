@@ -6,8 +6,8 @@ package mocks
 
 import (
 	"context"
-	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -174,8 +174,8 @@ func (_c *MockExamCategoryRepository_GetByID_Call) RunAndReturn(run func(ctx con
 }
 
 // List provides a mock function for the type MockExamCategoryRepository
-func (_mock *MockExamCategoryRepository) List(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error) {
-	ret := _mock.Called(ctx, examType)
+func (_mock *MockExamCategoryRepository) List(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error) {
+	ret := _mock.Called(ctx, f)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
@@ -183,18 +183,18 @@ func (_mock *MockExamCategoryRepository) List(ctx context.Context, examType enum
 
 	var r0 []*models.ExamCategoryCatalog
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.ExamType) ([]*models.ExamCategoryCatalog, error)); ok {
-		return returnFunc(ctx, examType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error)); ok {
+		return returnFunc(ctx, f)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, enums.ExamType) []*models.ExamCategoryCatalog); ok {
-		r0 = returnFunc(ctx, examType)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.ExamCategoryFilter) []*models.ExamCategoryCatalog); ok {
+		r0 = returnFunc(ctx, f)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*models.ExamCategoryCatalog)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, enums.ExamType) error); ok {
-		r1 = returnFunc(ctx, examType)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.ExamCategoryFilter) error); ok {
+		r1 = returnFunc(ctx, f)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -208,20 +208,20 @@ type MockExamCategoryRepository_List_Call struct {
 
 // List is a helper method to define mock.On call
 //   - ctx context.Context
-//   - examType enums.ExamType
-func (_e *MockExamCategoryRepository_Expecter) List(ctx any, examType any) *MockExamCategoryRepository_List_Call {
-	return &MockExamCategoryRepository_List_Call{Call: _e.mock.On("List", ctx, examType)}
+//   - f repositories.ExamCategoryFilter
+func (_e *MockExamCategoryRepository_Expecter) List(ctx any, f any) *MockExamCategoryRepository_List_Call {
+	return &MockExamCategoryRepository_List_Call{Call: _e.mock.On("List", ctx, f)}
 }
 
-func (_c *MockExamCategoryRepository_List_Call) Run(run func(ctx context.Context, examType enums.ExamType)) *MockExamCategoryRepository_List_Call {
+func (_c *MockExamCategoryRepository_List_Call) Run(run func(ctx context.Context, f repositories.ExamCategoryFilter)) *MockExamCategoryRepository_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 enums.ExamType
+		var arg1 repositories.ExamCategoryFilter
 		if args[1] != nil {
-			arg1 = args[1].(enums.ExamType)
+			arg1 = args[1].(repositories.ExamCategoryFilter)
 		}
 		run(
 			arg0,
@@ -236,7 +236,7 @@ func (_c *MockExamCategoryRepository_List_Call) Return(examCategoryCatalogs []*m
 	return _c
 }
 
-func (_c *MockExamCategoryRepository_List_Call) RunAndReturn(run func(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error)) *MockExamCategoryRepository_List_Call {
+func (_c *MockExamCategoryRepository_List_Call) RunAndReturn(run func(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error)) *MockExamCategoryRepository_List_Call {
 	_c.Call.Return(run)
 	return _c
 }
