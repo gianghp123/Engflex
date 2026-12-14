@@ -180,7 +180,8 @@
       "reps": "Reviews (lapses)",
       "lastReviewed": "Last reviewed",
       "days": "{count} days",
-      "intervalDays": "{count}-day interval"
+      "intervalDays": "{count}-day interval",
+      "forget": "Reset progress"
     }
   }
 }

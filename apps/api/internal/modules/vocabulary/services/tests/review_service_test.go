@@ -322,6 +322,41 @@ func TestQueueDBErrorIsReported(t *testing.T) {
 	requireAppError(t, err, 500)
 }
 
+// Forget is the inspector's "re-learn from zero" escape hatch: the card
+// returns to the new state, due immediately, memory state wiped — the
+// Anki-native way to redo one word without waiting for its interval.
+func TestForget(t *testing.T) {
+	t.Run("resets a stable review card to a fresh new card", func(t *testing.T) {
+		f := setupReview(t)
+		row := reviewRow(enums.CardStateReview, 30, 5, 6, 1)
+		f.userVocab.EXPECT().Get(gomockAny(), "user-1", row.ItemID).Return(row, nil).Once()
+		f.userVocab.EXPECT().Upsert(gomockAny(), mock.Anything).
+			Return(nil).Once().
+			Run(func(args mock.Arguments) {
+				u := args[1].(*models.UserVocabulary)
+				assert.Equal(t, enums.CardStateNew, u.State)
+				assert.InDelta(t, 0, u.Stability, 0.0001)
+				assert.Equal(t, 0, u.Reps)
+				assert.Equal(t, 0, u.Lapses)
+				require.NotNil(t, u.SRSDueAt)
+				assert.LessOrEqual(t, time.Until(*u.SRSDueAt), time.Minute, "a forgotten card is due immediately")
+			})
+
+		updated, err := f.svc.Forget(context.Background(), "user-1", row.ItemID)
+		require.NoError(t, err)
+		assert.Equal(t, enums.CardStateNew, updated.State)
+	})
+
+	t.Run("unknown card is 404", func(t *testing.T) {
+		f := setupReview(t)
+		f.userVocab.EXPECT().Get(gomockAny(), "user-1", "22222222-2222-2222-2222-222222222222").
+			Return(nil, gorm.ErrRecordNotFound).Once()
+
+		_, err := f.svc.Forget(context.Background(), "user-1", "22222222-2222-2222-2222-222222222222")
+		requireAppError(t, err, 404)
+	})
+}
+
 func TestHistory(t *testing.T) {
 	f := setupReview(t)
 	itemID := "11111111-1111-1111-1111-111111111111"

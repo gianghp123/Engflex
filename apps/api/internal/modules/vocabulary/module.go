@@ -118,6 +118,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	rv := rg.Group("/vocabulary-reviews")
 	rv.GET("/queue", middleware.RequireAuth(), reviewCtl.Queue)
 	rv.POST("", middleware.RequireAuth(), reviewCtl.Submit)
+	rv.POST("/forget", middleware.RequireAuth(), reviewCtl.Forget)
 
 	admin := rg.Group("/admin")
 	admin.POST("/vocabulary-decks", middleware.RequireAuth(), middleware.RequireAdmin(), deckCtl.CreateSystemDeck)

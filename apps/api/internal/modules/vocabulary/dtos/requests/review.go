@@ -12,3 +12,9 @@ type SubmitReview struct {
 	// learner sends 420). Bounds are the extreme real-world offsets.
 	TZOffsetMin *int `json:"tzOffsetMin" binding:"omitempty,min=-840,max=840"`
 }
+
+// ForgetReview resets one card to a fresh new card (the inspector's
+// "re-learn from zero" action).
+type ForgetReview struct {
+	ItemID string `json:"itemId" binding:"required,uuid"`
+}

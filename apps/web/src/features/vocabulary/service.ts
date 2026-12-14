@@ -132,3 +132,11 @@ export function fetchReviewHistory(
 		},
 	);
 }
+
+/** Resets one card to a fresh new card (the inspector's reset action). */
+export function forgetReview(itemId: string): Promise<UserVocabularyState> {
+	return api<UserVocabularyState>(API_ROUTES.VOCABULARY_REVIEWS.FORGET, {
+		method: "POST",
+		body: JSON.stringify({ itemId }),
+	});
+}

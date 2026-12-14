@@ -10,6 +10,7 @@ import {
 	addVocabularyWord,
 	fetchReviewHistory,
 	fetchReviewQueue,
+	forgetReview,
 	generateWordDraft,
 	getVocabularyIPA,
 	getVocabularyItem,
@@ -212,4 +213,14 @@ export function useGenerateWordDraft() {
 export function useAddVocabularyWord() {
 	const invalidate = useInvalidateVocabulary();
 	return useMutation({ mutationFn: addVocabularyWord, onSuccess: invalidate });
+}
+
+/** Resets one card to a fresh new card, due immediately — the inspector's
+ *  "re-learn from zero" action. */
+export function useForgetReview() {
+	const invalidate = useInvalidateVocabulary();
+	return useMutation({
+		mutationFn: forgetReview,
+		onSuccess: invalidate,
+	});
 }

@@ -180,7 +180,8 @@
       "reps": "Số lần ôn (lapse)",
       "lastReviewed": "Ôn gần nhất",
       "days": "{count} ngày",
-      "intervalDays": "khoảng {count} ngày"
+      "intervalDays": "khoảng {count} ngày",
+      "forget": "Học lại từ đầu"
     }
   }
 }

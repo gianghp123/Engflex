@@ -17,6 +17,13 @@ export interface SubmitReview {
    */
   tzOffsetMin?: number /* int */;
 }
+/**
+ * ForgetReview resets one card to a fresh new card (the inspector's
+ * "re-learn from zero" action).
+ */
+export interface ForgetReview {
+  itemId: string;
+}
 
 //////////
 // source: vocabulary.go

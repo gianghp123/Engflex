@@ -99,6 +99,38 @@ func (h *ReviewController) Submit(c *gin.Context) {
 	common.OK(c, "review graded", dto)
 }
 
+// Forget godoc
+// @Summary      Reset one card to a fresh new card
+// @Description  The inspector's "re-learn from zero" action: memory state
+// @Description  wiped, due immediately. Note and source survive.
+// @Tags         reviews
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body requests.ForgetReview true "Reset one card"
+// @Success      200 {object} common.ApiResponse{data=responses.UserVocabularyState}
+// @Failure      400 {object} common.ApiResponse
+// @Failure      401 {object} common.ApiResponse
+// @Failure      404 {object} common.ApiResponse
+// @Failure      500 {object} common.ApiResponse
+// @Router       /vocabulary-reviews/forget [post]
+func (h *ReviewController) Forget(c *gin.Context) {
+	var req requests.ForgetReview
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	userID := middleware.UserID(c)
+	updated, err := h.service.Forget(c.Request.Context(), userID, req.ItemID)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	var dto responses.UserVocabularyState
+	_ = utils.Map(&dto, updated)
+	common.OK(c, "review forgotten", dto)
+}
+
 // ItemReviews godoc
 // @Summary      One word's review history (the inspector's log)
 // @Tags         reviews

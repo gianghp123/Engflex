@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
+import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -21,6 +22,7 @@ import { WordHeroCard } from "#/features/vocabulary/components/word-hero-card";
 import { WordRelations } from "#/features/vocabulary/components/word-relations";
 import { useDefinitionLanguage } from "#/features/vocabulary/definition-language";
 import {
+	useForgetReview,
 	useReviewHistory,
 	useVocabularyItemDetail,
 	vocabularyItemQueryOptions,
@@ -42,6 +44,7 @@ function WordDetailPage() {
 	const { itemId } = Route.useParams();
 	const itemQuery = useVocabularyItemDetail(itemId);
 	const reviewHistory = useReviewHistory(itemId);
+	const forget = useForgetReview();
 	const updateNote = useUpdateSavedNote();
 	const definitionLanguage = useDefinitionLanguage();
 
@@ -164,6 +167,12 @@ function WordDetailPage() {
 						userState={item.userState}
 						history={reviewHistory.data?.items ?? []}
 						historyPending={reviewHistory.isPending}
+						forgetPending={forget.isPending}
+						onForget={() =>
+							forget.mutate(itemId, {
+								onError: () => toast.error(m["common.toast.error"]()),
+							})
+						}
 					/>
 					<PersonalNoteCard
 						note={item.userState.note}

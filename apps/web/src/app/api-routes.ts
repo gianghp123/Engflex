@@ -31,6 +31,7 @@ export const API_ROUTES = {
 	VOCABULARY_REVIEWS: {
 		QUEUE: "/vocabulary-reviews/queue",
 		SUBMIT: "/vocabulary-reviews",
+		FORGET: "/vocabulary-reviews/forget",
 	},
 	VOCABULARY_DECKS: {
 		LIST: "/vocabulary-decks",

@@ -1,4 +1,6 @@
 import type { ReviewLog, UserVocabularyState } from "@engflex/contracts";
+import { RotateCcw } from "lucide-react";
+import { SubmitButton } from "#/components/common/submit-button";
 import { ReviewStateChip } from "#/features/vocabulary/components/review-summary";
 import { m } from "#/paraglide/messages";
 
@@ -18,10 +20,14 @@ export function ReviewInspector({
 	userState,
 	history,
 	historyPending,
+	forgetPending,
+	onForget,
 }: {
 	userState: UserVocabularyState;
 	history: ReviewLog[];
 	historyPending: boolean;
+	forgetPending: boolean;
+	onForget: () => void;
 }) {
 	const stabilityDays = userState.stability.toFixed(1);
 	// FSRS difficulty already lives on a 1–10 scale; render it as-is.
@@ -94,6 +100,16 @@ export function ReviewInspector({
 					))}
 				</ul>
 			) : null}
+
+			<SubmitButton
+				pending={forgetPending}
+				variant="outline"
+				className="btn btn-outline w-fit"
+				onClick={onForget}
+			>
+				<RotateCcw data-icon="inline-start" />
+				{m["vocabulary.inspector.forget"]()}
+			</SubmitButton>
 		</section>
 	);
 }

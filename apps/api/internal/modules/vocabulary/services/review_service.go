@@ -30,6 +30,9 @@ type ReviewService interface {
 	Queue(ctx context.Context, userID string, tzOffsetMin *int, limit int) (*ReviewQueue, error)
 	// Grade applies one rating server-authoritatively.
 	Grade(ctx context.Context, userID string, req requests.SubmitReview) (*models.UserVocabulary, error)
+	// Forget resets one card to a fresh new card (due now, memory wiped) —
+	// the inspector's "re-learn from zero" action.
+	Forget(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error)
 	// History lists the caller's grades for one item, newest first.
 	History(ctx context.Context, userID, itemID string, limit, offset int) ([]*models.VocabularyReviewLog, int64, error)
 }
@@ -374,4 +377,62 @@ func minInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// Forget resets one card to a fresh new card — state new, memory state
+// wiped, due immediately. The learner's note and where the word came from
+// survive (the request only ever names the card); a Manual review log is
+// produced by the library but deliberately not persisted: the log table's
+// grade CHECK covers the four grading answers, and a forget event carries
+// none. The card's own history remains visible on the inspector.
+func (s *reviewService) Forget(ctx context.Context, userID, itemID string) (*models.UserVocabulary, error) {
+	row, err := s.userVocab.Get(ctx, userID, itemID)
+	if err != nil {
+		appErr := common.FromDBError(err, "user vocabulary")
+		logger.Report(ctx, "get card for forget failed", appErr, "itemID", itemID)
+		return nil, appErr
+	}
+	now := time.Now().UTC()
+	review, err := s.scheduler.Forget(s.toCard(row), now, true)
+	if err != nil {
+		appErr := common.Internal()
+		logger.Report(ctx, "fsrs forget failed", appErr, "itemID", itemID)
+		return nil, appErr
+	}
+	card := review.Card
+	row.State = fromFSRSState(card.State)
+	row.Stability = card.Stability
+	row.Difficulty = card.Difficulty
+	due := card.Due
+	row.SRSDueAt = &due
+	row.Reps = int(card.Reps)
+	row.Lapses = int(card.Lapses)
+	row.RemainingSteps = int(card.RemainingSteps)
+	// LastReviewedAt stays: the library preserves LastReview, and the
+	// inspector's "last reviewed" keeps meaning the last GRADE.
+
+	u := &models.UserVocabulary{
+		UserID:          row.UserID,
+		ItemID:          row.ItemID,
+		SourceType:      row.SourceType,
+		SourceID:        row.SourceID,
+		Note:            row.Note,
+		EncounteredForm: row.EncounteredForm,
+		State:           row.State,
+		Stability:       row.Stability,
+		Difficulty:      row.Difficulty,
+		Reps:            row.Reps,
+		Lapses:          row.Lapses,
+		RemainingSteps:  row.RemainingSteps,
+		SRSDueAt:        row.SRSDueAt,
+		LastReviewedAt:  row.LastReviewedAt,
+	}
+	if err := s.userVocab.Upsert(ctx, u); err != nil {
+		appErr := common.FromDBError(err, "vocabulary item")
+		logger.Report(ctx, "apply forget failed", appErr, "itemID", itemID)
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "review forgotten", "itemID", itemID,
+		"stateBefore", fromFSRSState(review.ReviewLog.State))
+	return row, nil
 }
