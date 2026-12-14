@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
-import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { BackButton } from "#/components/common/back-button";
@@ -17,13 +16,10 @@ import { ContextsSection } from "#/features/vocabulary/components/contexts-secti
 import { LongDefinitionSection } from "#/features/vocabulary/components/long-definition-section";
 import { MorphologyCard } from "#/features/vocabulary/components/morphology-card";
 import { PersonalNoteCard } from "#/features/vocabulary/components/personal-note-card";
-import { ReviewInspector } from "#/features/vocabulary/components/review-inspector";
 import { WordHeroCard } from "#/features/vocabulary/components/word-hero-card";
 import { WordRelations } from "#/features/vocabulary/components/word-relations";
 import { useDefinitionLanguage } from "#/features/vocabulary/definition-language";
 import {
-	useForgetReview,
-	useReviewHistory,
 	useVocabularyItemDetail,
 	vocabularyItemQueryOptions,
 } from "#/features/vocabulary/queries";
@@ -43,8 +39,6 @@ export const Route = createFileRoute("/_app/vocabulary/$itemId")({
 function WordDetailPage() {
 	const { itemId } = Route.useParams();
 	const itemQuery = useVocabularyItemDetail(itemId);
-	const reviewHistory = useReviewHistory(itemId);
-	const forget = useForgetReview();
 	const updateNote = useUpdateSavedNote();
 	const definitionLanguage = useDefinitionLanguage();
 
@@ -158,57 +152,31 @@ function WordDetailPage() {
 						/>
 						<CollocationsGrid collocations={details?.collocations ?? null} />
 						{item.userState ? (
-							<>
-								<ReviewInspector
-									userState={item.userState}
-									history={reviewHistory.data?.items ?? []}
-									historyPending={reviewHistory.isPending}
-									forgetPending={forget.isPending}
-									onForget={() =>
-										forget.mutate(itemId, {
-											onError: () => toast.error(m["common.toast.error"]()),
-										})
-									}
-								/>
-								<PersonalNoteCard
-									note={item.userState.note}
-									createdAt={item.userState.createdAt}
-									pending={updateNote.isPending}
-									onSave={(note) =>
-										updateNote.mutateAsync({
-											target: { vocabId: itemId },
-											note,
-										})
-									}
-								/>
-							</>
+							<PersonalNoteCard
+								note={item.userState.note}
+								createdAt={item.userState.createdAt}
+								pending={updateNote.isPending}
+								onSave={(note) =>
+									updateNote.mutateAsync({
+										target: { vocabId: itemId },
+										note,
+									})
+								}
+							/>
 						) : null}
 					</aside>
 				) : null}
 			</div>
 
 			{item.userState && !hasRail ? (
-				<>
-					<ReviewInspector
-						userState={item.userState}
-						history={reviewHistory.data?.items ?? []}
-						historyPending={reviewHistory.isPending}
-						forgetPending={forget.isPending}
-						onForget={() =>
-							forget.mutate(itemId, {
-								onError: () => toast.error(m["common.toast.error"]()),
-							})
-						}
-					/>
-					<PersonalNoteCard
-						note={item.userState.note}
-						createdAt={item.userState.createdAt}
-						pending={updateNote.isPending}
-						onSave={(note) =>
-							updateNote.mutateAsync({ target: { vocabId: itemId }, note })
-						}
-					/>
-				</>
+				<PersonalNoteCard
+					note={item.userState.note}
+					createdAt={item.userState.createdAt}
+					pending={updateNote.isPending}
+					onSave={(note) =>
+						updateNote.mutateAsync({ target: { vocabId: itemId }, note })
+					}
+				/>
 			) : itemQuery.userStateError ? (
 				<QueryErrorCard
 					onRetry={() => void itemQuery.refetchUserState()}

@@ -163,17 +163,6 @@
       "dueInHour": "{count} hour",
       "todayTitle": "Reviewed today",
       "relearnToday": "Redo"
-    },
-    "inspector": {
-      "stability": "Stability",
-      "difficulty": "Difficulty",
-      "reps": "Reviews (lapses)",
-      "lastReviewed": "Last reviewed",
-      "days": "{count} days",
-      "intervalDays": "{count}-day interval",
-      "forget": "Reset progress",
-      "instant": "instant",
-      "lapses": "Lapses"
     }
   }
 }

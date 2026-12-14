@@ -163,17 +163,6 @@
       "dueInHour": "1 giờ",
       "todayTitle": "Đã ôn hôm nay",
       "relearnToday": "Học lại"
-    },
-    "inspector": {
-      "stability": "Độ bền trí nhớ",
-      "difficulty": "Độ khó",
-      "reps": "Số lần ôn (lapse)",
-      "lastReviewed": "Ôn gần nhất",
-      "days": "{count} ngày",
-      "intervalDays": "khoảng {count} ngày",
-      "forget": "Học lại từ đầu",
-      "instant": "ngay lập tức",
-      "lapses": "Lapse"
     }
   }
 }
