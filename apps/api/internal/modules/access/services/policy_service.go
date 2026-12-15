@@ -219,8 +219,8 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 
 // Principal resolves the caller's plan: active paid subscription -> its plan;
 // otherwise free. Admin short-circuits before the subscription read. A
-// subscription lookup failure is logged and resolves to free; free content
-// must never be blocked by the billing store.
+// subscription lookup failure fails metering closed (503); only record-not-found
+// resolves to free, and free content never consults the principal.
 func (s *PolicyService) Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error) {
 	p, _, err := s.PrincipalWithSubscription(ctx, userID, isAdmin)
 	return p, err
@@ -243,8 +243,14 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 		return p, sub, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		logger.Report(ctx, "subscription lookup failed", common.Internal(),
-			"userID", userID, "cause", err.Error())
+		// Billing-store failure must fail metering closed (503), never
+		// silently re-plan a paid user as free — a 429 paywall for a paying
+		// user, or a charge capped at the free limit, is worse than a retry
+		// (fault F3). Free content never consults the principal, so no read
+		// path regresses.
+		appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "subscription lookup failed", appErr, "userID", userID, "cause", err.Error())
+		return Principal{}, nil, appErr
 	}
 	return p, nil, nil
 }

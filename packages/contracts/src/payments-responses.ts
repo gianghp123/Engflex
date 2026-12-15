@@ -68,6 +68,7 @@ export interface SepayCheckoutSession {
   bankAccountNumber: string;
   bankShortName: string;
   accountHolderName: string;
+  activeUntil?: string /* RFC3339 */;
 }
 /**
  * SepayStatus is one poll result for a reference returned by

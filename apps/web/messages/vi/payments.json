@@ -17,6 +17,7 @@
       "perMonth": "{amount}/tháng",
       "cta": "Nâng cấp ngay",
       "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại.",
+      "renewalNote": "Gói của bạn còn hiệu lực đến {date}. Thanh toán này sẽ gia hạn từ ngày đó.",
       "costs": {
         "title": "Chi phí credit",
         "item": "{action}: {credits} credit",

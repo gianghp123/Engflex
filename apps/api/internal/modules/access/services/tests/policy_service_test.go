@@ -7,7 +7,9 @@ package tests
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"testing"
 	"time"
 
@@ -55,6 +57,66 @@ func newPolicy(t *testing.T, subs accessservices.SubscriptionPlanSource, counter
 	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 }
 
+func TestPrincipalBillingStoreFailureIs503(t *testing.T) {
+	storeErr := errors.New("connection refused")
+	tests := []struct {
+		name    string
+		repoErr error
+		wantErr int
+		wantPl  enums.PlanKey
+	}{
+		{name: "store failure is 503, not a free downgrade", repoErr: storeErr, wantErr: http.StatusServiceUnavailable},
+		{name: "not found resolves free", repoErr: gorm.ErrRecordNotFound, wantPl: enums.PlanKeyFree},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(nil, tt.repoErr).Once()
+			svc := accessservices.NewPolicyService(subs, nil, nil, nil, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+			p, _, err := svc.PrincipalWithSubscription(context.Background(), "user_1", false)
+			if tt.wantErr != 0 {
+				appErr := requireAppError(t, err, tt.wantErr)
+				assert.Equal(t, common.CodePolicyUnavailable, appErr.Code)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantPl, p.Plan)
+		})
+	}
+}
+
+func TestDecideBillingStoreFailureIs503(t *testing.T) {
+	tests := []struct {
+		name    string
+		repoErr error
+		wantErr int
+		wantPl  enums.PlanKey
+	}{
+		{name: "store failure fails 503, never a 429 under the free cap", repoErr: errors.New("connection refused"), wantErr: http.StatusServiceUnavailable},
+		{name: "not found evaluates under the free cap", repoErr: gorm.ErrRecordNotFound, wantPl: enums.PlanKeyFree},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(nil, tt.repoErr).Once()
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
+			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+			limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
+			svc := newPolicy(t, subs, counters, limits)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			if tt.wantErr != 0 {
+				appErr := requireAppError(t, err, tt.wantErr)
+				assert.Equal(t, common.CodePolicyUnavailable, appErr.Code, "a billing-store outage never degrades to a 429 under the free cap")
+				return
+			}
+			require.NoError(t, err)
+			require.True(t, d.Allow)
+			assert.Equal(t, tt.wantPl, d.Plan)
+		})
+	}
+}
+
 func TestPrincipalResolutionPlanOrder(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -64,7 +126,7 @@ func TestPrincipalResolutionPlanOrder(t *testing.T) {
 	}{
 		{name: "paid subscription resolves to its plan", sub: paidSub(enums.SubscriptionPlanOneMonth), wantPlan: enums.PlanKey1M},
 		{name: "no subscription is free", wantPlan: enums.PlanKeyFree},
-		{name: "subscription lookup error falls back to free", subErr: gorm.ErrInvalidDB, wantPlan: enums.PlanKeyFree},
+		{name: "record not found is free", subErr: gorm.ErrRecordNotFound, wantPlan: enums.PlanKeyFree},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

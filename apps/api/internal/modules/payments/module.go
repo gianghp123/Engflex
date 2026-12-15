@@ -5,6 +5,8 @@
 package payments
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -45,6 +47,12 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, limits services.PlanLimits
 	planCtl := controllers.NewPlanController(planSvc)
 	featureCtl := controllers.NewPremiumFeatureController(featureSvc)
 	subAdminCtl := controllers.NewSubscriptionAdminController(subSvc)
+
+	if db != nil {
+		// One sweeper per process, like the access module's usage sweeper;
+		// RegisterRoutes runs exactly once at boot.
+		services.StartSubscriptionSweeper(context.Background(), subRepo)
+	}
 
 	sp := rg.Group("/payments/sepay")
 	sp.POST("/checkout", middleware.RequireAuth(), paymentCtl.SepayCheckout)

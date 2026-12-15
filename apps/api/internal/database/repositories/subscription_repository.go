@@ -25,6 +25,14 @@ type SubscriptionRepository interface {
 	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*models.Subscription, error)
 	CountAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string) (int64, error)
 	UpdateStatus(ctx context.Context, id string, status enums.SubscriptionStatus, startedAt, expiresAt *time.Time) error
+	// CancelAllActive cancels every active subscription row for the user —
+	// stacking (renewal/grant) can leave more than one, and "revoke premium"
+	// must clear them all, not just the currently-winning one.
+	CancelAllActive(ctx context.Context, userID string) (int64, error)
+	// MarkExpired transitions active-but-past-expiry rows to expired so the
+	// stored status tells the truth — GetActiveByUserID filters by expires_at,
+	// which otherwise leaves dead rows reported 'active' forever (fault F8).
+	MarkExpired(ctx context.Context, now time.Time) (int64, error)
 	WithTx(tx *gorm.DB) SubscriptionRepository
 }
 
@@ -119,6 +127,20 @@ func (r *subscriptionRepository) CountAll(ctx context.Context, status enums.Subs
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *subscriptionRepository) CancelAllActive(ctx context.Context, userID string) (int64, error) {
+	res := r.db.WithContext(ctx).Model(&models.Subscription{}).
+		Where("user_id = ? AND status = ?", userID, enums.SubscriptionStatusActive).
+		Update("status", enums.SubscriptionStatusCancelled)
+	return res.RowsAffected, res.Error
+}
+
+func (r *subscriptionRepository) MarkExpired(ctx context.Context, now time.Time) (int64, error) {
+	res := r.db.WithContext(ctx).Model(&models.Subscription{}).
+		Where("status = ? AND expires_at <= ?", enums.SubscriptionStatusActive, now).
+		Update("status", enums.SubscriptionStatusExpired)
+	return res.RowsAffected, res.Error
 }
 
 func (r *subscriptionRepository) UpdateStatus(ctx context.Context, id string, status enums.SubscriptionStatus, startedAt, expiresAt *time.Time) error {

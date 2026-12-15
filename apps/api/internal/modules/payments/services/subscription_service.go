@@ -26,7 +26,7 @@ type SubscriptionService interface {
 	GetActive(ctx context.Context, userID string) (*responses.Subscription, error)
 	ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*responses.Subscription, int64, error)
 	Grant(ctx context.Context, userID string, req requests.GrantSubscription) (*responses.Subscription, error)
-	// Revoke cancels the user's currently-active subscription, if any. A
+	// Revoke cancels every active subscription row for the user, if any. A
 	// no-op (not an error) when the user has no active subscription — the
 	// admin console's "None" plan option always calls this, whether or not
 	// there was anything to revoke.
@@ -112,14 +112,20 @@ func (s *subscriptionService) Grant(ctx context.Context, userID string, req requ
 		return nil, appErr
 	}
 	now := time.Now()
-	end := now.AddDate(0, def.Months, 0)
+	active, aerr := s.repo.GetActiveByUserID(ctx, userID)
+	if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
+		appErr := common.FromDBError(aerr, "subscription")
+		logger.Report(ctx, "load active subscription for grant failed", appErr, "user_id", userID)
+		return nil, appErr
+	}
+	start, end := RenewalWindow(now, active, def.Months)
 	m := &models.Subscription{
 		UserID:    userID,
 		Plan:      req.Plan,
 		Status:    enums.SubscriptionStatusActive,
 		Amount:    def.Amount,
 		Currency:  def.Currency,
-		StartedAt: &now,
+		StartedAt: &start,
 		ExpiresAt: &end,
 	}
 	if note := strings.TrimSpace(req.Note); note != "" {
@@ -134,26 +140,17 @@ func (s *subscriptionService) Grant(ctx context.Context, userID string, req requ
 	return toSubscriptionResponse(m), nil
 }
 
-// Revoke cancels the user's active subscription (status -> cancelled), so
-// GetActive stops seeing it immediately. Looks up the active row via
-// GetActiveByUserID, so "nothing active" and "already cancelled"
-// are indistinguishable and both resolve as a no-op.
+// Revoke cancels every active subscription row for the user. Zero rows is
+// a no-op (not an error) — the admin console's "None" plan option always
+// calls this.
 func (s *subscriptionService) Revoke(ctx context.Context, userID string) error {
-	m, err := s.repo.GetActiveByUserID(ctx, userID)
+	cancelled, err := s.repo.CancelAllActive(ctx, userID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		}
 		appErr := common.FromDBError(err, "subscription")
-		logger.Report(ctx, "load active subscription for revoke failed", appErr, "user_id", userID)
+		logger.Report(ctx, "revoke subscriptions failed", appErr, "user_id", userID)
 		return appErr
 	}
-	if err := s.repo.UpdateStatus(ctx, m.ID, enums.SubscriptionStatusCancelled, nil, nil); err != nil {
-		appErr := common.FromDBError(err, "subscription")
-		logger.Report(ctx, "revoke subscription failed", appErr, "user_id", userID, "id", m.ID)
-		return appErr
-	}
-	slog.InfoContext(ctx, "subscription revoked", "id", m.ID, "user_id", userID)
+	slog.InfoContext(ctx, "subscriptions revoked", "user_id", userID, "count", cancelled)
 	return nil
 }
 

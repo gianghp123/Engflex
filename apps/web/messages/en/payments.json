@@ -17,6 +17,7 @@
       "perMonth": "{amount}/month",
       "cta": "Upgrade now",
       "checkoutError": "Couldn't start checkout. Please try again.",
+      "renewalNote": "Your plan is active until {date}. This payment extends your subscription from that date.",
       "costs": {
         "title": "Credit costs",
         "item": "{action}: {credits} credits",

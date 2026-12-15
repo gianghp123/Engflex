@@ -141,6 +141,17 @@ func (s *sepayService) BuildCheckoutQR(ctx context.Context, userID string, plan 
 		return nil, common.ServiceUnavailable("payment gateway unavailable")
 	}
 
+	active, aerr := s.subs.GetActiveByUserID(ctx, userID)
+	if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
+		appErr := common.FromDBError(aerr, "subscription")
+		logger.Report(ctx, "checkout active subscription lookup failed", appErr, "user_id", userID)
+		return nil, appErr
+	}
+	var activeUntil *time.Time
+	if active != nil && active.ExpiresAt != nil {
+		activeUntil = active.ExpiresAt
+	}
+
 	sub := &models.Subscription{
 		UserID:   userID,
 		Plan:     plan,
@@ -188,12 +199,25 @@ func (s *sepayService) BuildCheckoutQR(ctx context.Context, userID string, plan 
 		BankAccountNumber: account.AccountNumber,
 		BankShortName:     account.BankShortName,
 		AccountHolderName: account.AccountHolderName,
+		ActiveUntil:       activeUntil,
 	}, nil
 }
 
 func (s *sepayService) VerifyWebhookAuth(header string) bool {
 	want := "Apikey " + s.cfg.WebhookSecret
 	return header != "" && header == want
+}
+
+// RenewalWindow returns the (start, end) a plan activation records. A
+// renewal while a subscription is live extends it: the new period starts
+// at the current expiry, not at payment time, so paid days are never
+// discarded (fault F1). A fresh purchase starts now.
+func RenewalWindow(now time.Time, active *models.Subscription, months int) (time.Time, time.Time) {
+	start := now
+	if active != nil && active.ExpiresAt != nil && active.ExpiresAt.After(now) {
+		start = *active.ExpiresAt
+	}
+	return start, start.AddDate(0, months, 0)
 }
 
 // HandleWebhook matches one incoming bank transaction to a pending
@@ -244,11 +268,15 @@ func (s *sepayService) HandleWebhook(ctx context.Context, payload SepayWebhook) 
 		if err != nil {
 			return err
 		}
-		end := now.AddDate(0, planDef.Months, 0)
-		if err := subs.UpdateStatus(ctx, txn.SubscriptionID, enums.SubscriptionStatusActive, &now, &end); err != nil {
+		active, aerr := subs.GetActiveByUserID(ctx, sub.UserID)
+		if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
+			return aerr
+		}
+		start, end := RenewalWindow(now, active, planDef.Months)
+		if err := subs.UpdateStatus(ctx, txn.SubscriptionID, enums.SubscriptionStatusActive, &start, &end); err != nil {
 			return err
 		}
-		slog.InfoContext(ctx, "sepay payment succeeded", "subscription_id", txn.SubscriptionID, "reference", txn.ProviderTxnRef)
+		slog.InfoContext(ctx, "sepay payment succeeded", "subscription_id", txn.SubscriptionID, "reference", txn.ProviderTxnRef, "extends_from", start)
 		return nil
 	})
 }

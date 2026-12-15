@@ -41,12 +41,13 @@ type Plan struct {
 // banking app, then the frontend polls GetStatus(Reference) until it
 // settles.
 type SepayCheckoutSession struct {
-	QRUrl             string `json:"qrUrl"`
-	Reference         string `json:"reference"`
-	Amount            int64  `json:"amount"`
-	BankAccountNumber string `json:"bankAccountNumber"`
-	BankShortName     string `json:"bankShortName"`
-	AccountHolderName string `json:"accountHolderName"`
+	QRUrl             string     `json:"qrUrl"`
+	Reference         string     `json:"reference"`
+	Amount            int64      `json:"amount"`
+	BankAccountNumber string     `json:"bankAccountNumber"`
+	BankShortName     string     `json:"bankShortName"`
+	AccountHolderName string     `json:"accountHolderName"`
+	ActiveUntil       *time.Time `json:"activeUntil,omitempty"`
 }
 
 // SepayStatus is one poll result for a reference returned by
