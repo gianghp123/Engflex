@@ -72,7 +72,7 @@ func TestAdminUpdatePlanLimitsBinding(t *testing.T) {
 			if tt.want == http.StatusOK {
 				limits.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 			}
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditGranter(t), policy)
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
@@ -100,7 +100,7 @@ func TestAdminUserUsageEndpoint(t *testing.T) {
 	eventRepo := repomocks.NewMockUsageEventRepository(t)
 	counterRepo.EXPECT().ListByUser(mock.Anything, "user_1").Return(counters, nil).Once()
 	eventRepo.EXPECT().ListByUser(mock.Anything, "user_1", 50).Return(events, nil).Once()
-	svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
+	svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditGranter(t), &stubRefresher{})
 	ctl := controllers.NewAdminAccessController(svc)
 
 	w := httptest.NewRecorder()
@@ -155,7 +155,7 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 			if tt.want == http.StatusOK {
 				costs.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditRefunder(t), policy)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditGranter(t), policy)
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
@@ -170,53 +170,52 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 	}
 }
 
-func TestAdminRefundUserCreditsEndpoint(t *testing.T) {
+func TestAdminGrantUserCreditsEndpoint(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	tests := []struct {
-		name      string
-		body      string
-		want      int
-		refund    int
-		refundID  string
-		refundErr error
+		name     string
+		body     string
+		want     int
+		granted  int
+		grantID  string
+		grantErr error
 	}{
-		{name: "valid refund", body: `{"amount":5,"reason":"support","refundId":"refund-42"}`, want: http.StatusOK, refund: 5, refundID: "refund-42"},
-		{name: "honest zero refund", body: `{"amount":5,"reason":"support","refundId":"refund-43"}`, want: http.StatusOK, refund: 0, refundID: "refund-43"},
-		{name: "zero amount rejected", body: `{"amount":0,"reason":"support","refundId":"refund-44"}`, want: http.StatusBadRequest},
-		{name: "negative amount rejected", body: `{"amount":-1,"reason":"support","refundId":"refund-45"}`, want: http.StatusBadRequest},
-		{name: "missing reason rejected", body: `{"amount":5,"refundId":"refund-46"}`, want: http.StatusBadRequest},
-		{name: "blank reason rejected", body: `{"amount":5,"reason":"   ","refundId":"refund-47"}`, want: http.StatusBadRequest},
-		{name: "missing refundId rejected", body: `{"amount":5,"reason":"support"}`, want: http.StatusBadRequest},
-		{name: "absurd amount rejected", body: `{"amount":100001,"reason":"support","refundId":"refund-48"}`, want: http.StatusBadRequest},
-		{name: "duplicate refundId is 409", body: `{"amount":5,"reason":"support","refundId":"refund-42"}`, want: http.StatusConflict, refundID: "refund-42",
-			refundErr: common.Conflict("this refund was already applied").WithCode("already_refunded")},
+		{name: "valid grant", body: `{"amount":5,"reason":"support","grantId":"grant-42"}`, want: http.StatusOK, granted: 5, grantID: "grant-42"},
+		{name: "zero amount rejected", body: `{"amount":0,"reason":"support","grantId":"grant-44"}`, want: http.StatusBadRequest},
+		{name: "negative amount rejected", body: `{"amount":-1,"reason":"support","grantId":"grant-45"}`, want: http.StatusBadRequest},
+		{name: "missing reason rejected", body: `{"amount":5,"grantId":"grant-46"}`, want: http.StatusBadRequest},
+		{name: "blank reason rejected", body: `{"amount":5,"reason":"   ","grantId":"grant-47"}`, want: http.StatusBadRequest},
+		{name: "missing grantId rejected", body: `{"amount":5,"reason":"support"}`, want: http.StatusBadRequest},
+		{name: "absurd amount rejected", body: `{"amount":100001,"reason":"support","grantId":"grant-48"}`, want: http.StatusBadRequest},
+		{name: "duplicate grantId is 409", body: `{"amount":5,"reason":"support","grantId":"grant-42"}`, want: http.StatusConflict, grantID: "grant-42",
+			grantErr: common.Conflict("credits were already granted").WithCode("already_granted")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refunds := accessmocks.NewMockCreditRefunder(t)
-			if tt.want == http.StatusOK || tt.refundErr != nil {
-				refunds.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+			grants := accessmocks.NewMockCreditGranter(t)
+			if tt.want == http.StatusOK || tt.grantErr != nil {
+				grants.EXPECT().Grant(mock.Anything, mock.MatchedBy(func(in accessservices.GrantInput) bool {
 					return in.Actor == "admin_1" && in.UserID == "user_1" &&
-						in.Source == enums.CreditRefundSourceUserCredit && in.LedgerRef == tt.refundID
-				})).Return(tt.refund, tt.refundErr).Once()
+						in.LedgerRef == tt.grantID
+				})).Return(tt.granted, tt.grantErr).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, refunds, &stubRefresher{})
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, grants, &stubRefresher{})
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)
-			c.Request = httptest.NewRequest(http.MethodPost, "/admin/users/user_1/credits/refund", bytes.NewBufferString(tt.body))
+			c.Request = httptest.NewRequest(http.MethodPost, "/admin/users/user_1/credits/grant", bytes.NewBufferString(tt.body))
 			c.Request.Header.Set("Content-Type", "application/json")
 			c.Params = gin.Params{{Key: "id", Value: "user_1"}}
 			c.Set("userID", "admin_1")
 
-			ctl.RefundUserCredits(c)
+			ctl.GrantUserCredits(c)
 			require.Equal(t, tt.want, w.Code, w.Body.String())
 			if tt.want == http.StatusOK {
-				assert.Contains(t, w.Body.String(), fmt.Sprintf(`"refundedCredits":%d`, tt.refund))
+				assert.Contains(t, w.Body.String(), fmt.Sprintf(`"grantedCredits":%d`, tt.granted))
 			}
-			if tt.refundErr != nil {
-				assert.Contains(t, w.Body.String(), "already applied")
+			if tt.grantErr != nil {
+				assert.Contains(t, w.Body.String(), "already granted")
 			}
 		})
 	}

@@ -143,9 +143,7 @@ func meteredAccessBundle(t *testing.T) *services.AccessDependencies {
 	usage.EXPECT().ReleaseByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	usage.EXPECT().ReleaseByBase(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	usage.EXPECT().Release(mock.Anything, mock.Anything).Return(nil).Maybe()
-	refunds := accessmocks.NewMockCreditRefunder(t)
-	refunds.EXPECT().Refund(mock.Anything, mock.Anything).Return(0, nil).Maybe()
-	return &services.AccessDependencies{Policy: policy, Usage: usage, Refunds: refunds, Tx: &trackingTx{}}
+	return &services.AccessDependencies{Policy: policy, Usage: usage, Tx: &trackingTx{}}
 }
 
 func newTestService(t *testing.T, conversations *repomocks.MockConversationRepository, usage *repomocks.MockUsageEventRepository, engine voice.VoiceClient, deps *services.AccessDependencies) *services.ConversationService {
@@ -746,37 +744,27 @@ func TestOfferPending409ReconcilesLiveAndCommits(t *testing.T) {
 	require.Equal(t, 409, status)
 }
 
-// The dead-engine clear path releases a pending hold and refunds a committed
-// session (spec §8.1): the engine forgot the session, so the unsettled hold
-// is released and any settled charge is returned best-effort. The client
-// still gets the 409 retry; neither cleanup failure masks the retry signal.
-func TestOfferEngine404CleansUpBothLedgerStates(t *testing.T) {
+// The dead-engine clear path releases a pending hold and never refunds a
+// committed live charge: reports are manual and admins add credits
+// separately. The client still gets the 409 retry; a cleanup failure never
+// masks the retry signal.
+func TestOfferEngine404ReleasesPendingWithoutRefund(t *testing.T) {
 	const convID = "00000000-0000-0000-0000-000000000101"
 	tests := []struct {
 		name       string
 		status     enums.ConversationStatus
-		refunded   int
 		releaseErr error
-		refundErr  error
 	}{
 		{name: "pending releases the hold", status: enums.ConversationStatusPending},
-		{name: "live refunds the committed charge", status: enums.ConversationStatusLive, refunded: 5},
-		{name: "cleanup failures do not mask the retry", status: enums.ConversationStatusLive, refunded: 5,
-			releaseErr: errors.New("release down"), refundErr: errors.New("refund down")},
+		{name: "live committed charge is left untouched", status: enums.ConversationStatusLive},
+		{name: "cleanup failure does not mask the retry", status: enums.ConversationStatusLive,
+			releaseErr: errors.New("release down")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, usage, deps := newAccessMocks(t)
-			refunds := accessmocks.NewMockCreditRefunder(t)
-			deps.Refunds = refunds
-			// Both calls are idempotent and no-op in the wrong state; calling
-			// both makes the 404 cleanup robust to a status/ledger mismatch.
 			usage.EXPECT().ReleaseByBase(mock.Anything, "user_1", "conversation:"+convID).
 				Return(tt.releaseErr).Once()
-			refunds.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
-				return in.Source == enums.CreditRefundSourceEngineLoss && in.UserID == "user_1" &&
-					in.LedgerRef == convID && in.ConversationID == convID
-			})).Return(tt.refunded, tt.refundErr).Once()
 
 			conversations := repomocks.NewMockConversationRepository(t)
 			conversations.EXPECT().GetByID(mock.Anything, convID).Return(&models.Conversation{

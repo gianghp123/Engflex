@@ -57,11 +57,12 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 func (s *EntitlementsService) counterView(p Principal, counter enums.CounterKind, limits map[enums.CounterKind]Limit, usage map[enums.CounterKind]CounterUsage, now time.Time) responses.CounterView {
 	lim := limits[counter]
 	u := usage[counter]
-	remaining := lim.Value - u.Used - u.Reserved
+	effective := lim.Value + u.Granted
+	remaining := effective - u.Used - u.Reserved
 	if !lim.Enabled || remaining < 0 {
 		remaining = 0
 	}
-	view := responses.CounterView{Limit: lim.Value, Used: u.Used, Reserved: u.Reserved, Remaining: remaining}
+	view := responses.CounterView{Limit: effective, Used: u.Used, Reserved: u.Reserved, Remaining: remaining}
 	if lim.Period != enums.UsagePeriodTotal && lim.Enabled {
 		resetAt := s.policy.ResetAtFor(p, lim.Period, now)
 		view.ResetAt = &resetAt
@@ -184,7 +185,7 @@ func (s *EntitlementsService) currentUsage(ctx context.Context, p Principal, use
 	for _, r := range rows {
 		period := limits[r.CounterKey].Period
 		if r.PeriodKey == s.policy.PeriodKeyFor(p, period, now) {
-			usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved}
+			usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved, Granted: r.Granted}
 		}
 	}
 	return usage, nil

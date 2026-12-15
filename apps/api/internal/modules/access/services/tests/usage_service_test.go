@@ -178,6 +178,40 @@ func TestReserveDeniesInsufficientCredits(t *testing.T) {
 	assert.NotNil(t, details["resetAt"])
 }
 
+func TestReserveDenialReportsEffectiveLimitWithGrant(t *testing.T) {
+	fixedNow := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	counters := repomocks.NewMockUsageCounterRepository(t)
+	events := repomocks.NewMockUsageEventRepository(t)
+	svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
+		limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
+			enums.PlanKeyFree: {
+				enums.CounterKindAICredit: {Enabled: true, Value: 1, Period: enums.UsagePeriodMonth},
+			},
+		},
+	})
+	const base = "conversation:00000000-0000-0000-0000-0000000000f3"
+	counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+	events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+	events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).Return(nil, nil).Once()
+	events.EXPECT().Insert(mock.Anything, mock.Anything).Return(nil).Once()
+	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 5, 1).Return(false, nil).Once()
+	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
+		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 1, Reserved: 0, Granted: 2},
+	}, nil).Once()
+
+	_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
+		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
+		base, enums.UsageRefTypeConversation, "00000000-0000-0000-0000-0000000000f3",
+		2*time.Minute, fixedNow, time.UTC)
+
+	appErr := requireAppError(t, err, 429)
+	details, ok := appErr.Details.(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, 3, details["limit"], "limit includes the current-period grant")
+	assert.Equal(t, 1, details["used"])
+	assert.Equal(t, 2, details["remaining"])
+}
+
 func TestCommitIsIdempotent(t *testing.T) {
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	events := repomocks.NewMockUsageEventRepository(t)

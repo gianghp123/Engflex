@@ -198,10 +198,12 @@ func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.Ac
 				return err
 			}
 			if !ok {
-				used, remaining := currentUsage(ctx, counters, p, ch.Counter, lim, now, loc)
+				used, remaining, granted := currentUsage(ctx, counters, p, ch.Counter, lim, now, loc)
+				effective := lim
+				effective.Value += granted
 				appErr := common.TooManyRequests(limitMessageFor(ch.Counter)).
 					WithCode(limitCodeFor(ch.Counter)).
-					WithDetails(quotaDetails(ch, lim, used, remaining, resetAtForPrincipal(p, lim.Period, now, loc)))
+					WithDetails(quotaDetails(ch, effective, used, remaining, resetAtForPrincipal(p, lim.Period, now, loc)))
 				return &denyError{appErr}
 			}
 		}
@@ -312,7 +314,7 @@ func voiceChargeKeys(idempotencyBase string) []string {
 
 // settleByBaseTx moves one base's still-reserved rows to status and adjusts
 // the counters in the caller's transaction. It returns the settled amount so
-// callers that need it (the engine-loss refund, admin refund) can report it.
+// callers that need it can report it.
 func (s *UsageService) settleByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string, status enums.UsageEventStatus) (int, error) {
 	events := s.events.WithTx(tx)
 	rows, err := events.SettleReservedByKeys(ctx, userID, voiceChargeKeys(idempotencyBase), status)
@@ -517,25 +519,27 @@ func resetAtForPrincipal(p Principal, period enums.UsagePeriod, now time.Time, l
 	return resetAtFor(period, now, loc)
 }
 
-// currentUsage reads the live used+reserved total for one counter inside the
-// Reserve transaction so the denial can report used/remaining. A read
-// failure degrades to zeros — the denial itself (429) still stands.
-func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, p Principal, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining int) {
+// currentUsage reads the live used+reserved total and current-period grant
+// for one counter inside the Reserve transaction so the denial can report
+// used/remaining. A read failure degrades to zeros — the denial itself (429)
+// still stands.
+func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, p Principal, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining, granted int) {
 	rows, err := counters.ListByUser(ctx, p.UserID)
 	if err != nil {
-		return 0, 0
+		return 0, 0, 0
 	}
 	key := cycleKeyFor(p, lim.Period, now, loc)
 	for _, r := range rows {
 		if r.CounterKey == counter && r.PeriodKey == key {
 			used = r.Used + r.Reserved
+			granted = r.Granted
 		}
 	}
-	remaining = lim.Value - used
+	remaining = lim.Value + granted - used
 	if remaining < 0 {
 		remaining = 0
 	}
-	return used, remaining
+	return used, remaining, granted
 }
 
 func firstReservationID(found map[string]*models.UsageEvent) string {

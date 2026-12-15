@@ -12,9 +12,8 @@ import (
 // Enforcement is unconditional: Start fails closed (503) when any of these
 // is missing.
 type AccessDependencies struct {
-	Policy  accessservices.PolicyDecider
-	Usage   accessservices.UsageMeter
-	Refunds accessservices.CreditRefunder
+	Policy accessservices.PolicyDecider
+	Usage  accessservices.UsageMeter
 	// Loc is the quota-period location (APP_TIMEZONE): Reserve cuts period
 	// keys with it so a hold's keys always match the Decide snapshot's.
 	Loc *time.Location

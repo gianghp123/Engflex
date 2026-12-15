@@ -815,17 +815,17 @@ func (_c *MockUsageMeter_CommitTx_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
-// NewMockCreditRefunder creates a new instance of MockCreditRefunder. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// NewMockCreditGranter creates a new instance of MockCreditGranter. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
-func NewMockCreditRefunder(t interface {
+func NewMockCreditGranter(t interface {
 	mock.TestingT
 	Cleanup(func())
-}) *MockCreditRefunder {
+}) *MockCreditGranter {
 	if helper, ok := t.(interface{ Helper() }); ok {
 		helper.Helper()
 	}
 
-	mock := &MockCreditRefunder{}
+	mock := &MockCreditGranter{}
 	mock.Mock.Test(t)
 
 	t.Cleanup(func() {
@@ -838,38 +838,38 @@ func NewMockCreditRefunder(t interface {
 	return mock
 }
 
-// MockCreditRefunder is a hand-maintained mock type for the CreditRefunder type
-type MockCreditRefunder struct {
+// MockCreditGranter is a hand-maintained mock type for the CreditGranter type
+type MockCreditGranter struct {
 	mock.Mock
 }
 
-type MockCreditRefunder_Expecter struct {
+type MockCreditGranter_Expecter struct {
 	mock *mock.Mock
 }
 
-func (_m *MockCreditRefunder) EXPECT() *MockCreditRefunder_Expecter {
-	return &MockCreditRefunder_Expecter{mock: &_m.Mock}
+func (_m *MockCreditGranter) EXPECT() *MockCreditGranter_Expecter {
+	return &MockCreditGranter_Expecter{mock: &_m.Mock}
 }
 
-// Refund provides a mock function for the type MockCreditRefunder
-func (_mock *MockCreditRefunder) Refund(ctx context.Context, in accessservices.RefundInput) (int, error) {
+// Grant provides a mock function for the type MockCreditGranter
+func (_mock *MockCreditGranter) Grant(ctx context.Context, in accessservices.GrantInput) (int, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Refund")
+		panic("no return value specified for Grant")
 	}
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.RefundInput) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.GrantInput) (int, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.RefundInput) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.GrantInput) int); ok {
 		r0 = returnFunc(ctx, in)
 	} else if ret.Get(0) != nil {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.RefundInput) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.GrantInput) error); ok {
 		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
@@ -877,107 +877,39 @@ func (_mock *MockCreditRefunder) Refund(ctx context.Context, in accessservices.R
 	return r0, r1
 }
 
-// MockCreditRefunder_Refund_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Refund'
-type MockCreditRefunder_Refund_Call struct {
+// MockCreditGranter_Grant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Grant'
+type MockCreditGranter_Grant_Call struct {
 	*mock.Call
 }
 
-// Refund is a helper method to define mock.On call
+// Grant is a helper method to define mock.On call
 //   - ctx context.Context
-//   - in accessservices.RefundInput
-func (_e *MockCreditRefunder_Expecter) Refund(ctx any, in any) *MockCreditRefunder_Refund_Call {
-	return &MockCreditRefunder_Refund_Call{Call: _e.mock.On("Refund", ctx, in)}
+//   - in accessservices.GrantInput
+func (_e *MockCreditGranter_Expecter) Grant(ctx any, in any) *MockCreditGranter_Grant_Call {
+	return &MockCreditGranter_Grant_Call{Call: _e.mock.On("Grant", ctx, in)}
 }
 
-func (_c *MockCreditRefunder_Refund_Call) Run(run func(ctx context.Context, in accessservices.RefundInput)) *MockCreditRefunder_Refund_Call {
+func (_c *MockCreditGranter_Grant_Call) Run(run func(ctx context.Context, in accessservices.GrantInput)) *MockCreditGranter_Grant_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 accessservices.RefundInput
+		var arg1 accessservices.GrantInput
 		if args[1] != nil {
-			arg1 = args[1].(accessservices.RefundInput)
+			arg1 = args[1].(accessservices.GrantInput)
 		}
 		run(arg0, arg1)
 	})
 	return _c
 }
 
-func (_c *MockCreditRefunder_Refund_Call) Return(count int, err error) *MockCreditRefunder_Refund_Call {
+func (_c *MockCreditGranter_Grant_Call) Return(count int, err error) *MockCreditGranter_Grant_Call {
 	_c.Call.Return(count, err)
 	return _c
 }
 
-func (_c *MockCreditRefunder_Refund_Call) RunAndReturn(run func(ctx context.Context, in accessservices.RefundInput) (int, error)) *MockCreditRefunder_Refund_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// RefundTx provides a mock function for the type MockCreditRefunder
-func (_mock *MockCreditRefunder) RefundTx(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput) (int, error) {
-	ret := _mock.Called(ctx, tx, in)
-
-	if len(ret) == 0 {
-		panic("no return value specified for RefundTx")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, accessservices.RefundInput) (int, error)); ok {
-		return returnFunc(ctx, tx, in)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, accessservices.RefundInput) int); ok {
-		r0 = returnFunc(ctx, tx, in)
-	} else if ret.Get(0) != nil {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, accessservices.RefundInput) error); ok {
-		r1 = returnFunc(ctx, tx, in)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCreditRefunder_RefundTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundTx'
-type MockCreditRefunder_RefundTx_Call struct {
-	*mock.Call
-}
-
-// RefundTx is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx *gorm.DB
-//   - in accessservices.RefundInput
-func (_e *MockCreditRefunder_Expecter) RefundTx(ctx any, tx any, in any) *MockCreditRefunder_RefundTx_Call {
-	return &MockCreditRefunder_RefundTx_Call{Call: _e.mock.On("RefundTx", ctx, tx, in)}
-}
-
-func (_c *MockCreditRefunder_RefundTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput)) *MockCreditRefunder_RefundTx_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 accessservices.RefundInput
-		if args[2] != nil {
-			arg2 = args[2].(accessservices.RefundInput)
-		}
-		run(arg0, arg1, arg2)
-	})
-	return _c
-}
-
-func (_c *MockCreditRefunder_RefundTx_Call) Return(count int, err error) *MockCreditRefunder_RefundTx_Call {
-	_c.Call.Return(count, err)
-	return _c
-}
-
-func (_c *MockCreditRefunder_RefundTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput) (int, error)) *MockCreditRefunder_RefundTx_Call {
+func (_c *MockCreditGranter_Grant_Call) RunAndReturn(run func(ctx context.Context, in accessservices.GrantInput) (int, error)) *MockCreditGranter_Grant_Call {
 	_c.Call.Return(run)
 	return _c
 }

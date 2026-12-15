@@ -29,9 +29,9 @@ type UpdateActionCosts struct {
 	Costs []ActionCostInput `json:"costs" binding:"required,len=4,dive"`
 }
 
-// RefundUserCredits returns AI credits to one user's current period.
-type RefundUserCredits struct {
-	Amount   int    `json:"amount" binding:"required,min=1,max=100000"`
-	Reason   string `json:"reason" binding:"required,min=1,max=2000"`
-	RefundID string `json:"refundId" binding:"required,min=1,max=100"`
+// GrantUserCredits adds AI credits to one user's current period.
+type GrantUserCredits struct {
+	Amount  int    `json:"amount" binding:"required,min=1,max=100000"`
+	Reason  string `json:"reason" binding:"required,min=1,max=2000"`
+	GrantID string `json:"grantId" binding:"required,min=1,max=100"`
 }

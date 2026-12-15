@@ -28,13 +28,13 @@ type AdminAccessService struct {
 	events   repositories.UsageEventRepository
 	costs    repositories.ActionCreditCostRepository
 	tx       repositories.TransactionManager
-	refunds  CreditRefunder
+	grants   CreditGranter
 	policy   SnapshotRefresher
 }
 
 // NewAdminAccessService builds the admin service.
-func NewAdminAccessService(limits repositories.PlanFeatureLimitRepository, counters repositories.UsageCounterRepository, events repositories.UsageEventRepository, costs repositories.ActionCreditCostRepository, tx repositories.TransactionManager, refunds CreditRefunder, policy SnapshotRefresher) *AdminAccessService {
-	return &AdminAccessService{limits: limits, counters: counters, events: events, costs: costs, tx: tx, refunds: refunds, policy: policy}
+func NewAdminAccessService(limits repositories.PlanFeatureLimitRepository, counters repositories.UsageCounterRepository, events repositories.UsageEventRepository, costs repositories.ActionCreditCostRepository, tx repositories.TransactionManager, grants CreditGranter, policy SnapshotRefresher) *AdminAccessService {
+	return &AdminAccessService{limits: limits, counters: counters, events: events, costs: costs, tx: tx, grants: grants, policy: policy}
 }
 
 // ListLimits returns the whole catalog for the admin table.
@@ -105,33 +105,36 @@ func (s *AdminAccessService) UserUsage(ctx context.Context, userID string) (*res
 	return out, nil
 }
 
-// RefundUserCredits returns up to req.Amount used AI credits to the target
-// user's current period. Every return goes through the shared RefundService
-// so support refunds are one ledger row plus one clamped counter decrement,
-// idempotent on the caller-supplied refundId.
-func (s *AdminAccessService) RefundUserCredits(ctx context.Context, adminUserID, userID string, req requests.RefundUserCredits) (int, error) {
+// GrantUserCredits adds req.Amount AI credits to the target user's
+// current-period allowance. Every grant goes through the shared GrantService
+// so it is one ledger row plus one atomic granted increment, idempotent on
+// the caller-supplied grantId.
+func (s *AdminAccessService) GrantUserCredits(ctx context.Context, adminUserID, userID string, req requests.GrantUserCredits) (int, error) {
 	if req.Amount <= 0 {
 		return 0, common.BadRequest("amount must be positive")
 	}
 	if strings.TrimSpace(req.Reason) == "" {
 		return 0, common.BadRequest("reason is required")
 	}
-	if s.refunds == nil {
+	if strings.TrimSpace(req.GrantID) == "" {
+		return 0, common.BadRequest("grantId is required")
+	}
+	if s.grants == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "admin credit refund miswired", appErr, "userID", userID)
+		logger.Report(ctx, "admin credit grant miswired", appErr, "userID", userID)
 		return 0, appErr
 	}
-	refunded, err := s.refunds.Refund(ctx, RefundInput{
-		Actor: adminUserID, UserID: userID, Source: enums.CreditRefundSourceUserCredit,
-		LedgerRef: req.RefundID, Reason: req.Reason, Requested: req.Amount,
+	granted, err := s.grants.Grant(ctx, GrantInput{
+		Actor: adminUserID, UserID: userID, LedgerRef: req.GrantID,
+		Reason: req.Reason, Amount: req.Amount,
 	})
 	if err != nil {
-		return 0, err // Refund already mapped 409/503 with logs
+		return 0, err // Grant already mapped 409/503 with logs
 	}
-	slog.InfoContext(ctx, "admin credits refunded to user",
-		"userID", userID, "adminID", adminUserID, "requested", req.Amount,
-		"refunded", refunded, "refundID", req.RefundID, "reason", req.Reason)
-	return refunded, nil
+	slog.InfoContext(ctx, "admin credits granted to user",
+		"userID", userID, "adminID", adminUserID, "amount", granted,
+		"grantID", req.GrantID, "reason", req.Reason)
+	return granted, nil
 }
 
 func validPlanKey(plan enums.PlanKey) bool {

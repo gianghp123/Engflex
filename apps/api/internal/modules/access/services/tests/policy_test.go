@@ -151,6 +151,55 @@ func TestEvaluateMatrix(t *testing.T) {
 	}
 }
 
+func TestEvaluateEffectiveLimitIncludesGrants(t *testing.T) {
+	limits := map[enums.CounterKind]accessservices.Limit{
+		enums.CounterKindAICredit: limit(true, 20, enums.UsagePeriodMonth),
+	}
+	tests := []struct {
+		name          string
+		usage         accessservices.UsageSnapshot
+		wantAllow     bool
+		wantLimit     int
+		wantRemaining int
+	}{
+		{
+			name: "grant extends allowance beyond plan limit",
+			usage: accessservices.UsageSnapshot{
+				enums.CounterKindAICredit: {Used: 20, Granted: 5},
+			},
+			wantAllow: true, wantLimit: 25,
+		},
+		{
+			name: "grant is usable with zero usage",
+			usage: accessservices.UsageSnapshot{
+				enums.CounterKindAICredit: {Used: 0, Granted: 5},
+			},
+			wantAllow: true, wantLimit: 25,
+		},
+		{
+			name: "denial reports effective limit and remaining",
+			usage: accessservices.UsageSnapshot{
+				enums.CounterKindAICredit: {Used: 22, Granted: 1},
+			},
+			wantAllow: false, wantLimit: 21, wantRemaining: 0,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := accessservices.Evaluate(
+				accessservices.Principal{Plan: enums.PlanKeyFree},
+				accessservices.ActionExamReview, accessservices.DefaultCharges(accessservices.ActionExamReview),
+				limits, tt.usage)
+			require.Equal(t, tt.wantAllow, d.Allow)
+			assert.Equal(t, tt.wantLimit, d.Limit)
+			if !tt.wantAllow {
+				assert.Equal(t, common.CodeInsufficientCredits, d.Code)
+				assert.Equal(t, tt.wantRemaining, d.Remaining)
+			}
+		})
+	}
+}
+
 func TestEvaluateReportsTightestRemaining(t *testing.T) {
 	// 95/100 credits used, a 5-credit free talk: the credit counter is the
 	// only limiter and it reports zero remaining.

@@ -109,6 +109,7 @@ type Limit struct {
 type CounterUsage struct {
 	Used     int
 	Reserved int
+	Granted  int
 }
 
 // UsageSnapshot carries the counters a decision needs, already read.
@@ -196,20 +197,21 @@ func Evaluate(p Principal, action Action, charges []Charge, limits map[enums.Cou
 		}
 		u := usage[ch.Counter]
 		used := u.Used + u.Reserved
-		if used+ch.Amount > lim.Value {
+		effective := lim.Value + u.Granted
+		if used+ch.Amount > effective {
 			d.Allow = false
 			d.Code = common.CodeInsufficientCredits
 			d.LimitingCounter = ch.Counter
-			d.Limit = lim.Value
+			d.Limit = effective
 			d.Used = used
-			d.Remaining = lim.Value - used
+			d.Remaining = max(effective-used, 0)
 			return d
 		}
-		remaining := lim.Value - used - ch.Amount
+		remaining := effective - used - ch.Amount
 		if tightest == -1 || remaining < tightest {
 			tightest = remaining
 			d.LimitingCounter = ch.Counter
-			d.Limit = lim.Value
+			d.Limit = effective
 			d.Used = used
 			d.Remaining = remaining
 		}

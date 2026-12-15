@@ -87,31 +87,32 @@ func (h *AdminAccessController) UserUsage(c *gin.Context) {
 	common.OK(c, "usage listed", out)
 }
 
-// RefundUserCredits godoc
-// @Summary      Refund AI credits to a user's current period (admin)
+// GrantUserCredits godoc
+// @Summary      Add AI credits to a user's current period (admin)
 // @Tags         admin-premium
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
 // @Param        id path string true "user id"
-// @Param        request body requests.RefundUserCredits true "refund payload"
-// @Success      200 {object} common.ApiResponse{data=responses.CreditRefundResult}
+// @Param        request body requests.GrantUserCredits true "grant payload"
+// @Success      200 {object} common.ApiResponse{data=responses.CreditGrantResult}
 // @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
 // @Failure      403 {object} common.ApiResponse
-// @Router       /admin/users/{id}/credits/refund [post]
-func (h *AdminAccessController) RefundUserCredits(c *gin.Context) {
-	var req requests.RefundUserCredits
+// @Failure      409 {object} common.ApiResponse
+// @Router       /admin/users/{id}/credits/grant [post]
+func (h *AdminAccessController) GrantUserCredits(c *gin.Context) {
+	var req requests.GrantUserCredits
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	credits, err := h.admin.RefundUserCredits(c.Request.Context(), middleware.UserID(c), c.Param("id"), req)
+	credits, err := h.admin.GrantUserCredits(c.Request.Context(), middleware.UserID(c), c.Param("id"), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
-	common.OK(c, "credits refunded", responses.CreditRefundResult{RefundedCredits: credits})
+	common.OK(c, "credits granted", responses.CreditGrantResult{GrantedCredits: credits})
 }
 
 // ListActionCosts godoc

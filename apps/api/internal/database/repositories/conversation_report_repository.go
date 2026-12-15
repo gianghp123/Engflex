@@ -26,7 +26,7 @@ type ConversationReportRepository interface {
 	GetByClientEvent(ctx context.Context, userID, clientEventID string) (*models.ConversationReport, error)
 	List(ctx context.Context, f ConversationReportFilter) ([]*models.ConversationReport, error)
 	Count(ctx context.Context, f ConversationReportFilter) (int64, error)
-	Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote, resolvedBy string, refundedCredits int) (*models.ConversationReport, error)
+	Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote, resolvedBy string) (*models.ConversationReport, error)
 	WithTx(tx *gorm.DB) ConversationReportRepository
 }
 
@@ -90,19 +90,18 @@ func (r *conversationReportRepository) Count(ctx context.Context, f Conversation
 	return n, nil
 }
 
-func (r *conversationReportRepository) Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote, resolvedBy string, refundedCredits int) (*models.ConversationReport, error) {
+func (r *conversationReportRepository) Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote, resolvedBy string) (*models.ConversationReport, error) {
 	if _, err := parseID(id, "reportId"); err != nil {
 		return nil, err
 	}
 	res := r.db.WithContext(ctx).Model(&models.ConversationReport{}).
 		Where("id = ? AND status = ?", id, enums.ConversationReportStatusOpen).
 		Updates(map[string]any{
-			"status":           status,
-			"admin_note":       adminNote,
-			"resolved_by":      resolvedBy,
-			"resolved_at":      gorm.Expr("now()"),
-			"refunded_credits": refundedCredits,
-			"updated_at":       gorm.Expr("now()"),
+			"status":      status,
+			"admin_note":  adminNote,
+			"resolved_by": resolvedBy,
+			"resolved_at": gorm.Expr("now()"),
+			"updated_at":  gorm.Expr("now()"),
 		})
 	if res.Error != nil {
 		return nil, res.Error

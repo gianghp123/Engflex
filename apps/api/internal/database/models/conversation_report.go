@@ -7,7 +7,7 @@ import (
 )
 
 // ConversationReport is one user-submitted failure report. It is kept after
-// the conversation row is deleted so support can still refund the charge.
+// the conversation row is deleted so support can still review the session.
 type ConversationReport struct {
 	ID              string                           `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	UserID          string                           `gorm:"not null;uniqueIndex:idx_conversation_reports_user_event" json:"userId"`
@@ -18,7 +18,6 @@ type ConversationReport struct {
 	ClientErrorCode string                           `gorm:"not null;default:''" json:"clientErrorCode"`
 	Status          enums.ConversationReportStatus   `gorm:"not null;type:text" json:"status"`
 	AdminNote       string                           `gorm:"not null;default:''" json:"adminNote"`
-	RefundedCredits int                              `gorm:"not null;default:0" json:"refundedCredits"`
 	ResolvedBy      *string                          `json:"resolvedBy,omitempty"`
 	ResolvedAt      *time.Time                       `json:"resolvedAt,omitempty"`
 	CreatedAt       time.Time                        `gorm:"autoCreateTime" json:"createdAt"`

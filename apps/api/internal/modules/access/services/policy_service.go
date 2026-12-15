@@ -217,10 +217,10 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 	return credits, err
 }
 
-// CurrentPeriodKey implements RefundService's PeriodResolver: the target
-// user's current plan period key — the key a refund must land in. Phase 1
-// cuts the calendar month; Phase 2 (subscription-anchored cycles) makes
-// paid principals resolve their cycle key here instead.
+// CurrentPeriodKey implements GrantService's PeriodResolver: the target
+// user's current plan period key — the period a grant lands in and expires
+// with. Paid principals resolve their subscription cycle key; free principals
+// use the calendar month.
 func (s *PolicyService) CurrentPeriodKey(ctx context.Context, userID string) (string, error) {
 	p, err := s.Principal(ctx, userID, false)
 	if err != nil {
@@ -355,7 +355,7 @@ func (s *PolicyService) Decide(ctx context.Context, userID string, isAdmin bool,
 				continue
 			}
 			if r.PeriodKey == s.PeriodKeyFor(p, lim.Period, now) {
-				usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved}
+				usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved, Granted: r.Granted}
 			}
 		}
 	}

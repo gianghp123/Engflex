@@ -12,20 +12,18 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
-	"engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/conversations/dtos/requests"
 )
 
 type ConversationReportService struct {
 	reports       repositories.ConversationReportRepository
 	conversations repositories.ConversationRepository
-	refunds       services.CreditRefunder
 	usageEvents   repositories.UsageEventRepository
 	tx            repositories.TransactionManager
 }
 
-func NewConversationReportService(reports repositories.ConversationReportRepository, conversations repositories.ConversationRepository, refunds services.CreditRefunder, usageEvents repositories.UsageEventRepository, tx repositories.TransactionManager) *ConversationReportService {
-	return &ConversationReportService{reports: reports, conversations: conversations, refunds: refunds, usageEvents: usageEvents, tx: tx}
+func NewConversationReportService(reports repositories.ConversationReportRepository, conversations repositories.ConversationRepository, usageEvents repositories.UsageEventRepository, tx repositories.TransactionManager) *ConversationReportService {
+	return &ConversationReportService{reports: reports, conversations: conversations, usageEvents: usageEvents, tx: tx}
 }
 
 func (s *ConversationReportService) Create(ctx context.Context, userID, conversationID string, req requests.CreateConversationReport) (*models.ConversationReport, error) {
@@ -123,23 +121,9 @@ func (s *ConversationReportService) Resolve(ctx context.Context, adminUserID, re
 		return nil, appErr
 	}
 	var updated *models.ConversationReport
-	refunded := 0
 	txErr := s.tx.Run(ctx, func(tx *gorm.DB) error {
-		if req.Refund {
-			if s.refunds == nil {
-				return common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-			}
-			var rerr error
-			refunded, rerr = s.refunds.RefundTx(ctx, tx, services.RefundInput{
-				Actor: adminUserID, UserID: row.UserID, Source: enums.CreditRefundSourceReport,
-				LedgerRef: reportID, ConversationID: row.ConversationID, Reason: req.AdminNote,
-			})
-			if rerr != nil {
-				return rerr
-			}
-		}
 		var rerr error
-		updated, rerr = s.reports.WithTx(tx).Resolve(ctx, reportID, req.Status, req.AdminNote, adminUserID, refunded)
+		updated, rerr = s.reports.WithTx(tx).Resolve(ctx, reportID, req.Status, req.AdminNote, adminUserID)
 		return rerr
 	})
 	if errors.Is(txErr, repositories.ErrConversationReportNotOpen) {
@@ -150,7 +134,7 @@ func (s *ConversationReportService) Resolve(ctx context.Context, adminUserID, re
 		logger.Report(ctx, "report resolve failed", appErr, "reportID", reportID, "cause", txErr.Error())
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "conversation report resolved", "reportID", reportID, "status", string(req.Status), "refundedCredits", refunded, "adminID", adminUserID)
+	slog.InfoContext(ctx, "conversation report resolved", "reportID", reportID, "status", string(req.Status), "adminID", adminUserID)
 	return updated, nil
 }
 
@@ -163,46 +147,4 @@ func (s *ConversationReportService) Attention(ctx context.Context, limit int) ([
 	}
 	slog.InfoContext(ctx, "stale live sessions listed", "rows", len(rows))
 	return rows, nil
-}
-
-func (s *ConversationReportService) RefundConversation(ctx context.Context, adminUserID, conversationID, reason string) (int, error) {
-	if s.refunds == nil {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "direct refund miswired", appErr, "conversationID", conversationID)
-		return 0, appErr
-	}
-	conv, err := s.conversations.GetByID(ctx, conversationID)
-	targetUser := ""
-	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			appErr := common.FromDBError(err, "conversation")
-			logger.Report(ctx, "direct refund conversation lookup failed", appErr, "conversationID", conversationID)
-			return 0, appErr
-		}
-		if s.usageEvents == nil {
-			return 0, common.NotFound("conversation not found")
-		}
-		event, eerr := s.usageEvents.GetByRef(ctx, enums.UsageRefTypeConversation, conversationID)
-		if eerr != nil {
-			if !errors.Is(eerr, gorm.ErrRecordNotFound) {
-				appErr := common.FromDBError(eerr, "usage event")
-				logger.Report(ctx, "direct refund usage lookup failed", appErr, "conversationID", conversationID)
-				return 0, appErr
-			}
-			return 0, common.NotFound("conversation not found")
-		}
-		targetUser = event.UserID
-	} else {
-		targetUser = conv.UserID
-	}
-	credits, err := s.refunds.Refund(ctx, services.RefundInput{
-		Actor: adminUserID, UserID: targetUser, Source: enums.CreditRefundSourceConversation,
-		LedgerRef: conversationID, ConversationID: conversationID, Reason: reason,
-	})
-	if err != nil {
-		logger.Report(ctx, "direct refund failed", err, "conversationID", conversationID, "adminID", adminUserID)
-		return 0, err
-	}
-	slog.InfoContext(ctx, "conversation refunded directly", "conversationID", conversationID, "adminID", adminUserID, "credits", credits, "reason", reason)
-	return credits, nil
 }

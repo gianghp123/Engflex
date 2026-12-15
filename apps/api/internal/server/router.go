@@ -213,11 +213,10 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	marketing.RegisterRoutes(v1, db)
 	assist.RegisterRoutes(v1, cfg.LLM, translateLimiter)
 	conversations.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, sessionLimiter, &conversationservices.AccessDependencies{
-		Policy:  accessSvc.Policy,
-		Usage:   accessSvc.Usage,
-		Refunds: accessSvc.Refunds,
-		Loc:     cfg.Access.Location(),
-		Tx:      repositories.NewTransactionManager(db),
+		Policy: accessSvc.Policy,
+		Usage:  accessSvc.Usage,
+		Loc:    cfg.Access.Location(),
+		Tx:     repositories.NewTransactionManager(db),
 	}, appMetrics)
 	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)

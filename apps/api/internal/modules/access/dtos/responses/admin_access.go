@@ -14,7 +14,7 @@ type UserUsage struct {
 	Events   []*models.UsageEvent   `json:"events"`
 }
 
-// CreditRefundResult reports how many credits were actually returned.
-type CreditRefundResult struct {
-	RefundedCredits int `json:"refundedCredits"`
+// CreditGrantResult reports how many credits were added to the current period.
+type CreditGrantResult struct {
+	GrantedCredits int `json:"grantedCredits"`
 }

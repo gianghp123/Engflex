@@ -177,6 +177,33 @@ func TestMyUsageCountersMirrorMe(t *testing.T) {
 		assert.Equal(t, 88, got.Counters[0].Remaining)
 		require.NotNil(t, got.Counters[0].ResetAt)
 	})
+
+	t.Run("current period grant extends limit and is ignored after rollover", func(t *testing.T) {
+		policy := accessservices.NewPolicyService(fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
+			repomocks.NewMockUsageCounterRepository(t),
+			repomocks.NewMockPlanFeatureLimitRepository(t),
+			repomocks.NewMockActionCreditCostRepository(t),
+			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+		monthKey := policy.PeriodKey(enums.UsagePeriodMonth, time.Now().UTC())
+
+		counters := repomocks.NewMockUsageCounterRepository(t)
+		limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+		events := repomocks.NewMockUsageEventRepository(t)
+		limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
+		counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
+			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: monthKey, Used: 12, Granted: 5},
+			{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2000-01", Granted: 99},
+		}, nil).Once()
+		events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
+			Return([]*models.UsageEvent{}, nil).Once()
+		events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+		svc := newUsageSvc(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)}, counters, limits, events)
+		got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
+		require.NoError(t, err)
+		assert.Equal(t, 105, got.Counters[0].Limit)
+		assert.Equal(t, 93, got.Counters[0].Remaining)
+	})
 }
 
 func TestMyUsageAdminMirrorsMe(t *testing.T) {

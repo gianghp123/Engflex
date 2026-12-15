@@ -129,7 +129,7 @@ func IsAdmin(c *gin.Context) bool {
 
 // RequireAdmin allows only admin-role callers. Compose after RequireAuth;
 // without it Role defaults to user and every request 403s (fail-closed).
-// Mounted by the conversation report/refund and stale-live audit routes.
+// Mounted by the conversation report and stale-live audit routes.
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if Role(c) != enums.UserRoleAdmin {

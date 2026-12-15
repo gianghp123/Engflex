@@ -571,7 +571,7 @@ func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
 	}
 }
 
-// TestCurrentPeriodKeyCutsCycleKey pins the refund-targeting seam: a paid
+// TestCurrentPeriodKeyCutsCycleKey pins the grant-targeting seam: a paid
 // principal with an active subscription resolves its subscription-cycle key
 // (sub:<id>:0 for a fresh anchor), never the calendar month.
 func TestCurrentPeriodKeyCutsCycleKey(t *testing.T) {

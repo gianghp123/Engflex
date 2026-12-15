@@ -443,8 +443,10 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 
 	// The engine forgot this session (dispatcher restart, pending TTL): the
 	// cached start reply is poison. A pending conversation still holds its
-	// charge (release it); a live one already committed (refund it). Both
-	// calls are idempotent and no-op in the wrong state.
+	// charge (release it); a live committed charge is left untouched — the
+	// user gets the error modal and may report, and an admin adds credits
+	// manually if warranted. Both cleanup calls are idempotent and no-op in
+	// the wrong state.
 	if status == http.StatusNotFound {
 		if _, err := s.conversations.ClearSpeechStart(ctx, conv.ID); err != nil {
 			appErr := common.FromDBError(err, "conversation")
@@ -454,14 +456,6 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 		if s.access != nil && s.access.Usage != nil {
 			if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
 				logger.Report(ctx, "release pending voice charge failed", rerr, "conversationID", conv.ID)
-			}
-		}
-		if s.access != nil && s.access.Refunds != nil {
-			if _, rerr := s.access.Refunds.Refund(ctx, accessservices.RefundInput{
-				UserID: userID, Source: enums.CreditRefundSourceEngineLoss,
-				LedgerRef: conv.ID, ConversationID: conv.ID, Reason: "voice engine forgot the session",
-			}); rerr != nil {
-				logger.Report(ctx, "refund committed session failed", rerr, "conversationID", conv.ID)
 			}
 		}
 		appErr := common.Conflict("voice session expired")

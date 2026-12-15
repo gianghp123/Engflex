@@ -98,7 +98,7 @@ func TestUpdatePlanLimitsValidation(t *testing.T) {
 						return nil
 					}).Once()
 			}
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditGranter(t), policy)
 			err := svc.UpdatePlanLimits(context.Background(), tt.plan, req)
 			if tt.wantErr == 0 {
 				require.NoError(t, err)
@@ -117,7 +117,7 @@ func TestUpdatePlanLimitsSnapshotRefreshIsBestEffort(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	limits.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 	policy := &stubRefresher{err: errors.New("snapshot store down")}
-	svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
+	svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditGranter(t), policy)
 	require.NoError(t, svc.UpdatePlanLimits(context.Background(), enums.PlanKeyFree, validLimitReq()),
 		"the write landed; snapshot refresh is best-effort (TTL converges)")
 }
@@ -145,7 +145,7 @@ func TestListLimits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			limits.EXPECT().ListAll(mock.Anything).Return(tt.rows, tt.listErr).Once()
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditGranter(t), &stubRefresher{})
 			got, err := svc.ListLimits(context.Background())
 			if tt.wantErr != 0 {
 				appErr := &common.AppError{}
@@ -185,7 +185,7 @@ func TestUserUsageRead(t *testing.T) {
 			if tt.counterErr == nil {
 				eventRepo.EXPECT().ListByUser(mock.Anything, "user_1", 50).Return(events, tt.eventErr).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
+			svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditGranter(t), &stubRefresher{})
 			got, err := svc.UserUsage(context.Background(), "user_1")
 			if tt.wantErr != 0 {
 				appErr := &common.AppError{}
@@ -249,7 +249,7 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 						return nil
 					}).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditRefunder(t), policy)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditGranter(t), policy)
 			err := svc.UpdateActionCosts(context.Background(), "admin_1", req)
 			if tt.wantErr == 0 {
 				require.NoError(t, err)
@@ -262,54 +262,53 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 	}
 }
 
-func TestRefundUserCreditsDelegatesToRefundService(t *testing.T) {
+func TestGrantUserCreditsDelegatesToGrantService(t *testing.T) {
 	tests := []struct {
 		name       string
 		amount     int
 		reason     string
-		refundID   string
-		refunded   int
-		refundErr  error
-		skipRefund bool
-		wantRefund int
+		grantID    string
+		granted    int
+		grantErr   error
+		skipGrants bool
+		wantGrant  int
 		wantErr    int
 	}{
-		{name: "delegates and reports actual", amount: 5, reason: "support", refundID: "refund-42", refunded: 3, wantRefund: 3},
-		{name: "honest zero is a no-op", amount: 5, reason: "support", refundID: "refund-43", refunded: 0, wantRefund: 0},
-		{name: "zero amount rejected", amount: 0, reason: "support", refundID: "refund-44", wantErr: 400},
-		{name: "blank reason rejected", amount: 5, reason: "   ", refundID: "refund-45", wantErr: 400},
-		{name: "already applied is 409", amount: 5, reason: "support", refundID: "refund-42",
-			refundErr: common.Conflict("this refund was already applied").WithCode("already_refunded"), wantErr: 409},
-		{name: "miswired refunds is 503", amount: 5, reason: "support", refundID: "refund-46", skipRefund: true, wantErr: 503},
+		{name: "delegates and reports granted amount", amount: 5, reason: "support", grantID: "grant-42", granted: 5, wantGrant: 5},
+		{name: "zero amount rejected", amount: 0, reason: "support", grantID: "grant-44", wantErr: 400},
+		{name: "blank reason rejected", amount: 5, reason: "   ", grantID: "grant-45", wantErr: 400},
+		{name: "blank grantId rejected", amount: 5, reason: "support", grantID: "   ", wantErr: 400},
+		{name: "already applied is 409", amount: 5, reason: "support", grantID: "grant-42",
+			grantErr: common.Conflict("credits were already granted").WithCode("already_granted"), wantErr: 409},
+		{name: "miswired grants is 503", amount: 5, reason: "support", grantID: "grant-46", skipGrants: true, wantErr: 503},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var refunds accessservices.CreditRefunder
-			if !tt.skipRefund {
-				m := accessmocks.NewMockCreditRefunder(t)
-				refunds = m
-				if tt.wantErr == 0 || tt.refundErr != nil {
-					m.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+			var grants accessservices.CreditGranter
+			if !tt.skipGrants {
+				m := accessmocks.NewMockCreditGranter(t)
+				grants = m
+				if tt.wantErr == 0 || tt.grantErr != nil {
+					m.EXPECT().Grant(mock.Anything, mock.MatchedBy(func(in accessservices.GrantInput) bool {
 						return in.Actor == "admin_1" && in.UserID == "user_1" &&
-							in.Source == enums.CreditRefundSourceUserCredit &&
-							in.LedgerRef == tt.refundID && in.Requested == tt.amount &&
+							in.LedgerRef == tt.grantID && in.Amount == tt.amount &&
 							in.Reason == tt.reason
-					})).Return(tt.refunded, tt.refundErr).Once()
+					})).Return(tt.granted, tt.grantErr).Once()
 				}
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, refunds, &stubRefresher{})
-			got, err := svc.RefundUserCredits(context.Background(), "admin_1", "user_1", requests.RefundUserCredits{
-				Amount: tt.amount, Reason: tt.reason, RefundID: tt.refundID,
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, grants, &stubRefresher{})
+			got, err := svc.GrantUserCredits(context.Background(), "admin_1", "user_1", requests.GrantUserCredits{
+				Amount: tt.amount, Reason: tt.reason, GrantID: tt.grantID,
 			})
 			if tt.wantErr != 0 {
 				appErr := requireAppError(t, err, tt.wantErr)
-				if tt.refundErr != nil {
-					assert.Equal(t, "already_refunded", appErr.Code)
+				if tt.grantErr != nil {
+					assert.Equal(t, "already_granted", appErr.Code)
 				}
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.wantRefund, got)
+			assert.Equal(t, tt.wantGrant, got)
 		})
 	}
 }

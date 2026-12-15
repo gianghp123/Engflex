@@ -52,20 +52,6 @@ type UsageEventRepository interface {
 	// GetByRef returns the newest event for one reference (the voice
 	// conversation ledger survives Finalize deleting an empty conversation).
 	GetByRef(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error)
-	// RefundCommitted releases committed rows for the given idempotency keys
-	// (spec §8.1 engine-loss refund): the engine forgot a session the meter
-	// already settled, so the charge is returned without deleting the audit
-	// rows. Returns the refunded rows so the caller can counter-refund each.
-	RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error)
-	// ListCommittedByKeys returns the user's still-committed rows for the
-	// given idempotency keys, locking them (FOR UPDATE) — the refund path
-	// reads the reversible amount before flipping anything, so a
-	// nothing-to-refund is a no-op, never a reversed charge with no returned
-	// credit. The lock serializes concurrent refunds of the same charge:
-	// under READ COMMITTED a racing transaction blocks on the lock, then
-	// re-evaluates the status predicate against the updated row and sees
-	// zero committed rows.
-	ListCommittedByKeys(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error)
 	// ListByUser returns the most recent events for one user, newest first
 	// (constant query backing the admin usage lookup).
 	ListByUser(ctx context.Context, userID string, limit int) ([]*models.UsageEvent, error)
@@ -189,37 +175,6 @@ func (r *usageEventRepository) GetByRef(ctx context.Context, refType enums.Usage
 		return nil, err
 	}
 	return &m, nil
-}
-
-func (r *usageEventRepository) RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error) {
-	out := make([]*models.UsageEvent, 0)
-	if len(keys) == 0 {
-		return out, nil
-	}
-	err := r.db.WithContext(ctx).Raw(`
-UPDATE usage_events
-SET status = 'released', settled_at = now()
-WHERE user_id = ? AND idempotency_key IN ? AND status = 'committed'
-RETURNING *`, userID, keys).Scan(&out).Error
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (r *usageEventRepository) ListCommittedByKeys(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error) {
-	out := make([]*models.UsageEvent, 0)
-	if len(keys) == 0 {
-		return out, nil
-	}
-	err := r.db.WithContext(ctx).
-		Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("user_id = ? AND idempotency_key IN ? AND status = ?", userID, keys, enums.UsageEventStatusCommitted).
-		Find(&out).Error
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (r *usageEventRepository) ListByUser(ctx context.Context, userID string, limit int) ([]*models.UsageEvent, error) {

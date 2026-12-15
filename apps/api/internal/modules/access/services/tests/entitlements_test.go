@@ -48,6 +48,15 @@ func TestMyEntitlementsShape(t *testing.T) {
 			wantCredits: responses.CounterView{Limit: 100, Used: 12, Reserved: 0, Remaining: 88},
 		},
 		{
+			name: "paid user with current-period grant",
+			sub:  paidSub(enums.SubscriptionPlanOneMonth),
+			counters: []*models.UsageCounter{
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: currentMonthKey(), Used: 12, Granted: 5},
+			},
+			wantPlan:    enums.PlanKey1M,
+			wantCredits: responses.CounterView{Limit: 105, Used: 12, Reserved: 0, Remaining: 93},
+		},
+		{
 			name:        "free user with no usage",
 			counters:    []*models.UsageCounter{},
 			wantPlan:    enums.PlanKeyFree,

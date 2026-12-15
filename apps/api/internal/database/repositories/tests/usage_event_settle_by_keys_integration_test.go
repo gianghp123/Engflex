@@ -62,9 +62,8 @@ func TestSettleWithoutCounterRowReportsDrift(t *testing.T) {
 	db := newIntegrationDB(t)
 	ctx := context.Background()
 	counters := repositories.NewUsageCounterRepository(db)
-	// No counter row exists for ghost_user: Commit/Release/Refund must
-	// report drift, not a silent no-op.
+	// No counter row exists for ghost_user: Commit/Release must report
+	// drift, not a silent no-op.
 	require.ErrorIs(t, counters.Commit(ctx, "ghost_user", enums.CounterKindAICredit, "2026-12", 5), repositories.ErrCounterDrift)
 	require.ErrorIs(t, counters.Release(ctx, "ghost_user", enums.CounterKindAICredit, "2026-12", 5), repositories.ErrCounterDrift)
-	require.ErrorIs(t, counters.Refund(ctx, "ghost_user", enums.CounterKindAICredit, "2026-12", 5), repositories.ErrCounterDrift)
 }
