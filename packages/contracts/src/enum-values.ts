@@ -12,7 +12,6 @@ export const CONVERSATION_MODE_VALUES = ["free_talk", "roleplay"] as const satis
 export const CONVERSATION_REPORT_CATEGORY_VALUES = ["session_error", "audio_problem", "billing", "other"] as const satisfies readonly Enums.ConversationReportCategory[];
 export const CONVERSATION_REPORT_STATUS_VALUES = ["open", "resolved", "dismissed"] as const satisfies readonly Enums.ConversationReportStatus[];
 export const CONVERSATION_STATUS_VALUES = ["pending", "live", "ended", "failed"] as const satisfies readonly Enums.ConversationStatus[];
-export const CREDIT_REFUND_SOURCE_VALUES = ["report", "conversation", "engine_loss", "user_credit"] as const satisfies readonly Enums.CreditRefundSource[];
 export const ERROR_TYPE_VALUES = ["verb_tense", "subject_verb_agreement", "article", "preposition", "plural", "word_order", "spelling", "punctuation", "lexical_choice", "collocation", "other"] as const satisfies readonly Enums.ErrorType[];
 export const EXAM_MODE_VALUES = ["exam", "practice"] as const satisfies readonly Enums.ExamMode[];
 export const EXAM_ORIGIN_VALUES = ["import", "admin"] as const satisfies readonly Enums.ExamOrigin[];

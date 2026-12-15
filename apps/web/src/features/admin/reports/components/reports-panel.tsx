@@ -22,7 +22,6 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { Field, FieldLabel } from "#/components/ui/field";
-import { Input } from "#/components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -30,7 +29,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import {
 	DataTable,
@@ -38,10 +36,8 @@ import {
 } from "#/features/admin/components/data-table";
 import {
 	useConversationReports,
-	useRefundUserCredits,
 	useResolveConversationReport,
 } from "#/features/admin/reports/queries";
-import { ApiError } from "#/lib/api";
 import { enumOptions } from "#/lib/enum-options";
 import { m } from "#/paraglide/messages";
 
@@ -63,20 +59,9 @@ export function ReportsPanel() {
 	const [status, setStatus] = useState<ConversationReportStatus | "">("open");
 	const query = useConversationReports(page, DefaultPageSize, status);
 	const resolveMutation = useResolveConversationReport();
-	const refundMutation = useRefundUserCredits();
 
 	const [target, setTarget] = useState<ConversationReport | null>(null);
 	const [adminNote, setAdminNote] = useState("");
-	const [doRefund, setDoRefund] = useState(false);
-	const [userId, setUserId] = useState("");
-	const [amount, setAmount] = useState("1");
-	const [reason, setReason] = useState("");
-	const [refundId, setRefundId] = useState(() => crypto.randomUUID());
-	const parsedAmount = Number(amount);
-	const refundAmountValid =
-		Number.isInteger(parsedAmount) &&
-		parsedAmount >= 1 &&
-		parsedAmount <= 100000;
 
 	const rows = query.data?.items ?? [];
 	const columns: DataTableColumn<ConversationReport>[] = [
@@ -120,12 +105,6 @@ export function ReportsPanel() {
 			),
 		},
 		{
-			id: "refunded",
-			header: m["admin.reports.columns.refunded"](),
-			cell: (row) =>
-				row.refundedCredits > 0 ? String(row.refundedCredits) : "—",
-		},
-		{
 			id: "actions",
 			header: "",
 			cell: (row) =>
@@ -137,7 +116,6 @@ export function ReportsPanel() {
 						onClick={() => {
 							setTarget(row);
 							setAdminNote("");
-							setDoRefund(row.category === "billing");
 						}}
 					>
 						{m["admin.reports.resolve"]()}
@@ -151,58 +129,18 @@ export function ReportsPanel() {
 		const body: ResolveConversationReport = {
 			status: "resolved",
 			adminNote,
-			refund: doRefund,
 		};
 		resolveMutation.mutate(
 			{ id: target.id, body },
 			{
-				onSuccess: (report) => {
-					toast.success(
-						m["admin.reports.refundedCredits"]({
-							credits: report.refundedCredits,
-						}),
-					);
+				onSuccess: () => {
+					toast.success(m["admin.toast.updated"]());
 					setTarget(null);
 				},
 				onError: (error) =>
 					toast.error(
 						error instanceof Error ? error.message : m["admin.toast.error"](),
 					),
-			},
-		);
-	}
-
-	function submitDirectRefund() {
-		if (!refundAmountValid) return;
-		refundMutation.mutate(
-			{ userId: userId.trim(), amount: parsedAmount, reason, refundId },
-			{
-				onSuccess: (result) => {
-					if (result.refundedCredits === 0) {
-						toast.info(m["admin.reports.nothingToRefund"]());
-					} else {
-						toast.success(
-							m["admin.reports.refundedCredits"]({
-								credits: result.refundedCredits,
-							}),
-						);
-					}
-					setUserId("");
-					setAmount("1");
-					setReason("");
-					setRefundId(crypto.randomUUID());
-				},
-				onError: (error) => {
-					// A 409 consumed the idempotency key without refunding:
-					// rotate it so the form can be reused for another user.
-					// Other errors keep the key for a safe retry.
-					if (error instanceof ApiError && error.status === 409) {
-						setRefundId(crypto.randomUUID());
-					}
-					toast.error(
-						error instanceof Error ? error.message : m["admin.toast.error"](),
-					);
-				},
 			},
 		);
 	}
@@ -253,55 +191,6 @@ export function ReportsPanel() {
 				onPageChange={setPage}
 			/>
 
-			<section className="surface-card flex flex-col gap-3 p-5">
-				<div>
-					<h2 className="text-base font-bold text-foreground">
-						{m["admin.reports.directTitle"]()}
-					</h2>
-					<p className="text-sm text-muted-foreground">
-						{m["admin.reports.directDescription"]()}
-					</p>
-				</div>
-				<Field>
-					<FieldLabel>{m["admin.reports.userId"]()}</FieldLabel>
-					<Input
-						value={userId}
-						onChange={(event) => setUserId(event.target.value)}
-						placeholder="user_..."
-					/>
-				</Field>
-				<Field>
-					<FieldLabel>{m["admin.reports.credits"]()}</FieldLabel>
-					<Input
-						type="number"
-						min={1}
-						max={100000}
-						step={1}
-						value={amount}
-						onChange={(event) => setAmount(event.target.value)}
-					/>
-				</Field>
-				<Field>
-					<FieldLabel>{m["admin.reports.reason"]()}</FieldLabel>
-					<Textarea
-						value={reason}
-						onChange={(event) => setReason(event.target.value)}
-						maxLength={2000}
-					/>
-				</Field>
-				<SubmitButton
-					type="button"
-					className="w-fit"
-					pending={refundMutation.isPending}
-					disabled={
-						!userId.trim() || !refundAmountValid || reason.trim().length === 0
-					}
-					onClick={submitDirectRefund}
-				>
-					{m["admin.reports.refundSubmit"]()}
-				</SubmitButton>
-			</section>
-
 			<Dialog
 				open={target !== null}
 				onOpenChange={(open) => !open && setTarget(null)}
@@ -323,17 +212,6 @@ export function ReportsPanel() {
 								maxLength={2000}
 							/>
 						</Field>
-						<label
-							htmlFor="report-refund"
-							className="flex items-center gap-2 text-sm"
-						>
-							<Switch
-								id="report-refund"
-								checked={doRefund}
-								onCheckedChange={setDoRefund}
-							/>
-							{m["admin.reports.refundLabel"]()}
-						</label>
 					</div>
 					<DialogFooter>
 						<SubmitButton

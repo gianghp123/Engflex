@@ -76,6 +76,14 @@
         "planLabel": "Plan",
         "planNone": "None (remove subscription)",
         "noteLabel": "Note (optional)"
+      },
+      "grant": {
+        "action": "Add credits",
+        "title": "Add credits to {email}",
+        "description": "Adds AI credits to the user's current period. Credits reset with the user's period.",
+        "credits": "Credits",
+        "reason": "Reason",
+        "grantedCredits": "{credits} credits added"
       }
     },
     "premium": {
@@ -241,7 +249,7 @@
     },
     "reports": {
       "title": "Session reports",
-      "description": "Review user reports and refund charged sessions.",
+      "description": "Review user reports and resolve them.",
       "tabs": {
         "all": "All"
       },
@@ -256,20 +264,10 @@
         "conversation": "Conversation",
         "category": "Category",
         "message": "Message",
-        "status": "Status",
-        "refunded": "Refunded"
+        "status": "Status"
       },
       "resolve": "Resolve",
-      "adminNote": "Admin note",
-      "refundLabel": "Refund the committed AI credit",
-      "refundedCredits": "{credits} credits refunded",
-      "nothingToRefund": "Nothing to refund — the user has no committed usage in the current period.",
-      "directTitle": "Refund credits to user",
-      "directDescription": "For support cases with no user report. Returns AI credits to the user's current period.",
-      "userId": "User ID",
-      "credits": "Credits",
-      "reason": "Reason",
-      "refundSubmit": "Refund credits"
+      "adminNote": "Admin note"
     }
   }
 }

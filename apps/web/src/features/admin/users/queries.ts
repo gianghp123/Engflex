@@ -1,7 +1,8 @@
-import type { GrantSubscription } from "@engflex/contracts";
+import type { GrantSubscription, GrantUserCredits } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	grantSubscription,
+	grantUserCredits,
 	listUsers,
 	revokeSubscription,
 	updateUserRole,
@@ -48,6 +49,21 @@ export function useRevokeSubscription() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (userId: string) => revokeSubscription(userId),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+	});
+}
+
+export function useGrantUserCredits() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({
+			userId,
+			body,
+		}: {
+			userId: string;
+			body: GrantUserCredits;
+		}) => grantUserCredits(userId, body),
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
 	});

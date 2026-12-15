@@ -26,6 +26,7 @@ export function ResourceFormDialog({
 	description,
 	onSubmit,
 	pending = false,
+	submitDisabled = false,
 	children,
 }: {
 	open: boolean;
@@ -34,6 +35,7 @@ export function ResourceFormDialog({
 	description?: string;
 	onSubmit: () => void;
 	pending?: boolean;
+	submitDisabled?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -63,7 +65,11 @@ export function ResourceFormDialog({
 						>
 							{m["admin.actions.cancel"]()}
 						</Button>
-						<SubmitButton type="submit" pending={pending}>
+						<SubmitButton
+							type="submit"
+							pending={pending}
+							disabled={submitDisabled}
+						>
 							{m["admin.actions.save"]()}
 						</SubmitButton>
 					</DialogFooter>

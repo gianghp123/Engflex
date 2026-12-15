@@ -76,6 +76,14 @@
         "planLabel": "Gói",
         "planNone": "Không (xoá subscription)",
         "noteLabel": "Ghi chú (không bắt buộc)"
+      },
+      "grant": {
+        "action": "Thêm credit",
+        "title": "Thêm credit cho {email}",
+        "description": "Thêm credit AI vào kỳ hiện tại của người dùng. Credit sẽ reset theo kỳ của người dùng.",
+        "credits": "Số credit",
+        "reason": "Lý do",
+        "grantedCredits": "Đã thêm {credits} credit"
       }
     },
     "premium": {
@@ -241,7 +249,7 @@
     },
     "reports": {
       "title": "Báo cáo phiên",
-      "description": "Xem báo cáo của người dùng và hoàn credit cho các phiên bị trừ.",
+      "description": "Xem và xử lý báo cáo của người dùng.",
       "tabs": {
         "all": "Tất cả"
       },
@@ -256,20 +264,10 @@
         "conversation": "Phiên",
         "category": "Loại",
         "message": "Nội dung",
-        "status": "Trạng thái",
-        "refunded": "Đã hoàn"
+        "status": "Trạng thái"
       },
       "resolve": "Xử lý",
-      "adminNote": "Ghi chú của admin",
-      "refundLabel": "Hoàn credit AI đã trừ",
-      "refundedCredits": "Đã hoàn {credits} credit",
-      "nothingToRefund": "Không có gì để hoàn — người dùng không có lượt sử dụng nào trong kỳ hiện tại.",
-      "directTitle": "Hoàn credit cho người dùng",
-      "directDescription": "Dùng cho trường hợp hỗ trợ không có báo cáo. Hoàn credit AI vào kỳ hiện tại của người dùng.",
-      "userId": "Mã người dùng",
-      "credits": "Số credit",
-      "reason": "Lý do",
-      "refundSubmit": "Hoàn credit"
+      "adminNote": "Ghi chú của admin"
     }
   }
 }

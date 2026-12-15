@@ -200,13 +200,9 @@ export interface ConversationReport {
   clientErrorCode: string;
   status: ConversationReportStatus;
   adminNote: string;
-  refundedCredits: number /* int */;
   resolvedBy?: string;
   resolvedAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
-}
-export interface RefundResult {
-  refundedCredits: number /* int */;
 }
 export interface SessionAttention {
   id: string;

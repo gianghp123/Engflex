@@ -1,5 +1,7 @@
 import type {
+	CreditGrantResult,
 	GrantSubscription,
+	GrantUserCredits,
 	Pagination,
 	Subscription,
 	User,
@@ -37,5 +39,15 @@ export function grantSubscription(
 export function revokeSubscription(userId: string): Promise<null> {
 	return api<null>(API_ROUTES.ADMIN.USER_SUBSCRIPTIONS(userId), {
 		method: "DELETE",
+	});
+}
+
+export function grantUserCredits(
+	userId: string,
+	body: GrantUserCredits,
+): Promise<CreditGrantResult> {
+	return api<CreditGrantResult>(API_ROUTES.ADMIN.USER_CREDIT_GRANT(userId), {
+		method: "POST",
+		body: JSON.stringify(body),
 	});
 }

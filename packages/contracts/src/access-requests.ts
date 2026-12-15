@@ -35,12 +35,12 @@ export interface UpdateActionCosts {
   costs: ActionCostInput[];
 }
 /**
- * RefundUserCredits returns AI credits to one user's current period.
+ * GrantUserCredits adds AI credits to one user's current period.
  */
-export interface RefundUserCredits {
+export interface GrantUserCredits {
   amount: number /* int */;
   reason: string;
-  refundId: string;
+  grantId: string;
 }
 
 //////////

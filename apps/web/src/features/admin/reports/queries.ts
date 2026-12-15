@@ -3,11 +3,7 @@ import type {
 	ResolveConversationReport,
 } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	listConversationReports,
-	refundUserCredits,
-	resolveConversationReport,
-} from "./service";
+import { listConversationReports, resolveConversationReport } from "./service";
 
 export function useConversationReports(
 	page: number,
@@ -30,27 +26,6 @@ export function useResolveConversationReport() {
 			id: string;
 			body: ResolveConversationReport;
 		}) => resolveConversationReport(id, body),
-		onSuccess: () =>
-			queryClient.invalidateQueries({
-				queryKey: ["admin", "conversation-reports"],
-			}),
-	});
-}
-
-export function useRefundUserCredits() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: ({
-			userId,
-			amount,
-			reason,
-			refundId,
-		}: {
-			userId: string;
-			amount: number;
-			reason: string;
-			refundId: string;
-		}) => refundUserCredits(userId, amount, reason, refundId),
 		onSuccess: () =>
 			queryClient.invalidateQueries({
 				queryKey: ["admin", "conversation-reports"],

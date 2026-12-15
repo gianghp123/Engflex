@@ -18,10 +18,10 @@ export interface UserUsage {
   events: (unknown /* models.UsageEvent */ | undefined)[];
 }
 /**
- * CreditRefundResult reports how many credits were actually returned.
+ * CreditGrantResult reports how many credits were added to the current period.
  */
-export interface CreditRefundResult {
-  refundedCredits: number /* int */;
+export interface CreditGrantResult {
+  grantedCredits: number /* int */;
 }
 
 //////////

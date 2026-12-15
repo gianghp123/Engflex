@@ -84,12 +84,11 @@ export const API_ROUTES = {
 		PREMIUM_LIMIT: (plan: ApiId) => `/admin/premium/limits/${plan}`,
 		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
-		USER_CREDIT_REFUND: (id: ApiId) => `/admin/users/${id}/credits/refund`,
+		USER_CREDIT_GRANT: (id: ApiId) => `/admin/users/${id}/credits/grant`,
 		VOICE_SETTINGS: "/admin/voice-settings",
 		CONVERSATION_REPORTS: "/admin/conversation-reports",
 		CONVERSATION_REPORT_RESOLVE: (id: ApiId) =>
 			`/admin/conversation-reports/${id}/resolve`,
-		CONVERSATION_REFUND: (id: ApiId) => `/admin/conversations/${id}/refund`,
 		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {

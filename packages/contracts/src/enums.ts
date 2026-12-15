@@ -165,19 +165,6 @@ export type CounterKind = string;
 export const CounterKindAICredit: CounterKind = "ai_credit";
 
 //////////
-// source: credit_refund_source.go
-
-/**
- * CreditRefundSource names the surface that returned credits. Internal
- * only — never crosses a wire DTO, so no tygo mapping is required.
- */
-export const CreditRefundSourceReport = "report";
-export const CreditRefundSourceConversation = "conversation";
-export const CreditRefundSourceEngineLoss = "engine_loss";
-export const CreditRefundSourceUserCredit = "user_credit";
-export type CreditRefundSource = typeof CreditRefundSourceReport | typeof CreditRefundSourceConversation | typeof CreditRefundSourceEngineLoss | typeof CreditRefundSourceUserCredit;
-
-//////////
 // source: error_type.go
 
 /**
