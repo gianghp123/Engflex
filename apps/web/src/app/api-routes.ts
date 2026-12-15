@@ -15,6 +15,12 @@ export const API_ROUTES = {
 	PRONUNCIATION: {
 		RESPEAK: "/pronunciation/respeak",
 	},
+	WORD_GAME: {
+		MAP: "/word-game/map",
+		WORLD: (world: ApiId) => `/word-game/worlds/${world}`,
+		CHAPTER: (order: ApiId) => `/word-game/chapters/${order}`,
+		ATTEMPT: (order: ApiId) => `/word-game/chapters/${order}/attempts`,
+	},
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		BY_ID: (id: ApiId) => `/vocabulary/${id}`,

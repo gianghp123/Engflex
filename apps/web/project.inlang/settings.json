@@ -35,7 +35,8 @@
       "./messages/{locale}/selection.json",
       "./messages/{locale}/lookup.json",
       "./messages/{locale}/contact.json",
-      "./messages/{locale}/settings.json"
+      "./messages/{locale}/settings.json",
+      "./messages/{locale}/wordgame.json"
     ]
   }
 }

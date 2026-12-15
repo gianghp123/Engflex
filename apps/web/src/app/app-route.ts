@@ -29,6 +29,10 @@ export const APP_ROUTES = {
 		DETAIL: "/vocabulary/$itemId",
 		REVIEW: "/vocabulary/review",
 	},
+	WORD_GAME: {
+		LIST: "/word-game",
+		CHAPTER: "/word-game/chapter/$order",
+	},
 	VOICE: {
 		LIST: "/voice",
 		SCENARIOS: "/voice/scenarios",

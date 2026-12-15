@@ -72,6 +72,7 @@
   --nav-lessons: #ea580c;
   --nav-voice: #2563eb;
   --nav-vocab: #059669;
+  --nav-game: #b45309;
 }
 
 .dark {
@@ -139,6 +140,7 @@
   --nav-lessons: #ea580c;
   --nav-voice: #2563eb;
   --nav-vocab: #059669;
+  --nav-game: #b45309;
 }
 
 @theme inline {
@@ -210,6 +212,7 @@
   --color-nav-lessons: var(--nav-lessons);
   --color-nav-voice: var(--nav-voice);
   --color-nav-vocab: var(--nav-vocab);
+  --color-nav-game: var(--nav-game);
 }
 
 html,

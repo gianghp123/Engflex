@@ -45,6 +45,7 @@ import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabular
 import { Route as AppVocabularyReviewRouteImport } from './routes/_app/vocabulary/review'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
+import { Route as AppWordGameIndexRouteImport } from './routes/_app/word-game/index'
 import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
 import { Route as ApiMediaSplatRouteImport } from './routes/api/media/$'
 import { Route as AppExamsIeltsIndexRouteImport } from './routes/_app/exams/ielts/index'
@@ -61,6 +62,7 @@ import { Route as AppVoiceHistoryConversationIdRouteImport } from './routes/_app
 import { Route as AppVoiceRoomConversationIdRouteImport } from './routes/_app/voice/room/$conversationId'
 import { Route as AppVoiceScenariosIndexRouteImport } from './routes/_app/voice/scenarios/index'
 import { Route as AppVoiceScenariosSlugRouteImport } from './routes/_app/voice/scenarios/$slug'
+import { Route as AppWordGameChapterOrderRouteImport } from './routes/_app/word-game/chapter/$order'
 import { Route as ApiVoiceConversationIdEndRouteImport } from './routes/api/voice/$conversationId/end'
 import { Route as ApiVoiceConversationIdOfferRouteImport } from './routes/api/voice/$conversationId/offer'
 import { Route as ApiVoiceConversationIdStartRouteImport } from './routes/api/voice/$conversationId/start'
@@ -254,6 +256,11 @@ const AppVoicePreviewRoute = AppVoicePreviewRouteImport.update({
   path: '/voice/preview',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppWordGameIndexRoute = AppWordGameIndexRouteImport.update({
+  id: '/word-game/',
+  path: '/word-game/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const ApiChatStreamRoute = ApiChatStreamRouteImport.update({
   id: '/api/chat/stream',
   path: '/api/chat/stream',
@@ -335,6 +342,11 @@ const AppVoiceScenariosIndexRoute = AppVoiceScenariosIndexRouteImport.update({
 const AppVoiceScenariosSlugRoute = AppVoiceScenariosSlugRouteImport.update({
   id: '/voice/scenarios/$slug',
   path: '/voice/scenarios/$slug',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppWordGameChapterOrderRoute = AppWordGameChapterOrderRouteImport.update({
+  id: '/word-game/chapter/$order',
+  path: '/word-game/chapter/$order',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const ApiVoiceConversationIdEndRoute =
@@ -454,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/videos/': typeof AppVideosIndexRoute
   '/vocabulary/': typeof AppVocabularyIndexRoute
   '/voice/': typeof AppVoiceIndexRoute
+  '/word-game/': typeof AppWordGameIndexRoute
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -463,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/voice/history/$conversationId': typeof AppVoiceHistoryConversationIdRoute
   '/voice/room/$conversationId': typeof AppVoiceRoomConversationIdRoute
   '/voice/scenarios/$slug': typeof AppVoiceScenariosSlugRoute
+  '/word-game/chapter/$order': typeof AppWordGameChapterOrderRoute
   '/api/voice/$conversationId/end': typeof ApiVoiceConversationIdEndRoute
   '/api/voice/$conversationId/offer': typeof ApiVoiceConversationIdOfferRoute
   '/api/voice/$conversationId/start': typeof ApiVoiceConversationIdStartRoute
@@ -519,6 +533,7 @@ export interface FileRoutesByTo {
   '/videos': typeof AppVideosIndexRoute
   '/vocabulary': typeof AppVocabularyIndexRoute
   '/voice': typeof AppVoiceIndexRoute
+  '/word-game': typeof AppWordGameIndexRoute
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -528,6 +543,7 @@ export interface FileRoutesByTo {
   '/voice/history/$conversationId': typeof AppVoiceHistoryConversationIdRoute
   '/voice/room/$conversationId': typeof AppVoiceRoomConversationIdRoute
   '/voice/scenarios/$slug': typeof AppVoiceScenariosSlugRoute
+  '/word-game/chapter/$order': typeof AppWordGameChapterOrderRoute
   '/api/voice/$conversationId/end': typeof ApiVoiceConversationIdEndRoute
   '/api/voice/$conversationId/offer': typeof ApiVoiceConversationIdOfferRoute
   '/api/voice/$conversationId/start': typeof ApiVoiceConversationIdStartRoute
@@ -587,6 +603,7 @@ export interface FileRoutesById {
   '/_app/videos/': typeof AppVideosIndexRoute
   '/_app/vocabulary/': typeof AppVocabularyIndexRoute
   '/_app/voice/': typeof AppVoiceIndexRoute
+  '/_app/word-game/': typeof AppWordGameIndexRoute
   '/_app/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/_app/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/_app/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -596,6 +613,7 @@ export interface FileRoutesById {
   '/_app/voice/history/$conversationId': typeof AppVoiceHistoryConversationIdRoute
   '/_app/voice/room/$conversationId': typeof AppVoiceRoomConversationIdRoute
   '/_app/voice/scenarios/$slug': typeof AppVoiceScenariosSlugRoute
+  '/_app/word-game/chapter/$order': typeof AppWordGameChapterOrderRoute
   '/api/voice/$conversationId/end': typeof ApiVoiceConversationIdEndRoute
   '/api/voice/$conversationId/offer': typeof ApiVoiceConversationIdOfferRoute
   '/api/voice/$conversationId/start': typeof ApiVoiceConversationIdStartRoute
@@ -655,6 +673,7 @@ export interface FileRouteTypes {
     | '/videos/'
     | '/vocabulary/'
     | '/voice/'
+    | '/word-game/'
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
@@ -664,6 +683,7 @@ export interface FileRouteTypes {
     | '/voice/history/$conversationId'
     | '/voice/room/$conversationId'
     | '/voice/scenarios/$slug'
+    | '/word-game/chapter/$order'
     | '/api/voice/$conversationId/end'
     | '/api/voice/$conversationId/offer'
     | '/api/voice/$conversationId/start'
@@ -720,6 +740,7 @@ export interface FileRouteTypes {
     | '/videos'
     | '/vocabulary'
     | '/voice'
+    | '/word-game'
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
@@ -729,6 +750,7 @@ export interface FileRouteTypes {
     | '/voice/history/$conversationId'
     | '/voice/room/$conversationId'
     | '/voice/scenarios/$slug'
+    | '/word-game/chapter/$order'
     | '/api/voice/$conversationId/end'
     | '/api/voice/$conversationId/offer'
     | '/api/voice/$conversationId/start'
@@ -787,6 +809,7 @@ export interface FileRouteTypes {
     | '/_app/videos/'
     | '/_app/vocabulary/'
     | '/_app/voice/'
+    | '/_app/word-game/'
     | '/_app/exams/ielts/history'
     | '/_app/exams/toeic/history'
     | '/_app/lessons/$slug/practice'
@@ -796,6 +819,7 @@ export interface FileRouteTypes {
     | '/_app/voice/history/$conversationId'
     | '/_app/voice/room/$conversationId'
     | '/_app/voice/scenarios/$slug'
+    | '/_app/word-game/chapter/$order'
     | '/api/voice/$conversationId/end'
     | '/api/voice/$conversationId/offer'
     | '/api/voice/$conversationId/start'
@@ -1089,6 +1113,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVoicePreviewRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/word-game/': {
+      id: '/_app/word-game/'
+      path: '/word-game'
+      fullPath: '/word-game/'
+      preLoaderRoute: typeof AppWordGameIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/api/chat/stream': {
       id: '/api/chat/stream'
       path: '/api/chat/stream'
@@ -1201,6 +1232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVoiceScenariosSlugRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/word-game/chapter/$order': {
+      id: '/_app/word-game/chapter/$order'
+      path: '/word-game/chapter/$order'
+      fullPath: '/word-game/chapter/$order'
+      preLoaderRoute: typeof AppWordGameChapterOrderRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/api/voice/$conversationId/end': {
       id: '/api/voice/$conversationId/end'
       path: '/api/voice/$conversationId/end'
@@ -1311,6 +1349,7 @@ interface AppRouteRouteChildren {
   AppVideosIndexRoute: typeof AppVideosIndexRoute
   AppVocabularyIndexRoute: typeof AppVocabularyIndexRoute
   AppVoiceIndexRoute: typeof AppVoiceIndexRoute
+  AppWordGameIndexRoute: typeof AppWordGameIndexRoute
   AppExamsIeltsHistoryRoute: typeof AppExamsIeltsHistoryRoute
   AppExamsToeicHistoryRoute: typeof AppExamsToeicHistoryRoute
   AppLessonsSlugPracticeRoute: typeof AppLessonsSlugPracticeRoute
@@ -1320,6 +1359,7 @@ interface AppRouteRouteChildren {
   AppVoiceHistoryConversationIdRoute: typeof AppVoiceHistoryConversationIdRoute
   AppVoiceRoomConversationIdRoute: typeof AppVoiceRoomConversationIdRoute
   AppVoiceScenariosSlugRoute: typeof AppVoiceScenariosSlugRoute
+  AppWordGameChapterOrderRoute: typeof AppWordGameChapterOrderRoute
   AppExamsIeltsIndexRoute: typeof AppExamsIeltsIndexRoute
   AppExamsToeicIndexRoute: typeof AppExamsToeicIndexRoute
   AppLessonsSlugIndexRoute: typeof AppLessonsSlugIndexRoute
@@ -1353,6 +1393,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppVideosIndexRoute: AppVideosIndexRoute,
   AppVocabularyIndexRoute: AppVocabularyIndexRoute,
   AppVoiceIndexRoute: AppVoiceIndexRoute,
+  AppWordGameIndexRoute: AppWordGameIndexRoute,
   AppExamsIeltsHistoryRoute: AppExamsIeltsHistoryRoute,
   AppExamsToeicHistoryRoute: AppExamsToeicHistoryRoute,
   AppLessonsSlugPracticeRoute: AppLessonsSlugPracticeRoute,
@@ -1362,6 +1403,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppVoiceHistoryConversationIdRoute: AppVoiceHistoryConversationIdRoute,
   AppVoiceRoomConversationIdRoute: AppVoiceRoomConversationIdRoute,
   AppVoiceScenariosSlugRoute: AppVoiceScenariosSlugRoute,
+  AppWordGameChapterOrderRoute: AppWordGameChapterOrderRoute,
   AppExamsIeltsIndexRoute: AppExamsIeltsIndexRoute,
   AppExamsToeicIndexRoute: AppExamsToeicIndexRoute,
   AppLessonsSlugIndexRoute: AppLessonsSlugIndexRoute,
