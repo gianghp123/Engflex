@@ -15,7 +15,7 @@ SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with r
 BUNDLE_ID ?= $(shell date -u +%Y-%m-%d)-$(shell git rev-parse --short=12 HEAD)
 BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio word-game-audio run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -74,6 +74,11 @@ benchmark-pronounce:
 # rows with details.audioUs are skipped. Review with `ARGS=--dry-run` first.
 vocab-audio:
 	@uv run --with kokoro-onnx --with soundfile --with minio --with "psycopg[binary]" --with python-dotenv scripts/generate_vocab_audio.py $(ARGS)
+
+# Generate Kokoro word-game word/example audio and upload to MinIO lesson-audio/word-game/.
+# Idempotent: rows that already carry an audio key are skipped. Review with ARGS=--dry-run first.
+word-game-audio:
+	@uv run --with kokoro-onnx --with soundfile --with minio --with "psycopg[binary]" --with python-dotenv scripts/generate_word_game_audio.py $(ARGS)
 
 # Generate the one-word MP3s for the minimal-pairs card and upload to MinIO lesson-audio/minimal-pairs/.
 minimal-pair-audio:

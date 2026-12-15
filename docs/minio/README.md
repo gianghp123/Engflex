@@ -48,8 +48,14 @@ MinIO
 │   │       └── ...                      # chỉ số item bắt đầu từ 0
 │   ├── minimal-pairs/
 │   │   └── <slug>.mp3                   # một từ cho thẻ minimal-pairs
-│   └── vocab/
-│       └── <slug>.mp3                   # audio từ điển (Kokoro), details.audioUs
+│   ├── vocab/
+│   │   └── <slug>.mp3                   # audio từ điển (Kokoro), details.audioUs
+│   └── word-game/
+│       └── chapters/
+│           └── <ord>/
+│               ├── word.mp3
+│               └── examples/
+│                   └── <ordinal>.mp3
 │
 ├── stories/                              # bucket: media-only
 │   └── <story-slug>/                     # ví dụ: bearskin, cinderella
@@ -133,6 +139,8 @@ Ví dụ object đã có:
 lesson-audio/listening/44444444-0000-4000-8000-000000000112.mp3
 lesson-audio/speaking/44444444-0000-4000-8000-000000000114/0.mp3
 ```
+
+- `word-game/`: audio target và câu ví dụ của word game (Kokoro, key ghi trên `word_game_chapters.word_audio_key` / `word_game_chapter_examples.audio_key`), sinh bởi `scripts/generate_word_game_audio.py`.
 
 ### Stories
 
