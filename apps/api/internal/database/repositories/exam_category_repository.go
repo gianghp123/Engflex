@@ -10,8 +10,8 @@ import (
 )
 
 // ExamCategoryFilter is the category-list predicate. OnlyPublished forces
-// the learner scope (published counts, empty categories dropped); the
-// caller derives it from the requester's role at the controller boundary.
+// the learner scope (published counts, empty categories dropped). The public
+// catalogue always sets it; only the admin listing leaves it false.
 type ExamCategoryFilter struct {
 	Type          enums.ExamType
 	OnlyPublished bool

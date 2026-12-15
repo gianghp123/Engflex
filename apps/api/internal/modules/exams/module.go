@@ -38,7 +38,11 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 
 	// Authoring. The raw-content read lives under /admin because the
 	// learner-facing GET /exam-tests/:id deliberately strips answer keys;
-	// widening that one would leak the exam.
+	// widening that one would leak the exam. Admin listings are also
+	// separate routes so drafts never appear in the learner catalogue,
+	// even when an admin account opens it.
+	rg.GET("/admin/exam-categories", append(admin, ctl.AdminListCategories)...)
+	rg.GET("/admin/exam-categories/:categoryId/tests", append(admin, ctl.AdminListTests)...)
 	rg.GET("/admin/exam-tests/:id", append(admin, authoringCtl.GetAuthoringTest)...)
 	rg.POST("/exam-tests", append(admin, authoringCtl.CreateTest)...)
 	rg.PUT("/exam-tests/:id", append(admin, authoringCtl.UpdateTest)...)

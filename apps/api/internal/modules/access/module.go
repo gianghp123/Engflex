@@ -64,4 +64,5 @@ func RegisterRoutes(rg *gin.RouterGroup, svc *Services) {
 	admin.GET("/premium/action-costs", adminCtl.ListActionCosts)
 	admin.PUT("/premium/action-costs", adminCtl.UpdateActionCosts)
 	admin.GET("/users/:id/usage", adminCtl.UserUsage)
+	admin.POST("/users/:id/credits/refund", adminCtl.RefundUserCredits)
 }

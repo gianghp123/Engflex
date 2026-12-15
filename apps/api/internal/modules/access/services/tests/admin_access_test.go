@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -21,17 +22,48 @@ import (
 	accessservices "engflex-api/internal/modules/access/services"
 )
 
-// stubRefresher is the SnapshotCatalog seam: records refresh calls without
-// a policy snapshot. Repository mocks stay in repositories/mocks; this is a
-// service-local interface, not a repository.
+// stubRefresher is the policy seam: records refresh calls and serves the
+// plan/limit/period answers without a real snapshot. Repository mocks stay
+// in repositories/mocks; this is a service-local interface, not a repository.
 type stubRefresher struct {
-	calls int
-	err   error
+	calls     int
+	err       error
+	plan      enums.PlanKey
+	limits    map[enums.CounterKind]accessservices.Limit
+	limitsErr error
+	periodKey string
 }
 
 func (s *stubRefresher) SnapshotCatalog(ctx context.Context) error {
 	s.calls++
 	return s.err
+}
+
+func (s *stubRefresher) Principal(_ context.Context, userID string, _ bool) (accessservices.Principal, error) {
+	plan := s.plan
+	if plan == "" {
+		plan = enums.PlanKeyFree
+	}
+	return accessservices.Principal{UserID: userID, Plan: plan}, nil
+}
+
+func (s *stubRefresher) LimitsForPlan(_ context.Context, _ enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
+	if s.limitsErr != nil {
+		return nil, s.limitsErr
+	}
+	if s.limits != nil {
+		return s.limits, nil
+	}
+	return map[enums.CounterKind]accessservices.Limit{
+		enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+	}, nil
+}
+
+func (s *stubRefresher) PeriodKey(_ enums.UsagePeriod, _ time.Time) string {
+	if s.periodKey != "" {
+		return s.periodKey
+	}
+	return "2026-12"
 }
 
 func validLimitReq() requests.UpdatePlanLimits {
@@ -257,6 +289,57 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 			}
 			appErr := requireAppError(t, err, tt.wantErr)
 			assert.NotEmpty(t, appErr.Message)
+		})
+	}
+}
+
+func TestRefundUserCredits(t *testing.T) {
+	tests := []struct {
+		name       string
+		amount     int
+		limitsErr  error
+		periodKey  string
+		refunded   int
+		repoErr    error
+		expectCall bool
+		skipPolicy bool
+		wantRefund int
+		wantErr    int
+	}{
+		{name: "refunds requested amount", amount: 5, periodKey: "2026-12", refunded: 5, expectCall: true, wantRefund: 5},
+		{name: "returns clamped amount", amount: 10, refunded: 3, expectCall: true, wantRefund: 3},
+		{name: "zero usage is a no-op", amount: 5, refunded: 0, expectCall: true, wantRefund: 0},
+		{name: "limits failure is 503", amount: 5, limitsErr: errors.New("db down"), wantErr: 503},
+		{name: "counter failure is 500", amount: 5, repoErr: errors.New("db down"), expectCall: true, wantErr: 500},
+		{name: "zero amount rejected", amount: 0, wantErr: 400},
+		{name: "miswired policy is 503", amount: 5, skipPolicy: true, wantErr: 503},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			policy := &stubRefresher{limitsErr: tt.limitsErr, periodKey: tt.periodKey}
+			period := "2026-12"
+			if tt.periodKey != "" {
+				period = tt.periodKey
+			}
+			if tt.expectCall {
+				counters.EXPECT().RefundUpTo(mock.Anything, "user_1", enums.CounterKindAICredit, period, tt.amount).
+					Return(tt.refunded, tt.repoErr).Once()
+			}
+			var policyArg accessservices.CreditRefundPolicy = policy
+			if tt.skipPolicy {
+				policyArg = nil
+			}
+			svc := accessservices.NewAdminAccessService(nil, counters, nil, nil, nil, policyArg)
+			got, err := svc.RefundUserCredits(context.Background(), "admin_1", "user_1", requests.RefundUserCredits{
+				Amount: tt.amount, Reason: "support",
+			})
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantRefund, got)
 		})
 	}
 }

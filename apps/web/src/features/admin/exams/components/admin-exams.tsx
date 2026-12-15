@@ -34,6 +34,8 @@ import { DataTable } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import {
+	adminExamCategoriesQueryOptions,
+	adminExamTestsQueryOptions,
 	useAuthoringTest,
 	useCreateExamCategory,
 	useCreateExamTest,
@@ -42,10 +44,6 @@ import {
 	useUnpublishExamTest,
 	useUpdateExamTest,
 } from "#/features/admin/exams/queries";
-import {
-	examCategoriesQueryOptions,
-	examTestsQueryOptions,
-} from "#/features/exams/queries";
 import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import { type ExamDraft, newExamDraft } from "../store";
@@ -81,14 +79,14 @@ export function AdminExams({
 		!(error instanceof ApiError && [401, 403, 404].includes(error.status)) &&
 		count < 3;
 	const catalog = useQuery({
-		...examCategoriesQueryOptions({ type: "toeic" }),
+		...adminExamCategoriesQueryOptions({ type: "toeic" }),
 		enabled: isLoaded,
 		retry,
 	});
 	const [search, setSearch] = useState("");
 	const [publishStatus, setPublishStatus] = useState<PublishStatus | "">("");
 	const tests = useQuery({
-		...examTestsQueryOptions(categoryId ?? "", {
+		...adminExamTestsQueryOptions(categoryId ?? "", {
 			page,
 			pageSize: DefaultPageSize,
 			search,

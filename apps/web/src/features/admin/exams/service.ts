@@ -3,10 +3,17 @@ import type {
 	CreateExamTest,
 	ExamAuthoringTest,
 	ExamCategory,
+	ExamSkill,
+	ExamSubType,
+	ExamTestMetadata,
+	ExamType,
+	Pagination,
+	PublishStatus,
 	UpdateExamTest,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
 import { api } from "#/lib/api";
+import { apiPage } from "#/lib/api/api";
 
 export function createExamCategory(
 	payload: CreateExamCategory,
@@ -15,6 +22,43 @@ export function createExamCategory(
 		method: "POST",
 		body: JSON.stringify(payload),
 	});
+}
+
+/** Admin catalogue read: includes draft-only categories and total test counts. */
+export function listAdminExamCategories(params?: {
+	type?: ExamType;
+}): Promise<ExamCategory[]> {
+	return api<ExamCategory[]>(
+		API_ROUTES.EXAMS.CATEGORIES.ADMIN_LIST,
+		undefined,
+		{ query: params?.type ? { type: params.type } : undefined },
+	);
+}
+
+/** Admin test list: includes drafts and honors the publishStatus filter. */
+export function listAdminExamTests(
+	categoryId: string,
+	params?: {
+		page?: number;
+		pageSize?: number;
+		search?: string;
+		publishStatus?: PublishStatus;
+		skill?: ExamSkill;
+		subType?: ExamSubType;
+	},
+): Promise<{ items: ExamTestMetadata[]; pagination: Pagination }> {
+	const query: Record<string, string | number> = {};
+	if (params?.page) query.page = params.page;
+	if (params?.pageSize) query.pageSize = params.pageSize;
+	if (params?.search?.trim()) query.search = params.search.trim();
+	if (params?.publishStatus) query.publishStatus = params.publishStatus;
+	if (params?.skill) query.skill = params.skill;
+	if (params?.subType) query.subType = params.subType;
+	return apiPage<ExamTestMetadata>(
+		API_ROUTES.EXAMS.CATEGORIES.ADMIN_TESTS(categoryId),
+		undefined,
+		{ query: Object.keys(query).length > 0 ? query : undefined },
+	);
 }
 
 /** The full document, answer keys included — the learner-facing

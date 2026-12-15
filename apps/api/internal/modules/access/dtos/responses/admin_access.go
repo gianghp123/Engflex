@@ -13,3 +13,8 @@ type UserUsage struct {
 	Counters []*models.UsageCounter `json:"counters"`
 	Events   []*models.UsageEvent   `json:"events"`
 }
+
+// CreditRefundResult reports how many credits were actually returned.
+type CreditRefundResult struct {
+	RefundedCredits int `json:"refundedCredits"`
+}

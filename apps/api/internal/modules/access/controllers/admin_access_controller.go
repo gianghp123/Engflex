@@ -87,6 +87,33 @@ func (h *AdminAccessController) UserUsage(c *gin.Context) {
 	common.OK(c, "usage listed", out)
 }
 
+// RefundUserCredits godoc
+// @Summary      Refund AI credits to a user's current period (admin)
+// @Tags         admin-premium
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "user id"
+// @Param        request body requests.RefundUserCredits true "refund payload"
+// @Success      200 {object} common.ApiResponse{data=responses.CreditRefundResult}
+// @Failure      400 {object} common.ApiResponse
+// @Failure      401 {object} common.ApiResponse
+// @Failure      403 {object} common.ApiResponse
+// @Router       /admin/users/{id}/credits/refund [post]
+func (h *AdminAccessController) RefundUserCredits(c *gin.Context) {
+	var req requests.RefundUserCredits
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	credits, err := h.admin.RefundUserCredits(c.Request.Context(), middleware.UserID(c), c.Param("id"), req)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "credits refunded", responses.CreditRefundResult{RefundedCredits: credits})
+}
+
 // ListActionCosts godoc
 // @Summary      List the per-action credit prices (admin)
 // @Tags         admin-premium

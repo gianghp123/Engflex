@@ -25,8 +25,8 @@ func NewCatalogService(categories repositories.ExamCategoryRepository, tests rep
 	return &CatalogService{categories: categories, tests: tests}
 }
 
-// onlyPublished is passed down from the caller's role: a learner may
-// only open a published test, an admin may preview a draft.
+// GetTest is the learner-facing read: onlyPublished is kept explicit so
+// callers must decide, but public handlers always pass true.
 func (s *CatalogService) GetTest(ctx context.Context, testID string, onlyPublished bool) (*models.ExamTestCatalog, error) {
 	test, err := s.tests.GetByID(ctx, testID, onlyPublished)
 	if err != nil {
@@ -109,7 +109,7 @@ func (s *CatalogService) ListCategories(ctx context.Context, f repositories.Exam
 	return categories, nil
 }
 
-func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req requests.ListExamTests, isAdmin bool) ([]*models.ExamTestCatalog, int64, error) {
+func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req requests.ListExamTests, includeDrafts bool) ([]*models.ExamTestCatalog, int64, error) {
 	category, err := s.categories.GetByID(ctx, categoryID)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
@@ -130,7 +130,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req r
 		pageSize = common.MaxPageSize
 	}
 	status := req.PublishStatus
-	if !isAdmin {
+	if !includeDrafts {
 		status = ""
 	}
 	f := repositories.ExamTestFilter{
@@ -138,7 +138,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req r
 		Status:        status,
 		Skill:         req.Skill,
 		SubType:       req.SubType,
-		OnlyPublished: !isAdmin,
+		OnlyPublished: !includeDrafts,
 		Limit:         pageSize,
 		Offset:        utils.Offset(page, pageSize),
 	}

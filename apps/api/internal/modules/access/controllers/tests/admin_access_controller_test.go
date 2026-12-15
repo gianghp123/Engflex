@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -111,10 +112,34 @@ func TestAdminUserUsageEndpoint(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "00000000-0000-0000-0000-000000000001")
 }
 
-// stubRefresher is the SnapshotCatalog seam for controller tests.
-type stubRefresher struct{ calls int }
+// stubRefresher is the policy seam for controller tests.
+type stubRefresher struct {
+	calls     int
+	limitsErr error
+	periodKey string
+}
 
 func (s *stubRefresher) SnapshotCatalog(ctx context.Context) error { s.calls++; return nil }
+
+func (s *stubRefresher) Principal(_ context.Context, userID string, _ bool) (accessservices.Principal, error) {
+	return accessservices.Principal{UserID: userID, Plan: enums.PlanKeyFree}, nil
+}
+
+func (s *stubRefresher) LimitsForPlan(_ context.Context, _ enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
+	if s.limitsErr != nil {
+		return nil, s.limitsErr
+	}
+	return map[enums.CounterKind]accessservices.Limit{
+		enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
+	}, nil
+}
+
+func (s *stubRefresher) PeriodKey(_ enums.UsagePeriod, _ time.Time) string {
+	if s.periodKey != "" {
+		return s.periodKey
+	}
+	return "2026-12"
+}
 
 func TestAdminUpdateActionCostsBinding(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -162,6 +187,48 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 
 			ctl.UpdateActionCosts(c)
 			assert.Equal(t, tt.want, w.Code)
+		})
+	}
+}
+
+func TestAdminRefundUserCreditsEndpoint(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct {
+		name   string
+		body   string
+		want   int
+		refund int
+	}{
+		{name: "valid refund", body: `{"amount":5,"reason":"support"}`, want: http.StatusOK, refund: 5},
+		{name: "zero amount rejected", body: `{"amount":0,"reason":"support"}`, want: http.StatusBadRequest},
+		{name: "negative amount rejected", body: `{"amount":-1,"reason":"support"}`, want: http.StatusBadRequest},
+		{name: "missing reason rejected", body: `{"amount":5}`, want: http.StatusBadRequest},
+		{name: "blank reason rejected", body: `{"amount":5,"reason":"   "}`, want: http.StatusBadRequest},
+		{name: "absurd amount rejected", body: `{"amount":100001,"reason":"support"}`, want: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			if tt.want == http.StatusOK {
+				counters.EXPECT().RefundUpTo(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-12", 5).
+					Return(tt.refund, nil).Once()
+			}
+			policy := &stubRefresher{periodKey: "2026-12"}
+			svc := accessservices.NewAdminAccessService(nil, counters, nil, nil, nil, policy)
+			ctl := controllers.NewAdminAccessController(svc)
+
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/admin/users/user_1/credits/refund", bytes.NewBufferString(tt.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Params = gin.Params{{Key: "id", Value: "user_1"}}
+			c.Set("userID", "admin_1")
+
+			ctl.RefundUserCredits(c)
+			require.Equal(t, tt.want, w.Code, w.Body.String())
+			if tt.want == http.StatusOK {
+				assert.Contains(t, w.Body.String(), fmt.Sprintf(`"refundedCredits":%d`, tt.refund))
+			}
 		})
 	}
 }

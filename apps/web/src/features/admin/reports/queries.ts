@@ -5,7 +5,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	listConversationReports,
-	refundConversation,
+	refundUserCredits,
 	resolveConversationReport,
 } from "./service";
 
@@ -37,11 +37,18 @@ export function useResolveConversationReport() {
 	});
 }
 
-export function useRefundConversation() {
+export function useRefundUserCredits() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-			refundConversation(id, reason),
+		mutationFn: ({
+			userId,
+			amount,
+			reason,
+		}: {
+			userId: string;
+			amount: number;
+			reason: string;
+		}) => refundUserCredits(userId, amount, reason),
 		onSuccess: () =>
 			queryClient.invalidateQueries({
 				queryKey: ["admin", "conversation-reports"],
