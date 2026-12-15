@@ -48,6 +48,7 @@ func TestSubscriptionService_Grant(t *testing.T) {
 	svc, mockRepo, mockPlans := setupSubscription(t)
 	mockPlans.On("GetByPlan", mock.Anything, enums.SubscriptionPlanOneMonth).
 		Return(&models.Plan{Plan: enums.SubscriptionPlanOneMonth, Months: 1, Amount: 99_000, Currency: "VND", IsActive: true}, nil)
+	mockRepo.On("LockUser", mock.Anything, "user_1").Return(nil)
 	mockRepo.On("GetActiveByUserID", mock.Anything, "user_1").Return(nil, gorm.ErrRecordNotFound)
 	mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(m *models.Subscription) bool {
 		return m.UserID == "user_1" &&
@@ -71,6 +72,7 @@ func TestSubscriptionService_GrantAnchorsToActiveExpiry(t *testing.T) {
 	svc, mockRepo, mockPlans := setupSubscription(t)
 	mockPlans.On("GetByPlan", mock.Anything, enums.SubscriptionPlanOneMonth).
 		Return(&models.Plan{Plan: enums.SubscriptionPlanOneMonth, Months: 1, Amount: 99_000, Currency: "VND", IsActive: true}, nil)
+	mockRepo.On("LockUser", mock.Anything, "user_1").Return(nil)
 	mockRepo.On("GetActiveByUserID", mock.Anything, "user_1").
 		Return(&models.Subscription{ID: "sub_live", UserID: "user_1", Status: enums.SubscriptionStatusActive, ExpiresAt: &activeEnd}, nil)
 	mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(m *models.Subscription) bool {
@@ -118,7 +120,7 @@ func TestRevokeCancelsAllActiveRows(t *testing.T) {
 				repo.EXPECT().CancelAllActive(mock.Anything, "user_1").Return(int64(0), nil).Once()
 			}
 			plans := repomocks.NewMockPlanRepository(t)
-			svc := services.NewSubscriptionService(repo, plans)
+			svc := services.NewSubscriptionService(repo, plans, fakeTxManager{})
 			err := svc.Revoke(context.Background(), "user_1")
 			if tt.wantErr != 0 {
 				requireAppError(t, err, tt.wantErr)

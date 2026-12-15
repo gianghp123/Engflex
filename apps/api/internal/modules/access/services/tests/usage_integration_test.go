@@ -428,3 +428,61 @@ func TestReserveReuseAdoptsCurrentCharge(t *testing.T) {
 	assert.Equal(t, 3, r.Used)
 	assert.Equal(t, 0, r.Reserved, "no difference strands in reserved")
 }
+
+// TestReserveReuseAcrossPeriodBoundary pins Critical 1 against real
+// Postgres: a released row from November reused under a December charge
+// then committed settles with no ErrCounterDrift. Before the period_key
+// rewrite, the row kept its stale key while the counter held the new one,
+// so Commit settled against reserved == 0 (permanent 500).
+func TestReserveReuseAcrossPeriodBoundary(t *testing.T) {
+	db := newIntegrationDB(t)
+	svc := accessservices.NewUsageService(
+		repositories.NewUsageCounterRepository(db),
+		repositories.NewUsageEventRepository(db),
+		repositories.NewTransactionManager(db),
+		generousLimits{},
+	)
+	user := uniqueUser(t)
+	ctx := context.Background()
+	base := fmt.Sprintf("exam_review:reuse-boundary-%d", time.Now().UnixNano())
+	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
+	p := accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}
+
+	nov := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	res, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
+		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, nov, time.UTC)
+	require.NoError(t, err)
+	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
+	require.NoError(t, svc.Release(ctx, res.ID))
+
+	// December: the same base reuses the November row under the new key.
+	dec := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	res2, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
+		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, dec, time.UTC)
+	require.NoError(t, err)
+	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
+
+	var periodKey string
+	require.NoError(t, db.Raw("SELECT period_key FROM usage_events WHERE user_id = ? AND idempotency_key = ?",
+		user, base+":ai_credit").Scan(&periodKey).Error)
+	require.Equal(t, "2026-12", periodKey, "the reused row is rewritten under the current key")
+
+	// Commit must settle without drift: the event key and the counter hold agree.
+	require.NoError(t, svc.Commit(ctx, res2.ID))
+
+	type row struct {
+		PeriodKey string
+		Used      int
+		Reserved  int
+	}
+	var rows []row
+	require.NoError(t, db.Raw(
+		"SELECT period_key, used, reserved FROM usage_counters WHERE user_id = ?", user).Scan(&rows).Error)
+	require.NotEmpty(t, rows)
+	for _, r := range rows {
+		if r.PeriodKey == "2026-12" {
+			require.Equal(t, 1, r.Used)
+			require.Equal(t, 0, r.Reserved)
+		}
+	}
+}

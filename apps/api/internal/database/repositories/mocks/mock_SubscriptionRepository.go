@@ -626,6 +626,63 @@ func (_c *MockSubscriptionRepository_ListByUserID_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// LockUser provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) LockUser(ctx context.Context, userID string) error {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LockUser")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSubscriptionRepository_LockUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LockUser'
+type MockSubscriptionRepository_LockUser_Call struct {
+	*mock.Call
+}
+
+// LockUser is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+func (_e *MockSubscriptionRepository_Expecter) LockUser(ctx any, userID any) *MockSubscriptionRepository_LockUser_Call {
+	return &MockSubscriptionRepository_LockUser_Call{Call: _e.mock.On("LockUser", ctx, userID)}
+}
+
+func (_c *MockSubscriptionRepository_LockUser_Call) Run(run func(ctx context.Context, userID string)) *MockSubscriptionRepository_LockUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_LockUser_Call) Return(err error) *MockSubscriptionRepository_LockUser_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_LockUser_Call) RunAndReturn(run func(ctx context.Context, userID string) error) *MockSubscriptionRepository_LockUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkExpired provides a mock function for the type MockSubscriptionRepository
 func (_mock *MockSubscriptionRepository) MarkExpired(ctx context.Context, now time.Time) (int64, error) {
 	ret := _mock.Called(ctx, now)

@@ -41,6 +41,7 @@ import {
 	useRefundUserCredits,
 	useResolveConversationReport,
 } from "#/features/admin/reports/queries";
+import { ApiError } from "#/lib/api";
 import { enumOptions } from "#/lib/enum-options";
 import { m } from "#/paraglide/messages";
 
@@ -191,10 +192,17 @@ export function ReportsPanel() {
 					setReason("");
 					setRefundId(crypto.randomUUID());
 				},
-				onError: (error) =>
+				onError: (error) => {
+					// A 409 consumed the idempotency key without refunding:
+					// rotate it so the form can be reused for another user.
+					// Other errors keep the key for a safe retry.
+					if (error instanceof ApiError && error.status === 409) {
+						setRefundId(crypto.randomUUID());
+					}
 					toast.error(
 						error instanceof Error ? error.message : m["admin.toast.error"](),
-					),
+					);
+				},
 			},
 		);
 	}

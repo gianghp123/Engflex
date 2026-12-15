@@ -33,6 +33,14 @@ type SubscriptionRepository interface {
 	// stored status tells the truth — GetActiveByUserID filters by expires_at,
 	// which otherwise leaves dead rows reported 'active' forever (fault F8).
 	MarkExpired(ctx context.Context, now time.Time) (int64, error)
+	// LockUser takes the per-user activation lock (a transaction-scoped
+	// Postgres advisory lock): concurrent activations for the same user
+	// (two webhooks for different pending checkouts, or webhook racing
+	// Grant) serialize inside the transaction, so the second reads the
+	// first's expiry and extends it instead of overwriting it (fault F1).
+	// Must be called inside the activation transaction, before
+	// GetActiveByUserID. No-op on a nil-tx mock path is the caller's job.
+	LockUser(ctx context.Context, userID string) error
 	WithTx(tx *gorm.DB) SubscriptionRepository
 }
 
@@ -72,7 +80,7 @@ func (r *subscriptionRepository) GetActiveByUserID(ctx context.Context, userID s
 	var m models.Subscription
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND status = ? AND expires_at > now()", userID, enums.SubscriptionStatusActive).
-		Order("expires_at DESC").
+		Order("expires_at DESC").Order("id DESC").
 		First(&m).Error
 	if err != nil {
 		return nil, err
@@ -141,6 +149,12 @@ func (r *subscriptionRepository) MarkExpired(ctx context.Context, now time.Time)
 		Where("status = ? AND expires_at <= ?", enums.SubscriptionStatusActive, now).
 		Update("status", enums.SubscriptionStatusExpired)
 	return res.RowsAffected, res.Error
+}
+
+// LockUser serializes concurrent activations for one user inside the
+// caller's transaction (see the interface comment).
+func (r *subscriptionRepository) LockUser(ctx context.Context, userID string) error {
+	return r.db.WithContext(ctx).Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", userID).Error
 }
 
 func (r *subscriptionRepository) UpdateStatus(ctx context.Context, id string, status enums.SubscriptionStatus, startedAt, expiresAt *time.Time) error {

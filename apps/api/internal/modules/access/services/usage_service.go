@@ -140,15 +140,25 @@ func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.Ac
 		}
 
 		expiresAt := now.Add(lease)
+		// Period keys are cut once per idempotency key and shared by the
+		// rewrite and the counter hold below: a reused row is rewritten
+		// under the CURRENT key (a month rollover or a new SubID since the
+		// release must not settle against the row's stale key — ErrCounterDrift).
+		periodKeys := make(map[string]string, len(keys))
+		for _, key := range keys {
+			ch := byKey[key]
+			lim := limits[ch.Counter]
+			periodKeys[key] = cycleKeyFor(p, lim.Period, now, loc)
+		}
 		for _, key := range keys {
 			ch := byKey[key]
 			if e, ok := found[key]; ok {
 				// Released or expired: reuse the row under the new group,
-				// rewriting the charge to the current action/amount so the
+				// rewriting the charge to the current action/amount/period so the
 				// later CommitTx settles exactly what the counters reserved.
 				// A row that did not move was settled concurrently — fail
 				// closed rather than inserting a duplicate idempotency key.
-				reused, err := events.ReuseAsReserved(ctx, e.ID, reservationID, action, ch.Amount, expiresAt)
+				reused, err := events.ReuseAsReserved(ctx, e.ID, reservationID, action, ch.Amount, periodKeys[key], expiresAt)
 				if err != nil {
 					return err
 				}
@@ -157,12 +167,11 @@ func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.Ac
 				}
 				continue
 			}
-			lim := limits[ch.Counter]
 			if err := events.Insert(ctx, &models.UsageEvent{
 				ReservationID:  reservationID,
 				UserID:         userID,
 				CounterKey:     ch.Counter,
-				PeriodKey:      cycleKeyFor(p, lim.Period, now, loc),
+				PeriodKey:      periodKeys[key],
 				Action:         action,
 				Amount:         ch.Amount,
 				Status:         enums.UsageEventStatusReserved,
@@ -184,7 +193,7 @@ func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.Ac
 		for _, key := range keys {
 			ch := byKey[key]
 			lim := limits[ch.Counter]
-			ok, err := counters.Reserve(ctx, userID, ch.Counter, cycleKeyFor(p, lim.Period, now, loc), ch.Amount, lim.Value)
+			ok, err := counters.Reserve(ctx, userID, ch.Counter, periodKeys[key], ch.Amount, lim.Value)
 			if err != nil {
 				return err
 			}
@@ -364,7 +373,12 @@ func (s *UsageService) ReleaseByBase(ctx context.Context, userID, idempotencyBas
 // SweepExpired releases every expired hold (spec §7.3): crash recovery for
 // reservations abandoned between Reserve and Commit/Release. The expiry
 // transition and every counter release run in ONE transaction — the count
-// is returned only when the whole batch settled.
+// is returned only when the whole batch settles, except that a per-row
+// counter drift (fault F6: the event ledger moved but no counter row did)
+// is logged and skipped so one drifted row cannot wedge the sweeper: the
+// event transition for that row still commits (it is already past lease)
+// and the sweep advances. Any other store error still rolls back the whole
+// batch (existing atomicity + 503 mapping for store outages).
 func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 	var rows []*models.UsageEvent
 	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
@@ -376,6 +390,18 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 		counters := s.counters.WithTx(tx)
 		for _, e := range rows {
 			if err := counters.Release(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
+				if errors.Is(err, repositories.ErrCounterDrift) {
+					// One drifted row must not wedge the batch (the next
+					// sweep selects the same oldest rows): log it with the
+					// distinct drift key and advance to the next row. The
+					// event transition for this row still commits — it is
+					// already past lease — while a human reconciles the
+					// counter.
+					logger.Report(ctx, "counter drift during sweep release", common.Internal(),
+						"userID", e.UserID, "counter", string(e.CounterKey), "periodKey", e.PeriodKey,
+						"cause", err.Error())
+					continue
+				}
 				return err
 			}
 		}

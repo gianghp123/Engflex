@@ -38,6 +38,7 @@
     },
     "entitlements": {
       "pill": "✦ {remaining} AI credits",
+      "unlimited": "Unlimited",
       "modal": {
         "title": "You're out of AI credits",
         "body": "Paid plans include monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",

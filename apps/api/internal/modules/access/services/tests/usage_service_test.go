@@ -114,7 +114,7 @@ func TestReserveReplayMatrix(t *testing.T) {
 
 			if tt.wantStatus == accessservices.ReservationStatusReserved {
 				for _, e := range tt.existing {
-					events.EXPECT().ReuseAsReserved(mock.Anything, e.ID, mock.Anything, accessservices.ActionFreeTalkStart, 1, mock.Anything).Return(true, nil).Once()
+					events.EXPECT().ReuseAsReserved(mock.Anything, e.ID, mock.Anything, accessservices.ActionFreeTalkStart, 1, "2026-11", mock.Anything).Return(true, nil).Once()
 				}
 				missing := 2 - len(tt.existing)
 				for i := 0; i < missing; i++ {
@@ -296,22 +296,6 @@ func TestSettleDriftMapsToInternal(t *testing.T) {
 			want: http.StatusInternalServerError,
 		},
 		{
-			name: "sweep drift is a 500",
-			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
-				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
-				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
-				events.EXPECT().ReleaseExpired(mock.Anything, mock.Anything, mock.Anything).
-					Return(rows, nil).Once()
-				counters.EXPECT().Release(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
-					Return(repositories.ErrCounterDrift).Once()
-			},
-			call: func(svc *accessservices.UsageService) error {
-				_, err := svc.SweepExpired(context.Background())
-				return err
-			},
-			want: http.StatusInternalServerError,
-		},
-		{
 			name: "commit store error stays a 503",
 			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
 				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
@@ -401,7 +385,7 @@ func TestReserveReuseGuardsFailClosed(t *testing.T) {
 				events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).
 					Return(eventRows("00000000-0000-0000-0000-0000000000ac", "user_1", enums.UsageEventStatusReleased), nil).Once()
 				// A concurrent settle moved the row first: nothing reusable.
-				events.EXPECT().ReuseAsReserved(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+				events.EXPECT().ReuseAsReserved(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 					Return(false, nil).Once()
 			},
 		},
@@ -485,14 +469,18 @@ func TestCommitTxSettlesGroup(t *testing.T) {
 }
 
 // The sweeper settles expiry atomically: expiry transition plus every
-// counter release in ONE tx, count only on success.
+// counter release in ONE tx, count only on success — except that a
+// per-row counter drift is logged and skipped (not rolled back) so one
+// drifted row cannot wedge the batch; any other store error still rolls
+// back the whole sweep.
 func TestSweepExpiredIsAtomic(t *testing.T) {
 	tests := []struct {
-		name      string
-		rows      []*models.UsageEvent
-		releaseEr error
-		want      int
-		wantErr   int
+		name       string
+		rows       []*models.UsageEvent
+		releaseEr  error
+		driftFirst bool
+		want       int
+		wantErr    int
 	}{
 		{
 			name: "releases every expired hold in one tx",
@@ -504,6 +492,12 @@ func TestSweepExpiredIsAtomic(t *testing.T) {
 			rows:      eventRows("00000000-0000-0000-0000-0000000000cc", "user_1", enums.UsageEventStatusExpired),
 			releaseEr: errors.New("counter down"),
 			wantErr:   503,
+		},
+		{
+			name:       "drifted row is skipped, the rest still settle",
+			rows:       eventRows("00000000-0000-0000-0000-0000000000cc", "user_1", enums.UsageEventStatusExpired),
+			driftFirst: true,
+			want:       2,
 		},
 	}
 	for _, tt := range tests {
@@ -517,6 +511,13 @@ func TestSweepExpiredIsAtomic(t *testing.T) {
 			if tt.releaseEr != nil {
 				counters.EXPECT().Release(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 					Return(tt.releaseEr).Once()
+			} else if tt.driftFirst {
+				require.GreaterOrEqual(t, len(tt.rows), 2, "the drift-skip case needs at least two rows")
+				counters.EXPECT().Release(mock.Anything, tt.rows[0].UserID, tt.rows[0].CounterKey, tt.rows[0].PeriodKey, tt.rows[0].Amount).
+					Return(repositories.ErrCounterDrift).Once()
+				for _, e := range tt.rows[1:] {
+					counters.EXPECT().Release(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).Return(nil).Once()
+				}
 			} else {
 				for _, e := range tt.rows {
 					counters.EXPECT().Release(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).Return(nil).Once()
@@ -669,6 +670,78 @@ func TestReserveWritesCycleKeyedEvents(t *testing.T) {
 			_, err := svc.Reserve(context.Background(), tt.p, accessservices.ActionFreeTalkStart, singleCharge,
 				"conversation:00000000-0000-0000-0000-0000000000f9", enums.UsageRefTypeConversation,
 				"00000000-0000-0000-0000-0000000000f9", 2*time.Minute, fixedNow, time.UTC)
+			require.NoError(t, err)
+		})
+	}
+}
+
+// TestReserveReuseCutsCurrentPeriodKey pins Critical 1: a released row from
+// an older period (calendar rollover, or a cycled principal under a new
+// SubID) is reused under the CURRENT period key — the rewrite and the
+// counter hold must agree, or Commit would settle against a key where
+// reserved == 0 (ErrCounterDrift, permanent 500).
+func TestReserveReuseCutsCurrentPeriodKey(t *testing.T) {
+	singleCharge := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
+	tests := []struct {
+		name     string
+		now      time.Time
+		existing []*models.UsageEvent
+		paid     bool
+		base     string
+		wantKey  string
+	}{
+		{
+			name: "calendar rollover reuses under the new month",
+			now:  time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC),
+			existing: []*models.UsageEvent{
+				{ID: "00000000-0000-0000-0000-0000000000e7", ReservationID: "00000000-0000-0000-0000-0000000000aa",
+					UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Amount: 1,
+					Status: enums.UsageEventStatusReleased, IdempotencyKey: "conversation:00000000-0000-0000-0000-0000000000f7:ai_credit"},
+			},
+			base:    "conversation:00000000-0000-0000-0000-0000000000f7",
+			wantKey: "2026-12",
+		},
+		{
+			name: "cycled principal reuses under the new sub cycle key",
+			now:  time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
+			existing: []*models.UsageEvent{
+				{ID: "00000000-0000-0000-0000-0000000000e8", ReservationID: "00000000-0000-0000-0000-0000000000ab",
+					UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "sub:sub-old:3", Amount: 1,
+					Status: enums.UsageEventStatusReleased, IdempotencyKey: "conversation:00000000-0000-0000-0000-0000000000f8:ai_credit"},
+			},
+			paid:    true,
+			base:    "conversation:00000000-0000-0000-0000-0000000000f8",
+			wantKey: "sub:sub-new:0",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			events := repomocks.NewMockUsageEventRepository(t)
+			p := accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}
+			wantLimit := 15
+			limits := map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
+				enums.PlanKeyFree: {enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth}},
+			}
+			if tt.paid {
+				anchor := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+				p = accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M, SubID: "sub-new", CycleAnchor: anchor}
+				wantLimit = 100
+				limits = map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
+					enums.PlanKey1M: {enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth}},
+				}
+			}
+			svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{limits: limits})
+			counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+			events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+			events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).Return(tt.existing, nil).Once()
+			events.EXPECT().ReuseAsReserved(mock.Anything, tt.existing[0].ID, mock.Anything, accessservices.ActionFreeTalkStart, 1, tt.wantKey, mock.Anything).
+				Return(true, nil).Once()
+			counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, tt.wantKey, 1, wantLimit).Return(true, nil).Once()
+
+			_, err := svc.Reserve(context.Background(), p, accessservices.ActionFreeTalkStart, singleCharge,
+				tt.base, enums.UsageRefTypeConversation, "00000000-0000-0000-0000-0000000000f7",
+				2*time.Minute, tt.now, time.UTC)
 			require.NoError(t, err)
 		})
 	}

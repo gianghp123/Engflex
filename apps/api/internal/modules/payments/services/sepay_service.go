@@ -268,6 +268,12 @@ func (s *sepayService) HandleWebhook(ctx context.Context, payload SepayWebhook) 
 		if err != nil {
 			return err
 		}
+		// Serialize concurrent activations for this user inside the tx:
+		// two webhooks (or webhook racing Grant) must read each other's
+		// expiry instead of both extending from the same base (fault F1).
+		if err := subs.LockUser(ctx, sub.UserID); err != nil {
+			return err
+		}
 		active, aerr := subs.GetActiveByUserID(ctx, sub.UserID)
 		if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
 			return aerr

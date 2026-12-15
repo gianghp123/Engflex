@@ -733,3 +733,38 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
 }
+
+// A counter-drifted settle reports a 500 with the distinct drift key (fault
+// F6: the ledger moved but no counter did) and does NOT release the hold —
+// the reservation stays settled for a human to reconcile, never silently
+// unheld. Plain settle failures keep the 503 + release path.
+func TestGenerateSettleDriftMapsToInternal(t *testing.T) {
+	outputs := &fakeOutputs{}
+	llm := llmmocks.NewMockLLMClient(t)
+	attempts := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	policy := accessmocks.NewMockPolicyDecider(t)
+	usage := accessmocks.NewMockUsageMeter(t)
+
+	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
+	policy.EXPECT().Principal(mock.Anything, "user_1", false).
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
+		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
+			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
+	policy.EXPECT().Location().Return(time.UTC).Maybe()
+	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-drift", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-drift").Return(repositories.ErrCounterDrift).Once()
+
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
+	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
+	appErr := &common.AppError{}
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, 500, appErr.Status)
+	usage.AssertNotCalled(t, "Release", mock.Anything, mock.Anything)
+	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
+}

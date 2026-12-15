@@ -38,6 +38,7 @@
     },
     "entitlements": {
       "pill": "✦ {remaining} credit AI",
+      "unlimited": "Không giới hạn",
       "modal": {
         "title": "Bạn đã hết credit AI",
         "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",

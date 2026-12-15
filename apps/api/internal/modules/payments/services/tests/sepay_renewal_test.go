@@ -62,6 +62,7 @@ func TestHandleWebhookRenewalAnchorsToActiveExpiry(t *testing.T) {
 	txnRepo.EXPECT().FindPendingMatchForUpdate(mock.Anything, mock.Anything, mock.Anything).Return(txn, nil).Once()
 	subRepo.EXPECT().GetByID(mock.Anything, txn.SubscriptionID).Return(pending, nil).Once()
 	planRepo.EXPECT().GetByPlan(mock.Anything, enums.SubscriptionPlanOneMonth).Return(&models.Plan{Plan: "1m", Months: 1}, nil).Once()
+	subRepo.EXPECT().LockUser(mock.Anything, "user_1").Return(nil).Once()
 	subRepo.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(active, nil).Once()
 	txnRepo.EXPECT().UpdateResult(mock.Anything, txn.ID, enums.PaymentTransactionStatusSucceeded, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 	subRepo.EXPECT().UpdateStatus(mock.Anything, txn.SubscriptionID, enums.SubscriptionStatusActive, &activeEnd, ptrTime(activeEnd.AddDate(0, 1, 0))).Return(nil).Once()

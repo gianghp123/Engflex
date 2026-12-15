@@ -39,11 +39,12 @@ type SubscriptionService interface {
 type subscriptionService struct {
 	repo  repositories.SubscriptionRepository
 	plans repositories.PlanRepository
+	tx    repositories.TransactionManager
 }
 
 // NewSubscriptionService builds the service over the repository interfaces.
-func NewSubscriptionService(repo repositories.SubscriptionRepository, plans repositories.PlanRepository) SubscriptionService {
-	return &subscriptionService{repo: repo, plans: plans}
+func NewSubscriptionService(repo repositories.SubscriptionRepository, plans repositories.PlanRepository, tx repositories.TransactionManager) SubscriptionService {
+	return &subscriptionService{repo: repo, plans: plans, tx: tx}
 }
 
 func toSubscriptionResponse(m *models.Subscription) *responses.Subscription {
@@ -111,28 +112,52 @@ func (s *subscriptionService) Grant(ctx context.Context, userID string, req requ
 		logger.Report(ctx, "load plan for grant failed", appErr, "plan", req.Plan)
 		return nil, appErr
 	}
-	now := time.Now()
-	active, aerr := s.repo.GetActiveByUserID(ctx, userID)
-	if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
-		appErr := common.FromDBError(aerr, "subscription")
-		logger.Report(ctx, "load active subscription for grant failed", appErr, "user_id", userID)
-		return nil, appErr
-	}
-	start, end := RenewalWindow(now, active, def.Months)
-	m := &models.Subscription{
-		UserID:    userID,
-		Plan:      req.Plan,
-		Status:    enums.SubscriptionStatusActive,
-		Amount:    def.Amount,
-		Currency:  def.Currency,
-		StartedAt: &start,
-		ExpiresAt: &end,
-	}
-	if note := strings.TrimSpace(req.Note); note != "" {
-		m.Note = &note
-	}
-	if err := s.repo.Create(ctx, m); err != nil {
-		appErr := common.FromDBError(err, "subscription")
+	var m *models.Subscription
+	runErr := s.tx.Run(ctx, func(tx *gorm.DB) error {
+		r := s.repo
+		if tx != nil {
+			r = s.repo.WithTx(tx)
+		}
+		// Serialize concurrent activations for this user inside the tx:
+		// webhook racing Grant (or two Grants) must read each other's
+		// expiry instead of both extending from the same base (fault F1).
+		if err := r.LockUser(ctx, userID); err != nil {
+			appErr := common.FromDBError(err, "subscription")
+			logger.Report(ctx, "lock user for grant failed", appErr, "user_id", userID)
+			return appErr
+		}
+		now := time.Now()
+		active, aerr := r.GetActiveByUserID(ctx, userID)
+		if aerr != nil && !errors.Is(aerr, gorm.ErrRecordNotFound) {
+			appErr := common.FromDBError(aerr, "subscription")
+			logger.Report(ctx, "load active subscription for grant failed", appErr, "user_id", userID)
+			return appErr
+		}
+		start, end := RenewalWindow(now, active, def.Months)
+		m = &models.Subscription{
+			UserID:    userID,
+			Plan:      req.Plan,
+			Status:    enums.SubscriptionStatusActive,
+			Amount:    def.Amount,
+			Currency:  def.Currency,
+			StartedAt: &start,
+			ExpiresAt: &end,
+		}
+		if note := strings.TrimSpace(req.Note); note != "" {
+			m.Note = &note
+		}
+		if err := r.Create(ctx, m); err != nil {
+			appErr := common.FromDBError(err, "subscription")
+			logger.Report(ctx, "grant subscription failed", appErr, "user_id", userID)
+			return appErr
+		}
+		return nil
+	})
+	if runErr != nil {
+		if _, ok := runErr.(*common.AppError); ok {
+			return nil, runErr
+		}
+		appErr := common.FromDBError(runErr, "subscription")
 		logger.Report(ctx, "grant subscription failed", appErr, "user_id", userID)
 		return nil, appErr
 	}

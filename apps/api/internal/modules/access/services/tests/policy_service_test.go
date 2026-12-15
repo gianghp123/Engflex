@@ -570,3 +570,22 @@ func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
 		})
 	}
 }
+
+// TestCurrentPeriodKeyCutsCycleKey pins the refund-targeting seam: a paid
+// principal with an active subscription resolves its subscription-cycle key
+// (sub:<id>:0 for a fresh anchor), never the calendar month.
+func TestCurrentPeriodKeyCutsCycleKey(t *testing.T) {
+	anchor := time.Now().UTC()
+	sub := &models.Subscription{
+		ID: "sub-7", Plan: enums.SubscriptionPlanOneMonth,
+		Status: enums.SubscriptionStatusActive, StartedAt: &anchor,
+	}
+	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
+	svc := newPolicy(t, fakeSubscriptions{sub: sub},
+		repomocks.NewMockUsageCounterRepository(t), limits)
+
+	key, err := svc.CurrentPeriodKey(context.Background(), "user_1")
+	require.NoError(t, err)
+	require.Equal(t, "sub:sub-7:0", key, "a fresh anchor sits in cycle 0")
+}

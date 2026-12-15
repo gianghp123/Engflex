@@ -15,7 +15,7 @@ WITH active AS (
     SELECT DISTINCT ON (user_id) user_id, id, started_at
     FROM subscriptions
     WHERE status = 'active' AND expires_at > now() AND started_at IS NOT NULL
-    ORDER BY user_id, expires_at DESC
+    ORDER BY user_id, expires_at DESC, id DESC
 ),
 bounds AS (
     SELECT a.user_id,

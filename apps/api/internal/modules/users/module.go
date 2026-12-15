@@ -24,7 +24,7 @@ import (
 // modules both registering that group.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 	subSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db))
+		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db), repositories.NewTransactionManager(db))
 	svc := services.NewUserService(subSvc)
 	ctl := controllers.NewUserController(svc, subSvc)
 
