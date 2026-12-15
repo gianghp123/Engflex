@@ -99,6 +99,7 @@
       "balance": {
         "creditsTitle": "AI credits",
         "creditsValue": "{remaining} of {limit} left",
+        "unlimited": "Unlimited",
         "resetOn": "Resets {date}",
         "noReset": "Never resets"
       },

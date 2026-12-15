@@ -19,6 +19,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	llmmocks "engflex-api/internal/llm/mocks"
 	accessservices "engflex-api/internal/modules/access/services"
@@ -633,6 +634,7 @@ func TestOfferLiveCommitsHold(t *testing.T) {
 		{name: "race lost to a live winner", rows: 0, secondStatus: enums.ConversationStatusLive, wantStatus: 200},
 		{name: "race lost to end returns 409 and stops the engine", rows: 0, secondStatus: enums.ConversationStatusEnded, wantStatus: 409, wantErr: true, wantEnd: true},
 		{name: "commit failure surfaces 503 and stops the engine", rows: 1, commitErr: errors.New("meter down"), wantStatus: 503, wantErr: true, wantCommit: true, wantEnd: true},
+		{name: "counter drift surfaces 500 and stops the engine", rows: 1, commitErr: repositories.ErrCounterDrift, wantStatus: 500, wantErr: true, wantCommit: true, wantEnd: true},
 		{name: "already committed replay passes", rows: 1, wantStatus: 200, wantCommit: true, wantEvents: true, committed: true},
 		{name: "live without a charge fails closed and stops the engine", rows: 1, wantStatus: 503, wantErr: true, wantCommit: true, wantEvents: true, wantEnd: true},
 	}

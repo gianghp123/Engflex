@@ -38,6 +38,11 @@ type UsageCounterRepository interface {
 	WithTx(tx *gorm.DB) UsageCounterRepository
 }
 
+// ErrCounterDrift means a settle matched zero counter rows while its event
+// row moved: the ledger and the counters have diverged and a human must
+// reconcile — never a silent no-op (fault F6).
+var ErrCounterDrift = errors.New("usage counter drifted from the event ledger")
+
 type usageCounterRepository struct{ db *gorm.DB }
 
 func NewUsageCounterRepository(db *gorm.DB) UsageCounterRepository {
@@ -65,27 +70,48 @@ RETURNING used, reserved`, userID, string(counter), periodKey, amount, amount, l
 }
 
 func (r *usageCounterRepository) Commit(ctx context.Context, userID string, counter enums.CounterKind, periodKey string, amount int) error {
-	return r.db.WithContext(ctx).Exec(`
+	res := r.db.WithContext(ctx).Exec(`
 UPDATE usage_counters
 SET used = used + ?, reserved = reserved - ?, updated_at = now()
 WHERE user_id = ? AND counter_key = ? AND period_key = ? AND reserved >= ?`,
-		amount, amount, userID, string(counter), periodKey, amount).Error
+		amount, amount, userID, string(counter), periodKey, amount)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrCounterDrift
+	}
+	return nil
 }
 
 func (r *usageCounterRepository) Release(ctx context.Context, userID string, counter enums.CounterKind, periodKey string, amount int) error {
-	return r.db.WithContext(ctx).Exec(`
+	res := r.db.WithContext(ctx).Exec(`
 UPDATE usage_counters
 SET reserved = reserved - ?, updated_at = now()
 WHERE user_id = ? AND counter_key = ? AND period_key = ? AND reserved >= ?`,
-		amount, userID, string(counter), periodKey, amount).Error
+		amount, userID, string(counter), periodKey, amount)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrCounterDrift
+	}
+	return nil
 }
 
 func (r *usageCounterRepository) Refund(ctx context.Context, userID string, counter enums.CounterKind, periodKey string, amount int) error {
-	return r.db.WithContext(ctx).Exec(`
+	res := r.db.WithContext(ctx).Exec(`
 UPDATE usage_counters
 SET used = used - ?, updated_at = now()
 WHERE user_id = ? AND counter_key = ? AND period_key = ? AND used >= ?`,
-		amount, userID, string(counter), periodKey, amount).Error
+		amount, userID, string(counter), periodKey, amount)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrCounterDrift
+	}
+	return nil
 }
 
 func (r *usageCounterRepository) RefundUpTo(ctx context.Context, userID string, counter enums.CounterKind, periodKey string, amount int) (int, error) {

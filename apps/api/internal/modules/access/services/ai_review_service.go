@@ -234,6 +234,9 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 			return s.usage.CommitTx(ctx, tx, reservation.ID)
 		})
 		if txErr != nil {
+			if errors.Is(txErr, repositories.ErrCounterDrift) {
+				return nil, mapSettleError(ctx, txErr, "ai output settle")
+			}
 			_ = s.usage.Release(ctx, reservation.ID)
 			var ose *outputStoreError
 			if errors.As(txErr, &ose) {

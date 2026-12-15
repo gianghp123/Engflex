@@ -6,6 +6,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	accessservices "engflex-api/internal/modules/access/services"
 )
@@ -230,6 +232,110 @@ func TestReserveFailsClosedOnStoreError(t *testing.T) {
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, 503, appErr.Status, "paid AI fails closed when the usage store is down (spec §12)")
 	require.Equal(t, common.CodePolicyUnavailable, appErr.Code)
+}
+
+// A settle whose counter row never moved reports drift as a 500 (fault
+// F6): the ledger moved but no counter did, and a human must reconcile.
+// Plain store failures keep the 503 fail-closed mapping (spec §12).
+func TestSettleDriftMapsToInternal(t *testing.T) {
+	const reservation = "00000000-0000-0000-0000-0000000000ba"
+	const user = "user_1"
+	const base = "conversation:00000000-0000-0000-0000-0000000000f1"
+	rows := eventRows(reservation, user, enums.UsageEventStatusReserved)
+	first := rows[0]
+
+	tests := []struct {
+		name  string
+		setup func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository)
+		call  func(svc *accessservices.UsageService) error
+		want  int
+	}{
+		{
+			name: "commit drift is a 500",
+			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().SettleReserved(mock.Anything, reservation, enums.UsageEventStatusCommitted).
+					Return(rows, nil).Once()
+				counters.EXPECT().Commit(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
+					Return(repositories.ErrCounterDrift).Once()
+			},
+			call: func(svc *accessservices.UsageService) error {
+				return svc.Commit(context.Background(), reservation)
+			},
+			want: http.StatusInternalServerError,
+		},
+		{
+			name: "release drift is a 500",
+			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().SettleReserved(mock.Anything, reservation, enums.UsageEventStatusReleased).
+					Return(rows, nil).Once()
+				counters.EXPECT().Release(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
+					Return(repositories.ErrCounterDrift).Once()
+			},
+			call: func(svc *accessservices.UsageService) error {
+				return svc.Release(context.Background(), reservation)
+			},
+			want: http.StatusInternalServerError,
+		},
+		{
+			name: "release by base drift is a 500",
+			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().SettleReservedByKeys(mock.Anything, user, []string{base + ":ai_credit"}, enums.UsageEventStatusReleased).
+					Return(rows, nil).Once()
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				counters.EXPECT().Release(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
+					Return(repositories.ErrCounterDrift).Once()
+			},
+			call: func(svc *accessservices.UsageService) error {
+				return svc.ReleaseByBase(context.Background(), user, base)
+			},
+			want: http.StatusInternalServerError,
+		},
+		{
+			name: "sweep drift is a 500",
+			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().ReleaseExpired(mock.Anything, mock.Anything, mock.Anything).
+					Return(rows, nil).Once()
+				counters.EXPECT().Release(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
+					Return(repositories.ErrCounterDrift).Once()
+			},
+			call: func(svc *accessservices.UsageService) error {
+				_, err := svc.SweepExpired(context.Background())
+				return err
+			},
+			want: http.StatusInternalServerError,
+		},
+		{
+			name: "commit store error stays a 503",
+			setup: func(counters *repomocks.MockUsageCounterRepository, events *repomocks.MockUsageEventRepository) {
+				counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+				events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+				events.EXPECT().SettleReserved(mock.Anything, reservation, enums.UsageEventStatusCommitted).
+					Return(rows, nil).Once()
+				counters.EXPECT().Commit(mock.Anything, first.UserID, first.CounterKey, first.PeriodKey, first.Amount).
+					Return(errors.New("counter down")).Once()
+			},
+			call: func(svc *accessservices.UsageService) error {
+				return svc.Commit(context.Background(), reservation)
+			},
+			want: http.StatusServiceUnavailable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			events := repomocks.NewMockUsageEventRepository(t)
+			svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{})
+			tt.setup(counters, events)
+			requireAppError(t, tt.call(svc), tt.want)
+		})
+	}
 }
 
 // fakeTxManager runs the fn against a nil *gorm.DB; the mock repos ignore it.

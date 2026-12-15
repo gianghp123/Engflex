@@ -99,6 +99,7 @@
       "balance": {
         "creditsTitle": "Credit AI",
         "creditsValue": "Còn {remaining}/{limit}",
+        "unlimited": "Không giới hạn",
         "resetOn": "Làm mới vào {date}",
         "noReset": "Không bao giờ đặt lại"
       },

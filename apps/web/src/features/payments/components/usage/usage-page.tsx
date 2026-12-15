@@ -202,6 +202,7 @@ export function UsagePage({
 
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
+	const unlimited = query.data?.plan === "admin";
 	const subscription = query.data
 		? subscriptionWindow(query.data.startedAt, query.data.expiresAt)
 		: null;
@@ -324,15 +325,19 @@ export function UsagePage({
 						<StatCard
 							title={m["payments.usage.balance.creditsTitle"]()}
 							value={
-								credits
-									? m["payments.usage.balance.creditsValue"]({
-											remaining: credits.remaining,
-											limit: credits.limit,
-										})
-									: "–"
+								unlimited
+									? m["payments.usage.balance.unlimited"]()
+									: credits
+										? m["payments.usage.balance.creditsValue"]({
+												remaining: credits.remaining,
+												limit: credits.limit,
+											})
+										: "–"
 							}
 							aside={
-								credits ? (
+								unlimited ? (
+									<ProgressRing value={100} />
+								) : credits ? (
 									<ProgressRing
 										value={
 											credits.limit > 0
@@ -343,9 +348,11 @@ export function UsagePage({
 								) : null
 							}
 						>
-							<span className="text-xs text-muted-foreground">
-								{resetLabel(credits?.resetAt)}
-							</span>
+							{unlimited ? null : (
+								<span className="text-xs text-muted-foreground">
+									{resetLabel(credits?.resetAt)}
+								</span>
+							)}
 						</StatCard>
 					</div>
 					<section className="flex flex-col gap-3">

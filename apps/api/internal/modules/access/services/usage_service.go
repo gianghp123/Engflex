@@ -216,6 +216,19 @@ func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.Ac
 	return res, nil
 }
 
+// mapSettleError maps a counter-drift sentinel to a 500 with a distinct log
+// key (fault F6: the event ledger moved but no counter row did — a human
+// must reconcile). Every other store error passes through untouched so the
+// caller keeps its existing 503 mapping.
+func mapSettleError(ctx context.Context, err error, op string) error {
+	if errors.Is(err, repositories.ErrCounterDrift) {
+		appErr := common.Internal()
+		logger.Report(ctx, "counter drift during "+op, appErr, "cause", err.Error())
+		return appErr
+	}
+	return err
+}
+
 // Commit settles the whole group in one transaction: used += amount,
 // reserved -= amount per event row. Idempotent — a second commit settles
 // zero rows and touches nothing (spec §7.1).
@@ -224,6 +237,9 @@ func (s *UsageService) Commit(ctx context.Context, reservationID string) error {
 		return s.CommitTx(ctx, tx, reservationID)
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "commit")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "commit failed", appErr, "reservationID", reservationID, "cause", err.Error())
 		return appErr
@@ -268,6 +284,9 @@ func (s *UsageService) Release(ctx context.Context, reservationID string) error 
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "release")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "release failed", appErr, "reservationID", reservationID, "cause", err.Error())
 		return appErr
@@ -331,6 +350,9 @@ func (s *UsageService) ReleaseByBase(ctx context.Context, userID, idempotencyBas
 		return s.ReleaseByBaseTx(ctx, tx, userID, idempotencyBase)
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "release by base")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "release by base failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
 		return appErr
@@ -360,6 +382,9 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return 0, mapSettleError(ctx, err, "sweep")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "sweep failed", appErr, "cause", err.Error())
 		return 0, appErr

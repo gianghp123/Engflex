@@ -574,6 +574,11 @@ func (s *ConversationService) confirmLive(ctx context.Context, userID string, co
 		return appErr
 	}
 	if txErr != nil {
+		if errors.Is(txErr, repositories.ErrCounterDrift) {
+			appErr := common.Internal()
+			logger.Report(ctx, "counter drift during voice offer settle", appErr, "conversationID", conv.ID, "cause", txErr.Error())
+			return appErr
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "voice offer settle failed", appErr, "conversationID", conv.ID, "cause", txErr.Error())
 		return appErr
@@ -624,6 +629,10 @@ func (s *ConversationService) failPending(ctx context.Context, userID string, co
 		return s.access.Usage.ReleaseByBaseTx(ctx, tx, userID, voiceChargeBase(conv.ID))
 	})
 	if txErr != nil {
+		if errors.Is(txErr, repositories.ErrCounterDrift) {
+			logger.Report(ctx, "counter drift during voice offer release", common.Internal(), "conversationID", conv.ID, "cause", txErr.Error())
+			return false
+		}
 		logger.Report(ctx, "voice offer release failed", common.ServiceUnavailable("policy unavailable"), "conversationID", conv.ID, "cause", txErr.Error())
 		return false
 	}
