@@ -53,6 +53,7 @@ declare global {
   type UsageRefType = Enums.UsageRefType;
   type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;
+  type WordGameChapterType = Enums.WordGameChapterType;
   type ContentType = Enums.ContentType;
   type CardState = Enums.CardState;
   type ReviewGrade = Enums.ReviewGrade;
@@ -71,6 +72,7 @@ export * from './profiles-requests.ts';
 export * from './profiles-responses.ts';
 export * from './lessons-requests.ts';
 export * from './lessons-responses.ts';
+export * from './wordgame-responses.ts';
 export * from './scenarios-requests.ts';
 export * from './scenarios-responses.ts';
 export * from './conversations-requests.ts';

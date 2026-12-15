@@ -49,6 +49,7 @@ type_mappings:
   "enums.AIOutputKind": "AIOutputKind"
   "enums.UsageRefType": "UsageRefType"
   "enums.AccessAction": "AccessAction"
+  "enums.WordGameChapterType": "WordGameChapterType"
   # embedded by list request DTOs tagged `tstype:",extends"`
   "common.ListParams": "ListParams"
   # embedded by the LLM-triggering request DTOs tagged `tstype:",extends"`
@@ -98,6 +99,10 @@ packages:
     fallback_type: "unknown"
   - path: "engflex-api/internal/modules/lessons/dtos/responses"
     output_path: "../../packages/contracts/src/lessons-responses.ts"
+    fallback_type: "unknown"
+
+  - path: "engflex-api/internal/modules/wordgame/dtos/responses"
+    output_path: "../../packages/contracts/src/wordgame-responses.ts"
     fallback_type: "unknown"
 
   - path: "engflex-api/internal/modules/scenarios/dtos/requests"

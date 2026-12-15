@@ -131,3 +131,47 @@ func TestRespeak(t *testing.T) {
 		})
 	}
 }
+
+func TestRespeakSharedGuard(t *testing.T) {
+	audio := []byte("fake-webm")
+	tests := []struct {
+		name       string
+		holder     string
+		caller     string
+		wantStatus int
+		wantScore  bool
+	}{
+		{name: "same user is rejected while shared guard is held", holder: "user_1", caller: "user_1", wantStatus: http.StatusTooManyRequests},
+		{name: "another user can still score", holder: "user_1", caller: "user_2", wantScore: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			scorer := pronunciationmocks.NewMockScorer(t)
+			if tt.wantScore {
+				scorer.On("Score", mock.Anything, "think", audio, "audio/webm").
+					Return(&pronunciation.Result{Score: 92}, nil).Once()
+			} else {
+				scorer.AssertNotCalled(t, "Score", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			}
+			guard := pronunciation.NewInflightGuard(1)
+			require.True(t, guard.Acquire(tt.holder))
+			svc := services.NewLessonActivityServiceWithGuard(
+				mocks.NewMockLessonActivityRepository(t),
+				scorer,
+				llmmocks.NewMockLLMClient(t),
+				mocks.NewMockAttemptRepository(t),
+				newStateRepo(t),
+				mocks.NewMockLessonRepository(t),
+				guard,
+			)
+			got, err := svc.Respeak(context.Background(), tt.caller, "think", audio, "audio/webm")
+			if tt.wantStatus != 0 {
+				requireAppError(t, err, tt.wantStatus)
+				assert.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, 92.0, got.Score)
+		})
+	}
+}

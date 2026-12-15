@@ -40,6 +40,7 @@ import (
 	"engflex-api/internal/modules/users"
 	"engflex-api/internal/modules/videos"
 	"engflex-api/internal/modules/vocabulary"
+	"engflex-api/internal/modules/wordgame"
 	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/voice"
 	"engflex-api/internal/voice/pronunciation"
@@ -223,6 +224,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	pronounceScorer := pronunciation.NewScorer(voice.NewHTTPPronounceEngine(cfg.Voice.PronounceURL, cfg.Voice.PronounceTimeout))
 	scoreGuard := pronunciation.NewInflightGuard(1)
 	lessons.RegisterRoutes(v1, db, pronounceScorer, scoreGuard, cfg.LLM, cfg.Media, sessionLimiter)
+	wordgame.RegisterRoutes(v1, db, pronounceScorer, scoreGuard, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)
 	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
 	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)

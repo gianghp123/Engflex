@@ -526,3 +526,14 @@ export const VocabularySortRecent = "recent";
 export const VocabularySortAlpha = "alphabetical";
 export const VocabularySortInterval = "interval";
 export type VocabularySort = typeof VocabularySortRecent | typeof VocabularySortAlpha | typeof VocabularySortInterval;
+
+//////////
+// source: word_game_chapter_type.go
+
+/**
+ * WordGameChapterType is the kind of target a word-game chapter drills.
+ */
+export const WordGameChapterTypeWord = "word";
+export const WordGameChapterTypePhrase = "phrase";
+export const WordGameChapterTypeIdiom = "idiom";
+export type WordGameChapterType = typeof WordGameChapterTypeWord | typeof WordGameChapterTypePhrase | typeof WordGameChapterTypeIdiom;
