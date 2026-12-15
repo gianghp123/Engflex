@@ -156,7 +156,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 			return nil, AppError(d)
 		}
 		if len(d.Charges) > 0 {
-			reservation, err = s.usage.Reserve(ctx, userID, p.Plan, action, d.Charges, idempotencyBase,
+			reservation, err = s.usage.Reserve(ctx, p, action, d.Charges, idempotencyBase,
 				refType, attemptID, common.ReviewLeaseTTL, time.Now().UTC(), s.policy.Location())
 			if err != nil {
 				appErr, ok := err.(*common.AppError)

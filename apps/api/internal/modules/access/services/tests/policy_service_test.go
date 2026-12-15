@@ -491,3 +491,82 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 		})
 	}
 }
+
+// TestDecideFiltersSubscriptionCycleKeys pins the F2 cycle filter: a paid
+// principal's usage rows match by subscription-cycle key, so a cycle row at
+// limit-1 denies (amount 5) while a calendar row alone allows. The denial
+// resetAt is the cycle boundary, not the calendar 1st.
+func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
+	anchor := periodAt("2026-12-15 00:00")
+	sub := &models.Subscription{
+		ID: "sub-1", Plan: enums.SubscriptionPlanOneMonth,
+		Status: enums.SubscriptionStatusActive, StartedAt: &anchor,
+	}
+	limits := []*models.PlanFeatureLimit{
+		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
+	}
+	costs := []*models.ActionCreditCost{
+		{Action: enums.AccessActionExamReview, Credits: 5},
+	}
+	newSvc := func(t *testing.T, rows []*models.UsageCounter) *accessservices.PolicyService {
+		t.Helper()
+		limitsRepo := repomocks.NewMockPlanFeatureLimitRepository(t)
+		limitsRepo.EXPECT().ListAll(mock.Anything).Return(limits, nil).Once()
+		costsRepo := repomocks.NewMockActionCreditCostRepository(t)
+		costsRepo.EXPECT().List(mock.Anything).Return(costs, nil).Once()
+		counters := repomocks.NewMockUsageCounterRepository(t)
+		counters.EXPECT().ListByUser(mock.Anything, "user_1").Return(rows, nil).Once()
+		svc := accessservices.NewPolicyService(fakeSubscriptions{sub: sub}, counters, limitsRepo, costsRepo,
+			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+		// Warm the snapshot: Decide reads charges before its own refresh, so
+		// a cold service would evaluate the default cost (1), not the
+		// catalog cost (5). Wiring pre-loads before serving; tests do it here.
+		require.NoError(t, svc.SnapshotCatalog(context.Background()))
+		return svc
+	}
+
+	now := time.Now().UTC()
+	paid := accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M, SubID: "sub-1", CycleAnchor: anchor}
+	cycleKey := accessservices.CycleKeyForTests(paid, enums.UsagePeriodMonth, now, periodLoc)
+	calendarKey := now.In(periodLoc).Format("2006-01")
+	_, _, wantReset := accessservices.CycleBounds(anchor, now, periodLoc)
+
+	tests := []struct {
+		name      string
+		rows      []*models.UsageCounter
+		wantAllow bool
+	}{
+		{
+			name: "cycle row at limit-1 denies",
+			rows: []*models.UsageCounter{
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: cycleKey, Used: 99},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: calendarKey, Used: 99},
+			},
+		},
+		{
+			name: "calendar row alone allows",
+			rows: []*models.UsageCounter{
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: calendarKey, Used: 99},
+			},
+			wantAllow: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newSvc(t, tt.rows)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			require.NoError(t, err)
+			if tt.wantAllow {
+				require.True(t, d.Allow, "a calendar row must not count against a cycled principal")
+				return
+			}
+			require.False(t, d.Allow, "the cycle row at limit-1 with amount 5 must deny")
+			assert.Equal(t, common.CodeInsufficientCredits, d.Code)
+			assert.Equal(t, 100, d.Limit)
+			assert.Equal(t, 99, d.Used)
+			require.NotNil(t, d.ResetAt, "a month-limit denial names its reset")
+			assert.True(t, d.ResetAt.Equal(wantReset),
+				"resetAt follows the cycle boundary %v, got %v", wantReset, d.ResetAt)
+		})
+	}
+}

@@ -333,3 +333,42 @@ func TestMyUsageIncludesSubscriptionWindow(t *testing.T) {
 		assert.Nil(t, got.ExpiresAt)
 	})
 }
+
+// TestMyUsageCountersUseSubscriptionCycle pins the F2 view filter: a paid
+// user's counters match by subscription-cycle key, so a cycle row counts
+// while a stale calendar row is ignored, and the counter ResetAt is the
+// cycle boundary.
+func TestMyUsageCountersUseSubscriptionCycle(t *testing.T) {
+	anchor := periodAt("2026-12-15 00:00")
+	now := time.Now().UTC()
+	paid := accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M, SubID: "sub-7", CycleAnchor: anchor}
+	cycleKey := accessservices.CycleKeyForTests(paid, enums.UsagePeriodMonth, now, periodLoc)
+	calendarKey := now.In(periodLoc).Format("2006-01")
+	_, _, wantReset := accessservices.CycleBounds(anchor, now, periodLoc)
+
+	counters := repomocks.NewMockUsageCounterRepository(t)
+	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+	events := repomocks.NewMockUsageEventRepository(t)
+	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
+	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{
+		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: cycleKey, Used: 12},
+		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: calendarKey, Used: 999},
+	}, nil).Once()
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
+		Return([]*models.UsageEvent{}, nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+	sub := &models.Subscription{
+		ID: "sub-7", Plan: enums.SubscriptionPlanOneMonth,
+		Status: enums.SubscriptionStatusActive, StartedAt: &anchor,
+	}
+	svc := newUsageSvc(t, fakeSubscriptions{sub: sub}, counters, limits, events)
+	got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
+	require.NoError(t, err)
+	require.Len(t, got.Counters, 1)
+	assert.Equal(t, 12, got.Counters[0].Used, "the cycle row counts; the stale calendar row is ignored")
+	assert.Equal(t, 88, got.Counters[0].Remaining)
+	require.NotNil(t, got.Counters[0].ResetAt)
+	assert.True(t, got.Counters[0].ResetAt.Equal(wantReset),
+		"counter reset follows the cycle boundary %v, got %v", wantReset, got.Counters[0].ResetAt)
+}

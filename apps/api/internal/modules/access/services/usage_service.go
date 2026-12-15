@@ -73,7 +73,8 @@ func periodKeyFor(period enums.UsagePeriod, now time.Time, loc *time.Location) s
 // The unique (user_id, idempotency_key) rows are the exactly-once guard;
 // committed rows replay as committed, unexpired holds report in_progress,
 // and released/expired rows are reused — never re-inserted.
-func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.PlanKey, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error) {
+func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error) {
+	userID, plan := p.UserID, p.Plan
 	limits, err := s.limits.LimitsForPlan(ctx, plan)
 	if err != nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
@@ -161,7 +162,7 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 				ReservationID:  reservationID,
 				UserID:         userID,
 				CounterKey:     ch.Counter,
-				PeriodKey:      periodKeyFor(lim.Period, now, loc),
+				PeriodKey:      cycleKeyFor(p, lim.Period, now, loc),
 				Action:         action,
 				Amount:         ch.Amount,
 				Status:         enums.UsageEventStatusReserved,
@@ -183,15 +184,15 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 		for _, key := range keys {
 			ch := byKey[key]
 			lim := limits[ch.Counter]
-			ok, err := counters.Reserve(ctx, userID, ch.Counter, periodKeyFor(lim.Period, now, loc), ch.Amount, lim.Value)
+			ok, err := counters.Reserve(ctx, userID, ch.Counter, cycleKeyFor(p, lim.Period, now, loc), ch.Amount, lim.Value)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				used, remaining := currentUsage(ctx, counters, userID, ch.Counter, lim, now, loc)
+				used, remaining := currentUsage(ctx, counters, p, ch.Counter, lim, now, loc)
 				appErr := common.TooManyRequests(limitMessageFor(ch.Counter)).
 					WithCode(limitCodeFor(ch.Counter)).
-					WithDetails(quotaDetails(ch, lim, used, remaining, resetAtFor(lim.Period, now, loc)))
+					WithDetails(quotaDetails(ch, lim, used, remaining, resetAtForPrincipal(p, lim.Period, now, loc)))
 				return &denyError{appErr}
 			}
 		}
@@ -453,15 +454,27 @@ func resetAtFor(period enums.UsagePeriod, now time.Time, loc *time.Location) *ti
 	return &next
 }
 
+// resetAtForPrincipal is the first instant of the principal's next period —
+// the cycle boundary for cycled month principals, the calendar math
+// otherwise. Advisory (Decide) and authoritative (Reserve) denials report
+// the same instant. Total periods never reset: nil.
+func resetAtForPrincipal(p Principal, period enums.UsagePeriod, now time.Time, loc *time.Location) *time.Time {
+	if period == enums.UsagePeriodMonth && p.SubID != "" && !p.CycleAnchor.IsZero() {
+		_, _, reset := CycleBounds(p.CycleAnchor, now, loc)
+		return &reset
+	}
+	return resetAtFor(period, now, loc)
+}
+
 // currentUsage reads the live used+reserved total for one counter inside the
 // Reserve transaction so the denial can report used/remaining. A read
 // failure degrades to zeros — the denial itself (429) still stands.
-func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, userID string, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining int) {
-	rows, err := counters.ListByUser(ctx, userID)
+func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, p Principal, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining int) {
+	rows, err := counters.ListByUser(ctx, p.UserID)
 	if err != nil {
 		return 0, 0
 	}
-	key := periodKeyFor(lim.Period, now, loc)
+	key := cycleKeyFor(p, lim.Period, now, loc)
 	for _, r := range rows {
 		if r.CounterKey == counter && r.PeriodKey == key {
 			used = r.Used + r.Reserved

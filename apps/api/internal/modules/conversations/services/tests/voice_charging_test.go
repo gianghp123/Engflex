@@ -136,7 +136,7 @@ func meteredAccessBundle(t *testing.T) *services.AccessDependencies {
 	policy.EXPECT().Decide(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(allowVoiceDecision(), nil).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-stub", Status: accessservices.ReservationStatusReserved}, nil).Maybe()
 	usage.EXPECT().CommitByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(5, nil).Maybe()
 	usage.EXPECT().ReleaseByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
@@ -180,7 +180,7 @@ func TestStartHoldsMeteredSession(t *testing.T) {
 	expectVoicePrincipal(t, policy)
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
 		"conversation:00000000-0000-0000-0000-000000000101", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-000000000101", common.VoiceLeaseTTL, mock.Anything, mock.Anything).
@@ -243,7 +243,7 @@ func TestStartEngineFailureReleases(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-9", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	usage.EXPECT().Release(mock.Anything, "res-9").Return(nil).Once()
 
@@ -268,7 +268,7 @@ func TestStartCacheWriteFailureReleases(t *testing.T) {
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-cache", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	usage.EXPECT().Release(mock.Anything, "res-cache").Return(nil).Once()
 	// No CommitByBaseTx expectation: mockery fails the test if Start settles.
@@ -297,7 +297,7 @@ func TestStartRaceLoserReleasesReservation(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-race", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	usage.EXPECT().Release(mock.Anything, "res-race").Return(nil).Once()
 
@@ -326,7 +326,7 @@ func TestStartInProgressReplayReturns409(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKeyFree,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, common.Conflict("a request for this item is already in progress").
 			WithCode("in_progress")).Once()
 
@@ -351,7 +351,7 @@ func TestStartCommittedReplayReplaysCache(t *testing.T) {
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionFreeTalkStart).
 		Return(allowVoiceDecision(), nil).Once()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-old", Status: accessservices.ReservationStatusCommitted}, nil).Once()
 
 	winner := pendingConversation()
@@ -1060,7 +1060,7 @@ func TestStartScenarioChargesScenarioStart(t *testing.T) {
 	expectVoicePrincipal(t, policy)
 	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionScenarioStart).
 		Return(allowScenarioDecision(), nil).Once()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKeyFree, accessservices.ActionScenarioStart,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{
 			{Counter: enums.CounterKindAICredit, Amount: 4},
 		},

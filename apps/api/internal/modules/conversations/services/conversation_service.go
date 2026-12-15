@@ -264,7 +264,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		if !d.Allow {
 			return nil, nil, accessservices.AppError(d)
 		}
-		reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, action, d.Charges)
+		reservation, err = s.reserveVoice(ctx, p, conv, action, d.Charges)
 		if err != nil {
 			logger.Report(ctx, "voice start reserve failed", err, "conversationID", conv.ID, "userID", userID)
 			return nil, nil, err
@@ -374,8 +374,8 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 // the hold is a committed replay — the caller re-reads and replays the
 // cached ICE instead of calling the engine. Denials and live-hold (409s)
 // come back as errors.
-func (s *ConversationService) reserveVoice(ctx context.Context, userID string, conv *models.Conversation, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge) (*accessservices.Reservation, error) {
-	reservation, err := s.access.Usage.Reserve(ctx, userID, plan, action, charges,
+func (s *ConversationService) reserveVoice(ctx context.Context, p accessservices.Principal, conv *models.Conversation, action accessservices.Action, charges []accessservices.Charge) (*accessservices.Reservation, error) {
+	reservation, err := s.access.Usage.Reserve(ctx, p, action, charges,
 		"conversation:"+conv.ID, enums.UsageRefTypeConversation, conv.ID,
 		common.VoiceLeaseTTL, time.Now().UTC(), s.access.Loc)
 	if err != nil {
@@ -387,7 +387,7 @@ func (s *ConversationService) reserveVoice(ctx context.Context, userID string, c
 	}
 	if reservation == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "voice reserve returned no reservation", appErr, "userID", userID, "conversationID", conv.ID)
+		logger.Report(ctx, "voice reserve returned no reservation", appErr, "userID", p.UserID, "conversationID", conv.ID)
 		return nil, appErr
 	}
 	switch reservation.Status {

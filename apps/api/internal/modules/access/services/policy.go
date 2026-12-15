@@ -120,6 +120,11 @@ type Principal struct {
 	UserID  string
 	Plan    enums.PlanKey
 	IsAdmin bool
+	// SubID/CycleAnchor carry the subscription cycle (F2): paid plans cut
+	// period keys from the cycle; free/admin leave them zero and stay
+	// calendar-anchored. Evaluate is untouched — it stays pure over plan.
+	SubID       string
+	CycleAnchor time.Time
 }
 
 // Decision is the PDP result. On deny, Code is one of the common.Code*

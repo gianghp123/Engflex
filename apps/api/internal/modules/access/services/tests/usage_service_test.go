@@ -122,7 +122,7 @@ func TestReserveReplayMatrix(t *testing.T) {
 				counters.EXPECT().Reserve(mock.Anything, user, secondCounter, "2026-11", 1, 3).Return(true, nil).Once()
 			}
 
-			res, err := svc.Reserve(context.Background(), user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
+			res, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, voiceCharges(),
 				"conversation:"+convID, enums.UsageRefTypeConversation, convID, 2*time.Minute, fixedNow, time.UTC)
 			if tt.wantErrCode != "" {
 				appErr := &common.AppError{}
@@ -158,7 +158,7 @@ func TestReserveDeniesInsufficientCredits(t *testing.T) {
 		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11", Used: 1, Reserved: 0},
 	}, nil).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
+	_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
 		base, enums.UsageRefTypeConversation, "00000000-0000-0000-0000-0000000000f2",
 		2*time.Minute, fixedNow, time.UTC)
@@ -223,7 +223,7 @@ func TestReserveFailsClosedOnStoreError(t *testing.T) {
 	events.EXPECT().WithTx(mock.Anything).Return(events).Once()
 	events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).
 		Return(nil, gorm.ErrInvalidDB).Once()
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f3", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f3", 2*time.Minute, fixedNow, time.UTC)
 	appErr := &common.AppError{}
@@ -256,7 +256,7 @@ func TestReserveReuseGuardsFailClosed(t *testing.T) {
 	}
 	reserve := func(t *testing.T, svc *accessservices.UsageService) error {
 		t.Helper()
-		_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
+		_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, voiceCharges(),
 			"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 			"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 		return err
@@ -334,7 +334,7 @@ func TestReserveDuplicateInsertReportsInProgress(t *testing.T) {
 	dupErr := &pgconn.PgError{Code: "23505", Message: `duplicate key value violates unique constraint "usage_events_user_id_idem"`}
 	events.EXPECT().Insert(mock.Anything, mock.Anything).Return(dupErr).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 	appErr := &common.AppError{}
@@ -507,8 +507,63 @@ func TestReserveWritesActionOnEvents(t *testing.T) {
 	counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-11", 1, 15).Return(true, nil).Once()
 	counters.EXPECT().Reserve(mock.Anything, "user_1", secondCounter, "2026-11", 1, 3).Return(true, nil).Once()
 
-	_, err := svc.Reserve(context.Background(), "user_1", enums.PlanKeyFree, accessservices.ActionFreeTalkStart, voiceCharges(),
+	_, err := svc.Reserve(context.Background(), accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, voiceCharges(),
 		"conversation:00000000-0000-0000-0000-0000000000f1", enums.UsageRefTypeConversation,
 		"00000000-0000-0000-0000-0000000000f1", 2*time.Minute, fixedNow, time.UTC)
 	require.NoError(t, err)
+}
+
+// TestReserveWritesCycleKeyedEvents pins the F2 Reserve write path: a paid
+// principal's event rows and counter holds cut the subscription-cycle key,
+// while a free principal keeps the calendar key.
+func TestReserveWritesCycleKeyedEvents(t *testing.T) {
+	anchor := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	fixedNow := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	singleCharge := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
+	tests := []struct {
+		name      string
+		p         accessservices.Principal
+		plan      enums.PlanKey
+		wantKey   string
+		wantLimit int
+	}{
+		{
+			name:      "paid principal writes the cycle key",
+			p:         accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M, SubID: "sub-9", CycleAnchor: anchor},
+			plan:      enums.PlanKey1M,
+			wantKey:   "sub:sub-9:0",
+			wantLimit: 100,
+		},
+		{
+			name:      "free principal keeps the calendar key",
+			p:         accessservices.Principal{UserID: "user_1", Plan: enums.PlanKeyFree},
+			plan:      enums.PlanKeyFree,
+			wantKey:   "2026-12",
+			wantLimit: 15,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			events := repomocks.NewMockUsageEventRepository(t)
+			svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{
+				limits: map[enums.PlanKey]map[enums.CounterKind]accessservices.Limit{
+					enums.PlanKeyFree: {enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth}},
+					enums.PlanKey1M:   {enums.CounterKindAICredit: {Enabled: true, Value: 100, Period: enums.UsagePeriodMonth}},
+				},
+			})
+			counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
+			events.EXPECT().WithTx(mock.Anything).Return(events).Once()
+			events.EXPECT().ListByIdempotencyKeysForUpdate(mock.Anything, "user_1", mock.Anything).Return(nil, nil).Once()
+			events.EXPECT().Insert(mock.Anything, mock.MatchedBy(func(e *models.UsageEvent) bool {
+				return e.PeriodKey == tt.wantKey
+			})).Return(nil).Once()
+			counters.EXPECT().Reserve(mock.Anything, "user_1", enums.CounterKindAICredit, tt.wantKey, 1, tt.wantLimit).Return(true, nil).Once()
+
+			_, err := svc.Reserve(context.Background(), tt.p, accessservices.ActionFreeTalkStart, singleCharge,
+				"conversation:00000000-0000-0000-0000-0000000000f9", enums.UsageRefTypeConversation,
+				"00000000-0000-0000-0000-0000000000f9", 2*time.Minute, fixedNow, time.UTC)
+			require.NoError(t, err)
+		})
+	}
 }

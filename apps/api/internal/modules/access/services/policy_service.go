@@ -234,7 +234,7 @@ func (s *PolicyService) CurrentPeriodKey(ctx context.Context, userID string) (st
 	if limit.Period == "" {
 		limit.Period = enums.UsagePeriodMonth
 	}
-	return s.PeriodKey(limit.Period, time.Now().UTC()), nil
+	return s.PeriodKeyFor(p, limit.Period, time.Now().UTC()), nil
 }
 
 // Principal resolves the caller's plan: active paid subscription -> its plan;
@@ -260,6 +260,10 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 	sub, err := s.subscriptions.GetActiveByUserID(ctx, userID)
 	if err == nil && sub != nil {
 		p.Plan = enums.PlanKey(sub.Plan)
+		p.SubID = sub.ID
+		if sub.StartedAt != nil {
+			p.CycleAnchor = *sub.StartedAt
+		}
 		return p, sub, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -278,6 +282,21 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 // PeriodKey cuts the usage period key in the configured location.
 func (s *PolicyService) PeriodKey(period enums.UsagePeriod, now time.Time) string {
 	return periodKeyFor(period, now, s.cfg.Location())
+}
+
+// PeriodKeyFor cuts the period key for one principal (F2): paid plans
+// anchor to their subscription cycle; free/admin anchor to the calendar.
+func (s *PolicyService) PeriodKeyFor(p Principal, period enums.UsagePeriod, now time.Time) string {
+	return cycleKeyFor(p, period, now, s.cfg.Location())
+}
+
+// ResetAtFor is the first instant of the principal's next period.
+func (s *PolicyService) ResetAtFor(p Principal, period enums.UsagePeriod, now time.Time) time.Time {
+	if period == enums.UsagePeriodMonth && p.SubID != "" && !p.CycleAnchor.IsZero() {
+		_, _, reset := CycleBounds(p.CycleAnchor, now, s.cfg.Location())
+		return reset
+	}
+	return s.ResetAt(period, now)
 }
 
 // Location returns the configured quota-period location. Callers that
@@ -335,7 +354,7 @@ func (s *PolicyService) Decide(ctx context.Context, userID string, isAdmin bool,
 				// anyway, so they must not seed the usage snapshot.
 				continue
 			}
-			if r.PeriodKey == s.PeriodKey(lim.Period, now) {
+			if r.PeriodKey == s.PeriodKeyFor(p, lim.Period, now) {
 				usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved}
 			}
 		}
@@ -343,7 +362,7 @@ func (s *PolicyService) Decide(ctx context.Context, userID string, isAdmin bool,
 	d := Evaluate(p, action, charges, limits, usage)
 	if d.LimitingCounter != "" {
 		if lim, ok := limits[d.LimitingCounter]; ok && lim.Period != enums.UsagePeriodTotal {
-			resetAt := s.ResetAt(lim.Period, now)
+			resetAt := s.ResetAtFor(p, lim.Period, now)
 			d.ResetAt = &resetAt
 		}
 	}

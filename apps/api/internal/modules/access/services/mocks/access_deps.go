@@ -637,8 +637,8 @@ func (_c *MockUsageMeter_Release_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // Reserve provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) Reserve(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error) {
-	ret := _mock.Called(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+func (_mock *MockUsageMeter) Reserve(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error) {
+	ret := _mock.Called(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Reserve")
@@ -646,18 +646,18 @@ func (_mock *MockUsageMeter) Reserve(ctx context.Context, userID string, plan en
 
 	var r0 *accessservices.Reservation
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) (*accessservices.Reservation, error)); ok {
-		return returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) (*accessservices.Reservation, error)); ok {
+		return returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) *accessservices.Reservation); ok {
-		r0 = returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) *accessservices.Reservation); ok {
+		r0 = returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*accessservices.Reservation)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) error); ok {
-		r1 = returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) error); ok {
+		r1 = returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -671,8 +671,7 @@ type MockUsageMeter_Reserve_Call struct {
 
 // Reserve is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID string
-//   - plan enums.PlanKey
+//   - p accessservices.Principal
 //   - action accessservices.Action
 //   - charges []accessservices.Charge
 //   - idempotencyBase string
@@ -681,55 +680,51 @@ type MockUsageMeter_Reserve_Call struct {
 //   - lease time.Duration
 //   - now time.Time
 //   - loc *time.Location
-func (_e *MockUsageMeter_Expecter) Reserve(ctx any, userID any, plan any, action any, charges any, idempotencyBase any, refType any, refID any, lease any, now any, loc any) *MockUsageMeter_Reserve_Call {
-	return &MockUsageMeter_Reserve_Call{Call: _e.mock.On("Reserve", ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)}
+func (_e *MockUsageMeter_Expecter) Reserve(ctx any, p any, action any, charges any, idempotencyBase any, refType any, refID any, lease any, now any, loc any) *MockUsageMeter_Reserve_Call {
+	return &MockUsageMeter_Reserve_Call{Call: _e.mock.On("Reserve", ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)}
 }
 
-func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location)) *MockUsageMeter_Reserve_Call {
+func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location)) *MockUsageMeter_Reserve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 accessservices.Principal
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(accessservices.Principal)
 		}
-		var arg2 enums.PlanKey
+		var arg2 accessservices.Action
 		if args[2] != nil {
-			arg2 = args[2].(enums.PlanKey)
+			arg2 = args[2].(accessservices.Action)
 		}
-		var arg3 accessservices.Action
+		var arg3 []accessservices.Charge
 		if args[3] != nil {
-			arg3 = args[3].(accessservices.Action)
+			arg3 = args[3].([]accessservices.Charge)
 		}
-		var arg4 []accessservices.Charge
+		var arg4 string
 		if args[4] != nil {
-			arg4 = args[4].([]accessservices.Charge)
+			arg4 = args[4].(string)
 		}
-		var arg5 string
+		var arg5 enums.UsageRefType
 		if args[5] != nil {
-			arg5 = args[5].(string)
+			arg5 = args[5].(enums.UsageRefType)
 		}
-		var arg6 enums.UsageRefType
+		var arg6 string
 		if args[6] != nil {
-			arg6 = args[6].(enums.UsageRefType)
+			arg6 = args[6].(string)
 		}
-		var arg7 string
+		var arg7 time.Duration
 		if args[7] != nil {
-			arg7 = args[7].(string)
+			arg7 = args[7].(time.Duration)
 		}
-		var arg8 time.Duration
+		var arg8 time.Time
 		if args[8] != nil {
-			arg8 = args[8].(time.Duration)
+			arg8 = args[8].(time.Time)
 		}
-		var arg9 time.Time
+		var arg9 *time.Location
 		if args[9] != nil {
-			arg9 = args[9].(time.Time)
-		}
-		var arg10 *time.Location
-		if args[10] != nil {
-			arg10 = args[10].(*time.Location)
+			arg9 = args[9].(*time.Location)
 		}
 		run(
 			arg0,
@@ -742,7 +737,6 @@ func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, userID 
 			arg7,
 			arg8,
 			arg9,
-			arg10,
 		)
 	})
 	return _c
@@ -753,7 +747,7 @@ func (_c *MockUsageMeter_Reserve_Call) Return(reservation *accessservices.Reserv
 	return _c
 }
 
-func (_c *MockUsageMeter_Reserve_Call) RunAndReturn(run func(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error)) *MockUsageMeter_Reserve_Call {
+func (_c *MockUsageMeter_Reserve_Call) RunAndReturn(run func(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error)) *MockUsageMeter_Reserve_Call {
 	_c.Call.Return(run)
 	return _c
 }
