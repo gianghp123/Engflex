@@ -1,17 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { History } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { GraduationCap } from "lucide-react";
 import { useState } from "react";
-import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { MoMascot } from "#/components/common/mo-mascot";
-import { PageLayout } from "#/components/common/page-layout";
-import { Button } from "#/components/ui/button";
-import { Skeleton } from "#/components/ui/skeleton";
-import {
-	IeltsCategoryCard,
-	type IeltsCategoryCardItem,
-} from "#/features/exams/components/ielts/ielts-category-card";
+import { ExamHub } from "#/features/exams/components/list/exam-hub";
 import { examCategoriesQueryOptions } from "#/features/exams/queries";
 import { m } from "#/paraglide/messages";
 
@@ -19,139 +11,70 @@ export const Route = createFileRoute("/_app/exams/ielts/")({
 	component: IeltsHubPage,
 });
 
-const CATEGORY_COLORS = [
-	"bg-[#0284c7]",
-	"bg-[#ea580c]",
-	"bg-[#9333ea]",
-	"bg-[#2563eb]",
-];
-
-function CategoryCardSkeleton() {
-	return (
-		<div className="flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
-			<div className="flex min-w-0 flex-1 flex-col gap-3">
-				<Skeleton className="h-6 w-3/4 rounded-md" />
-				<div className="flex gap-1.5">
-					<Skeleton className="h-4 w-14 rounded-md" />
-					<Skeleton className="h-4 w-14 rounded-md" />
-				</div>
-				<Skeleton className="h-4 w-28 rounded-md" />
-			</div>
-			<Skeleton className="size-14 shrink-0 rounded-2xl md:size-16" />
-		</div>
-	);
-}
-
 function IeltsHubPage() {
 	useBreadcrumbs([{ label: m["exams.ielts.hub.title"]() }]);
-	const [subTypeFilter, setSubTypeFilter] = useState<
-		"all" | "academic" | "general_training"
-	>("all");
+	const [subTypeFilter, setSubTypeFilter] = useState("all");
 
 	const {
 		data: categories,
 		isLoading,
 		isError,
+		isFetching,
 		refetch,
 	} = useQuery(examCategoriesQueryOptions({ type: "ielts" }));
 
-	const filteredCategories = (categories ?? []).filter((c) => {
-		if (subTypeFilter !== "all" && c.subType !== subTypeFilter) return false;
+	const filteredCategories = (categories ?? []).filter((category) => {
+		if (subTypeFilter !== "all" && category.subType !== subTypeFilter) {
+			return false;
+		}
 		return true;
 	});
 
 	return (
-		<PageLayout
-			hero={{
-				icon: <MoMascot variant="nice" size={84} />,
+		<ExamHub
+			examType="ielts"
+			copy={{
 				title: m["exams.ielts.hub.title"](),
 				description: m["exams.ielts.hub.description"](),
+				historyLabel: m["exams.ielts.hub.historyButton"](),
+				loadFailed: m["exams.ielts.hub.loadFailed"](),
+				retryLabel: m["exams.ielts.hub.retry"](),
+				emptyTitle: m["exams.ielts.hub.emptyTitle"](),
+				emptyDesc: m["exams.ielts.hub.emptyDesc"](),
 			}}
-		>
-			<div className="flex flex-wrap items-center gap-2 sm:justify-end">
-				<Button asChild variant="outline">
-					<Link to={APP_ROUTES.EXAMS.IELTS.HISTORY}>
-						<History data-icon="inline-start" aria-hidden="true" />
-						{m["exams.ielts.hub.historyButton"]()}
-					</Link>
-				</Button>
-			</div>
-
-			<div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-4">
-				<Button
-					variant={subTypeFilter === "all" ? "default" : "outline"}
-					size="sm"
-					onClick={() => setSubTypeFilter("all")}
-					className="rounded-full"
-				>
-					{m["exams.ielts.hub.filterAll"]()}
-				</Button>
-				<Button
-					variant={subTypeFilter === "academic" ? "default" : "outline"}
-					size="sm"
-					onClick={() => setSubTypeFilter("academic")}
-					className="rounded-full"
-				>
-					{m["exams.ielts.hub.filterAcademic"]()}
-				</Button>
-				<Button
-					variant={subTypeFilter === "general_training" ? "default" : "outline"}
-					size="sm"
-					onClick={() => setSubTypeFilter("general_training")}
-					className="rounded-full"
-				>
-					{m["exams.ielts.hub.filterGeneral"]()}
-				</Button>
-				<div className="mx-2 h-4 w-px bg-border/80" />
-			</div>
-
-			{isLoading ? (
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					{[1, 2, 3, 4, 5, 6].map((i) => (
-						<CategoryCardSkeleton key={i} />
-					))}
-				</div>
-			) : isError ? (
-				<div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/80 bg-card p-10 text-center">
-					<p className="text-sm font-medium text-destructive">
-						{m["exams.ielts.hub.loadFailed"]()}
-					</p>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => void refetch()}
-						className="rounded-lg"
-					>
-						{m["exams.ielts.hub.retry"]()}
-					</Button>
-				</div>
-			) : filteredCategories.length === 0 ? (
-				<div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-border/80 bg-card/50 p-12 text-center">
-					<MoMascot variant="confused" className="size-24" />
-					<div className="flex flex-col gap-1">
-						<h3 className="text-lg font-bold text-foreground">
-							{m["exams.ielts.hub.emptyTitle"]()}
-						</h3>
-						<p className="max-w-md text-sm text-muted-foreground">
-							{m["exams.ielts.hub.emptyDesc"]()}
-						</p>
-					</div>
-				</div>
-			) : (
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					{filteredCategories.map((category, index) => {
-						const item: IeltsCategoryCardItem = {
-							slug: category.slug,
-							title: category.title,
-							subType: category.subType,
-							testsCount: category.testsCount ?? 0,
-							iconBgColor:
-								CATEGORY_COLORS[index % CATEGORY_COLORS.length] ?? "bg-primary",
-						};
-						return <IeltsCategoryCard key={category.id} item={item} />;
-					})}
-				</div>
-			)}
-		</PageLayout>
+			filters={{
+				value: subTypeFilter,
+				options: [
+					{ value: "all", label: m["exams.ielts.hub.filterAll"]() },
+					{ value: "academic", label: m["exams.ielts.hub.filterAcademic"]() },
+					{
+						value: "general_training",
+						label: m["exams.ielts.hub.filterGeneral"](),
+					},
+				],
+				onChange: setSubTypeFilter,
+			}}
+			categories={filteredCategories}
+			buildItem={(category, iconBgColor) => ({
+				slug: category.slug,
+				title: category.title,
+				badges: [
+					...(category.subType
+						? [{ label: category.subType, tone: "primary" as const }]
+						: []),
+					{ label: "IELTS", tone: "muted" as const },
+				],
+				testsCountLabel: m["exams.ielts.hub.testsCount"]({
+					count: category.testsCount ?? 0,
+				}),
+				startLabel: m["exams.ielts.hub.startPractice"](),
+				icon: <GraduationCap className="size-7 md:size-8" />,
+				iconBgColor,
+			})}
+			isLoading={isLoading}
+			isError={isError}
+			retryPending={isFetching}
+			onRetry={() => void refetch()}
+		/>
 	);
 }
