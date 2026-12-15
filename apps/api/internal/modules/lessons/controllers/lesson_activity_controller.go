@@ -290,7 +290,7 @@ func (h *LessonActivityController) Respeak(c *gin.Context) {
 		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "audio too large"))
 		return
 	}
-	res, err := h.activities.Respeak(c.Request.Context(), expected, audio, file.Header.Get("Content-Type"))
+	res, err := h.activities.Respeak(c.Request.Context(), middleware.UserID(c), expected, audio, file.Header.Get("Content-Type"))
 	if err != nil {
 		common.Fail(c, err)
 		return

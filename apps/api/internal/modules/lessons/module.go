@@ -14,7 +14,6 @@ import (
 	"engflex-api/internal/modules/lessons/controllers"
 	"engflex-api/internal/modules/lessons/services"
 	"engflex-api/internal/server/middleware"
-	"engflex-api/internal/voice"
 	"engflex-api/internal/voice/pronunciation"
 )
 
@@ -22,7 +21,7 @@ import (
 // sessionLimiter is an optional IP-keyed throttle (nil = disabled) applied
 // BEFORE auth on the engine-costly pronounce route (conversations parity:
 // limiter precedes auth because the userID is unavailable pre-auth).
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, scorer pronunciation.Scorer, guard *pronunciation.InflightGuard, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
 	attemptRepo := repositories.NewAttemptRepository(db)
 	activityRepo := repositories.NewLessonActivityRepository(db)
 	lessonSvc := services.NewLessonService(
@@ -33,13 +32,14 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	)
 	lessonCtl := controllers.NewLessonController(lessonSvc, media)
 
-	activitySvc := services.NewLessonActivityService(
+	activitySvc := services.NewLessonActivityServiceWithGuard(
 		activityRepo,
-		pronunciation.NewScorer(voice.NewHTTPPronounceEngine(voiceCfg.PronounceURL, voiceCfg.PronounceTimeout)),
+		scorer,
 		llm.NewHTTPLLMClient(llmCfg),
 		attemptRepo,
 		repositories.NewAttemptActivityStateRepository(db),
 		repositories.NewLessonRepository(db),
+		guard,
 	)
 	activityCtl := controllers.NewLessonActivityController(activitySvc, media)
 

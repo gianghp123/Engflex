@@ -40,7 +40,7 @@ type LessonActivityService interface {
 	GetByID(ctx context.Context, id string) (*models.LessonActivity, error)
 	CheckAnswer(ctx context.Context, userID, id, attemptID string, questionIndex int, key string) (*responses.CheckResult, error)
 	Pronounce(ctx context.Context, userID, id, attemptID string, itemIndex int, audio []byte, mime string) (*responses.PronunciationResult, error)
-	Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error)
+	Respeak(ctx context.Context, userID, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error)
 	StartAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
 	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
@@ -66,15 +66,21 @@ type lessonActivityService struct {
 	states   repositories.AttemptActivityStateRepository
 	lessons  repositories.LessonRepository
 	writing  *userRateLimiter
-	inflight *inflightGuard
+	inflight *pronunciation.InflightGuard
 }
 
 // NewLessonActivityService builds the service over repository and client
 // interfaces (never concretes, never nil).
 func NewLessonActivityService(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, states repositories.AttemptActivityStateRepository, lessons repositories.LessonRepository) LessonActivityService {
+	return NewLessonActivityServiceWithGuard(repo, scorer, llm, attempts, states, lessons, pronunciation.NewInflightGuard(1))
+}
+
+// NewLessonActivityServiceWithGuard builds the service over the shared scorer
+// guard so lessons and the word game cap one in-flight upload per user together.
+func NewLessonActivityServiceWithGuard(repo repositories.LessonActivityRepository, scorer pronunciation.Scorer, llm llm.LLMClient, attempts repositories.AttemptRepository, states repositories.AttemptActivityStateRepository, lessons repositories.LessonRepository, guard *pronunciation.InflightGuard) LessonActivityService {
 	return &lessonActivityService{repo: repo, scorer: scorer, llm: llm, attempts: attempts, states: states, lessons: lessons,
 		writing:  newUserRateLimiter(writingRequestsPerMinute, time.Minute),
-		inflight: newInflightGuard(1),
+		inflight: guard,
 	}
 }
 
@@ -804,10 +810,10 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 	if err != nil {
 		return nil, err
 	}
-	if !s.inflight.acquire(userID) {
+	if !s.inflight.Acquire(userID) {
 		return nil, common.TooManyRequests("pronunciation scoring is busy").WithCode(common.CodeRateLimited)
 	}
-	defer s.inflight.release(userID)
+	defer s.inflight.Release(userID)
 	reference := cfg.Items[itemIndex].Text
 	out, err := s.scorer.Score(ctx, reference, audio, mime)
 	if err != nil {
@@ -841,7 +847,7 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 
 // Respeak scores one targeted repeat against a caller-supplied reference.
 // Practice only: nothing is persisted and no attempt row is created.
-func (s *lessonActivityService) Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error) {
+func (s *lessonActivityService) Respeak(ctx context.Context, userID, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error) {
 	trimmed := strings.TrimSpace(expectedText)
 	if trimmed == "" {
 		return nil, common.BadRequest("expectedText is required")
@@ -849,6 +855,10 @@ func (s *lessonActivityService) Respeak(ctx context.Context, expectedText string
 	if len([]rune(trimmed)) > 120 {
 		return nil, common.BadRequest("expectedText is too long")
 	}
+	if !s.inflight.Acquire(userID) {
+		return nil, common.TooManyRequests("pronunciation scoring is busy").WithCode(common.CodeRateLimited)
+	}
+	defer s.inflight.Release(userID)
 	out, err := s.scorer.Score(ctx, trimmed, audio, mime)
 	if err != nil {
 		return nil, err

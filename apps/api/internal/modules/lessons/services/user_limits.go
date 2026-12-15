@@ -52,33 +52,3 @@ func (l *userRateLimiter) allow(userID string, now time.Time) bool {
 func NewUserRateLimiterForTest(limit int, window time.Duration) *userRateLimiter {
 	return newUserRateLimiter(limit, window)
 }
-
-// inflightGuard allows at most max concurrent entries per key. Pronunciation
-// scores one upload at a time per user (spec §8.2).
-type inflightGuard struct {
-	mu  sync.Mutex
-	max int
-	now map[string]int
-}
-
-func newInflightGuard(max int) *inflightGuard {
-	return &inflightGuard{max: max, now: map[string]int{}}
-}
-
-func (g *inflightGuard) acquire(userID string) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.now[userID] >= g.max {
-		return false
-	}
-	g.now[userID]++
-	return true
-}
-
-func (g *inflightGuard) release(userID string) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.now[userID] > 0 {
-		g.now[userID]--
-	}
-}

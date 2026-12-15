@@ -143,3 +143,66 @@ func TestGateErrorsExclusions(t *testing.T) {
 		})
 	}
 }
+
+func TestGateErrorsForTarget(t *testing.T) {
+	phone := func(expected, heard string, confidence float64) pronunciation.PhoneDetail {
+		return pronunciation.PhoneDetail{Expected: expected, Heard: heard, Confidence: confidence}
+	}
+	word := func(name string, confidence float64, phones ...pronunciation.PhoneDetail) pronunciation.MispronouncedWord {
+		return pronunciation.MispronouncedWord{Word: name, Confidence: confidence, Phones: phones}
+	}
+	tests := []struct {
+		name      string
+		input     []pronunciation.MispronouncedWord
+		wantWords []string
+	}{
+		{
+			name: "keeps the function-word target the sentence gate drops",
+			input: []pronunciation.MispronouncedWord{
+				word("the", 1.0, phone("ð", "d", 1.0)),
+			},
+			wantWords: []string{"the"},
+		},
+		{
+			name: "still drops words below the word floor",
+			input: []pronunciation.MispronouncedWord{
+				word("the", pronunciation.MinWordConfidence-0.01, phone("ð", "d", 1.0)),
+			},
+			wantWords: []string{},
+		},
+		{
+			name: "still prunes reduced-vowel and low-confidence phones",
+			input: []pronunciation.MispronouncedWord{
+				word("the", 0.95,
+					phone("ə", "ʌ", 0.99),
+					phone("ð", "d", pronunciation.MinPhoneConfidence-0.01),
+					phone("ð", "z", 0.9),
+				),
+			},
+			wantWords: []string{"the"},
+		},
+		{
+			name: "orders by confidence descending and truncates to three",
+			input: []pronunciation.MispronouncedWord{
+				word("the", 0.70), word("in", 0.95), word("to", 0.80), word("of", 0.90),
+			},
+			wantWords: []string{"in", "of", "to"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := pronunciation.GateErrorsForTarget(tt.input)
+			names := make([]string, 0, len(got))
+			for _, e := range got {
+				names = append(names, e.Word)
+			}
+			assert.Equal(t, tt.wantWords, names)
+			if tt.name == "still prunes reduced-vowel and low-confidence phones" {
+				require.Len(t, got, 1)
+				require.Len(t, got[0].Phones, 1)
+				assert.Equal(t, "ð", got[0].Phones[0].Expected)
+				assert.Equal(t, "z", got[0].Phones[0].Heard)
+			}
+		})
+	}
+}

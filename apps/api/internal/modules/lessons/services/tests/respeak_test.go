@@ -119,7 +119,7 @@ func TestRespeak(t *testing.T) {
 				mocks.NewMockLessonRepository(t),
 			)
 
-			got, err := svc.Respeak(context.Background(), tt.text, audio, "audio/webm")
+			got, err := svc.Respeak(context.Background(), "user_1", tt.text, audio, "audio/webm")
 
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)

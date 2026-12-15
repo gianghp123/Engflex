@@ -52,10 +52,21 @@ func excludedPhone(p PhoneDetail) bool {
 
 // GateErrors drops low-confidence words, prunes low-confidence/reduced phones
 // from the words that survive, skips function words, then keeps the
-// highest-confidence MaxShownErrors.
-// The caller keeps the pre-gate length separately so the UI can say
-// "showing 3 of 7" honestly.
+// highest-confidence MaxShownErrors. The caller keeps the pre-gate length
+// separately so the UI can say "showing 3 of 7" honestly.
 func GateErrors(errors []MispronouncedWord) []MispronouncedWord {
+	return gateErrors(errors, true)
+}
+
+// GateErrorsForTarget applies the same confidence floors, exclusions, tip
+// re-selection, ordering and truncation as GateErrors but keeps function
+// words, because the word game's single target can itself be the function
+// word ("the", "to", ...). Still coaching-only: never used as a pass gate.
+func GateErrorsForTarget(errors []MispronouncedWord) []MispronouncedWord {
+	return gateErrors(errors, false)
+}
+
+func gateErrors(errors []MispronouncedWord, excludeFunctionWords bool) []MispronouncedWord {
 	kept := make([]MispronouncedWord, 0, len(errors))
 	for _, e := range errors {
 		if e.Confidence < MinWordConfidence {
@@ -71,7 +82,7 @@ func GateErrors(errors []MispronouncedWord) []MispronouncedWord {
 		if hadPhones && len(phones) == 0 {
 			continue
 		}
-		if functionWords[strings.ToLower(strings.TrimSpace(e.Word))] {
+		if excludeFunctionWords && functionWords[strings.ToLower(strings.TrimSpace(e.Word))] {
 			continue
 		}
 		e.Phones = phones
