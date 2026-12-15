@@ -44,11 +44,13 @@ export function useRefundUserCredits() {
 			userId,
 			amount,
 			reason,
+			refundId,
 		}: {
 			userId: string;
 			amount: number;
 			reason: string;
-		}) => refundUserCredits(userId, amount, reason),
+			refundId: string;
+		}) => refundUserCredits(userId, amount, reason, refundId),
 		onSuccess: () =>
 			queryClient.invalidateQueries({
 				queryKey: ["admin", "conversation-reports"],

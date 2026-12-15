@@ -70,6 +70,7 @@ export function ReportsPanel() {
 	const [userId, setUserId] = useState("");
 	const [amount, setAmount] = useState("1");
 	const [reason, setReason] = useState("");
+	const [refundId, setRefundId] = useState(() => crypto.randomUUID());
 	const parsedAmount = Number(amount);
 	const refundAmountValid =
 		Number.isInteger(parsedAmount) &&
@@ -173,17 +174,22 @@ export function ReportsPanel() {
 	function submitDirectRefund() {
 		if (!refundAmountValid) return;
 		refundMutation.mutate(
-			{ userId: userId.trim(), amount: parsedAmount, reason },
+			{ userId: userId.trim(), amount: parsedAmount, reason, refundId },
 			{
 				onSuccess: (result) => {
-					toast.success(
-						m["admin.reports.refundedCredits"]({
-							credits: result.refundedCredits,
-						}),
-					);
+					if (result.refundedCredits === 0) {
+						toast.info(m["admin.reports.nothingToRefund"]());
+					} else {
+						toast.success(
+							m["admin.reports.refundedCredits"]({
+								credits: result.refundedCredits,
+							}),
+						);
+					}
 					setUserId("");
 					setAmount("1");
 					setReason("");
+					setRefundId(crypto.randomUUID());
 				},
 				onError: (error) =>
 					toast.error(

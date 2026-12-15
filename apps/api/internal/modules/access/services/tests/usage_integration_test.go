@@ -300,30 +300,37 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 }
 
 // Engine-loss refund (spec §8.1): a committed group the engine forgot is
-// refunded, and a fresh Reserve with the same base reuses the released rows
-// (a new hold) without inserting new audit rows.
+// refunded through the unified RefundService (one ledger row + one clamped
+// current-period counter decrement), and a fresh Reserve with the same base
+// reuses the released rows (a new hold) without inserting new audit rows.
 func TestRefundCommittedThenReuse(t *testing.T) {
 	db := newIntegrationDB(t)
-	svc := accessservices.NewUsageService(
-		repositories.NewUsageCounterRepository(db),
-		repositories.NewUsageEventRepository(db),
-		repositories.NewTransactionManager(db),
-		staticLimits{},
+	events := repositories.NewUsageEventRepository(db)
+	counters := repositories.NewUsageCounterRepository(db)
+	txManager := repositories.NewTransactionManager(db)
+	usageSvc := accessservices.NewUsageService(counters, events, txManager, staticLimits{})
+	refundSvc := accessservices.NewRefundService(
+		repositories.NewCreditRefundRepository(db), events, counters, txManager,
+		monthResolver{},
 	)
 	user := uniqueUser(t)
 	ctx := context.Background()
 	base := fmt.Sprintf("conversation:refund-%d", time.Now().UnixNano())
+	convID := base[len("conversation:"):]
 	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
 
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
+	res, err := usageSvc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
 		base, enums.UsageRefTypeConversation, "conv-refund",
 		2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
-	require.NoError(t, svc.Commit(ctx, res.ID))
+	require.NoError(t, usageSvc.Commit(ctx, res.ID))
 
 	// The engine forgot the session: refund the settled charge.
-	refunded, err := svc.RefundCommitted(ctx, user, base)
+	refunded, err := refundSvc.Refund(ctx, accessservices.RefundInput{
+		UserID: user, Source: enums.CreditRefundSourceEngineLoss,
+		LedgerRef: base, ConversationID: convID, Reason: "integration",
+	})
 	require.NoError(t, err)
 	require.Equal(t, 1, refunded)
 
@@ -333,16 +340,16 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 
 	// A fresh Reserve reuses the released rows under a new group id: a new
 	// hold, no new audit rows.
-	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
+	res2, err := usageSvc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
 		base, enums.UsageRefTypeConversation, "conv-refund",
 		2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
 	assert.NotEqual(t, res.ID, res2.ID, "reuse mints a new group id")
 
-	var events int64
-	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ?", user, base+":%").Scan(&events).Error)
-	assert.Equal(t, int64(1), events, "reuse never duplicates audit rows")
+	var eventCount int64
+	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ?", user, base+":%").Scan(&eventCount).Error)
+	assert.Equal(t, int64(1), eventCount, "reuse never duplicates audit rows")
 
 	type hold struct{ Reserved int }
 	var holds []hold
@@ -351,6 +358,15 @@ func TestRefundCommittedThenReuse(t *testing.T) {
 	for _, h := range holds {
 		assert.Equal(t, 1, h.Reserved, "the fresh hold is back on the counters")
 	}
+}
+
+// monthResolver is the integration-suite PeriodResolver: the calendar
+// month the meter cuts Reserve period keys with, so a refund lands in the
+// same current period the tests just charged.
+type monthResolver struct{}
+
+func (monthResolver) CurrentPeriodKey(context.Context, string) (string, error) {
+	return time.Now().UTC().Format("2006-01"), nil
 }
 
 // generousLimits allows multi-credit holds so the reuse test can change the

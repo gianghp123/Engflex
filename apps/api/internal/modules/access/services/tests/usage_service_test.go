@@ -430,43 +430,6 @@ func TestSweepExpiredIsAtomic(t *testing.T) {
 	}
 }
 
-// RefundCommitted returns settled charges: committed events move back to
-// released and each used amount is returned, in one tx. Nothing committed
-// is a silent no-op.
-func TestRefundCommitted(t *testing.T) {
-	tests := []struct {
-		name      string
-		refunded  []*models.UsageEvent
-		wantTotal int
-		wantErr   bool
-	}{
-		{
-			name:      "committed rows refund events and counters",
-			refunded:  eventRows("00000000-0000-0000-0000-0000000000dd", "user_1", enums.UsageEventStatusCommitted)[:1],
-			wantTotal: 1,
-		},
-		{name: "nothing committed is a silent no-op", refunded: nil},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			counters := repomocks.NewMockUsageCounterRepository(t)
-			events := repomocks.NewMockUsageEventRepository(t)
-			svc := accessservices.NewUsageService(counters, events, fakeTxManager{}, fakeLimitSource{})
-			counters.EXPECT().WithTx(mock.Anything).Return(counters).Once()
-			events.EXPECT().WithTx(mock.Anything).Return(events).Once()
-			events.EXPECT().RefundCommitted(mock.Anything, "user_1", []string{
-				"conversation:00000000-0000-0000-0000-0000000000f6:ai_credit",
-			}).Return(tt.refunded, nil).Once()
-			for _, e := range tt.refunded {
-				counters.EXPECT().Refund(mock.Anything, e.UserID, e.CounterKey, e.PeriodKey, e.Amount).Return(nil).Once()
-			}
-			total, err := svc.RefundCommitted(context.Background(), "user_1", "conversation:00000000-0000-0000-0000-0000000000f6")
-			require.NoError(t, err)
-			require.Equal(t, tt.wantTotal, total)
-		})
-	}
-}
-
 func TestCommitByBaseTx(t *testing.T) {
 	const (
 		user = "user_1"

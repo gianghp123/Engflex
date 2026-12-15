@@ -19,13 +19,13 @@ import (
 type ConversationReportService struct {
 	reports       repositories.ConversationReportRepository
 	conversations repositories.ConversationRepository
-	usage         services.UsageMeter
+	refunds       services.CreditRefunder
 	usageEvents   repositories.UsageEventRepository
 	tx            repositories.TransactionManager
 }
 
-func NewConversationReportService(reports repositories.ConversationReportRepository, conversations repositories.ConversationRepository, usage services.UsageMeter, usageEvents repositories.UsageEventRepository, tx repositories.TransactionManager) *ConversationReportService {
-	return &ConversationReportService{reports: reports, conversations: conversations, usage: usage, usageEvents: usageEvents, tx: tx}
+func NewConversationReportService(reports repositories.ConversationReportRepository, conversations repositories.ConversationRepository, refunds services.CreditRefunder, usageEvents repositories.UsageEventRepository, tx repositories.TransactionManager) *ConversationReportService {
+	return &ConversationReportService{reports: reports, conversations: conversations, refunds: refunds, usageEvents: usageEvents, tx: tx}
 }
 
 func (s *ConversationReportService) Create(ctx context.Context, userID, conversationID string, req requests.CreateConversationReport) (*models.ConversationReport, error) {
@@ -126,11 +126,14 @@ func (s *ConversationReportService) Resolve(ctx context.Context, adminUserID, re
 	refunded := 0
 	txErr := s.tx.Run(ctx, func(tx *gorm.DB) error {
 		if req.Refund {
-			if s.usage == nil {
+			if s.refunds == nil {
 				return common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 			}
 			var rerr error
-			refunded, rerr = s.usage.RefundCommittedTx(ctx, tx, row.UserID, voiceChargeBase(row.ConversationID))
+			refunded, rerr = s.refunds.RefundTx(ctx, tx, services.RefundInput{
+				Actor: adminUserID, UserID: row.UserID, Source: enums.CreditRefundSourceReport,
+				LedgerRef: reportID, ConversationID: row.ConversationID, Reason: req.AdminNote,
+			})
 			if rerr != nil {
 				return rerr
 			}
@@ -163,7 +166,7 @@ func (s *ConversationReportService) Attention(ctx context.Context, limit int) ([
 }
 
 func (s *ConversationReportService) RefundConversation(ctx context.Context, adminUserID, conversationID, reason string) (int, error) {
-	if s.usage == nil {
+	if s.refunds == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "direct refund miswired", appErr, "conversationID", conversationID)
 		return 0, appErr
@@ -192,7 +195,10 @@ func (s *ConversationReportService) RefundConversation(ctx context.Context, admi
 	} else {
 		targetUser = conv.UserID
 	}
-	credits, err := s.usage.RefundCommitted(ctx, targetUser, voiceChargeBase(conversationID))
+	credits, err := s.refunds.Refund(ctx, services.RefundInput{
+		Actor: adminUserID, UserID: targetUser, Source: enums.CreditRefundSourceConversation,
+		LedgerRef: conversationID, ConversationID: conversationID, Reason: reason,
+	})
 	if err != nil {
 		logger.Report(ctx, "direct refund failed", err, "conversationID", conversationID, "adminID", adminUserID)
 		return 0, err

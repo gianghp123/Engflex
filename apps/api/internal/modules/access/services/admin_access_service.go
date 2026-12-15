@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
-	"time"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -22,15 +21,6 @@ type SnapshotRefresher interface {
 	SnapshotCatalog(ctx context.Context) error
 }
 
-// CreditRefundPolicy supplies the plan and current period needed to return
-// credits to a user without relying on a session ledger entry.
-type CreditRefundPolicy interface {
-	SnapshotRefresher
-	Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error)
-	LimitsForPlan(ctx context.Context, plan enums.PlanKey) (map[enums.CounterKind]Limit, error)
-	PeriodKey(period enums.UsagePeriod, now time.Time) string
-}
-
 // AdminAccessService serves the admin limits and usage surfaces.
 type AdminAccessService struct {
 	limits   repositories.PlanFeatureLimitRepository
@@ -38,12 +28,13 @@ type AdminAccessService struct {
 	events   repositories.UsageEventRepository
 	costs    repositories.ActionCreditCostRepository
 	tx       repositories.TransactionManager
-	policy   CreditRefundPolicy
+	refunds  CreditRefunder
+	policy   SnapshotRefresher
 }
 
 // NewAdminAccessService builds the admin service.
-func NewAdminAccessService(limits repositories.PlanFeatureLimitRepository, counters repositories.UsageCounterRepository, events repositories.UsageEventRepository, costs repositories.ActionCreditCostRepository, tx repositories.TransactionManager, policy CreditRefundPolicy) *AdminAccessService {
-	return &AdminAccessService{limits: limits, counters: counters, events: events, costs: costs, tx: tx, policy: policy}
+func NewAdminAccessService(limits repositories.PlanFeatureLimitRepository, counters repositories.UsageCounterRepository, events repositories.UsageEventRepository, costs repositories.ActionCreditCostRepository, tx repositories.TransactionManager, refunds CreditRefunder, policy SnapshotRefresher) *AdminAccessService {
+	return &AdminAccessService{limits: limits, counters: counters, events: events, costs: costs, tx: tx, refunds: refunds, policy: policy}
 }
 
 // ListLimits returns the whole catalog for the admin table.
@@ -115,8 +106,9 @@ func (s *AdminAccessService) UserUsage(ctx context.Context, userID string) (*res
 }
 
 // RefundUserCredits returns up to req.Amount used AI credits to the target
-// user's current period, without looking up a conversation or usage event.
-// Returns the number of credits actually returned (clamped to used).
+// user's current period. Every return goes through the shared RefundService
+// so support refunds are one ledger row plus one clamped counter decrement,
+// idempotent on the caller-supplied refundId.
 func (s *AdminAccessService) RefundUserCredits(ctx context.Context, adminUserID, userID string, req requests.RefundUserCredits) (int, error) {
 	if req.Amount <= 0 {
 		return 0, common.BadRequest("amount must be positive")
@@ -124,37 +116,21 @@ func (s *AdminAccessService) RefundUserCredits(ctx context.Context, adminUserID,
 	if strings.TrimSpace(req.Reason) == "" {
 		return 0, common.BadRequest("reason is required")
 	}
-	if s.policy == nil || s.counters == nil {
+	if s.refunds == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "admin credit refund miswired", appErr, "userID", userID)
 		return 0, appErr
 	}
-	p, err := s.policy.Principal(ctx, userID, false)
+	refunded, err := s.refunds.Refund(ctx, RefundInput{
+		Actor: adminUserID, UserID: userID, Source: enums.CreditRefundSourceUserCredit,
+		LedgerRef: req.RefundID, Reason: req.Reason, Requested: req.Amount,
+	})
 	if err != nil {
-		appErr := common.FromDBError(err, "user")
-		logger.Report(ctx, "admin credit refund principal failed", appErr, "userID", userID)
-		return 0, appErr
-	}
-	limits, err := s.policy.LimitsForPlan(ctx, p.Plan)
-	if err != nil {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "admin credit refund limits failed", appErr, "userID", userID)
-		return 0, appErr
-	}
-	limit := limits[enums.CounterKindAICredit]
-	if limit.Period == "" {
-		limit.Period = enums.UsagePeriodMonth
-	}
-	periodKey := s.policy.PeriodKey(limit.Period, time.Now().UTC())
-	refunded, err := s.counters.RefundUpTo(ctx, userID, enums.CounterKindAICredit, periodKey, req.Amount)
-	if err != nil {
-		appErr := common.FromDBError(err, "usage counters")
-		logger.Report(ctx, "admin credit refund failed", appErr, "userID", userID, "periodKey", periodKey)
-		return 0, appErr
+		return 0, err // Refund already mapped 409/503 with logs
 	}
 	slog.InfoContext(ctx, "admin credits refunded to user",
 		"userID", userID, "adminID", adminUserID, "requested", req.Amount,
-		"refunded", refunded, "periodKey", periodKey, "reason", req.Reason)
+		"refunded", refunded, "refundID", req.RefundID, "reason", req.Reason)
 	return refunded, nil
 }
 

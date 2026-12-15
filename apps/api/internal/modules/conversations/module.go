@@ -38,14 +38,14 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, ll
 	svc.SetAnalyzeLLM(llm.NewHTTPLLMClient(llmCfg, llm.WithHeader("x-opencode-session", "engflex-analyze")))
 	ctl := controllers.NewConversationController(svc)
 
-	var usageMeter accessservices.UsageMeter
+	var refunds accessservices.CreditRefunder
 	var txManager repositories.TransactionManager
 	if accessDeps != nil {
-		usageMeter = accessDeps.Usage
+		refunds = accessDeps.Refunds
 		txManager = accessDeps.Tx
 	}
 	reportSvc := services.NewConversationReportService(
-		repositories.NewConversationReportRepository(db), repo, usageMeter,
+		repositories.NewConversationReportRepository(db), repo, refunds,
 		repositories.NewUsageEventRepository(db), txManager,
 	)
 	reportCtl := controllers.NewConversationReportController(reportSvc)

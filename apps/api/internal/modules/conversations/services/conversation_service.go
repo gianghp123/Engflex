@@ -455,7 +455,12 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 			if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
 				logger.Report(ctx, "release pending voice charge failed", rerr, "conversationID", conv.ID)
 			}
-			if _, rerr := s.access.Usage.RefundCommitted(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
+		}
+		if s.access != nil && s.access.Refunds != nil {
+			if _, rerr := s.access.Refunds.Refund(ctx, accessservices.RefundInput{
+				UserID: userID, Source: enums.CreditRefundSourceEngineLoss,
+				LedgerRef: conv.ID, ConversationID: conv.ID, Reason: "voice engine forgot the session",
+			}); rerr != nil {
 				logger.Report(ctx, "refund committed session failed", rerr, "conversationID", conv.ID)
 			}
 		}

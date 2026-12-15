@@ -20,6 +20,7 @@ import (
 type Services struct {
 	Policy       *accessservices.PolicyService
 	Usage        *accessservices.UsageService
+	Refunds      *accessservices.RefundService
 	Entitlements *accessservices.EntitlementsService
 	Admin        *accessservices.AdminAccessService
 	Pricing      *accessservices.PricingService
@@ -37,6 +38,8 @@ func NewServices(db *gorm.DB, cfg config.Config) *Services {
 	policy := accessservices.NewPolicyService(subscriptions, counters, limits, creditCosts, cfg.Access)
 	txManager := repositories.NewTransactionManager(db)
 	usage := accessservices.NewUsageService(counters, events, txManager, policy)
+	refunds := accessservices.NewRefundService(
+		repositories.NewCreditRefundRepository(db), events, counters, txManager, policy)
 	if db != nil {
 		_ = policy.SnapshotCatalog(context.Background())
 		usage.StartSweeper(context.Background())
@@ -44,8 +47,9 @@ func NewServices(db *gorm.DB, cfg config.Config) *Services {
 	return &Services{
 		Policy:       policy,
 		Usage:        usage,
+		Refunds:      refunds,
 		Entitlements: accessservices.NewEntitlementsService(policy, events),
-		Admin:        accessservices.NewAdminAccessService(limits, counters, events, creditCosts, txManager, policy),
+		Admin:        accessservices.NewAdminAccessService(limits, counters, events, creditCosts, txManager, refunds, policy),
 		Pricing:      accessservices.NewPricingService(repositories.NewPlanRepository(db), policy),
 	}
 }

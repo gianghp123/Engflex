@@ -40,6 +40,7 @@ export interface UpdateActionCosts {
 export interface RefundUserCredits {
   amount: number /* int */;
   reason: string;
+  refundId: string;
 }
 
 //////////

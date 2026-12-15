@@ -263,6 +263,7 @@
       "adminNote": "Ghi chú của admin",
       "refundLabel": "Hoàn credit AI đã trừ",
       "refundedCredits": "Đã hoàn {credits} credit",
+      "nothingToRefund": "Không có gì để hoàn — người dùng không có lượt sử dụng nào trong kỳ hiện tại.",
       "directTitle": "Hoàn credit cho người dùng",
       "directDescription": "Dùng cho trường hợp hỗ trợ không có báo cáo. Hoàn credit AI vào kỳ hiện tại của người dùng.",
       "userId": "Mã người dùng",

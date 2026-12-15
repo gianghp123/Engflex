@@ -11,18 +11,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/access/controllers"
 	accessservices "engflex-api/internal/modules/access/services"
+	accessmocks "engflex-api/internal/modules/access/services/mocks"
 )
 
 func TestAdminUpdatePlanLimitsBinding(t *testing.T) {
@@ -71,7 +72,7 @@ func TestAdminUpdatePlanLimitsBinding(t *testing.T) {
 			if tt.want == http.StatusOK {
 				limits.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 			}
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, policy)
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
@@ -99,7 +100,7 @@ func TestAdminUserUsageEndpoint(t *testing.T) {
 	eventRepo := repomocks.NewMockUsageEventRepository(t)
 	counterRepo.EXPECT().ListByUser(mock.Anything, "user_1").Return(counters, nil).Once()
 	eventRepo.EXPECT().ListByUser(mock.Anything, "user_1", 50).Return(events, nil).Once()
-	svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, &stubRefresher{})
+	svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
 	ctl := controllers.NewAdminAccessController(svc)
 
 	w := httptest.NewRecorder()
@@ -114,32 +115,10 @@ func TestAdminUserUsageEndpoint(t *testing.T) {
 
 // stubRefresher is the policy seam for controller tests.
 type stubRefresher struct {
-	calls     int
-	limitsErr error
-	periodKey string
+	calls int
 }
 
 func (s *stubRefresher) SnapshotCatalog(ctx context.Context) error { s.calls++; return nil }
-
-func (s *stubRefresher) Principal(_ context.Context, userID string, _ bool) (accessservices.Principal, error) {
-	return accessservices.Principal{UserID: userID, Plan: enums.PlanKeyFree}, nil
-}
-
-func (s *stubRefresher) LimitsForPlan(_ context.Context, _ enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
-	if s.limitsErr != nil {
-		return nil, s.limitsErr
-	}
-	return map[enums.CounterKind]accessservices.Limit{
-		enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-	}, nil
-}
-
-func (s *stubRefresher) PeriodKey(_ enums.UsagePeriod, _ time.Time) string {
-	if s.periodKey != "" {
-		return s.periodKey
-	}
-	return "2026-12"
-}
 
 func TestAdminUpdateActionCostsBinding(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -176,7 +155,7 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 			if tt.want == http.StatusOK {
 				costs.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, policy)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditRefunder(t), policy)
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
@@ -194,27 +173,34 @@ func TestAdminUpdateActionCostsBinding(t *testing.T) {
 func TestAdminRefundUserCreditsEndpoint(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	tests := []struct {
-		name   string
-		body   string
-		want   int
-		refund int
+		name      string
+		body      string
+		want      int
+		refund    int
+		refundID  string
+		refundErr error
 	}{
-		{name: "valid refund", body: `{"amount":5,"reason":"support"}`, want: http.StatusOK, refund: 5},
-		{name: "zero amount rejected", body: `{"amount":0,"reason":"support"}`, want: http.StatusBadRequest},
-		{name: "negative amount rejected", body: `{"amount":-1,"reason":"support"}`, want: http.StatusBadRequest},
-		{name: "missing reason rejected", body: `{"amount":5}`, want: http.StatusBadRequest},
-		{name: "blank reason rejected", body: `{"amount":5,"reason":"   "}`, want: http.StatusBadRequest},
-		{name: "absurd amount rejected", body: `{"amount":100001,"reason":"support"}`, want: http.StatusBadRequest},
+		{name: "valid refund", body: `{"amount":5,"reason":"support","refundId":"refund-42"}`, want: http.StatusOK, refund: 5, refundID: "refund-42"},
+		{name: "honest zero refund", body: `{"amount":5,"reason":"support","refundId":"refund-43"}`, want: http.StatusOK, refund: 0, refundID: "refund-43"},
+		{name: "zero amount rejected", body: `{"amount":0,"reason":"support","refundId":"refund-44"}`, want: http.StatusBadRequest},
+		{name: "negative amount rejected", body: `{"amount":-1,"reason":"support","refundId":"refund-45"}`, want: http.StatusBadRequest},
+		{name: "missing reason rejected", body: `{"amount":5,"refundId":"refund-46"}`, want: http.StatusBadRequest},
+		{name: "blank reason rejected", body: `{"amount":5,"reason":"   ","refundId":"refund-47"}`, want: http.StatusBadRequest},
+		{name: "missing refundId rejected", body: `{"amount":5,"reason":"support"}`, want: http.StatusBadRequest},
+		{name: "absurd amount rejected", body: `{"amount":100001,"reason":"support","refundId":"refund-48"}`, want: http.StatusBadRequest},
+		{name: "duplicate refundId is 409", body: `{"amount":5,"reason":"support","refundId":"refund-42"}`, want: http.StatusConflict, refundID: "refund-42",
+			refundErr: common.Conflict("this refund was already applied").WithCode("already_refunded")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			counters := repomocks.NewMockUsageCounterRepository(t)
-			if tt.want == http.StatusOK {
-				counters.EXPECT().RefundUpTo(mock.Anything, "user_1", enums.CounterKindAICredit, "2026-12", 5).
-					Return(tt.refund, nil).Once()
+			refunds := accessmocks.NewMockCreditRefunder(t)
+			if tt.want == http.StatusOK || tt.refundErr != nil {
+				refunds.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+					return in.Actor == "admin_1" && in.UserID == "user_1" &&
+						in.Source == enums.CreditRefundSourceUserCredit && in.LedgerRef == tt.refundID
+				})).Return(tt.refund, tt.refundErr).Once()
 			}
-			policy := &stubRefresher{periodKey: "2026-12"}
-			svc := accessservices.NewAdminAccessService(nil, counters, nil, nil, nil, policy)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, refunds, &stubRefresher{})
 			ctl := controllers.NewAdminAccessController(svc)
 
 			w := httptest.NewRecorder()
@@ -228,6 +214,9 @@ func TestAdminRefundUserCreditsEndpoint(t *testing.T) {
 			require.Equal(t, tt.want, w.Code, w.Body.String())
 			if tt.want == http.StatusOK {
 				assert.Contains(t, w.Body.String(), fmt.Sprintf(`"refundedCredits":%d`, tt.refund))
+			}
+			if tt.refundErr != nil {
+				assert.Contains(t, w.Body.String(), "already applied")
 			}
 		})
 	}

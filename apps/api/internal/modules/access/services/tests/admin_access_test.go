@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -20,50 +19,20 @@ import (
 	repomocks "engflex-api/internal/database/repositories/mocks"
 	"engflex-api/internal/modules/access/dtos/requests"
 	accessservices "engflex-api/internal/modules/access/services"
+	accessmocks "engflex-api/internal/modules/access/services/mocks"
 )
 
-// stubRefresher is the policy seam: records refresh calls and serves the
-// plan/limit/period answers without a real snapshot. Repository mocks stay
-// in repositories/mocks; this is a service-local interface, not a repository.
+// stubRefresher is the policy seam: records refresh calls without a real
+// snapshot. Repository mocks stay in repositories/mocks; this is a
+// service-local interface, not a repository.
 type stubRefresher struct {
-	calls     int
-	err       error
-	plan      enums.PlanKey
-	limits    map[enums.CounterKind]accessservices.Limit
-	limitsErr error
-	periodKey string
+	calls int
+	err   error
 }
 
 func (s *stubRefresher) SnapshotCatalog(ctx context.Context) error {
 	s.calls++
 	return s.err
-}
-
-func (s *stubRefresher) Principal(_ context.Context, userID string, _ bool) (accessservices.Principal, error) {
-	plan := s.plan
-	if plan == "" {
-		plan = enums.PlanKeyFree
-	}
-	return accessservices.Principal{UserID: userID, Plan: plan}, nil
-}
-
-func (s *stubRefresher) LimitsForPlan(_ context.Context, _ enums.PlanKey) (map[enums.CounterKind]accessservices.Limit, error) {
-	if s.limitsErr != nil {
-		return nil, s.limitsErr
-	}
-	if s.limits != nil {
-		return s.limits, nil
-	}
-	return map[enums.CounterKind]accessservices.Limit{
-		enums.CounterKindAICredit: {Enabled: true, Value: 15, Period: enums.UsagePeriodMonth},
-	}, nil
-}
-
-func (s *stubRefresher) PeriodKey(_ enums.UsagePeriod, _ time.Time) string {
-	if s.periodKey != "" {
-		return s.periodKey
-	}
-	return "2026-12"
 }
 
 func validLimitReq() requests.UpdatePlanLimits {
@@ -129,7 +98,7 @@ func TestUpdatePlanLimitsValidation(t *testing.T) {
 						return nil
 					}).Once()
 			}
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, policy)
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
 			err := svc.UpdatePlanLimits(context.Background(), tt.plan, req)
 			if tt.wantErr == 0 {
 				require.NoError(t, err)
@@ -148,7 +117,7 @@ func TestUpdatePlanLimitsSnapshotRefreshIsBestEffort(t *testing.T) {
 	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 	limits.EXPECT().UpsertBatch(mock.Anything, mock.Anything).Return(nil).Once()
 	policy := &stubRefresher{err: errors.New("snapshot store down")}
-	svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, policy)
+	svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), policy)
 	require.NoError(t, svc.UpdatePlanLimits(context.Background(), enums.PlanKeyFree, validLimitReq()),
 		"the write landed; snapshot refresh is best-effort (TTL converges)")
 }
@@ -176,7 +145,7 @@ func TestListLimits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			limits.EXPECT().ListAll(mock.Anything).Return(tt.rows, tt.listErr).Once()
-			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, &stubRefresher{})
+			svc := accessservices.NewAdminAccessService(limits, nil, nil, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
 			got, err := svc.ListLimits(context.Background())
 			if tt.wantErr != 0 {
 				appErr := &common.AppError{}
@@ -216,7 +185,7 @@ func TestUserUsageRead(t *testing.T) {
 			if tt.counterErr == nil {
 				eventRepo.EXPECT().ListByUser(mock.Anything, "user_1", 50).Return(events, tt.eventErr).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, &stubRefresher{})
+			svc := accessservices.NewAdminAccessService(nil, counterRepo, eventRepo, nil, nil, accessmocks.NewMockCreditRefunder(t), &stubRefresher{})
 			got, err := svc.UserUsage(context.Background(), "user_1")
 			if tt.wantErr != 0 {
 				appErr := &common.AppError{}
@@ -280,7 +249,7 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 						return nil
 					}).Once()
 			}
-			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, policy)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, costs, nil, accessmocks.NewMockCreditRefunder(t), policy)
 			err := svc.UpdateActionCosts(context.Background(), "admin_1", req)
 			if tt.wantErr == 0 {
 				require.NoError(t, err)
@@ -293,49 +262,50 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 	}
 }
 
-func TestRefundUserCredits(t *testing.T) {
+func TestRefundUserCreditsDelegatesToRefundService(t *testing.T) {
 	tests := []struct {
 		name       string
 		amount     int
-		limitsErr  error
-		periodKey  string
+		reason     string
+		refundID   string
 		refunded   int
-		repoErr    error
-		expectCall bool
-		skipPolicy bool
+		refundErr  error
+		skipRefund bool
 		wantRefund int
 		wantErr    int
 	}{
-		{name: "refunds requested amount", amount: 5, periodKey: "2026-12", refunded: 5, expectCall: true, wantRefund: 5},
-		{name: "returns clamped amount", amount: 10, refunded: 3, expectCall: true, wantRefund: 3},
-		{name: "zero usage is a no-op", amount: 5, refunded: 0, expectCall: true, wantRefund: 0},
-		{name: "limits failure is 503", amount: 5, limitsErr: errors.New("db down"), wantErr: 503},
-		{name: "counter failure is 500", amount: 5, repoErr: errors.New("db down"), expectCall: true, wantErr: 500},
-		{name: "zero amount rejected", amount: 0, wantErr: 400},
-		{name: "miswired policy is 503", amount: 5, skipPolicy: true, wantErr: 503},
+		{name: "delegates and reports actual", amount: 5, reason: "support", refundID: "refund-42", refunded: 3, wantRefund: 3},
+		{name: "honest zero is a no-op", amount: 5, reason: "support", refundID: "refund-43", refunded: 0, wantRefund: 0},
+		{name: "zero amount rejected", amount: 0, reason: "support", refundID: "refund-44", wantErr: 400},
+		{name: "blank reason rejected", amount: 5, reason: "   ", refundID: "refund-45", wantErr: 400},
+		{name: "already applied is 409", amount: 5, reason: "support", refundID: "refund-42",
+			refundErr: common.Conflict("this refund was already applied").WithCode("already_refunded"), wantErr: 409},
+		{name: "miswired refunds is 503", amount: 5, reason: "support", refundID: "refund-46", skipRefund: true, wantErr: 503},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			counters := repomocks.NewMockUsageCounterRepository(t)
-			policy := &stubRefresher{limitsErr: tt.limitsErr, periodKey: tt.periodKey}
-			period := "2026-12"
-			if tt.periodKey != "" {
-				period = tt.periodKey
+			var refunds accessservices.CreditRefunder
+			if !tt.skipRefund {
+				m := accessmocks.NewMockCreditRefunder(t)
+				refunds = m
+				if tt.wantErr == 0 || tt.refundErr != nil {
+					m.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+						return in.Actor == "admin_1" && in.UserID == "user_1" &&
+							in.Source == enums.CreditRefundSourceUserCredit &&
+							in.LedgerRef == tt.refundID && in.Requested == tt.amount &&
+							in.Reason == tt.reason
+					})).Return(tt.refunded, tt.refundErr).Once()
+				}
 			}
-			if tt.expectCall {
-				counters.EXPECT().RefundUpTo(mock.Anything, "user_1", enums.CounterKindAICredit, period, tt.amount).
-					Return(tt.refunded, tt.repoErr).Once()
-			}
-			var policyArg accessservices.CreditRefundPolicy = policy
-			if tt.skipPolicy {
-				policyArg = nil
-			}
-			svc := accessservices.NewAdminAccessService(nil, counters, nil, nil, nil, policyArg)
+			svc := accessservices.NewAdminAccessService(nil, nil, nil, nil, nil, refunds, &stubRefresher{})
 			got, err := svc.RefundUserCredits(context.Background(), "admin_1", "user_1", requests.RefundUserCredits{
-				Amount: tt.amount, Reason: "support",
+				Amount: tt.amount, Reason: tt.reason, RefundID: tt.refundID,
 			})
 			if tt.wantErr != 0 {
-				requireAppError(t, err, tt.wantErr)
+				appErr := requireAppError(t, err, tt.wantErr)
+				if tt.refundErr != nil {
+					assert.Equal(t, "already_refunded", appErr.Code)
+				}
 				return
 			}
 			require.NoError(t, err)

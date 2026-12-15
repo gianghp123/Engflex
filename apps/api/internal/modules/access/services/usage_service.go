@@ -369,46 +369,6 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 	return len(rows), nil
 }
 
-// RefundCommitted returns settled charges for one idempotency base (spec
-// §8.1 engine-loss refund): the engine forgot a session the meter already
-// settled, so the committed events move back to released and each used
-// amount is returned, in one transaction. A base with nothing committed is
-// a silent no-op. Returns the total credits refunded.
-func (s *UsageService) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error) {
-	keys := voiceChargeKeys(idempotencyBase)
-	refunded, err := s.events.WithTx(tx).RefundCommitted(ctx, userID, keys)
-	if err != nil {
-		return 0, err
-	}
-	counters := s.counters.WithTx(tx)
-	total := 0
-	for _, e := range refunded {
-		if err := counters.Refund(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
-			return 0, err
-		}
-		total += e.Amount
-	}
-	return total, nil
-}
-
-func (s *UsageService) RefundCommitted(ctx context.Context, userID, idempotencyBase string) (int, error) {
-	var total int
-	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
-		var err error
-		total, err = s.RefundCommittedTx(ctx, tx, userID, idempotencyBase)
-		return err
-	})
-	if err != nil {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "refund committed failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
-		return 0, appErr
-	}
-	if total > 0 {
-		slog.InfoContext(ctx, "committed usage refunded", "userID", userID, "base", idempotencyBase, "credits", total)
-	}
-	return total, nil
-}
-
 // StartSweeper runs SweepExpired on the house cadence until the context is
 // cancelled. Started once from the access module wiring (process lifetime).
 func (s *UsageService) StartSweeper(ctx context.Context) {

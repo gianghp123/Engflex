@@ -821,43 +821,145 @@ func (_c *MockUsageMeter_CommitTx_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
-// RefundCommittedTx provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error) {
-	ret := _mock.Called(ctx, tx, userID, idempotencyBase)
+// NewMockCreditRefunder creates a new instance of MockCreditRefunder. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockCreditRefunder(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockCreditRefunder {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &MockCreditRefunder{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// MockCreditRefunder is a hand-maintained mock type for the CreditRefunder type
+type MockCreditRefunder struct {
+	mock.Mock
+}
+
+type MockCreditRefunder_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *MockCreditRefunder) EXPECT() *MockCreditRefunder_Expecter {
+	return &MockCreditRefunder_Expecter{mock: &_m.Mock}
+}
+
+// Refund provides a mock function for the type MockCreditRefunder
+func (_mock *MockCreditRefunder) Refund(ctx context.Context, in accessservices.RefundInput) (int, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RefundCommittedTx")
+		panic("no return value specified for Refund")
 	}
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) (int, error)); ok {
-		return returnFunc(ctx, tx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.RefundInput) (int, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) int); ok {
-		r0 = returnFunc(ctx, tx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.RefundInput) int); ok {
+		r0 = returnFunc(ctx, in)
 	} else if ret.Get(0) != nil {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, string, string) error); ok {
-		r1 = returnFunc(ctx, tx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.RefundInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockUsageMeter_RefundCommittedTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommittedTx'
-type MockUsageMeter_RefundCommittedTx_Call struct {
+// MockCreditRefunder_Refund_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Refund'
+type MockCreditRefunder_Refund_Call struct {
 	*mock.Call
 }
 
-// RefundCommittedTx is a helper method to define mock.On call
-func (_e *MockUsageMeter_Expecter) RefundCommittedTx(ctx any, tx any, userID any, idempotencyBase any) *MockUsageMeter_RefundCommittedTx_Call {
-	return &MockUsageMeter_RefundCommittedTx_Call{Call: _e.mock.On("RefundCommittedTx", ctx, tx, userID, idempotencyBase)}
+// Refund is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in accessservices.RefundInput
+func (_e *MockCreditRefunder_Expecter) Refund(ctx any, in any) *MockCreditRefunder_Refund_Call {
+	return &MockCreditRefunder_Refund_Call{Call: _e.mock.On("Refund", ctx, in)}
 }
 
-func (_c *MockUsageMeter_RefundCommittedTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string)) *MockUsageMeter_RefundCommittedTx_Call {
+func (_c *MockCreditRefunder_Refund_Call) Run(run func(ctx context.Context, in accessservices.RefundInput)) *MockCreditRefunder_Refund_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 accessservices.RefundInput
+		if args[1] != nil {
+			arg1 = args[1].(accessservices.RefundInput)
+		}
+		run(arg0, arg1)
+	})
+	return _c
+}
+
+func (_c *MockCreditRefunder_Refund_Call) Return(count int, err error) *MockCreditRefunder_Refund_Call {
+	_c.Call.Return(count, err)
+	return _c
+}
+
+func (_c *MockCreditRefunder_Refund_Call) RunAndReturn(run func(ctx context.Context, in accessservices.RefundInput) (int, error)) *MockCreditRefunder_Refund_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RefundTx provides a mock function for the type MockCreditRefunder
+func (_mock *MockCreditRefunder) RefundTx(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput) (int, error) {
+	ret := _mock.Called(ctx, tx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RefundTx")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, accessservices.RefundInput) (int, error)); ok {
+		return returnFunc(ctx, tx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, accessservices.RefundInput) int); ok {
+		r0 = returnFunc(ctx, tx, in)
+	} else if ret.Get(0) != nil {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, accessservices.RefundInput) error); ok {
+		r1 = returnFunc(ctx, tx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCreditRefunder_RefundTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundTx'
+type MockCreditRefunder_RefundTx_Call struct {
+	*mock.Call
+}
+
+// RefundTx is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - in accessservices.RefundInput
+func (_e *MockCreditRefunder_Expecter) RefundTx(ctx any, tx any, in any) *MockCreditRefunder_RefundTx_Call {
+	return &MockCreditRefunder_RefundTx_Call{Call: _e.mock.On("RefundTx", ctx, tx, in)}
+}
+
+func (_c *MockCreditRefunder_RefundTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput)) *MockCreditRefunder_RefundTx_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -867,97 +969,21 @@ func (_c *MockUsageMeter_RefundCommittedTx_Call) Run(run func(ctx context.Contex
 		if args[1] != nil {
 			arg1 = args[1].(*gorm.DB)
 		}
-		var arg2 string
+		var arg2 accessservices.RefundInput
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(accessservices.RefundInput)
 		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		run(arg0, arg1, arg2, arg3)
+		run(arg0, arg1, arg2)
 	})
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommittedTx_Call) Return(count int, err error) *MockUsageMeter_RefundCommittedTx_Call {
+func (_c *MockCreditRefunder_RefundTx_Call) Return(count int, err error) *MockCreditRefunder_RefundTx_Call {
 	_c.Call.Return(count, err)
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommittedTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommittedTx_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// RefundCommitted provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) RefundCommitted(ctx context.Context, userID string, idempotencyBase string) (int, error) {
-	ret := _mock.Called(ctx, userID, idempotencyBase)
-
-	if len(ret) == 0 {
-		panic("no return value specified for RefundCommitted")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (int, error)); ok {
-		return returnFunc(ctx, userID, idempotencyBase)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) int); ok {
-		r0 = returnFunc(ctx, userID, idempotencyBase)
-	} else if ret.Get(0) != nil {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, userID, idempotencyBase)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockUsageMeter_RefundCommitted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommitted'
-type MockUsageMeter_RefundCommitted_Call struct {
-	*mock.Call
-}
-
-// RefundCommitted is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID string
-//   - idempotencyBase string
-func (_e *MockUsageMeter_Expecter) RefundCommitted(ctx any, userID any, idempotencyBase any) *MockUsageMeter_RefundCommitted_Call {
-	return &MockUsageMeter_RefundCommitted_Call{Call: _e.mock.On("RefundCommitted", ctx, userID, idempotencyBase)}
-}
-
-func (_c *MockUsageMeter_RefundCommitted_Call) Run(run func(ctx context.Context, userID string, idempotencyBase string)) *MockUsageMeter_RefundCommitted_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockUsageMeter_RefundCommitted_Call) Return(count int, err error) *MockUsageMeter_RefundCommitted_Call {
-	_c.Call.Return(count, err)
-	return _c
-}
-
-func (_c *MockUsageMeter_RefundCommitted_Call) RunAndReturn(run func(ctx context.Context, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommitted_Call {
+func (_c *MockCreditRefunder_RefundTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, in accessservices.RefundInput) (int, error)) *MockCreditRefunder_RefundTx_Call {
 	_c.Call.Return(run)
 	return _c
 }

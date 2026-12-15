@@ -142,8 +142,9 @@ func meteredAccessBundle(t *testing.T) *services.AccessDependencies {
 	usage.EXPECT().ReleaseByBaseTx(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	usage.EXPECT().ReleaseByBase(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	usage.EXPECT().Release(mock.Anything, mock.Anything).Return(nil).Maybe()
-	usage.EXPECT().RefundCommitted(mock.Anything, mock.Anything, mock.Anything).Return(0, nil).Maybe()
-	return &services.AccessDependencies{Policy: policy, Usage: usage, Tx: &trackingTx{}}
+	refunds := accessmocks.NewMockCreditRefunder(t)
+	refunds.EXPECT().Refund(mock.Anything, mock.Anything).Return(0, nil).Maybe()
+	return &services.AccessDependencies{Policy: policy, Usage: usage, Refunds: refunds, Tx: &trackingTx{}}
 }
 
 func newTestService(t *testing.T, conversations *repomocks.MockConversationRepository, usage *repomocks.MockUsageEventRepository, engine voice.VoiceClient, deps *services.AccessDependencies) *services.ConversationService {
@@ -764,12 +765,16 @@ func TestOfferEngine404CleansUpBothLedgerStates(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, usage, deps := newAccessMocks(t)
+			refunds := accessmocks.NewMockCreditRefunder(t)
+			deps.Refunds = refunds
 			// Both calls are idempotent and no-op in the wrong state; calling
 			// both makes the 404 cleanup robust to a status/ledger mismatch.
 			usage.EXPECT().ReleaseByBase(mock.Anything, "user_1", "conversation:"+convID).
 				Return(tt.releaseErr).Once()
-			usage.EXPECT().RefundCommitted(mock.Anything, "user_1", "conversation:"+convID).
-				Return(tt.refunded, tt.refundErr).Once()
+			refunds.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+				return in.Source == enums.CreditRefundSourceEngineLoss && in.UserID == "user_1" &&
+					in.LedgerRef == convID && in.ConversationID == convID
+			})).Return(tt.refunded, tt.refundErr).Once()
 
 			conversations := repomocks.NewMockConversationRepository(t)
 			conversations.EXPECT().GetByID(mock.Anything, convID).Return(&models.Conversation{

@@ -36,10 +36,10 @@ type DefaultCreditCostReader struct{}
 func (DefaultCreditCostReader) CreditCost(action Action) int { return DefaultCreditCost(action) }
 
 // UsageMeter is the narrow metering surface consuming modules program
-// against: the full eleven-arg Reserve plus Commit/Release/RefundCommitted.
-// CommitTx is Commit's transactional body over the caller's handle, so a
-// state write and its settlement commit atomically. *UsageService satisfies
-// it structurally.
+// against: the full eleven-arg Reserve plus Commit/Release. CommitTx is
+// Commit's transactional body over the caller's handle, so a state write
+// and its settlement commit atomically. *UsageService satisfies it
+// structurally.
 type UsageMeter interface {
 	Reserve(ctx context.Context, userID string, plan enums.PlanKey, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error)
 	Commit(ctx context.Context, reservationID string) error
@@ -48,6 +48,4 @@ type UsageMeter interface {
 	Release(ctx context.Context, reservationID string) error
 	ReleaseByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) error
 	ReleaseByBase(ctx context.Context, userID, idempotencyBase string) error
-	RefundCommitted(ctx context.Context, userID, idempotencyBase string) (int, error)
-	RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error)
 }

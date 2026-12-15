@@ -38,12 +38,13 @@ export function refundUserCredits(
 	userId: string,
 	amount: number,
 	reason: string,
+	refundId: string,
 ): Promise<{ refundedCredits: number }> {
 	return api<{ refundedCredits: number }>(
 		API_ROUTES.ADMIN.USER_CREDIT_REFUND(userId),
 		{
 			method: "POST",
-			body: JSON.stringify({ amount, reason }),
+			body: JSON.stringify({ amount, reason, refundId }),
 		},
 	);
 }

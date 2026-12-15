@@ -217,6 +217,26 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 	return credits, err
 }
 
+// CurrentPeriodKey implements RefundService's PeriodResolver: the target
+// user's current plan period key — the key a refund must land in. Phase 1
+// cuts the calendar month; Phase 2 (subscription-anchored cycles) makes
+// paid principals resolve their cycle key here instead.
+func (s *PolicyService) CurrentPeriodKey(ctx context.Context, userID string) (string, error) {
+	p, err := s.Principal(ctx, userID, false)
+	if err != nil {
+		return "", err
+	}
+	limits, err := s.LimitsForPlan(ctx, p.Plan)
+	if err != nil {
+		return "", err
+	}
+	limit := limits[enums.CounterKindAICredit]
+	if limit.Period == "" {
+		limit.Period = enums.UsagePeriodMonth
+	}
+	return s.PeriodKey(limit.Period, time.Now().UTC()), nil
+}
+
 // Principal resolves the caller's plan: active paid subscription -> its plan;
 // otherwise free. Admin short-circuits before the subscription read. A
 // subscription lookup failure fails metering closed (503); only record-not-found

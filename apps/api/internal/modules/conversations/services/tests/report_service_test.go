@@ -13,6 +13,7 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	accessservices "engflex-api/internal/modules/access/services"
 	accessmocks "engflex-api/internal/modules/access/services/mocks"
 	"engflex-api/internal/modules/conversations/dtos/requests"
 	"engflex-api/internal/modules/conversations/services"
@@ -73,7 +74,7 @@ func TestCreateReportIdempotentAndOwned(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reports := repomocks.NewMockConversationReportRepository(t)
 			convs := repomocks.NewMockConversationRepository(t)
-			usage := accessmocks.NewMockUsageMeter(t)
+			refunds := accessmocks.NewMockCreditRefunder(t)
 			events := repomocks.NewMockUsageEventRepository(t)
 			if tt.existing != nil {
 				reports.EXPECT().GetByClientEvent(mock.Anything, "user_1", eventID).Return(tt.existing, nil).Once()
@@ -90,7 +91,7 @@ func TestCreateReportIdempotentAndOwned(t *testing.T) {
 						Return(nil).Once()
 				}
 			}
-			svc := services.NewConversationReportService(reports, convs, usage, events, &trackingTx{})
+			svc := services.NewConversationReportService(reports, convs, refunds, events, &trackingTx{})
 			got, err := svc.Create(context.Background(), "user_1", convID, requests.CreateConversationReport{
 				Category: enums.ConversationReportCategorySessionError,
 				Message:  "no audio", ClientEventID: eventID,
@@ -120,24 +121,27 @@ func TestResolveReportRefundsOnce(t *testing.T) {
 	}{
 		{name: "refund succeeds", refund: true, credits: 5, wantStatus: 200, wantRefund: 5},
 		{name: "refund failure is 503", refund: true, refundErr: common.ServiceUnavailable("policy unavailable"), wantStatus: 503},
+		{name: "nothing committed resolves honestly", refund: true, credits: 0, wantStatus: 200, wantRefund: 0},
 		{name: "dismiss without refund", refund: false, wantStatus: 200},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reports := repomocks.NewMockConversationReportRepository(t)
-			usage := accessmocks.NewMockUsageMeter(t)
+			refunds := accessmocks.NewMockCreditRefunder(t)
 			row := &models.ConversationReport{ID: reportID, UserID: "user_1", ConversationID: convID, Status: enums.ConversationReportStatusOpen}
 			reports.EXPECT().GetByID(mock.Anything, reportID).Return(row, nil).Once()
 			reports.EXPECT().WithTx(mock.Anything).Return(reports).Maybe()
 			if tt.refund {
-				usage.EXPECT().RefundCommittedTx(mock.Anything, mock.Anything, "user_1", "conversation:"+convID).Return(tt.credits, tt.refundErr).Once()
+				refunds.EXPECT().RefundTx(mock.Anything, mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+					return in.Source == enums.CreditRefundSourceReport && in.LedgerRef == reportID && in.ConversationID == convID
+				})).Return(tt.credits, tt.refundErr).Once()
 			}
 			if tt.wantStatus == 200 {
 				resolved := *row
 				resolved.RefundedCredits = tt.wantRefund
 				reports.EXPECT().Resolve(mock.Anything, reportID, enums.ConversationReportStatusResolved, mock.Anything, "admin_1", tt.wantRefund).Return(&resolved, nil).Once()
 			}
-			svc := services.NewConversationReportService(reports, repomocks.NewMockConversationRepository(t), usage,
+			svc := services.NewConversationReportService(reports, repomocks.NewMockConversationRepository(t), refunds,
 				repomocks.NewMockUsageEventRepository(t), &trackingTx{})
 			got, err := svc.Resolve(context.Background(), "admin_1", reportID, requests.ResolveConversationReport{
 				Status: enums.ConversationReportStatusResolved, AdminNote: "checked", Refund: tt.refund,
@@ -159,7 +163,7 @@ func TestResolveReportAlreadyResolved(t *testing.T) {
 	reports.EXPECT().GetByID(mock.Anything, "r1").
 		Return(&models.ConversationReport{ID: "r1", Status: enums.ConversationReportStatusResolved}, nil).Once()
 	svc := services.NewConversationReportService(reports, repomocks.NewMockConversationRepository(t),
-		accessmocks.NewMockUsageMeter(t), repomocks.NewMockUsageEventRepository(t), &trackingTx{})
+		accessmocks.NewMockCreditRefunder(t), repomocks.NewMockUsageEventRepository(t), &trackingTx{})
 	_, err := svc.Resolve(context.Background(), "admin_1", "r1", requests.ResolveConversationReport{
 		Status: enums.ConversationReportStatusResolved,
 	})
@@ -185,7 +189,7 @@ func TestRefundConversationAfterDelete(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			convs := repomocks.NewMockConversationRepository(t)
 			events := repomocks.NewMockUsageEventRepository(t)
-			usage := accessmocks.NewMockUsageMeter(t)
+			refunds := accessmocks.NewMockCreditRefunder(t)
 			convs.EXPECT().GetByID(mock.Anything, convID).
 				Return(&models.Conversation{ID: convID, UserID: "user_1"}, tt.convErr).Once()
 			user := "user_1"
@@ -197,10 +201,13 @@ func TestRefundConversationAfterDelete(t *testing.T) {
 				}
 			}
 			if tt.wantStatus == 0 {
-				usage.EXPECT().RefundCommitted(mock.Anything, user, "conversation:"+convID).Return(5, nil).Once()
+				refunds.EXPECT().Refund(mock.Anything, mock.MatchedBy(func(in accessservices.RefundInput) bool {
+					return in.Source == enums.CreditRefundSourceConversation && in.LedgerRef == convID &&
+						in.ConversationID == convID && in.UserID == user
+				})).Return(5, nil).Once()
 			}
 			svc := services.NewConversationReportService(repomocks.NewMockConversationReportRepository(t),
-				convs, usage, events, &trackingTx{})
+				convs, refunds, events, &trackingTx{})
 			credits, err := svc.RefundConversation(context.Background(), "admin_1", convID, "support")
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)
