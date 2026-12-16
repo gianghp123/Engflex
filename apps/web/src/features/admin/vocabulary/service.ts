@@ -112,6 +112,12 @@ export function deleteVocabularyDeck(id: string): Promise<void> {
 	});
 }
 
+/** Admin-only detail read: carries the delete-impact usage block the list
+ *  rows don't, so the delete-confirm dialog fetches this before opening. */
+export function getVocabularyDeck(id: string): Promise<VocabularyDeckDetail> {
+	return api<VocabularyDeckDetail>(API_ROUTES.VOCABULARY_DECKS.BY_ID(id));
+}
+
 export function listVocabularyDeckItems(
 	deckId: string,
 ): Promise<VocabularyDeckItemResponse[]> {
@@ -180,6 +186,16 @@ export function updateVocabularyCategory(
 	return api<VocabularyCategoryResponse>(
 		API_ROUTES.VOCABULARY_CATEGORIES.BY_ID(id),
 		{ method: "PUT", body: JSON.stringify(payload) },
+	);
+}
+
+/** Admin-only detail read: carries the delete-impact usage block the list
+ *  rows don't, so the delete-confirm dialog fetches this before opening. */
+export function getVocabularyCategory(
+	id: string,
+): Promise<VocabularyCategoryResponse> {
+	return api<VocabularyCategoryResponse>(
+		API_ROUTES.VOCABULARY_CATEGORIES.BY_ID(id),
 	);
 }
 

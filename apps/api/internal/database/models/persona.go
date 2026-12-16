@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -20,6 +21,11 @@ type Persona struct {
 	DefaultCEFR *enums.CEFR  `gorm:"column:default_cefr" json:"defaultCefr"`
 	CreatedAt   time.Time    `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt   time.Time    `gorm:"autoUpdateTime" json:"updatedAt"`
+
+	// Usage is the admin delete-impact block (scenarios that would be
+	// orphaned) — filled by the service only for an admin caller, never a
+	// column, same pattern as Lesson.Usage.
+	Usage []common.UsageItem `gorm:"-" json:"-"`
 }
 
 func (Persona) TableName() string { return "personas" }

@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"engflex-api/internal/common"
+)
 
 // VideoCategory is the content-format taxonomy of video_exercises
 // ("trailer", "podcast", ...). Author-owned.
@@ -11,6 +15,11 @@ type VideoCategory struct {
 	CreatedAt time.Time        `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt time.Time        `gorm:"autoUpdateTime" json:"updatedAt"`
 	Videos    []*VideoExercise `gorm:"->;foreignKey:CategoryID;references:ID" json:"videos,omitempty"`
+
+	// Usage is the admin delete-impact block (exercises that would be
+	// orphaned) — filled by the service only for an admin caller, never a
+	// column, same pattern as Lesson.Usage.
+	Usage []common.UsageItem `gorm:"-" json:"-"`
 }
 
 func (VideoCategory) TableName() string { return "video_categories" }

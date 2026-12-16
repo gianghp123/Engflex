@@ -19,7 +19,7 @@ import (
 )
 
 func TestLessonService_ListSections_RepoError(t *testing.T) {
-	svc, secMock, _, _ := setupLesson(t)
+	svc, secMock, _, _, _, _, _ := setupLesson(t)
 	secMock.On("ListWithUnits", mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, assert.AnError)
 

@@ -31,7 +31,7 @@ func newExamRouter(t *testing.T, attempts *repomocks.MockAttemptRepository, test
 }
 
 func newExamRouterWithCosts(t *testing.T, attempts *repomocks.MockAttemptRepository, tests *repomocks.MockExamTestRepository, tx *repomocks.MockTransactionManager, costs accessservices.CreditCostReader) *gin.Engine {
-	catalog := services.NewCatalogService(repomocks.NewMockExamCategoryRepository(t), tests)
+	catalog := services.NewCatalogService(repomocks.NewMockExamCategoryRepository(t), tests, nil)
 	ctl := controllers.NewExamController(catalog, services.NewAttemptService(attempts, tests, tx), costs)
 	r := gin.New()
 	// The string "userID" must match middleware.userIDKey (unexported), which

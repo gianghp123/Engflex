@@ -14,7 +14,7 @@ import (
 type VideoCategoryService interface {
 	List(ctx context.Context, limit, offset int) ([]*models.VideoCategory, int64, error)
 	ListWithPreview(ctx context.Context, f repositories.VideoCategoryPreviewFilter) ([]*models.VideoCategoryCatalog, error)
-	GetByID(ctx context.Context, id string) (*models.VideoCategory, error)
+	GetByID(ctx context.Context, id string, isAdmin bool) (*models.VideoCategory, error)
 	Create(ctx context.Context, req requests.CreateVideoCategory) (*models.VideoCategory, error)
 	Update(ctx context.Context, id string, req requests.UpdateVideoCategory) (*models.VideoCategory, error)
 	Delete(ctx context.Context, id string) error
@@ -22,11 +22,20 @@ type VideoCategoryService interface {
 }
 
 type videoCategoryService struct {
-	repo repositories.VideoCategoryRepository
+	repo      repositories.VideoCategoryRepository
+	exercises repositories.VideoExerciseRepository
 }
 
-func NewVideoCategoryService(repo repositories.VideoCategoryRepository) VideoCategoryService {
-	return &videoCategoryService{repo: repo}
+func NewVideoCategoryService(repo repositories.VideoCategoryRepository, exercises repositories.VideoExerciseRepository) VideoCategoryService {
+	return &videoCategoryService{repo: repo, exercises: exercises}
+}
+
+// usage computes the admin delete-impact block for one video category.
+func (s *videoCategoryService) usage(ctx context.Context, id string) []common.UsageItem {
+	exercises, _ := s.exercises.Count(ctx, repositories.VideoExerciseFilter{CategoryID: id})
+	return []common.UsageItem{
+		{Label: "exercises", Count: exercises},
+	}
 }
 
 func (s *videoCategoryService) Create(ctx context.Context, req requests.CreateVideoCategory) (*models.VideoCategory, error) {
@@ -69,7 +78,7 @@ func (s *videoCategoryService) Delete(ctx context.Context, id string) error {
 	err := s.repo.Delete(ctx, id)
 
 	if err != nil {
-		appErr := common.FromDBError(err, "video category")
+		appErr := common.FromDeleteDBError(err, "video category")
 		logger.Report(ctx, "failed to delete video category", appErr, "id", id)
 		return appErr
 	}
@@ -77,12 +86,15 @@ func (s *videoCategoryService) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *videoCategoryService) GetByID(ctx context.Context, id string) (*models.VideoCategory, error) {
+func (s *videoCategoryService) GetByID(ctx context.Context, id string, isAdmin bool) (*models.VideoCategory, error) {
 	category, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		appErr := common.FromDBError(err, "video category")
 		logger.Report(ctx, "failed to get video category", appErr, "id", id)
 		return nil, appErr
+	}
+	if isAdmin {
+		category.Usage = s.usage(ctx, id)
 	}
 	slog.InfoContext(ctx, "video category found", "video_category_id", category.ID)
 	return category, nil

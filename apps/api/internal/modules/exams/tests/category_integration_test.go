@@ -37,7 +37,7 @@ func TestCreateCategoryPostgres(t *testing.T) {
 	require.NoError(t, tx.Error)
 	t.Cleanup(func() { require.NoError(t, tx.Rollback().Error) })
 	repo := repositories.NewExamCategoryRepository(tx)
-	svc := services.NewCatalogService(repo, repositories.NewExamTestRepository(tx))
+	svc := services.NewCatalogService(repo, repositories.NewExamTestRepository(tx), repositories.NewCommentRepository(tx))
 	ctx := context.Background()
 	subType := enums.ExamSubTypeAcademic
 	for _, req := range []requests.CreateCategory{

@@ -95,6 +95,7 @@ export function CommentSection({ target }: { target: CommentTarget }) {
 								key={comment.id}
 								comment={comment}
 								currentUserId={userId}
+								capReplies={"examTestId" in target}
 								isMutating={isMutating}
 								onReply={(parentId, body) =>
 									create.mutate(

@@ -47,6 +47,9 @@ type ScenarioRepository interface {
 	Create(ctx context.Context, s *models.Scenario) error
 	Update(ctx context.Context, s *models.Scenario) error
 	Delete(ctx context.Context, id string) error
+	// CountByPersona is the admin delete-impact count: scenarios that would
+	// be orphaned (persona_id set to null) if this persona were deleted.
+	CountByPersona(ctx context.Context, personaID string) (int64, error)
 	WithTx(tx *gorm.DB) ScenarioRepository
 }
 
@@ -105,6 +108,15 @@ func (r *scenarioRepository) Count(ctx context.Context, f ScenarioFilter) (int64
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *scenarioRepository) CountByPersona(ctx context.Context, personaID string) (int64, error) {
+	if _, err := parseID(personaID, "personaId"); err != nil {
+		return 0, err
+	}
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.Scenario{}).Where("persona_id = ?", personaID).Count(&n).Error
+	return n, err
 }
 
 func (r *scenarioRepository) ListPublishedLevels(ctx context.Context) ([]enums.ScenarioDifficulty, error) {

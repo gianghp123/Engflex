@@ -112,7 +112,29 @@ func (h *ConversationController) List(c *gin.Context) {
 	}
 	dtos := make([]responses.ConversationSummary, 0, len(rows))
 	_ = utils.MapSlice(&dtos, rows)
+	for i, row := range rows {
+		applyRoleplaySnapshot(&dtos[i], row)
+	}
 	common.Paginated(c, "conversations", dtos, page, pageSize, total)
+}
+
+// applyRoleplaySnapshot overrides the live-joined scenario title and
+// persona with the ones frozen at conversation start (B9/G8), so a later
+// scenario rename, persona rename, or persona delete never rewrites a
+// history card. Rows from before this snapshot existed, and free-talk
+// rows with no scenario, fall back to whatever the live join produced.
+func applyRoleplaySnapshot(dto *responses.ConversationSummary, row *models.Conversation) {
+	if len(row.RoleplaySnapshot) == 0 || dto.Scenario == nil {
+		return
+	}
+	var snap models.RoleplaySnapshotData
+	if err := json.Unmarshal(row.RoleplaySnapshot, &snap); err != nil {
+		return
+	}
+	dto.Scenario.Title = snap.ScenarioTitle
+	if snap.PersonaName != "" {
+		dto.Scenario.Persona = &responses.PersonaSummary{Name: snap.PersonaName, RoleTitle: snap.PersonaRoleTitle}
+	}
 }
 
 // Start godoc

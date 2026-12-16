@@ -23,7 +23,11 @@ type VideoExerciseService interface {
 }
 
 type videoExerciseService struct {
-	repo repositories.VideoExerciseRepository
+	repo      repositories.VideoExerciseRepository
+	bookmarks repositories.BookmarkRepository
+	comments  repositories.CommentRepository
+	deckItems repositories.VocabularyDeckItemRepository
+	attempts  repositories.AttemptRepository
 }
 
 // reservedVideoSlug would be shadowed on the web by
@@ -31,8 +35,27 @@ type videoExerciseService struct {
 // creating an unreachable detail page.
 const reservedVideoSlug = "categories"
 
-func NewVideoExerciseService(repo repositories.VideoExerciseRepository) VideoExerciseService {
-	return &videoExerciseService{repo: repo}
+func NewVideoExerciseService(
+	repo repositories.VideoExerciseRepository,
+	bookmarks repositories.BookmarkRepository,
+	comments repositories.CommentRepository,
+	deckItems repositories.VocabularyDeckItemRepository,
+	attempts repositories.AttemptRepository,
+) VideoExerciseService {
+	return &videoExerciseService{repo: repo, bookmarks: bookmarks, comments: comments, deckItems: deckItems, attempts: attempts}
+}
+
+// usage computes the admin delete-impact block for one video exercise.
+func (s *videoExerciseService) usage(ctx context.Context, m *models.VideoExercise) []common.UsageItem {
+	deckLinks, _ := s.deckItems.CountByVideoExercise(ctx, m.ID)
+	bookmarks, _ := s.bookmarks.CountByTarget(ctx, repositories.BookmarkTarget{VideoExerciseID: &m.ID})
+	comments, _ := s.comments.CountByTarget(ctx, repositories.CommentTarget{VideoExerciseID: &m.ID})
+	return []common.UsageItem{
+		{Label: "transcripts", Count: int64(len(m.Transcripts))},
+		{Label: "vocabulary card links", Count: deckLinks},
+		{Label: "bookmarks", Count: bookmarks},
+		{Label: "comments", Count: comments},
+	}
 }
 
 func (s *videoExerciseService) List(ctx context.Context, req requests.ListVideoExercises, limit, offset int, isAdmin bool) ([]*models.VideoExercise, int64, error) {
@@ -80,6 +103,9 @@ func (s *videoExerciseService) GetByID(ctx context.Context, id, userID string, i
 	}
 	if lesson.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("video exercise not found")
+	}
+	if isAdmin {
+		lesson.Usage = s.usage(ctx, lesson)
 	}
 	slog.InfoContext(ctx, "video exercise found", "video_exercise_id", lesson.ID)
 	return lesson, nil
@@ -158,7 +184,21 @@ func (s *videoExerciseService) Update(ctx context.Context, id string, req reques
 	return lesson, nil
 }
 
+// Delete archives the video (soft delete, B6) instead of destroying it, so
+// its transcripts/bookmarks/comments/deck-item links survive. A video with
+// any attempt stays blocked exactly like before — this check replaces the
+// DB's ON DELETE RESTRICT on attempts.video_exercise_id, which a
+// soft-delete UPDATE never trips.
 func (s *videoExerciseService) Delete(ctx context.Context, id string) error {
+	attempts, err := s.attempts.CountByVideoExercise(ctx, id)
+	if err != nil {
+		appErr := common.FromDBError(err, "video exercise")
+		logger.Report(ctx, "failed to check video attempts before delete", appErr, "id", id)
+		return appErr
+	}
+	if attempts > 0 {
+		return common.Conflict("video exercise is in use and cannot be deleted")
+	}
 	if err := s.repo.Delete(ctx, id); err != nil {
 		appErr := common.FromDeleteDBError(err, "video exercise")
 		logger.Report(ctx, "failed to delete video exercise", appErr, "id", id)

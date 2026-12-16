@@ -97,7 +97,7 @@ func TestExamCatalogStatisticsPostgres(t *testing.T) {
 			categories := repositories.NewExamCategoryRepository(tx)
 			tests := repositories.NewExamTestRepository(tx)
 			attempts := repositories.NewAttemptRepository(tx)
-			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
+			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(tx)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
 			gin.SetMode(gin.TestMode)
 			router := gin.New()
 			router.Use(func(c *gin.Context) { c.Set("userID", userID) })

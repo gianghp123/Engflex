@@ -218,13 +218,13 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 		Loc:    cfg.Access.Location(),
 		Tx:     repositories.NewTransactionManager(db),
 	}, appMetrics)
-	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, sessionLimiter)
+	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, cfg.Minio, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)
 	exams.RegisterRoutes(v1, db, cfg.LLM, accessSvc)
 	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)
 	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
 	vocabulary.RegisterRoutes(v1, db, cfg.LLM, generateLimiter, dictionary.NewFreeClient(cfg.Dictionary), ipaLimiter)
-	users.RegisterRoutes(v1, db)
+	users.RegisterRoutes(v1, db, accessSvc.Admin)
 	payments.RegisterRoutes(v1, db, accessSvc.Policy, cfg.Sepay)
 	profiles.RegisterRoutes(v1, db)
 	bookmarks.RegisterRoutes(v1, db)

@@ -1,7 +1,11 @@
 -- +goose Up
 CREATE TABLE user_vocabulary (
     user_id          text NOT NULL,
-    item_id          uuid NOT NULL REFERENCES vocabulary_items (id) ON DELETE CASCADE,
+    -- RESTRICT, not CASCADE: vocabulary_items now soft-deletes (see that
+    -- migration), so this should never actually fire against a normal
+    -- delete — it is a backstop against a future hard delete silently
+    -- destroying a learner's save.
+    item_id          uuid NOT NULL REFERENCES vocabulary_items (id) ON DELETE RESTRICT,
     source_type      text NOT NULL CONSTRAINT chk_user_vocabulary_source_type
         CHECK (source_type IN ('lesson', 'conversation', 'video', 'manual', 'story')),
     source_id        uuid,

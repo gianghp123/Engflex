@@ -23,6 +23,23 @@ type Subscription struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// PaymentTransaction is one SePay checkout attempt against a subscription —
+// the admin console's payment-attempt audit trail. RawResponse is
+// deliberately omitted: it's the provider's full callback payload, not fit
+// for a UI table.
+type PaymentTransaction struct {
+	ID             string                         `json:"id"`
+	SubscriptionID string                         `json:"subscriptionId"`
+	Provider       string                         `json:"provider"`
+	ProviderTxnRef string                         `json:"providerTxnRef"`
+	ProviderTxnNo  *string                        `json:"providerTxnNo"`
+	Amount         int64                          `json:"amount"`
+	Status         enums.PaymentTransactionStatus `json:"status"`
+	ResponseCode   *string                        `json:"responseCode"`
+	CreatedAt      time.Time                      `json:"createdAt"`
+	UpdatedAt      time.Time                      `json:"updatedAt"`
+}
+
 // Plan is one fixed-duration package's current price, admin-editable.
 type Plan struct {
 	Plan      enums.SubscriptionPlan `json:"plan"`

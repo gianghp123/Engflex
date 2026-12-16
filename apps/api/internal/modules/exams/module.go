@@ -18,8 +18,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, a
 	categories := repositories.NewExamCategoryRepository(db)
 	tests := repositories.NewExamTestRepository(db)
 	attempts := repositories.NewAttemptRepository(db)
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
-	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests))
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(db)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
+	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests, attempts))
 	admin := []gin.HandlerFunc{middleware.RequireAuth(), middleware.RequireAdmin()}
 	rg.GET("/exam-categories", middleware.RequireAuth(), ctl.ListCategories)
 	// Admin-gated: creating a category shapes the public catalogue, and

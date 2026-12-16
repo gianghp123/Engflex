@@ -21,7 +21,7 @@ import (
 
 func TestStoryService_ListStories_ForwardsPublishStatus(t *testing.T) {
 	repo := mocks.NewMockStoryRepository(t)
-	svc := services.NewStoryService(repo, nil)
+	svc := services.NewStoryService(repo, nil, mocks.NewMockBookmarkRepository(t), mocks.NewMockCommentRepository(t))
 	want := repositories.StoryFilter{
 		Search: "mars", CEFR: "B1", Topic: "space",
 		Status: enums.PublishStatusDraft, OnlyPublished: false, Limit: 10, Offset: 0,
@@ -93,7 +93,7 @@ func TestStoryService_ListStories(t *testing.T) {
 			if !tt.wantErr {
 				repo.On("Count", mock.Anything, f).Return(tt.mockCount, nil)
 			}
-			svc := services.NewStoryService(repo, nil)
+			svc := services.NewStoryService(repo, nil, mocks.NewMockBookmarkRepository(t), mocks.NewMockCommentRepository(t))
 
 			list, total, err := svc.ListStories(context.Background(), tt.req, 10, 0, false)
 			if tt.wantErr {
@@ -148,7 +148,7 @@ func TestStoryService_GetBySlug(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := mocks.NewMockStoryRepository(t)
 			repo.On("GetBySlug", mock.Anything, tt.slug).Return(tt.mockReturn, tt.mockErr)
-			svc := services.NewStoryService(repo, nil)
+			svc := services.NewStoryService(repo, nil, mocks.NewMockBookmarkRepository(t), mocks.NewMockCommentRepository(t))
 
 			got, err := svc.GetBySlug(context.Background(), tt.slug, "user-1", false)
 			if tt.wantErr {
@@ -189,7 +189,7 @@ func TestStoryService_ListTopics(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := mocks.NewMockStoryRepository(t)
 			repo.On("ListTopics", mock.Anything).Return(tt.mockReturn, tt.mockErr)
-			svc := services.NewStoryService(repo, nil)
+			svc := services.NewStoryService(repo, nil, mocks.NewMockBookmarkRepository(t), mocks.NewMockCommentRepository(t))
 
 			got, err := svc.ListTopics(context.Background())
 			if tt.wantErr {

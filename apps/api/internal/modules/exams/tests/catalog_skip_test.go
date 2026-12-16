@@ -69,7 +69,7 @@ func TestListTestsDropsUnparseableRowsInsteadOfFailingThePage(t *testing.T) {
 			testRepo.On("CountByCategory", mock.Anything, categoryID, mock.Anything).
 				Return(tt.wantTotal, nil)
 
-			got, total, err := services.NewCatalogService(categories, testRepo).
+			got, total, err := services.NewCatalogService(categories, testRepo, nil).
 				ListTests(context.Background(), categoryID, requests.ListExamTests{
 					ListParams: common.ListParams{Page: 1, PageSize: 20},
 				}, false)

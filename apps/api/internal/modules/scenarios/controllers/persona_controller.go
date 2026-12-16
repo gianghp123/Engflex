@@ -4,9 +4,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/modules/scenarios/dtos/requests"
 	"engflex-api/internal/modules/scenarios/dtos/responses"
 	"engflex-api/internal/modules/scenarios/services"
+	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/utils"
 )
 
@@ -31,9 +33,10 @@ func NewPersonaController(service *services.PersonaService) *PersonaController {
 // @Router       /personas [get]
 func (h *PersonaController) List(c *gin.Context) {
 	page, pageSize := utils.ParsePagination(c)
+	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
 	items, total, err := h.service.List(c.Request.Context(), requests.ListPersonas{
 		ListParams: common.ListParams{Page: page, PageSize: pageSize},
-	})
+	}, isAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return

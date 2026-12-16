@@ -2,6 +2,7 @@ import type {
 	GrantSubscription,
 	Pagination,
 	Subscription,
+	SubscriptionDetail,
 	User,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
@@ -38,4 +39,12 @@ export function revokeSubscription(userId: string): Promise<null> {
 	return api<null>(API_ROUTES.ADMIN.USER_SUBSCRIPTIONS(userId), {
 		method: "DELETE",
 	});
+}
+
+export function getSubscriptionDetail(
+	userId: string,
+): Promise<SubscriptionDetail> {
+	return api<SubscriptionDetail>(
+		API_ROUTES.ADMIN.USER_SUBSCRIPTION_DETAIL(userId),
+	);
 }

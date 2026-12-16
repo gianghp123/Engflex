@@ -67,6 +67,13 @@ export const VideoPreviewMax = 32;
 export const MaxUserDecks = 20;
 export const MaxDeckWords = 50;
 export const MaxUserWords = 100;
+/**
+ * MaxExamCommentReplies caps a reply thread on a TOEIC/IELTS exam test
+ * comment — these threads see the heaviest traffic, so an unbounded
+ * reply count would make the panel unreadable before anyone scrolls.
+ * Other comment targets (lessons/videos/stories) are not capped.
+ */
+export const MaxExamCommentReplies = 4;
 
 //////////
 // source: list.go
@@ -113,4 +120,18 @@ export interface ApiResponse {
   message: string;
   data?: any;
   pagination?: Pagination;
+}
+
+//////////
+// source: usage.go
+
+/**
+ * UsageItem is one dependent-row count shown to an admin before a delete —
+ * "3 bookmarks", "12 comments" — so a destructive action is never a
+ * surprise. A zero count is still included: its absence would read as "not
+ * checked" rather than "checked, none found".
+ */
+export interface UsageItem {
+  label: string;
+  count: number /* int64 */;
 }

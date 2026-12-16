@@ -27,13 +27,25 @@ type Conversation struct {
 	MaxDurationSec      int                      `gorm:"column:max_duration_sec" json:"maxDurationSec"`
 	Objectives          datatypes.JSON           `gorm:"type:jsonb;not null;default:'[]'" json:"-"`
 	Summary             datatypes.JSON           `gorm:"type:jsonb" json:"-"`
-	StartedAt           time.Time                `gorm:"not null;default:now()" json:"startedAt"`
-	EndedAt             *time.Time               `json:"endedAt"`
-	CreatedAt           time.Time                `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt           time.Time                `gorm:"autoUpdateTime" json:"updatedAt"`
+	// RoleplaySnapshot is the scenario title and partner persona frozen at
+	// Create time (B9/G8). Null for free talk. History renders this, never
+	// a live Scenario/Persona join, so a rename or delete never rewrites
+	// history.
+	RoleplaySnapshot datatypes.JSON `gorm:"column:roleplay_snapshot;type:jsonb" json:"-"`
+	StartedAt        time.Time      `gorm:"not null;default:now()" json:"startedAt"`
+	EndedAt          *time.Time     `json:"endedAt"`
+	CreatedAt        time.Time      `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt        time.Time      `gorm:"autoUpdateTime" json:"updatedAt"`
 }
 
 func (Conversation) TableName() string { return "conversations" }
+
+// RoleplaySnapshotData is the shape stored in Conversation.RoleplaySnapshot.
+type RoleplaySnapshotData struct {
+	ScenarioTitle    string `json:"scenarioTitle"`
+	PersonaName      string `json:"personaName"`
+	PersonaRoleTitle string `json:"personaRoleTitle"`
+}
 
 // ObjectiveResult is one objective's post-session verdict.
 type ObjectiveResult struct {

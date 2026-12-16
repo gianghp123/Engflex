@@ -2,34 +2,47 @@ package controllers
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"engflex-api/config"
 	"engflex-api/internal/common"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/logger"
 	attemptsresponses "engflex-api/internal/modules/attempts/dtos/responses"
 	"engflex-api/internal/modules/lessons/dtos/requests"
 	"engflex-api/internal/modules/lessons/dtos/responses"
 	"engflex-api/internal/modules/lessons/services"
 	"engflex-api/internal/server/middleware"
+	"engflex-api/internal/storage"
 	"engflex-api/internal/utils"
 	"engflex-api/internal/voice/pronunciation"
 )
+
+// maxAudioUploadBytes caps one admin-uploaded listening activity audio
+// file. Same ceiling as stories' asset upload: a full narration track runs
+// minutes, not seconds.
+const maxAudioUploadBytes = 50 * 1024 * 1024
 
 // LessonActivityController exposes ordered lesson parts.
 type LessonActivityController struct {
 	activities services.LessonActivityService
 	media      config.MediaConfig
+	storage    *storage.Client
 }
 
-// NewLessonActivityController wires the controller to the service.
-func NewLessonActivityController(activities services.LessonActivityService, media config.MediaConfig) *LessonActivityController {
-	return &LessonActivityController{activities: activities, media: media}
+// NewLessonActivityController wires the controller to the service. storage
+// is nil-able: an absent/misconfigured MinIO endpoint only takes Upload
+// down (503), not the rest of the module.
+func NewLessonActivityController(activities services.LessonActivityService, media config.MediaConfig, storageClient *storage.Client) *LessonActivityController {
+	return &LessonActivityController{activities: activities, media: media, storage: storageClient}
 }
 
 // List godoc
@@ -170,6 +183,53 @@ func (h *LessonActivityController) Delete(c *gin.Context) {
 		return
 	}
 	common.OK(c, "lesson activity deleted", nil)
+}
+
+// Upload godoc
+// @Summary      Upload a listening activity's audio (admin)
+// @Tags         lesson-activities
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        file formData file true "audio file"
+// @Success      200 {object} common.ApiResponse{data=object{key=string,url=string}}
+// @Router       /lesson-activities/upload [post]
+func (h *LessonActivityController) Upload(c *gin.Context) {
+	if h.storage == nil {
+		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
+		return
+	}
+	file, err := c.FormFile("file")
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	if file.Size > maxAudioUploadBytes {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "file too large"))
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	defer f.Close()
+
+	ext := strings.ToLower(path.Ext(file.Filename))
+	key := fmt.Sprintf("listening/%s%s", uuid.NewString(), ext)
+	contentType := file.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	if err := h.storage.Upload(c.Request.Context(), "lesson-audio", key, f, file.Size, contentType); err != nil {
+		logger.Report(c.Request.Context(), "lesson activity audio upload failed", common.Internal())
+		common.Fail(c, common.Internal())
+		return
+	}
+	// key is the literal audioKey value the admin pastes into the activity
+	// config — the lesson-audio bucket needs no path prefix stripped by the
+	// media route, unlike stories/toeic/ielts.
+	common.OK(c, "uploaded", gin.H{"key": key, "url": h.media.URL(key)})
 }
 
 // CheckAnswer godoc

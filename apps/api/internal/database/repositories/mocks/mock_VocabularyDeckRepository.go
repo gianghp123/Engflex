@@ -49,6 +49,72 @@ func (_m *MockVocabularyDeckRepository) EXPECT() *MockVocabularyDeckRepository_E
 	return &MockVocabularyDeckRepository_Expecter{mock: &_m.Mock}
 }
 
+// CountByCategory provides a mock function for the type MockVocabularyDeckRepository
+func (_mock *MockVocabularyDeckRepository) CountByCategory(ctx context.Context, categoryID string) (int64, error) {
+	ret := _mock.Called(ctx, categoryID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByCategory")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, categoryID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, categoryID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, categoryID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockVocabularyDeckRepository_CountByCategory_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByCategory'
+type MockVocabularyDeckRepository_CountByCategory_Call struct {
+	*mock.Call
+}
+
+// CountByCategory is a helper method to define mock.On call
+//   - ctx context.Context
+//   - categoryID string
+func (_e *MockVocabularyDeckRepository_Expecter) CountByCategory(ctx any, categoryID any) *MockVocabularyDeckRepository_CountByCategory_Call {
+	return &MockVocabularyDeckRepository_CountByCategory_Call{Call: _e.mock.On("CountByCategory", ctx, categoryID)}
+}
+
+func (_c *MockVocabularyDeckRepository_CountByCategory_Call) Run(run func(ctx context.Context, categoryID string)) *MockVocabularyDeckRepository_CountByCategory_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockVocabularyDeckRepository_CountByCategory_Call) Return(n int64, err error) *MockVocabularyDeckRepository_CountByCategory_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockVocabularyDeckRepository_CountByCategory_Call) RunAndReturn(run func(ctx context.Context, categoryID string) (int64, error)) *MockVocabularyDeckRepository_CountByCategory_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountByUser provides a mock function for the type MockVocabularyDeckRepository
 func (_mock *MockVocabularyDeckRepository) CountByUser(ctx context.Context, userID string, isAdmin bool, f repositories.VocabularyDeckFilter) (int64, error) {
 	ret := _mock.Called(ctx, userID, isAdmin, f)

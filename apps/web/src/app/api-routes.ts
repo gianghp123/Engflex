@@ -58,6 +58,7 @@ export const API_ROUTES = {
 	LESSON_ACTIVITIES: {
 		LIST: "/lesson-activities",
 		BY_ID: (id: ApiId) => `/lesson-activities/${id}`,
+		UPLOAD_AUDIO: "/lesson-activities/upload",
 	},
 	ADMIN: {
 		VOCABULARY_DECKS: "/admin/vocabulary-decks",
@@ -66,6 +67,8 @@ export const API_ROUTES = {
 		USERS: "/admin/users",
 		USER_ROLE: (id: ApiId) => `/admin/users/${id}/role`,
 		USER_SUBSCRIPTIONS: (id: ApiId) => `/admin/users/${id}/subscriptions`,
+		USER_SUBSCRIPTION_DETAIL: (id: ApiId) =>
+			`/admin/users/${id}/subscription-detail`,
 		PREMIUM_PLANS: "/admin/premium/plans",
 		PREMIUM_PLAN: (plan: ApiId) => `/admin/premium/plans/${plan}`,
 		PREMIUM_FEATURES: "/admin/premium/features",

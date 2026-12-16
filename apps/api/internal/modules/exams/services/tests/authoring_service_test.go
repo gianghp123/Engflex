@@ -56,7 +56,7 @@ func TestCreateAcceptsAnIncompleteDraftAndReportsWhy(t *testing.T) {
 		Run(func(args mock.Arguments) { saved = args.Get(1).(*models.ExamTest) }).
 		Return(nil)
 
-	draft, err := services.NewAuthoringService(categories, tests).
+	draft, err := services.NewAuthoringService(categories, tests, nil).
 		Create(context.Background(), requests.CreateExamTest{
 			CategoryID: authoringCategoryID,
 			Slug:       "half-written",
@@ -80,7 +80,7 @@ func TestCreateRejectsASlugThatWouldBreakMediaKeys(t *testing.T) {
 			categories := repomocks.NewMockExamCategoryRepository(t)
 			categories.On("GetByID", mock.Anything, authoringCategoryID).Return(toeicCategory(), nil)
 
-			_, err := services.NewAuthoringService(categories, repomocks.NewMockExamTestRepository(t)).
+			_, err := services.NewAuthoringService(categories, repomocks.NewMockExamTestRepository(t), nil).
 				Create(context.Background(), requests.CreateExamTest{
 					CategoryID: authoringCategoryID,
 					Slug:       slug,
@@ -124,7 +124,7 @@ func TestPublishRefusesContentThatDoesNotParse(t *testing.T) {
 				repo.On("UpdateStatus", mock.Anything, testID, enums.PublishStatusPublished).Return(nil)
 			}
 
-			_, err := services.NewAuthoringService(categories, repo).
+			_, err := services.NewAuthoringService(categories, repo, nil).
 				Publish(context.Background(), testID)
 
 			if !tt.published {
@@ -151,7 +151,7 @@ func TestWritesAreRefusedWhileAttemptsAreInProgress(t *testing.T) {
 	}
 
 	t.Run("update is blocked", func(t *testing.T) {
-		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), newRepo(t, 2))
+		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), newRepo(t, 2), nil)
 		_, err := svc.Update(context.Background(), testID, requests.UpdateExamTest{
 			Slug: "ok-slug", Title: "T", Content: json.RawMessage(`{}`),
 		})
@@ -159,14 +159,16 @@ func TestWritesAreRefusedWhileAttemptsAreInProgress(t *testing.T) {
 	})
 
 	t.Run("delete is blocked", func(t *testing.T) {
-		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), newRepo(t, 1))
+		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), newRepo(t, 1), nil)
 		requireAppError(t, svc.Delete(context.Background(), testID), http.StatusConflict)
 	})
 
 	t.Run("delete proceeds when nobody is sitting it", func(t *testing.T) {
 		repo := newRepo(t, 0)
 		repo.On("Delete", mock.Anything, testID).Return(nil)
-		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), repo)
+		attempts := repomocks.NewMockAttemptRepository(t)
+		attempts.On("CountByExamTest", mock.Anything, testID).Return(int64(0), nil)
+		svc := services.NewAuthoringService(repomocks.NewMockExamCategoryRepository(t), repo, attempts)
 		require.NoError(t, svc.Delete(context.Background(), testID))
 	})
 }

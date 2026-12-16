@@ -20,6 +20,9 @@ type LessonActivityRepository interface {
 	// CountCheckableQuestions counts every question on a published
 	// reading/listening activity. Live JSONB aggregate, not a cached column.
 	CountCheckableQuestions(ctx context.Context) (int64, error)
+	// CountByLesson is the admin delete-impact count: how many activities
+	// would cascade-delete with this lesson.
+	CountByLesson(ctx context.Context, lessonID string) (int64, error)
 	Create(ctx context.Context, a *models.LessonActivity) error
 	Update(ctx context.Context, a *models.LessonActivity) error
 	Delete(ctx context.Context, id string) error
@@ -51,6 +54,15 @@ func (r *lessonActivityRepository) ListByLesson(ctx context.Context, lessonID st
 	return out, nil
 }
 
+func (r *lessonActivityRepository) CountByLesson(ctx context.Context, lessonID string) (int64, error) {
+	if _, err := parseID(lessonID, "lessonId"); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.LessonActivity{}).Where("lesson_id = ?", lessonID).Count(&count).Error
+	return count, err
+}
+
 // ListRefsByLessonIDs is the hub summary read: one query for every unit on
 // the page, ordered by lesson then part. Refs-only columns — full configs
 // remain detail-only via ListByLesson/GetByID.
@@ -76,7 +88,7 @@ func (r *lessonActivityRepository) CountCheckableQuestions(ctx context.Context) 
 		SELECT COALESCE(SUM(jsonb_array_length(a.config->'questions')), 0)
 		FROM lesson_activities a
 		JOIN lessons l ON l.id = a.lesson_id
-		WHERE l.status = ? AND a.type IN (?, ?)
+		WHERE l.status = ? AND l.deleted_at IS NULL AND a.deleted_at IS NULL AND a.type IN (?, ?)
 	`, enums.PublishStatusPublished, enums.ActivityTypeReading, enums.ActivityTypeListening).Scan(&n).Error
 	return n, err
 }

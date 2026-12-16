@@ -60,15 +60,23 @@ func TestFromDBError_CauseIsUnwrappable(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, target.Status)
 }
 
-// TestFromDeleteDBErrorMapsFKToConflict pins the delete path: a 23503 from
-// a RESTRICT parent is a 409 "in use", not a 404 — the row exists, it is
-// referenced. Every other input delegates to FromDBError unchanged.
+// TestFromDeleteDBErrorMapsFKToConflict pins the delete path: a 23503 from a
+// RESTRICT parent is a 409 "in use", not a 404 — the row exists, it is
+// referenced. PostgreSQL 18 reports the same RESTRICT conflict as 23001
+// (restrict_violation) instead of 23503, so both codes must map the same
+// way. Every other input delegates to FromDBError unchanged.
 func TestFromDeleteDBErrorMapsFKToConflict(t *testing.T) {
-	t.Run("fk violation maps to 409 in use", func(t *testing.T) {
+	t.Run("fk violation (23503) maps to 409 in use", func(t *testing.T) {
 		appErr := common.FromDeleteDBError(&pgconn.PgError{Code: "23503"}, "lesson")
 		require.NotNil(t, appErr)
 		assert.Equal(t, http.StatusConflict, appErr.Status)
-		assert.Equal(t, "lesson is in use; unpublish it instead", appErr.Message)
+		assert.Equal(t, "lesson is in use and cannot be deleted", appErr.Message)
+	})
+	t.Run("restrict violation (23001, PostgreSQL 18) maps to 409 in use", func(t *testing.T) {
+		appErr := common.FromDeleteDBError(&pgconn.PgError{Code: "23001"}, "lesson")
+		require.NotNil(t, appErr)
+		assert.Equal(t, http.StatusConflict, appErr.Status)
+		assert.Equal(t, "lesson is in use and cannot be deleted", appErr.Message)
 	})
 	t.Run("nil stays nil", func(t *testing.T) {
 		assert.Nil(t, common.FromDeleteDBError(nil, "lesson"))

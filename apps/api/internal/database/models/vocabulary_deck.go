@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -23,6 +24,11 @@ type VocabularyDeck struct {
 	CreatedAt    time.Time           `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt    time.Time           `gorm:"autoUpdateTime" json:"updatedAt"`
 	Category     *VocabularyCategory `gorm:"->;foreignKey:CategoryID;references:ID" json:"category,omitempty"`
+
+	// Usage is the admin delete-impact block (cards that cascade-delete
+	// with the deck) — filled by the service only for an admin caller,
+	// never a column, same pattern as Lesson.Usage.
+	Usage []common.UsageItem `gorm:"-" json:"-"`
 }
 
 func (VocabularyDeck) TableName() string { return "vocabulary_decks" }

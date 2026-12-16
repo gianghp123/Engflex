@@ -120,3 +120,9 @@ export function updateVideoCategory(
 export function deleteVideoCategory(id: string): Promise<void> {
 	return api<void>(API_ROUTES.VIDEO_CATEGORIES.BY_ID(id), { method: "DELETE" });
 }
+
+/** Admin-only detail read: carries the delete-impact usage block the list
+ *  rows don't, so the delete-confirm dialog fetches this before opening. */
+export function getVideoCategory(id: string): Promise<VideoCategoryResponse> {
+	return api<VideoCategoryResponse>(API_ROUTES.VIDEO_CATEGORIES.BY_ID(id));
+}

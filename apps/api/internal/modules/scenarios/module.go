@@ -22,7 +22,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, costs accessservices.Credi
 	}
 	ctl := controllers.NewScenarioController(svc, costs)
 
-	personaSvc := services.NewPersonaService(repositories.NewPersonaRepository(db))
+	personaSvc := services.NewPersonaService(repositories.NewPersonaRepository(db), repositories.NewScenarioRepository(db))
 	personaCtl := controllers.NewPersonaController(personaSvc)
 
 	voiceSettingsSvc := services.NewVoiceSettingsService(repositories.NewVoiceSettingRepository(db))

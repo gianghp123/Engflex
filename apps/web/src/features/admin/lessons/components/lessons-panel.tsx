@@ -30,7 +30,9 @@ import {
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import { ActivitiesDialog } from "#/features/admin/lessons/components/activities-dialog";
+import { apiErrorMessage } from "#/lib/api";
 import {
 	useAdminLessonHub,
 	useAdminLessonSections,
@@ -38,6 +40,7 @@ import {
 	useDeleteLesson,
 	useUpdateLesson,
 } from "#/features/admin/lessons/queries";
+import { getLesson } from "#/features/admin/lessons/service";
 import { m } from "#/paraglide/messages";
 
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -97,7 +100,12 @@ export function LessonsPanel() {
 	const [editing, setEditing] = useState<Lesson | null>(null);
 	const [form, setForm] = useState<LessonFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] = useState<Lesson | null>(null);
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<Lesson>((id) => getLesson(id).then((d) => d.usage));
 	const [activitiesLesson, setActivitiesLesson] = useState<Lesson | null>(null);
 
 	const sections = sectionsQuery.data ?? [];
@@ -201,9 +209,12 @@ export function LessonsPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
-			onError: () => toast.error(m["admin.toast.error"]()),
+			// A 409 here means the lesson still has attempts (B4) — worth
+			// showing verbatim rather than a generic "something went wrong".
+			onError: (err) =>
+				toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 		});
 	}
 
@@ -294,7 +305,7 @@ export function LessonsPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row.lesson)}
+								onClick={() => openDeleteTarget(row.lesson)}
 							>
 								<Trash2 />
 							</Button>
@@ -556,9 +567,10 @@ export function LessonsPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 			<ActivitiesDialog
 				lesson={activitiesLesson}

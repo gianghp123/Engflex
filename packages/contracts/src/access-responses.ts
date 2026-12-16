@@ -11,11 +11,40 @@ Package responses holds the access module's wire DTOs (tygo inputs).
  */
 export type AdminPlanLimits = (unknown /* models.PlanFeatureLimit */ | undefined)[];
 /**
+ * AdminUsageCounter is one metered counter's raw state for the admin user
+ * detail page — unlike UsageCounterView (the learner's /premium/usage
+ * view), this has no plan limit/remaining computed in since the admin is
+ * inspecting raw ledger state, not "what can this user still do".
+ */
+export interface AdminUsageCounter {
+  counterKey: CounterKind;
+  periodKey: string;
+  used: number /* int */;
+  reserved: number /* int */;
+  updatedAt: string /* RFC3339 */;
+}
+/**
+ * AdminUsageEvent is one settled/reserved charge row for the admin user
+ * detail page's history tail.
+ */
+export interface AdminUsageEvent {
+  id: string;
+  counterKey: CounterKind;
+  periodKey: string;
+  action: AccessAction;
+  amount: number /* int */;
+  status: UsageEventStatus;
+  refType: UsageRefType;
+  refId: string;
+  createdAt: string /* RFC3339 */;
+  settledAt?: string /* RFC3339 */;
+}
+/**
  * UserUsage is the admin usage lookup (spec §8.6).
  */
 export interface UserUsage {
-  counters: (unknown /* models.UsageCounter */ | undefined)[];
-  events: (unknown /* models.UsageEvent */ | undefined)[];
+  counters: AdminUsageCounter[];
+  events: AdminUsageEvent[];
 }
 
 //////////

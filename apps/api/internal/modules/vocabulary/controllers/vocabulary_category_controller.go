@@ -2,9 +2,11 @@ package controllers
 
 import (
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/dtos/responses"
 	"engflex-api/internal/modules/vocabulary/services"
+	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/utils"
 
 	"github.com/gin-gonic/gin"
@@ -115,7 +117,8 @@ func (h *VocabularyCategoryController) Delete(c *gin.Context) {
 //	@Router			/vocabulary-categories/{id} [get]
 func (h *VocabularyCategoryController) GetByID(c *gin.Context) {
 	id := c.Param("id")
-	m, err := h.service.GetByID(c.Request.Context(), id)
+	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
+	m, err := h.service.GetByID(c.Request.Context(), id, isAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return

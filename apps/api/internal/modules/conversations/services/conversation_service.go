@@ -126,6 +126,9 @@ func (s *ConversationService) Create(ctx context.Context, userID string, isAdmin
 		if snap, ok := s.objectivesSnapshot(ctx, *req.ScenarioID); ok {
 			m.Objectives = datatypes.JSON(snap)
 		}
+		if snap, ok := s.roleplaySnapshot(ctx, *req.ScenarioID); ok {
+			m.RoleplaySnapshot = datatypes.JSON(snap)
+		}
 	}
 	if err := s.conversations.CreateClosingActive(ctx, m); err != nil {
 		appErr := common.FromDBError(err, "conversation")
@@ -145,6 +148,29 @@ func (s *ConversationService) objectivesSnapshot(ctx context.Context, scenarioID
 	}
 	raw := make([]byte, len(scenario.Objectives))
 	copy(raw, scenario.Objectives)
+	return raw, true
+}
+
+// roleplaySnapshot copies the scenario's title and partner persona at
+// Create time (B9/G8), so a later scenario rename, persona rename, or
+// persona delete cannot rewrite what the learner actually practiced with.
+// GetDetail (not GetByID) is needed here since the persona only comes back
+// joined. A scenario with no persona assigned still gets its title
+// snapshotted — PersonaName/PersonaRoleTitle are left blank.
+func (s *ConversationService) roleplaySnapshot(ctx context.Context, scenarioID string) ([]byte, bool) {
+	scenario, err := s.scenarios.GetDetail(ctx, scenarioID)
+	if err != nil || scenario == nil {
+		return nil, false
+	}
+	snap := models.RoleplaySnapshotData{ScenarioTitle: scenario.Title}
+	if scenario.Persona != nil {
+		snap.PersonaName = scenario.Persona.Name
+		snap.PersonaRoleTitle = scenario.Persona.RoleTitle
+	}
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		return nil, false
+	}
 	return raw, true
 }
 

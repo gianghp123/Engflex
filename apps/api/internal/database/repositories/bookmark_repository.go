@@ -16,6 +16,9 @@ type BookmarkRepository interface {
 	Create(ctx context.Context, b *models.Bookmark) error
 	UpdateNote(ctx context.Context, userID string, target BookmarkTarget, note *string) error
 	Delete(ctx context.Context, userID string, target BookmarkTarget) error
+	// CountByTarget is the admin delete-impact count: how many bookmarks
+	// point at this exact content row, across every user.
+	CountByTarget(ctx context.Context, target BookmarkTarget) (int64, error)
 	WithTx(tx *gorm.DB) BookmarkRepository
 }
 
@@ -57,6 +60,16 @@ func (r *bookmarkRepository) ListByUser(ctx context.Context, userID string, targ
 		return nil, err
 	}
 	return out, nil
+}
+
+func (r *bookmarkRepository) CountByTarget(ctx context.Context, target BookmarkTarget) (int64, error) {
+	if err := target.Validate(); err != nil {
+		return 0, err
+	}
+	col, id := target.Column()
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.Bookmark{}).Where(col+" = ?", id).Count(&count).Error
+	return count, err
 }
 
 func (r *bookmarkRepository) Get(ctx context.Context, userID string, target BookmarkTarget) (*models.Bookmark, error) {

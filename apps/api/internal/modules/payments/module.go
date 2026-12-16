@@ -29,7 +29,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, limits services.PlanLimits
 	planRepo := repositories.NewPlanRepository(db)
 	featureRepo := repositories.NewPremiumFeatureRepository(db)
 
-	subSvc := services.NewSubscriptionService(subRepo, planRepo)
+	subSvc := services.NewSubscriptionService(subRepo, planRepo, txnRepo)
 	planSvc := services.NewPlanServiceWithLimits(planRepo, limits)
 	featureSvc := services.NewPremiumFeatureService(featureRepo)
 	sepaySvc := services.NewSepayService(services.SepayConfig{

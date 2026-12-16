@@ -1,6 +1,7 @@
 package responses
 
 import (
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -61,7 +62,9 @@ type UnitSection struct {
 }
 
 // LessonDetail is the GET /lessons/:id shape: header + section + ordered
-// activities. No Progress in v1 (attempts stays outside the module).
+// activities. No Progress in v1 (attempts stays outside the module). Usage
+// is set only for an admin caller — it is the delete-impact block, not
+// something a learner's fetch needs to pay the extra count queries for.
 type LessonDetail struct {
 	ID          string              `json:"id"`
 	Slug        string              `json:"slug"`
@@ -72,4 +75,5 @@ type LessonDetail struct {
 	Details     LessonDetails       `json:"details"`
 	Status      enums.PublishStatus `json:"status"`
 	Activities  []Activity          `json:"activities"`
+	Usage       []common.UsageItem  `json:"usage,omitempty"`
 }

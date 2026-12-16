@@ -3,16 +3,19 @@
 // may live in this package alongside the barrel.
 //
 // tygo has no cross-package type resolution, so apps/api/tygo.yaml maps
-// every `enums.*` type, `common.ListParams` and `llm.LanguageParam` to the
-// bare names below. These ambient aliases make those names resolvable inside
-// the generated files (which carry no imports — no frontmatter). They live
-// here, not in a standalone globals.d.ts, because this barrel is the package
-// entry point and is therefore always part of a consumer's TS program. Keep
-// this list in sync with apps/api/internal/common/enums, common.ListParams
+// every `enums.*` type, `common.ListParams`, `common.UsageItem` and
+// `llm.LanguageParam` to the bare names below. These ambient aliases make
+// those names resolvable inside the generated files (which carry no
+// imports — no frontmatter). They live here, not in a standalone
+// globals.d.ts, because this barrel is the package entry point and is
+// therefore always part of a consumer's TS program. Keep this list in sync
+// with apps/api/internal/common/enums, common.ListParams, common.UsageItem
 // and internal/llm.LanguageParam.
 import type * as Common from './common.ts';
 import type * as Enums from './enums.ts';
 import type * as Llm from './llm.ts';
+import type * as PaymentsResponses from './payments-responses.ts';
+import type * as AccessResponses from './access-responses.ts';
 
 declare global {
   type ActivityType = Enums.ActivityType;
@@ -34,6 +37,7 @@ declare global {
   type LessonStatus = Enums.LessonStatus;
   type Level = Enums.Level;
   type ListParams = Common.ListParams;
+  type UsageItem = Common.UsageItem;
   type PublishStatus = Enums.PublishStatus;
   type LanguageParam = Llm.LanguageParam;
   type ScenarioDifficulty = Enums.ScenarioDifficulty;
@@ -55,6 +59,11 @@ declare global {
   type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;
   type ContentType = Enums.ContentType;
+  // the user subscription detail page composes these cross-module response
+  // types (see users/dtos/responses/subscription_detail.go)
+  type Subscription = PaymentsResponses.Subscription;
+  type PaymentTransaction = PaymentsResponses.PaymentTransaction;
+  type UserUsage = AccessResponses.UserUsage;
 }
 
 // tygo collapses a one-member union to `string`, so gen-enum-values.mjs

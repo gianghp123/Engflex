@@ -160,7 +160,7 @@ func (s *vocabularyDeckItemService) Delete(ctx context.Context, userID, id strin
 		return err
 	}
 	if err := s.items.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "vocabulary deck item")
+		appErr := common.FromDeleteDBError(err, "vocabulary deck item")
 		logger.Report(ctx, "delete vocabulary deck item failed", appErr, "id", id)
 		return appErr
 	}

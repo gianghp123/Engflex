@@ -3,6 +3,7 @@ package responses
 import (
 	"time"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -28,4 +29,7 @@ type VideoExerciseResponse struct {
 	Category    *VideoCategoryResponse    `json:"category,omitempty"`
 	Transcripts []VideoTranscriptResponse `json:"transcripts,omitempty"`
 	Practice    *VideoPracticeStatus      `json:"practice,omitempty"`
+	// Usage is set only for an admin caller — the delete-impact block, same
+	// convention as responses.LessonDetail.Usage.
+	Usage []common.UsageItem `json:"usage,omitempty"`
 }

@@ -64,7 +64,7 @@ func TestCreateCategoryHTTP(t *testing.T) {
 					category.ID = uuid.NewString()
 				}).Return(tc.dbErr).Once()
 			}
-			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, txm), accessservices.DefaultCreditCostReader{})
+			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, nil), services.NewAttemptService(attempts, tests, txm), accessservices.DefaultCreditCostReader{})
 			r := gin.New()
 			// Mount the real gate, not just the handler, so the admin rule
 			// is under test. RequireAdmin reads the role off the gin

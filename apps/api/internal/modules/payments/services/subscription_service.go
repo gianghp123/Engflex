@@ -34,16 +34,35 @@ type SubscriptionService interface {
 	// ListAll backs the admin-wide subscriptions view (every user).
 	// status/plan filter when non-empty.
 	ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*responses.Subscription, int64, error)
+	// ListTransactionsBySubscriptionID is the admin payment-attempt audit
+	// trail for one subscription (the user subscription detail page).
+	ListTransactionsBySubscriptionID(ctx context.Context, subscriptionID string) ([]*responses.PaymentTransaction, error)
 }
 
 type subscriptionService struct {
-	repo  repositories.SubscriptionRepository
-	plans repositories.PlanRepository
+	repo         repositories.SubscriptionRepository
+	plans        repositories.PlanRepository
+	transactions repositories.PaymentTransactionRepository
 }
 
 // NewSubscriptionService builds the service over the repository interfaces.
-func NewSubscriptionService(repo repositories.SubscriptionRepository, plans repositories.PlanRepository) SubscriptionService {
-	return &subscriptionService{repo: repo, plans: plans}
+func NewSubscriptionService(repo repositories.SubscriptionRepository, plans repositories.PlanRepository, transactions repositories.PaymentTransactionRepository) SubscriptionService {
+	return &subscriptionService{repo: repo, plans: plans, transactions: transactions}
+}
+
+func toPaymentTransactionResponse(m *models.PaymentTransaction) *responses.PaymentTransaction {
+	return &responses.PaymentTransaction{
+		ID:             m.ID,
+		SubscriptionID: m.SubscriptionID,
+		Provider:       m.Provider,
+		ProviderTxnRef: m.ProviderTxnRef,
+		ProviderTxnNo:  m.ProviderTxnNo,
+		Amount:         m.Amount,
+		Status:         m.Status,
+		ResponseCode:   m.ResponseCode,
+		CreatedAt:      m.CreatedAt,
+		UpdatedAt:      m.UpdatedAt,
+	}
 }
 
 func toSubscriptionResponse(m *models.Subscription) *responses.Subscription {
@@ -155,6 +174,20 @@ func (s *subscriptionService) Revoke(ctx context.Context, userID string) error {
 	}
 	slog.InfoContext(ctx, "subscription revoked", "id", m.ID, "user_id", userID)
 	return nil
+}
+
+func (s *subscriptionService) ListTransactionsBySubscriptionID(ctx context.Context, subscriptionID string) ([]*responses.PaymentTransaction, error) {
+	items, err := s.transactions.ListBySubscriptionID(ctx, subscriptionID)
+	if err != nil {
+		appErr := common.FromDBError(err, "payment transaction")
+		logger.Report(ctx, "list payment transactions failed", appErr, "subscription_id", subscriptionID)
+		return nil, appErr
+	}
+	out := make([]*responses.PaymentTransaction, 0, len(items))
+	for _, m := range items {
+		out = append(out, toPaymentTransactionResponse(m))
+	}
+	return out, nil
 }
 
 func (s *subscriptionService) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit, offset int) ([]*responses.Subscription, int64, error) {

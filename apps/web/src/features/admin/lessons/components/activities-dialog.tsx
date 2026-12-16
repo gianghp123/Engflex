@@ -1,6 +1,8 @@
 import type { ActivityType, Lesson } from "@engflex/contracts";
-import { useEffect, useState } from "react";
+import { Loader2, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { APP_ROUTES } from "#/app/app-route";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
 import {
@@ -39,7 +41,9 @@ import {
 	useCreateLessonActivity,
 	useDeleteLessonActivity,
 	useUpdateLessonActivity,
+	useUploadLessonActivityAudio,
 } from "#/features/admin/lessons/queries";
+import { apiErrorMessage } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
 const ACTIVITY_TYPES: ActivityType[] = [
@@ -96,6 +100,69 @@ function templateFor(type: ActivityType): string {
 	return JSON.stringify(CONFIG_TEMPLATES[type], null, 2);
 }
 
+/** Uploads an audio file and hands the resulting lesson-audio bucket key
+ *  back — the caller pastes it straight into the config JSON's audioKey,
+ *  same hidden-input/spinner pattern as the Stories panel's UploadButton.
+ *  The server only ever returns a UUID-shaped key, not the original
+ *  filename, so that name is passed back here too — purely for display,
+ *  the caller doesn't persist it anywhere. */
+function AudioUploadButton({
+	onUploaded,
+}: {
+	onUploaded: (key: string, fileName: string) => void;
+}) {
+	const inputRef = useRef<HTMLInputElement>(null);
+	const uploadMutation = useUploadLessonActivityAudio();
+
+	return (
+		<>
+			<input
+				ref={inputRef}
+				type="file"
+				accept="audio/*"
+				className="hidden"
+				onChange={(event) => {
+					const file = event.target.files?.[0];
+					event.target.value = "";
+					if (!file) return;
+					uploadMutation.mutate(file, {
+						onSuccess: ({ key }) => onUploaded(key, file.name),
+						onError: () => toast.error(m["admin.toast.error"]()),
+					});
+				}}
+			/>
+			<Button
+				type="button"
+				variant="ghost"
+				size="xs"
+				disabled={uploadMutation.isPending}
+				onClick={() => inputRef.current?.click()}
+			>
+				{uploadMutation.isPending ? (
+					<Loader2 className="animate-spin" />
+				) : (
+					<Upload />
+				)}
+				Upload audio
+			</Button>
+		</>
+	);
+}
+
+/** Pulls audioKey out of the config JSON for the inline name + preview
+ *  player, tolerant of invalid/mid-edit JSON (returns null instead of
+ *  throwing). The key itself is a UUID, not readable — the basename is
+ *  shown as a fallback only until a fresh upload supplies the real name. */
+function currentAudioKey(configText: string): string | null {
+	try {
+		const parsed = JSON.parse(configText);
+		const key = (parsed as { audioKey?: unknown }).audioKey;
+		return typeof key === "string" && key ? key : null;
+	} catch {
+		return null;
+	}
+}
+
 interface ActivityFormState {
 	partNumber: string;
 	type: ActivityType;
@@ -143,6 +210,15 @@ export function ActivitiesDialog({
 		id: string;
 		title: string;
 	} | null>(null);
+	// The server only hands back a UUID-shaped key, never the original
+	// filename — kept here purely for display, right after a fresh upload.
+	const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+	// Hand-editing the config JSON can leave audioKey pointing at nothing
+	// (e.g. retyped to the original filename instead of the server key) —
+	// the native player fails silently otherwise, so flag it on screen.
+	// Keyed by the failing audioKey itself so a later edit/upload that
+	// changes the key clears the warning without a separate reset effect.
+	const [missingAudioKey, setMissingAudioKey] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (editingId && editingQuery.data) {
@@ -156,6 +232,7 @@ export function ActivitiesDialog({
 				durationMin: String(activity.durationMin),
 				configText: JSON.stringify(activity.config, null, 2),
 			});
+			setUploadedFileName(null);
 		}
 	}, [editingId, editingQuery.data]);
 
@@ -163,6 +240,7 @@ export function ActivitiesDialog({
 		setEditingId(null);
 		setForm(EMPTY_FORM);
 		setError(null);
+		setUploadedFileName(null);
 	}
 
 	function submit() {
@@ -211,6 +289,24 @@ export function ActivitiesDialog({
 		}
 	}
 
+	// Splices the uploaded key into whatever audioKey already sits in the
+	// JSON text — tolerant of the admin having hand-edited other fields
+	// first, same as "Reset to template" being tolerant of a dirty draft.
+	function applyAudioKey(key: string, fileName: string) {
+		setForm((current) => {
+			let config: Record<string, unknown>;
+			try {
+				config = JSON.parse(current.configText);
+			} catch {
+				config = {};
+			}
+			config.audioKey = key;
+			return { ...current, configText: JSON.stringify(config, null, 2) };
+		});
+		setUploadedFileName(fileName);
+		toast.success(m["admin.toast.updated"]());
+	}
+
 	function confirmDelete() {
 		if (!deleteTarget) return;
 		deleteMutation.mutate(deleteTarget.id, {
@@ -218,9 +314,15 @@ export function ActivitiesDialog({
 				toast.success(m["admin.toast.deleted"]());
 				setDeleteTarget(null);
 			},
-			onError: () => toast.error(m["admin.toast.error"]()),
+			// A 409 here means a learner's in-progress attempt still counts
+			// this activity in its frozen part set (B8) — worth showing
+			// verbatim rather than a generic "something went wrong".
+			onError: (err) =>
+				toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 		});
 	}
+
+	const audioKey = currentAudioKey(form.configText);
 
 	return (
 		<Dialog
@@ -343,20 +445,49 @@ export function ActivitiesDialog({
 						<Field data-invalid={Boolean(error)}>
 							<div className="flex items-center justify-between">
 								<FieldLabel htmlFor="activity-config">Config (JSON)</FieldLabel>
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									onClick={() =>
-										setForm((current) => ({
-											...current,
-											configText: templateFor(current.type),
-										}))
-									}
-								>
-									Reset to template
-								</Button>
+								<div className="flex items-center gap-1">
+									{form.type === "listening" ? (
+										<AudioUploadButton onUploaded={applyAudioKey} />
+									) : null}
+									<Button
+										type="button"
+										variant="ghost"
+										size="xs"
+										onClick={() =>
+											setForm((current) => ({
+												...current,
+												configText: templateFor(current.type),
+											}))
+										}
+									>
+										Reset to template
+									</Button>
+								</div>
 							</div>
+							{form.type === "listening" && audioKey ? (
+								<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+									<span className="truncate">
+										{uploadedFileName ?? audioKey}
+									</span>
+									{missingAudioKey === audioKey ? (
+										<span className="text-destructive">
+											Audio file not found — re-upload it (don't hand-edit
+											audioKey).
+										</span>
+									) : (
+										<audio
+											key={audioKey}
+											controls
+											preload="none"
+											className="h-8"
+											src={APP_ROUTES.MEDIA.DETAIL.replace("$", audioKey)}
+											onError={() => setMissingAudioKey(audioKey)}
+										>
+											<track kind="captions" />
+										</audio>
+									)}
+								</div>
+							) : null}
 							<Textarea
 								id="activity-config"
 								rows={10}

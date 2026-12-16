@@ -198,7 +198,7 @@ func (s *vocabularyItemService) Delete(ctx context.Context, id string) error {
 		return common.Forbidden("cannot delete a user-submitted word")
 	}
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "vocabulary item")
+		appErr := common.FromDeleteDBError(err, "vocabulary item")
 		logger.Report(ctx, "delete vocabulary item failed", appErr, "id", id)
 		return appErr
 	}

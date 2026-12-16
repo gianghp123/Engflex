@@ -95,7 +95,7 @@ func (s *premiumFeatureService) Update(ctx context.Context, id string, req reque
 
 func (s *premiumFeatureService) Delete(ctx context.Context, id string) error {
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "premium feature")
+		appErr := common.FromDeleteDBError(err, "premium feature")
 		logger.Report(ctx, "delete premium feature failed", appErr, "id", id)
 		return appErr
 	}

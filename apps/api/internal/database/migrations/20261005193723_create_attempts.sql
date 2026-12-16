@@ -14,6 +14,12 @@ CREATE TABLE attempts (
     mode                text CONSTRAINT chk_attempts_mode
         CHECK (mode IS NULL OR mode IN ('exam', 'practice')),
     selected_parts      smallint[],
+    -- Snapshot of the lesson's activity ids at Start time (B8): a lesson
+    -- attempt's denominator and completion check read this frozen set, not
+    -- a live count, so deleting an activity later never shrinks a
+    -- historical attempt's part set. Null/empty on non-lesson attempts and
+    -- on rows created before this column existed.
+    activity_ids        uuid[],
     score               numeric(5, 2),
     result              jsonb NOT NULL DEFAULT '{}',
     duration_sec        integer,

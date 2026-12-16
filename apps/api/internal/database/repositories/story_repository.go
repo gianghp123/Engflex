@@ -151,7 +151,14 @@ func (r *storyRepository) Delete(ctx context.Context, id string) error {
 	if _, err := parseID(id, "id"); err != nil {
 		return err
 	}
-	return r.db.WithContext(ctx).Delete(&models.Story{}, "id = ?", id).Error
+	result := r.db.WithContext(ctx).Delete(&models.Story{}, "id = ?", id)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (r *storyRepository) ReplaceSentences(ctx context.Context, storyID string, sentences []*models.StorySentence) error {

@@ -17,7 +17,8 @@ import (
 // RegisterRoutes mounts the stories endpoints under /api/v1.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, minioCfg config.MinioConfig) {
 	repo := repositories.NewStoryRepository(db)
-	svc := services.NewStoryService(repo, repositories.NewTransactionManager(db))
+	svc := services.NewStoryService(repo, repositories.NewTransactionManager(db),
+		repositories.NewBookmarkRepository(db), repositories.NewCommentRepository(db))
 	// A malformed/absent MinIO endpoint (an empty Config in a unit test, or
 	// a deployment that genuinely has no object store) shouldn't take the
 	// rest of the stories module down with it — only /stories/upload needs

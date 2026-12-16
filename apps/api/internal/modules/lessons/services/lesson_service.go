@@ -34,6 +34,8 @@ type lessonService struct {
 	lessons    repositories.LessonRepository
 	attempts   repositories.AttemptRepository
 	activities repositories.LessonActivityRepository
+	bookmarks  repositories.BookmarkRepository
+	comments   repositories.CommentRepository
 }
 
 // NewLessonService builds the service over its repositories. None may be nil.
@@ -42,8 +44,26 @@ func NewLessonService(
 	lessons repositories.LessonRepository,
 	attempts repositories.AttemptRepository,
 	activities repositories.LessonActivityRepository,
+	bookmarks repositories.BookmarkRepository,
+	comments repositories.CommentRepository,
 ) LessonService {
-	return &lessonService{sections: sections, lessons: lessons, attempts: attempts, activities: activities}
+	return &lessonService{
+		sections: sections, lessons: lessons, attempts: attempts, activities: activities,
+		bookmarks: bookmarks, comments: comments,
+	}
+}
+
+// usage computes the admin delete-impact block for one lesson: everything
+// that would cascade or be orphaned if this row went away.
+func (s *lessonService) usage(ctx context.Context, id string) []common.UsageItem {
+	activities, _ := s.activities.CountByLesson(ctx, id)
+	bookmarks, _ := s.bookmarks.CountByTarget(ctx, repositories.BookmarkTarget{LessonID: &id})
+	comments, _ := s.comments.CountByTarget(ctx, repositories.CommentTarget{LessonID: &id})
+	return []common.UsageItem{
+		{Label: "activities", Count: activities},
+		{Label: "bookmarks", Count: bookmarks},
+		{Label: "comments", Count: comments},
+	}
 }
 
 func (s *lessonService) ListSections(ctx context.Context, userID string, req requests.ListLessons, isAdmin bool) ([]*models.LessonSection, error) {
@@ -171,6 +191,9 @@ func (s *lessonService) GetDetail(ctx context.Context, id, userID string, isAdmi
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("lesson not found")
 	}
+	if isAdmin {
+		m.Usage = s.usage(ctx, id)
+	}
 	slog.InfoContext(ctx, "lesson detail found", "id", m.ID)
 	return m, nil
 }
@@ -250,7 +273,20 @@ func (s *lessonService) Update(ctx context.Context, id string, req requests.Upda
 	return m, nil
 }
 
+// Delete archives the lesson (soft delete, B4) instead of destroying it, so
+// its activities/bookmarks/comments survive. A lesson with any attempt stays
+// blocked exactly like before — this check replaces the DB's ON DELETE
+// RESTRICT on attempts.lesson_id, which a soft-delete UPDATE never trips.
 func (s *lessonService) Delete(ctx context.Context, id string) error {
+	attempts, err := s.attempts.CountByLesson(ctx, id)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson")
+		logger.Report(ctx, "failed to check lesson attempts before delete", appErr, "id", id)
+		return appErr
+	}
+	if attempts > 0 {
+		return common.Conflict("lesson is in use and cannot be deleted")
+	}
 	if err := s.lessons.Delete(ctx, id); err != nil {
 		appErr := common.FromDeleteDBError(err, "lesson")
 		logger.Report(ctx, "delete lesson failed", appErr, "id", id)
@@ -312,7 +348,7 @@ func (s *lessonService) UpdateSection(ctx context.Context, id string, req reques
 
 func (s *lessonService) DeleteSection(ctx context.Context, id string) error {
 	if err := s.sections.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "lesson section")
+		appErr := common.FromDeleteDBError(err, "lesson section")
 		logger.Report(ctx, "delete lesson section failed", appErr, "id", id)
 		return appErr
 	}

@@ -59,6 +59,7 @@ func TestAttemptLifecycle(t *testing.T) {
 				repo := mocks.NewMockLessonActivityRepository(t)
 				attempts := mocks.NewMockAttemptRepository(t)
 				attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(nil, gorm.ErrRecordNotFound).Once()
+				repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return(twoActivities, nil).Once()
 				var created *models.Attempt
 				attempts.EXPECT().Create(mock.Anything, mock.Anything).
 					Run(func(ctx context.Context, m *models.Attempt) { created = m }).
@@ -77,6 +78,8 @@ func TestAttemptLifecycle(t *testing.T) {
 				assert.JSONEq(t, `{}`, string(got.Result))
 				require.NotNil(t, created)
 				assert.Same(t, created, got)
+				// B8: the activity set is frozen at start, not read live later.
+				assert.ElementsMatch(t, []string{act1, act2}, []string(got.ActivityIDs))
 			},
 		},
 		{
@@ -259,6 +262,7 @@ func TestStartAttemptOneOpenInvariant(t *testing.T) {
 			Result: []byte(`{}`),
 		}
 		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(nil, gorm.ErrRecordNotFound).Once()
+		repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return(nil, nil).Once()
 		attempts.EXPECT().Create(mock.Anything, mock.Anything).Return(&pgconn.PgError{Code: "23505"}).Once()
 		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(open, nil).Once()
 		svc := newSvc(t, repo, attempts)
@@ -289,6 +293,7 @@ func TestStartAttemptOneOpenInvariant(t *testing.T) {
 		attempts.EXPECT().GetOpenAttempt(mock.Anything, userID, lessonID).Return(open, nil).Once()
 		attempts.EXPECT().GetLatestCompletedLessonAttempt(mock.Anything, userID, lessonID).Return(done, nil).Once()
 		attempts.EXPECT().AbandonLessonAttempt(mock.Anything, openID).Return(nil).Once()
+		repo.EXPECT().ListByLesson(mock.Anything, lessonID).Return(nil, nil).Once()
 		var created *models.Attempt
 		attempts.EXPECT().Create(mock.Anything, mock.Anything).
 			Run(func(ctx context.Context, m *models.Attempt) { created = m }).

@@ -28,6 +28,9 @@ type VocabularyDeckFilter struct {
 type VocabularyDeckRepository interface {
 	ListByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) ([]*models.VocabularyDeck, error)
 	CountByUser(ctx context.Context, userID string, isAdmin bool, f VocabularyDeckFilter) (int64, error)
+	// CountByCategory is the admin delete-impact count: decks that would be
+	// orphaned (category_id set to null) if this category were deleted.
+	CountByCategory(ctx context.Context, categoryID string) (int64, error)
 	GetByID(ctx context.Context, id string) (*models.VocabularyDeck, error)
 	GetDetail(ctx context.Context, id string) (*models.VocabularyDeck, error)
 	Create(ctx context.Context, d *models.VocabularyDeck) error
@@ -102,6 +105,15 @@ func (r *vocabularyDeckRepository) CountByUser(ctx context.Context, userID strin
 		return 0, err
 	}
 	return n, nil
+}
+
+func (r *vocabularyDeckRepository) CountByCategory(ctx context.Context, categoryID string) (int64, error) {
+	if _, err := parseID(categoryID, "categoryId"); err != nil {
+		return 0, err
+	}
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.VocabularyDeck{}).Where("category_id = ?", categoryID).Count(&n).Error
+	return n, err
 }
 
 func (r *vocabularyDeckRepository) GetByID(ctx context.Context, id string) (*models.VocabularyDeck, error) {

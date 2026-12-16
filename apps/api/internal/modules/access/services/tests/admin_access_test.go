@@ -194,7 +194,10 @@ func TestUserUsageRead(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.NotNil(t, got)
-			assert.Equal(t, counters, got.Counters)
+			require.Len(t, got.Counters, 1)
+			assert.Equal(t, counters[0].CounterKey, got.Counters[0].CounterKey)
+			assert.Equal(t, counters[0].PeriodKey, got.Counters[0].PeriodKey)
+			assert.Equal(t, counters[0].Used, got.Counters[0].Used)
 			assert.Len(t, got.Events, tt.wantEvents)
 		})
 	}

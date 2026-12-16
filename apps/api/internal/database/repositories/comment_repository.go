@@ -20,6 +20,12 @@ type CommentRepository interface {
 	Create(ctx context.Context, m *models.Comment) error
 	UpdateBody(ctx context.Context, id, body string) error
 	Delete(ctx context.Context, id string) error
+	// CountByTarget is the admin delete-impact count: every comment on this
+	// content row, root and reply alike (the target column is set on both).
+	CountByTarget(ctx context.Context, target CommentTarget) (int64, error)
+	// CountByParent backs the exam-comment reply cap: how many replies a
+	// root comment already has.
+	CountByParent(ctx context.Context, parentID string) (int64, error)
 	WithTx(tx *gorm.DB) CommentRepository
 }
 
@@ -139,6 +145,25 @@ func (r *commentRepository) Delete(ctx context.Context, id string) error {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func (r *commentRepository) CountByTarget(ctx context.Context, target CommentTarget) (int64, error) {
+	col, id := target.Column()
+	if col == "" {
+		return 0, &common.InvalidIDError{Name: "comment target"}
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.Comment{}).Where(col+" = ?", id).Count(&count).Error
+	return count, err
+}
+
+func (r *commentRepository) CountByParent(ctx context.Context, parentID string) (int64, error) {
+	if _, err := parseID(parentID, "parentId"); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.Comment{}).Where("parent_id = ?", parentID).Count(&count).Error
+	return count, err
 }
 
 // commentTargetParam maps a comments target column to the request field name

@@ -57,7 +57,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 	queryLogger := logger.New(log.New(&queryLog, "", 0), logger.Config{LogLevel: logger.Info})
 	tests := repositories.NewExamTestRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
 	attempts := repositories.NewAttemptRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(tx)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) { c.Set("userID", c.GetHeader("X-Test-User")); c.Next() })

@@ -1,6 +1,7 @@
 import type { GrantSubscription } from "@engflex/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+	getSubscriptionDetail,
 	grantSubscription,
 	listUsers,
 	revokeSubscription,
@@ -10,6 +11,8 @@ import {
 const keys = {
 	list: (page: number, pageSize: number, search: string) =>
 		["admin", "users", page, pageSize, search] as const,
+	subscriptionDetail: (userId: string) =>
+		["admin", "users", userId, "subscription-detail"] as const,
 };
 
 export function useAdminUsers(page: number, pageSize: number, search: string) {
@@ -50,5 +53,13 @@ export function useRevokeSubscription() {
 		mutationFn: (userId: string) => revokeSubscription(userId),
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+	});
+}
+
+export function useSubscriptionDetail(userId: string) {
+	return useQuery({
+		queryKey: keys.subscriptionDetail(userId),
+		queryFn: () => getSubscriptionDetail(userId),
+		enabled: userId.length > 0,
 	});
 }

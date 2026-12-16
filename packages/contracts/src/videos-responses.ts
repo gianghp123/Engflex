@@ -35,12 +35,18 @@ export interface VideoAttemptResponse {
 //////////
 // source: video_category.go
 
+/**
+ * VideoCategoryResponse is the GET /video-categories/:id shape. Usage is set
+ * only for an admin caller — the delete-impact block, same convention as
+ * responses.LessonDetail.Usage.
+ */
 export interface VideoCategoryResponse {
   id: string;
   slug: string;
   name: string;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
+  usage?: UsageItem[];
 }
 export interface VideoCategoryPreview {
   id: string;
@@ -73,6 +79,11 @@ export interface VideoExerciseResponse {
   category?: VideoCategoryResponse;
   transcripts?: VideoTranscriptResponse[];
   practice?: VideoPracticeStatus;
+  /**
+   * Usage is set only for an admin caller — the delete-impact block, same
+   * convention as responses.LessonDetail.Usage.
+   */
+  usage?: UsageItem[];
 }
 
 //////////

@@ -63,7 +63,7 @@ func TestVideoCategoryService_Create(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setup(t)
+			svc, mockRepo, _ := setup(t)
 			tt.setupMock(mockRepo)
 
 			res, err := svc.Create(context.Background(), tt.input)
@@ -79,6 +79,35 @@ func TestVideoCategoryService_Create(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An admin caller also gets the delete-impact block (B2/B9): an exercises
+// count computed alongside the category.
+func TestVideoCategoryService_GetByID_AdminGetsUsageBlock(t *testing.T) {
+	categoryID := "11111111-1111-1111-1111-111111111111"
+	category := &models.VideoCategory{ID: categoryID, Slug: "grammar", Name: "Grammar"}
+
+	svc, mockRepo, exercisesMock := setup(t)
+	mockRepo.On("GetByID", mock.Anything, categoryID).Return(category, nil)
+	exercisesMock.On("Count", mock.Anything, repositories.VideoExerciseFilter{CategoryID: categoryID}).
+		Return(int64(4), nil)
+
+	got, err := svc.GetByID(context.Background(), categoryID, true)
+	require.NoError(t, err)
+	require.Len(t, got.Usage, 1)
+	assert.Equal(t, int64(4), got.Usage[0].Count)
+}
+
+func TestVideoCategoryService_GetByID_NonAdminNoUsageBlock(t *testing.T) {
+	categoryID := "11111111-1111-1111-1111-111111111111"
+	category := &models.VideoCategory{ID: categoryID, Slug: "grammar", Name: "Grammar"}
+
+	svc, mockRepo, _ := setup(t)
+	mockRepo.On("GetByID", mock.Anything, categoryID).Return(category, nil)
+
+	got, err := svc.GetByID(context.Background(), categoryID, false)
+	require.NoError(t, err)
+	assert.Nil(t, got.Usage)
 }
 
 func TestVideoCategoryService_ListWithPreview(t *testing.T) {
@@ -101,7 +130,7 @@ func TestVideoCategoryService_ListWithPreview(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setup(t)
+			svc, mockRepo, _ := setup(t)
 			wantFilter := repositories.VideoCategoryPreviewFilter{PreviewK: tt.wantRepoK, OnlyPublished: tt.onlyPublished}
 			if tt.repoErr != nil {
 				mockRepo.On("ListWithPreview", mock.Anything, wantFilter).Return(nil, tt.repoErr)

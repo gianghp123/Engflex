@@ -3,6 +3,7 @@ package responses
 import (
 	"time"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -31,6 +32,9 @@ type StoryItem struct {
 	CreatedAt       time.Time           `json:"createdAt"`
 }
 
+// StoryDetail is the GET /stories/:id shape. Usage is set only for an
+// admin caller — the delete-impact block, same convention as
+// responses.LessonDetail.Usage.
 type StoryDetail struct {
 	ID              string              `json:"id"`
 	Slug            string              `json:"slug"`
@@ -44,4 +48,5 @@ type StoryDetail struct {
 	Status          enums.PublishStatus `json:"status"`
 	Sentences       []*StorySentence    `json:"sentences"`
 	CreatedAt       time.Time           `json:"createdAt"`
+	Usage           []common.UsageItem  `json:"usage,omitempty"`
 }

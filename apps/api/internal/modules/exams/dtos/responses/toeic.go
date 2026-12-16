@@ -2,8 +2,14 @@
 // exclude all answer-bearing and translated fields.
 package responses
 
-import "engflex-api/internal/common/enums"
+import (
+	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
+)
 
+// TestDetail is the GET /exam-tests/:id shape. Usage is set only for an
+// admin caller — the delete-impact block, same convention as
+// responses.LessonDetail.Usage.
 type TestDetail struct {
 	AttemptsCount      int64                 `json:"attemptsCount"`
 	DurationMinutes    int                   `json:"durationMinutes"`
@@ -16,6 +22,7 @@ type TestDetail struct {
 	ParsedContent      *ContentMetadata      `json:"content,omitempty"`
 	ParsedIeltsContent *IeltsContentMetadata `json:"ieltsContent,omitempty"`
 	Category           *CategoryReference    `json:"category"`
+	Usage              []common.UsageItem    `json:"usage,omitempty"`
 }
 
 type TestMetadata struct {

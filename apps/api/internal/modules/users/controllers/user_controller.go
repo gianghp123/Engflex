@@ -4,9 +4,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"engflex-api/internal/common"
+	accessservices "engflex-api/internal/modules/access/services"
 	paymentrequests "engflex-api/internal/modules/payments/dtos/requests"
 	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/modules/users/dtos/requests"
+	"engflex-api/internal/modules/users/dtos/responses"
 	"engflex-api/internal/modules/users/services"
 	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/utils"
@@ -18,11 +20,12 @@ import (
 type UserController struct {
 	service services.UserService
 	subs    paymentservices.SubscriptionService
+	usage   *accessservices.AdminAccessService
 }
 
 // NewUserController wires the controller to its services.
-func NewUserController(service services.UserService, subs paymentservices.SubscriptionService) *UserController {
-	return &UserController{service: service, subs: subs}
+func NewUserController(service services.UserService, subs paymentservices.SubscriptionService, usage *accessservices.AdminAccessService) *UserController {
+	return &UserController{service: service, subs: subs, usage: usage}
 }
 
 // List godoc
@@ -133,4 +136,52 @@ func (h *UserController) RevokeSubscription(c *gin.Context) {
 		return
 	}
 	common.OK(c, "subscription revoked", nil)
+}
+
+// GetSubscriptionDetail godoc
+// @Summary      One user's full subscription/billing detail (admin)
+// @Tags         users
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Clerk user id"
+// @Success      200 {object} common.ApiResponse{data=responses.SubscriptionDetail}
+// @Router       /admin/users/{id}/subscription-detail [get]
+func (h *UserController) GetSubscriptionDetail(c *gin.Context) {
+	ctx := c.Request.Context()
+	id := c.Param("id")
+
+	user, err := h.service.GetByID(ctx, id)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	// Full history, not just one page — the detail page is a single
+	// account's lifetime record, small enough in practice to show whole.
+	subs, _, err := h.subs.ListByUserID(ctx, id, common.MaxPageSize, 0)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	out := &responses.SubscriptionDetail{
+		User:          user,
+		Subscriptions: make([]*responses.SubscriptionWithTransactions, 0, len(subs)),
+	}
+	for _, sub := range subs {
+		txns, err := h.subs.ListTransactionsBySubscriptionID(ctx, sub.ID)
+		if err != nil {
+			common.Fail(c, err)
+			return
+		}
+		out.Subscriptions = append(out.Subscriptions, &responses.SubscriptionWithTransactions{
+			Subscription: *sub,
+			Transactions: txns,
+		})
+	}
+	usage, err := h.usage.UserUsage(ctx, id)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	out.Usage = usage
+	common.OK(c, "subscription detail loaded", out)
 }

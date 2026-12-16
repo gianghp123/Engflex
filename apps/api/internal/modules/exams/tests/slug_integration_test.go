@@ -52,6 +52,7 @@ func TestExamTestBySlugPostgres(t *testing.T) {
 	svc := services.NewCatalogService(
 		repositories.NewExamCategoryRepository(tx),
 		repositories.NewExamTestRepository(tx),
+		repositories.NewCommentRepository(tx),
 	)
 
 	got, err := svc.GetTestBySlug(context.Background(), slug, true)

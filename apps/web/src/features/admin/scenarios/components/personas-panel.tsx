@@ -339,6 +339,7 @@ export function PersonasPanel() {
 				onOpenChange={(open) => !open && setDeleteTarget(null)}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteTarget?.usage}
 			/>
 		</div>
 	);

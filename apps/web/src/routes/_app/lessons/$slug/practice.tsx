@@ -2,7 +2,6 @@ import { useAuth } from "@clerk/tanstack-react-start";
 import type {
 	Activity,
 	ActivityState,
-	ActivityType,
 	AttemptProgress,
 	CheckedQuestion,
 	CheckResult,
@@ -191,7 +190,7 @@ function PracticeInner({
 		if (progress) markCompleteParts(lessonId, detail.activities, progress);
 	}, [progress, lessonId, detail]);
 
-	const [pickedPart, setPickedPart] = useState<ActivityType | null>(null);
+	const [pickedActivityId, setPickedActivityId] = useState<string | null>(null);
 	const saveCurrent = useSaveCurrentActivity(lessonId);
 	const resumeActivity = progress?.currentActivityId
 		? detail.activities.find(
@@ -203,15 +202,17 @@ function PracticeInner({
 		detail.activities,
 		progress ? partNumbersFor(detail.activities, progress.completedParts) : [],
 	);
-	const currentPart: ActivityType =
-		pickedPart ??
-		resumeActivity?.type ??
-		firstIncomplete?.type ??
-		fallback.type;
+	const currentActivityId: string =
+		pickedActivityId ??
+		resumeActivity?.id ??
+		firstIncomplete?.id ??
+		fallback.id;
 
-	function selectPart(part: ActivityType) {
-		setPickedPart(part);
-		const next = detail.activities.find((activity) => activity.type === part);
+	function selectActivity(activityId: string) {
+		setPickedActivityId(activityId);
+		const next = detail.activities.find(
+			(activity) => activity.id === activityId,
+		);
 		if (next && attemptId) {
 			saveCurrent.mutate({
 				attemptId,
@@ -221,23 +222,25 @@ function PracticeInner({
 		}
 	}
 
-	const activity = detail.activities.find((item) => item.type === currentPart);
+	const activity = detail.activities.find(
+		(item) => item.id === currentActivityId,
+	);
 	if (!activity)
-		throw new Error(`practice: no activity for part ${currentPart}`);
+		throw new Error(`practice: no activity for id ${currentActivityId}`);
 
 	if (attemptId === null && !openQuery.isPending) {
 		return (
 			<PartShell
 				lessonId={lessonId}
 				detail={detail}
-				part={currentPart}
-				onSelect={selectPart}
+				activityId={currentActivityId}
+				onSelect={selectActivity}
 			>
 				<NoOpenRunCard
 					lessonId={lessonId}
 					onStarted={(id) => {
 						setStartedId(id);
-						setPickedPart(null);
+						setPickedActivityId(null);
 						void openQuery.refetch();
 					}}
 				/>
@@ -250,8 +253,8 @@ function PracticeInner({
 			<PartShell
 				lessonId={lessonId}
 				detail={detail}
-				part={currentPart}
-				onSelect={selectPart}
+				activityId={currentActivityId}
+				onSelect={selectActivity}
 				headerExtra={
 					<LanguagePicker
 						open={asking}
@@ -263,7 +266,7 @@ function PracticeInner({
 					/>
 				}
 			>
-				{currentPart === "reading" &&
+				{activity.type === "reading" &&
 				activity?.reading &&
 				attemptId !== null ? (
 					<ReadingActivity
@@ -272,13 +275,13 @@ function PracticeInner({
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={selectPart}
+						onAdvance={selectActivity}
 						attemptId={attemptId}
 						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
 						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
-				{currentPart === "listening" &&
+				{activity.type === "listening" &&
 				activity?.listening &&
 				attemptId !== null ? (
 					<ListeningActivity
@@ -287,13 +290,13 @@ function PracticeInner({
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={selectPart}
+						onAdvance={selectActivity}
 						attemptId={attemptId}
 						seed={seeds[activity.id] ?? { answers: {}, results: {} }}
 						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
-				{currentPart === "writing" && activity?.writing ? (
+				{activity.type === "writing" && activity?.writing ? (
 					<WritingActivity
 						key={`${activity.id}:${attemptId ?? "none"}`}
 						withLanguage={withLanguage}
@@ -301,19 +304,19 @@ function PracticeInner({
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={selectPart}
+						onAdvance={selectActivity}
 						attemptId={attemptId}
 						activityState={progress?.activityStates?.[activity.id]}
 					/>
 				) : null}
-				{currentPart === "speaking" && activity?.speaking ? (
+				{activity.type === "speaking" && activity?.speaking ? (
 					<SpeakingBranch
 						key={`${activity.id}:${attemptId}`}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
 						activities={detail.activities}
-						onAdvance={selectPart}
+						onAdvance={selectActivity}
 						attemptId={attemptId}
 						activityState={progress?.activityStates?.[activity.id]}
 						speakingState={progress?.speaking?.[activity.id]}
@@ -443,7 +446,7 @@ function useContinue(
 	attemptId: string | null,
 	activity: Activity,
 	activities: Activity[],
-	onAdvance: (part: ActivityType) => void,
+	onAdvance: (activityId: string) => void,
 ) {
 	const navigate = useNavigate();
 	const index = activities.findIndex((item) => item.id === activity.id);
@@ -455,7 +458,7 @@ function useContinue(
 	function handleContinue() {
 		completePart(lessonId, activity.partNumber, activities.length);
 		if (next) {
-			onAdvance(next.type);
+			onAdvance(next.id);
 			return;
 		}
 		if (attemptId) {
@@ -520,7 +523,7 @@ function ReadingActivity({
 	slug: string;
 	activity: Activity;
 	activities: Activity[];
-	onAdvance: (part: ActivityType) => void;
+	onAdvance: (activityId: string) => void;
 	attemptId: string | null;
 	seed: QuestionSeed;
 	activityState: ActivityState | undefined;
@@ -591,7 +594,7 @@ function ListeningActivity({
 	slug: string;
 	activity: Activity;
 	activities: Activity[];
-	onAdvance: (part: ActivityType) => void;
+	onAdvance: (activityId: string) => void;
 	attemptId: string | null;
 	seed: QuestionSeed;
 	activityState: ActivityState | undefined;
@@ -665,7 +668,7 @@ function WritingActivity({
 	slug: string;
 	activity: Activity;
 	activities: Activity[];
-	onAdvance: (part: ActivityType) => void;
+	onAdvance: (activityId: string) => void;
 	attemptId: string | null;
 	activityState: ActivityState | undefined;
 }) {
@@ -848,7 +851,7 @@ function SpeakingBranch({
 	slug: string;
 	activity: Activity;
 	activities: Activity[];
-	onAdvance: (part: ActivityType) => void;
+	onAdvance: (activityId: string) => void;
 	attemptId: string | null;
 	activityState: ActivityState | undefined;
 	speakingState: SpeakingPartState | undefined;

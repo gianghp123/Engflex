@@ -5,12 +5,19 @@ import (
 	"time"
 
 	"engflex-api/internal/common/enums"
+
+	"gorm.io/gorm"
 )
 
 // VocabularyItem is the shared dictionary entry (one row per term for all
 // users). A non-null CreatedByUserID marks a user's custom word. details
 // (jsonb) holds audio, syllables, stress, etymology, contexts, collocations,
 // and word forms.
+//
+// DeletedAt is soft delete: a learner's saved word (user_vocabulary) must
+// survive an admin removing the curated item it points at, and
+// user_vocabulary's FK is RESTRICT specifically so a hard delete can never
+// cascade that save away.
 type VocabularyItem struct {
 	ID              string                        `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	Term            string                        `gorm:"not null" json:"term"`
@@ -22,6 +29,7 @@ type VocabularyItem struct {
 	Details         VocabularyDetails             `gorm:"type:jsonb;not null;default:'{}'" json:"details"`
 	CreatedAt       time.Time                     `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt       time.Time                     `gorm:"autoUpdateTime" json:"updatedAt"`
+	DeletedAt       gorm.DeletedAt                `json:"-"`
 }
 
 func (VocabularyItem) TableName() string { return "vocabulary_items" }

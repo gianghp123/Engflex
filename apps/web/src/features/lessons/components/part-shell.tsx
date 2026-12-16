@@ -1,4 +1,4 @@
-import type { ActivityType, LessonDetail } from "@engflex/contracts";
+import type { LessonDetail } from "@engflex/contracts";
 import type { ReactNode } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { BackButton } from "#/components/common/back-button";
@@ -14,15 +14,15 @@ import { LessonStepNavigator } from "./lesson-step-navigator";
 export function PartShell({
 	lessonId,
 	detail,
-	part,
+	activityId,
 	onSelect,
 	headerExtra,
 	children,
 }: {
 	lessonId: string;
 	detail: LessonDetail;
-	part: ActivityType;
-	onSelect: (part: ActivityType) => void;
+	activityId: string;
+	onSelect: (activityId: string) => void;
 	/** Rendered at the end of the step row — page-level help actions. */
 	headerExtra?: ReactNode;
 	children: ReactNode;
@@ -46,7 +46,7 @@ export function PartShell({
 				<LessonStepNavigator
 					lessonId={lessonId}
 					activities={detail.activities}
-					currentPart={part}
+					currentActivityId={activityId}
 					onSelect={onSelect}
 				/>
 				<span className="flex items-center gap-2">

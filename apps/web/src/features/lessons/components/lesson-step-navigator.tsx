@@ -1,4 +1,4 @@
-import type { Activity, ActivityType } from "@engflex/contracts";
+import type { Activity } from "@engflex/contracts";
 import { useStore } from "@tanstack/react-store";
 import { cn } from "cn";
 import { CircleCheck } from "lucide-react";
@@ -9,13 +9,13 @@ import { m } from "#/paraglide/messages";
 export function LessonStepNavigator({
 	lessonId,
 	activities,
-	currentPart,
+	currentActivityId,
 	onSelect,
 }: {
 	lessonId: string;
 	activities: Activity[];
-	currentPart: ActivityType;
-	onSelect: (part: ActivityType) => void;
+	currentActivityId: string;
+	onSelect: (activityId: string) => void;
 }) {
 	const completed = useStore(
 		lessonsStore,
@@ -27,12 +27,12 @@ export function LessonStepNavigator({
 			{activities.map((activity) => {
 				const part = activity.type;
 				const done = completed.includes(activity.partNumber);
-				const active = part === currentPart;
+				const active = activity.id === currentActivityId;
 				return (
 					<button
 						key={activity.id}
 						type="button"
-						onClick={() => onSelect(part)}
+						onClick={() => onSelect(activity.id)}
 						aria-current={active ? "step" : undefined}
 						className={cn(
 							"inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-bold transition",

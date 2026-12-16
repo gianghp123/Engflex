@@ -32,7 +32,13 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	// The list controller fills card practice status through the attempt
 	// service (one batched read on the page ids), so no per-card attempt
 	// endpoint calls are needed.
-	exerciseSvc := services.NewVideoExerciseService(repositories.NewVideoExerciseRepository(db))
+	exerciseSvc := services.NewVideoExerciseService(
+		repositories.NewVideoExerciseRepository(db),
+		repositories.NewBookmarkRepository(db),
+		repositories.NewCommentRepository(db),
+		repositories.NewVocabularyDeckItemRepository(db),
+		repositories.NewAttemptRepository(db),
+	)
 	exerciseCtl := controllers.NewVideoExerciseController(exerciseSvc, attemptSvc)
 
 	transcriptSvc := services.NewVideoTranscriptService(
@@ -41,7 +47,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	)
 	transcriptCtl := controllers.NewVideoTranscriptController(transcriptSvc)
 
-	categorySvc := services.NewVideoCategoryService(repositories.NewVideoCategoryRepository(db))
+	categorySvc := services.NewVideoCategoryService(repositories.NewVideoCategoryRepository(db), repositories.NewVideoExerciseRepository(db))
 	categoryCtl := controllers.NewVideoCategoryController(categorySvc)
 
 	// All three resources are 100% admin-curated (no user-owned variant like

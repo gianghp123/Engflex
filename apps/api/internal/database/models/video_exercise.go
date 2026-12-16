@@ -3,6 +3,9 @@ package models
 import (
 	"time"
 
+	"gorm.io/gorm"
+
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -27,6 +30,17 @@ type VideoExercise struct {
 	// loads via a second query (has-many must not use Joins).
 	Category    *VideoCategory     `gorm:"->;foreignKey:CategoryID;references:ID" json:"category,omitempty"`
 	Transcripts []*VideoTranscript `gorm:"->;foreignKey:VideoExerciseID;references:ID" json:"transcripts,omitempty"`
+
+	// Usage is the admin delete-impact block (transcripts/deck-links/
+	// bookmarks/comments that would be affected) — filled by the service
+	// only for an admin caller, never a column, same pattern as Lesson.Usage.
+	Usage []common.UsageItem `gorm:"-" json:"-"`
+
+	// DeletedAt makes Delete() archive instead of destroy (B6): GORM turns
+	// a bare Delete into an UPDATE that sets this column — the attempts-
+	// exist guard moves to an explicit service-layer count because this
+	// UPDATE never trips the attempts FK's ON DELETE RESTRICT.
+	DeletedAt gorm.DeletedAt `json:"-"`
 }
 
 func (VideoExercise) TableName() string { return "video_exercises" }
