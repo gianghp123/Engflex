@@ -138,12 +138,26 @@ func (s *lessonActivityService) StartAttempt(ctx context.Context, userID, lesson
 		logger.Report(ctx, "find open attempt failed", appErr, "lessonID", lessonID)
 		return nil, appErr
 	}
+	// Snapshot the activity set now (B8): the denominator this attempt
+	// finalizes against is frozen here, so a later activity delete can
+	// never shrink it out from under an already-started run.
+	activities, err := s.repo.ListByLesson(ctx, lessonID)
+	if err != nil {
+		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "list activities for attempt snapshot failed", appErr, "lessonID", lessonID)
+		return nil, appErr
+	}
+	activityIDs := make([]string, len(activities))
+	for i, a := range activities {
+		activityIDs[i] = a.ID
+	}
 	m := &models.Attempt{
-		UserID:   userID,
-		LessonID: &lessonID,
-		Type:     enums.AttemptTypeLesson,
-		Status:   enums.AttemptStatusInProgress,
-		Result:   []byte(`{}`),
+		UserID:      userID,
+		LessonID:    &lessonID,
+		Type:        enums.AttemptTypeLesson,
+		Status:      enums.AttemptStatusInProgress,
+		Result:      []byte(`{}`),
+		ActivityIDs: activityIDs,
 	}
 	if err := s.attempts.Create(ctx, m); err != nil {
 		if common.IsUniqueViolation(err) {
@@ -586,16 +600,27 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 		logger.Report(ctx, "attempt missing lesson", common.Internal(), "attemptID", m.ID)
 		return nil, common.Internal()
 	}
-	activities, err := s.repo.ListByLesson(ctx, *m.LessonID)
-	if err != nil {
-		appErr := common.FromDBError(err, "lesson activity")
-		logger.Report(ctx, "finalize list failed", appErr, "lessonID", *m.LessonID)
-		return nil, appErr
+	// The attempt's own snapshot is the denominator (B8) — a live
+	// ListByLesson would shrink if an activity were deleted mid-run.
+	// ActivityIDs is only empty on attempts started before this column
+	// existed; those fall back to the old live lookup.
+	activityIDs := []string(m.ActivityIDs)
+	if len(activityIDs) == 0 {
+		activities, err := s.repo.ListByLesson(ctx, *m.LessonID)
+		if err != nil {
+			appErr := common.FromDBError(err, "lesson activity")
+			logger.Report(ctx, "finalize list failed", appErr, "lessonID", *m.LessonID)
+			return nil, appErr
+		}
+		activityIDs = make([]string, len(activities))
+		for i, a := range activities {
+			activityIDs[i] = a.ID
+		}
 	}
-	complete := len(activities) > 0
+	complete := len(activityIDs) > 0
 	sum := 0.0
-	for _, a := range activities {
-		p, ok := parts[a.ID]
+	for _, id := range activityIDs {
+		p, ok := parts[id]
 		if !ok || p.Status == PartStatusInProgress {
 			complete = false
 			break
@@ -611,7 +636,7 @@ func (s *lessonActivityService) maybeFinalize(ctx context.Context, m *models.Att
 		slog.InfoContext(ctx, "part attached", "attemptID", m.ID)
 		return m, nil
 	}
-	mean := sum / float64(len(activities))
+	mean := sum / float64(len(activityIDs))
 	m.Score = &mean
 	m.Status = enums.AttemptStatusCompleted
 	if err := s.attempts.Update(ctx, m); err != nil {
@@ -1242,9 +1267,22 @@ func (s *lessonActivityService) Update(ctx context.Context, id string, req reque
 	return m, nil
 }
 
+// Delete refuses to remove an activity that an in-progress attempt still
+// counts in its frozen part set (B8) — deleting it would destroy that
+// run's saved progress on this part with no way back, not just shrink a
+// denominator (which ActivityIDs already protects against).
 func (s *lessonActivityService) Delete(ctx context.Context, id string) error {
-	if err := s.repo.Delete(ctx, id); err != nil {
+	inProgress, err := s.attempts.CountInProgressByActivity(ctx, id)
+	if err != nil {
 		appErr := common.FromDBError(err, "lesson activity")
+		logger.Report(ctx, "failed to check in-progress attempts before activity delete", appErr, "id", id)
+		return appErr
+	}
+	if inProgress > 0 {
+		return common.Conflict("lesson activity is in progress for a learner and cannot be deleted")
+	}
+	if err := s.repo.Delete(ctx, id); err != nil {
+		appErr := common.FromDeleteDBError(err, "lesson activity")
 		logger.Report(ctx, "delete lesson activity failed", appErr, "id", id)
 		return appErr
 	}

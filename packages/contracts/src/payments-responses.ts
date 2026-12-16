@@ -40,6 +40,24 @@ export interface Subscription {
   updatedAt: string /* RFC3339 */;
 }
 /**
+ * PaymentTransaction is one SePay checkout attempt against a subscription —
+ * the admin console's payment-attempt audit trail. RawResponse is
+ * deliberately omitted: it's the provider's full callback payload, not fit
+ * for a UI table.
+ */
+export interface PaymentTransaction {
+  id: string;
+  subscriptionId: string;
+  provider: string;
+  providerTxnRef: string;
+  providerTxnNo?: string;
+  amount: number /* int64 */;
+  status: PaymentTransactionStatus;
+  responseCode?: string;
+  createdAt: string /* RFC3339 */;
+  updatedAt: string /* RFC3339 */;
+}
+/**
  * Plan is one fixed-duration package's current price, admin-editable.
  */
 export interface Plan {

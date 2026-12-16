@@ -1,4 +1,5 @@
 import type { Comment } from "@engflex/contracts";
+import { MaxExamCommentReplies } from "@engflex/contracts";
 import { useState } from "react";
 import {
 	AlertDialog,
@@ -27,12 +28,15 @@ function formatWhen(iso: string): string {
 /**
  * One comment plus, for a root, its replies. Replies never render their own
  * reply button — threading is capped at one level server-side, so offering
- * the control would just surface a 400.
+ * the control would just surface a 400. capReplies additionally hides the
+ * button once a root on a TOEIC/IELTS exam thread already has
+ * MaxExamCommentReplies — the server would reject a 5th with a 422.
  */
 export function CommentItem({
 	comment,
 	currentUserId,
 	isReply = false,
+	capReplies = false,
 	isMutating,
 	onReply,
 	onEdit,
@@ -41,6 +45,7 @@ export function CommentItem({
 	comment: Comment;
 	currentUserId: string | null | undefined;
 	isReply?: boolean;
+	capReplies?: boolean;
 	isMutating: boolean;
 	onReply: (parentId: string, body: string) => void;
 	onEdit: (id: string, body: string) => void;
@@ -48,6 +53,8 @@ export function CommentItem({
 }) {
 	const [editing, setEditing] = useState(false);
 	const [replying, setReplying] = useState(false);
+	const replyLimitReached =
+		capReplies && (comment.replies?.length ?? 0) >= MaxExamCommentReplies;
 	const [confirmDelete, setConfirmDelete] = useState(false);
 
 	const isAuthor = Boolean(currentUserId) && currentUserId === comment.userId;
@@ -93,7 +100,7 @@ export function CommentItem({
 
 				{editing ? null : (
 					<div className="flex flex-wrap items-center gap-1">
-						{isReply || !currentUserId ? null : (
+						{isReply || !currentUserId || replyLimitReached ? null : (
 							<Button
 								type="button"
 								variant="ghost"

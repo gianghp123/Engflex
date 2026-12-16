@@ -20,15 +20,19 @@ import (
 	"engflex-api/internal/modules/videos/services"
 )
 
-func setupExercise(t *testing.T) (services.VideoExerciseService, *mocks.MockVideoExerciseRepository) {
+func setupExercise(t *testing.T) (services.VideoExerciseService, *mocks.MockVideoExerciseRepository, *mocks.MockBookmarkRepository, *mocks.MockCommentRepository, *mocks.MockVocabularyDeckItemRepository, *mocks.MockAttemptRepository) {
 	t.Helper()
 	mockRepo := mocks.NewMockVideoExerciseRepository(t)
-	svc := services.NewVideoExerciseService(mockRepo)
-	return svc, mockRepo
+	bookmarksMock := mocks.NewMockBookmarkRepository(t)
+	commentsMock := mocks.NewMockCommentRepository(t)
+	deckItemsMock := mocks.NewMockVocabularyDeckItemRepository(t)
+	attemptsMock := mocks.NewMockAttemptRepository(t)
+	svc := services.NewVideoExerciseService(mockRepo, bookmarksMock, commentsMock, deckItemsMock, attemptsMock)
+	return svc, mockRepo, bookmarksMock, commentsMock, deckItemsMock, attemptsMock
 }
 
 func TestVideoExerciseService_List_ForwardsPublishStatus(t *testing.T) {
-	svc, repo := setupExercise(t)
+	svc, repo, _, _, _, _ := setupExercise(t)
 	want := repositories.VideoExerciseFilter{
 		Search: "trailer", Status: enums.PublishStatusDraft,
 		OnlyPublished: false, Limit: 20, Offset: 0,
@@ -82,7 +86,7 @@ func TestVideoExerciseService_GetByID(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setupExercise(t)
+			svc, mockRepo, _, _, _, _ := setupExercise(t)
 			tt.setupMock(mockRepo)
 
 			id := exerciseID
@@ -108,7 +112,7 @@ func TestVideoExerciseService_GetByID(t *testing.T) {
 }
 
 func TestVideoExerciseService_GetByID_DBError(t *testing.T) {
-	svc, mockRepo := setupExercise(t)
+	svc, mockRepo, _, _, _, _ := setupExercise(t)
 	mockRepo.On("GetDetail", mock.Anything, mock.Anything).
 		Return(nil, errors.New("db connection failure"))
 
@@ -123,7 +127,7 @@ func TestVideoExerciseService_GetByID_DraftHiddenFromNonAdmin(t *testing.T) {
 	exerciseID := "11111111-1111-1111-1111-111111111111"
 	draft := &models.VideoExercise{ID: exerciseID, Status: enums.PublishStatusDraft}
 
-	svc, mockRepo := setupExercise(t)
+	svc, mockRepo, _, _, _, _ := setupExercise(t)
 	mockRepo.On("GetDetail", mock.Anything, exerciseID).Return(draft, nil)
 
 	res, err := svc.GetByID(context.Background(), exerciseID, "user_1", false)
@@ -135,12 +139,19 @@ func TestVideoExerciseService_GetByID_DraftVisibleToAdmin(t *testing.T) {
 	exerciseID := "11111111-1111-1111-1111-111111111111"
 	draft := &models.VideoExercise{ID: exerciseID, Status: enums.PublishStatusDraft}
 
-	svc, mockRepo := setupExercise(t)
+	svc, mockRepo, bookmarksMock, commentsMock, deckItemsMock, _ := setupExercise(t)
 	mockRepo.On("GetDetail", mock.Anything, exerciseID).Return(draft, nil)
+	// Admin visibility also computes the delete-impact block (B6).
+	deckItemsMock.On("CountByVideoExercise", mock.Anything, exerciseID).Return(int64(3), nil)
+	bookmarksMock.On("CountByTarget", mock.Anything, repositories.BookmarkTarget{VideoExerciseID: &exerciseID}).
+		Return(int64(1), nil)
+	commentsMock.On("CountByTarget", mock.Anything, repositories.CommentTarget{VideoExerciseID: &exerciseID}).
+		Return(int64(0), nil)
 
 	res, err := svc.GetByID(context.Background(), exerciseID, "admin_1", true)
 	require.NoError(t, err)
 	require.NotNil(t, res)
+	require.Len(t, res.Usage, 4)
 }
 
 func strPtr(s string) *string { return &s }
@@ -149,7 +160,7 @@ func strPtr(s string) *string { return &s }
 // verbatim (search, categoryId, cefrLevel) — a prior gap left these bound
 // but silently ignored server-side.
 func TestVideoExerciseService_List_FiltersPassthrough(t *testing.T) {
-	svc, mockRepo := setupExercise(t)
+	svc, mockRepo, _, _, _, _ := setupExercise(t)
 	categoryID := "22222222-2222-2222-2222-222222222222"
 	cefr := enums.CEFRB1
 	req := requests.ListVideoExercises{
@@ -232,7 +243,7 @@ func TestVideoExerciseService_GetBySlug(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setupExercise(t)
+			svc, mockRepo, _, _, _, _ := setupExercise(t)
 			tt.setupMock(mockRepo)
 
 			got, err := svc.GetBySlug(context.Background(), tt.slug, "user_1", tt.isAdmin)

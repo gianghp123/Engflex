@@ -72,7 +72,7 @@ func (s *videoTranscriptService) Update(ctx context.Context, id string, req requ
 func (s *videoTranscriptService) Delete(ctx context.Context, id string) error {
 	err := s.repo.Delete(ctx, id)
 	if err != nil {
-		appErr := common.FromDBError(err, "video transcript")
+		appErr := common.FromDeleteDBError(err, "video transcript")
 		logger.Report(ctx, "failed to delete video transcript", appErr, "id", id)
 		return appErr
 	}

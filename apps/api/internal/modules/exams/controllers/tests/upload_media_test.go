@@ -93,7 +93,7 @@ func TestAuthoringController_UploadMedia_Validation(t *testing.T) {
 			if tt.withStorage {
 				sc = &storage.Client{}
 			}
-			ctl := controllers.NewAuthoringController(services.NewAuthoringService(nil, nil), sc)
+			ctl := controllers.NewAuthoringController(services.NewAuthoringService(nil, nil, nil), sc)
 			r := gin.New()
 			r.POST("/exam-tests/upload", ctl.UploadMedia)
 			rec := httptest.NewRecorder()

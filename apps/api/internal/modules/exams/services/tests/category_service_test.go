@@ -91,7 +91,7 @@ func TestCatalogService_UpdateCategory(t *testing.T) {
 				}
 			}
 
-			svc := services.NewCatalogService(cats, testsRepo)
+			svc := services.NewCatalogService(cats, testsRepo, nil)
 			got, err := svc.UpdateCategory(context.Background(), catID, tt.req)
 			if tt.wantStatus != 0 {
 				var appErr *common.AppError
@@ -148,7 +148,7 @@ func TestCatalogService_DeleteCategory(t *testing.T) {
 				}
 			}
 
-			svc := services.NewCatalogService(cats, testsRepo)
+			svc := services.NewCatalogService(cats, testsRepo, nil)
 			err := svc.DeleteCategory(context.Background(), catID)
 			if tt.wantStatus != 0 {
 				var appErr *common.AppError

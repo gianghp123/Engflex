@@ -39,7 +39,7 @@ func TestIeltsPublishedPackagesHTTP(t *testing.T) {
 	require.NoError(t, tx.Error)
 	t.Cleanup(func() { require.NoError(t, tx.Rollback().Error) })
 	tests := repositories.NewExamTestRepository(tx)
-	ctl := controllers.NewExamController(services.NewCatalogService(repositories.NewExamCategoryRepository(tx), tests), services.NewAttemptService(repositories.NewAttemptRepository(tx), tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
+	ctl := controllers.NewExamController(services.NewCatalogService(repositories.NewExamCategoryRepository(tx), tests, repositories.NewCommentRepository(tx)), services.NewAttemptService(repositories.NewAttemptRepository(tx), tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(func(c *gin.Context) { c.Set("userID", c.GetHeader("X-Test-User")) })

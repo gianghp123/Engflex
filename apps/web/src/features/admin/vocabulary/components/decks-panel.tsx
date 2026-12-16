@@ -26,6 +26,7 @@ import {
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import { DeckItemsDialog } from "#/features/admin/vocabulary/components/deck-items-dialog";
 import {
 	useAdminVocabularyDecks,
@@ -34,6 +35,7 @@ import {
 	useDeleteVocabularyDeck,
 	useUpdateVocabularyDeck,
 } from "#/features/admin/vocabulary/queries";
+import { getVocabularyDeck } from "#/features/admin/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
 interface DeckFormState {
@@ -78,8 +80,13 @@ export function DecksPanel() {
 	const [editing, setEditing] = useState<VocabularyDeckDetail | null>(null);
 	const [form, setForm] = useState<DeckFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] = useState<VocabularyDeckDetail | null>(
-		null,
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<VocabularyDeckDetail>((id) =>
+		getVocabularyDeck(id).then((d) => d.usage),
 	);
 	const [itemsDeck, setItemsDeck] = useState<VocabularyDeckDetail | null>(null);
 
@@ -173,7 +180,7 @@ export function DecksPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
 			onError: () => toast.error(m["admin.toast.error"]()),
 		});
@@ -266,7 +273,7 @@ export function DecksPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row)}
+								onClick={() => openDeleteTarget(row)}
 							>
 								<Trash2 />
 							</Button>
@@ -490,9 +497,10 @@ export function DecksPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 			<DeckItemsDialog
 				deck={itemsDeck}

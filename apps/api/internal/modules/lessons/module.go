@@ -5,6 +5,8 @@
 package lessons
 
 import (
+	"log/slog"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -14,6 +16,7 @@ import (
 	"engflex-api/internal/modules/lessons/controllers"
 	"engflex-api/internal/modules/lessons/services"
 	"engflex-api/internal/server/middleware"
+	"engflex-api/internal/storage"
 	"engflex-api/internal/voice"
 	"engflex-api/internal/voice/pronunciation"
 )
@@ -22,7 +25,7 @@ import (
 // sessionLimiter is an optional IP-keyed throttle (nil = disabled) applied
 // BEFORE auth on the engine-costly pronounce route (conversations parity:
 // limiter precedes auth because the userID is unavailable pre-auth).
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, sessionLimiter gin.HandlerFunc) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfig, llmCfg config.LLMConfig, media config.MediaConfig, minioCfg config.MinioConfig, sessionLimiter gin.HandlerFunc) {
 	attemptRepo := repositories.NewAttemptRepository(db)
 	activityRepo := repositories.NewLessonActivityRepository(db)
 	lessonSvc := services.NewLessonService(
@@ -30,6 +33,8 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 		repositories.NewLessonRepository(db),
 		attemptRepo,
 		activityRepo,
+		repositories.NewBookmarkRepository(db),
+		repositories.NewCommentRepository(db),
 	)
 	lessonCtl := controllers.NewLessonController(lessonSvc, media)
 
@@ -41,7 +46,15 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 		repositories.NewAttemptActivityStateRepository(db),
 		repositories.NewLessonRepository(db),
 	)
-	activityCtl := controllers.NewLessonActivityController(activitySvc, media)
+	// A malformed/absent MinIO endpoint shouldn't take the rest of the
+	// module down with it — only the audio upload route needs this client,
+	// so a nil client there degrades to a 503, same as stories.
+	storageClient, err := storage.NewClient(minioCfg)
+	if err != nil {
+		slog.Warn("lessons: minio client unavailable, uploads disabled", "error", err)
+		storageClient = nil
+	}
+	activityCtl := controllers.NewLessonActivityController(activitySvc, media, storageClient)
 
 	// Lessons/activities/sections are 100% admin-curated, so mutations are
 	// admin-gated outright; reads stay open to any authenticated user,
@@ -74,6 +87,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, voiceCfg config.VoiceConfi
 	la.POST("", middleware.RequireAuth(), middleware.RequireAdmin(), activityCtl.Create)
 	la.PUT("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), activityCtl.Update)
 	la.DELETE("/:id", middleware.RequireAuth(), middleware.RequireAdmin(), activityCtl.Delete)
+	la.POST("/upload", middleware.RequireAuth(), middleware.RequireAdmin(), activityCtl.Upload)
 	la.POST("/:id/check", middleware.RequireAuth(), activityCtl.CheckAnswer)
 	strict := []gin.HandlerFunc{}
 	if sessionLimiter != nil {

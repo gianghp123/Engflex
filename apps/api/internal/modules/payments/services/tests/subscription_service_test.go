@@ -120,7 +120,7 @@ func TestRevokeCancelsAllActiveRows(t *testing.T) {
 				repo.EXPECT().CancelAllActive(mock.Anything, "user_1").Return(int64(0), nil).Once()
 			}
 			plans := repomocks.NewMockPlanRepository(t)
-			svc := services.NewSubscriptionService(repo, plans, fakeTxManager{})
+			svc := services.NewSubscriptionService(repo, plans, fakeTxManager{}, nil)
 			err := svc.Revoke(context.Background(), "user_1")
 			if tt.wantErr != 0 {
 				requireAppError(t, err, tt.wantErr)

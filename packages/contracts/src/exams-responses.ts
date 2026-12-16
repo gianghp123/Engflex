@@ -275,6 +275,11 @@ Package responses contains wire-only exam DTOs. Taking types intentionally
 exclude all answer-bearing and translated fields.
 */
 
+/**
+ * TestDetail is the GET /exam-tests/:id shape. Usage is set only for an
+ * admin caller — the delete-impact block, same convention as
+ * responses.LessonDetail.Usage.
+ */
 export interface TestDetail {
   attemptsCount: number /* int64 */;
   durationMinutes: number /* int */;
@@ -287,6 +292,7 @@ export interface TestDetail {
   content: ContentMetadata | null;
   ieltsContent: IeltsContentMetadata | null;
   category: CategoryReference | null;
+  usage: UsageItem[] | null;
 }
 export interface TestMetadata {
   attemptsCount: number /* int64 */;

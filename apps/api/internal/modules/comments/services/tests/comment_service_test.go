@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
@@ -108,7 +109,7 @@ func TestCommentService_Create_ExplicitTargets(t *testing.T) {
 				return m.UserID == testUserID && m.Body == "hello" && m.ParentID == nil
 			})).Return(nil)
 
-			got, err := services.NewCommentService(repo).
+			got, err := services.NewCommentService(repo, nil).
 				Create(context.Background(), testUserID, tt.target, nil, "hello")
 
 			require.NoError(t, err)
@@ -137,7 +138,7 @@ func TestCommentService_Create_RejectsBadTarget(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := mocks.NewMockCommentRepository(t)
-			_, err := services.NewCommentService(repo).
+			_, err := services.NewCommentService(repo, nil).
 				Create(context.Background(), testUserID, tt.target, nil, "hello")
 			requireAppError(t, err, http.StatusBadRequest)
 			repo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
@@ -181,7 +182,12 @@ func TestCommentService_Create_ReplyDepth(t *testing.T) {
 			repo := mocks.NewMockCommentRepository(t)
 			repo.On("GetByID", mock.Anything, rootID).Return(tt.parent, tt.parentErr).Maybe()
 			repo.On("GetByID", mock.Anything, replyID).Return(tt.parent, tt.parentErr).Maybe()
+			examTests := mocks.NewMockExamTestRepository(t)
 			if tt.wantStatus == 0 {
+				// Not TOEIC/IELTS (no category joined), so the reply cap
+				// never engages and CountByParent is never called.
+				examTests.On("GetByID", mock.Anything, examID, false).
+					Return(&models.ExamTestCatalog{ExamTest: models.ExamTest{ID: examID}}, nil).Once()
 				repo.On("Create", mock.Anything, mock.MatchedBy(func(m *models.Comment) bool {
 					return m.UserID == testUserID && m.ParentID != nil && *m.ParentID == rootID
 				})).Return(nil)
@@ -191,7 +197,7 @@ func TestCommentService_Create_ReplyDepth(t *testing.T) {
 			if tt.parent != nil && tt.parent.ParentID != nil {
 				parentID = replyID
 			}
-			svc := services.NewCommentService(repo)
+			svc := services.NewCommentService(repo, examTests)
 			got, err := svc.Create(context.Background(), testUserID, examTarget(), &parentID, "nice test")
 
 			if tt.wantStatus != 0 {
@@ -204,12 +210,58 @@ func TestCommentService_Create_ReplyDepth(t *testing.T) {
 	}
 }
 
+// TOEIC/IELTS reply threads cap at common.MaxExamCommentReplies (4) — the
+// highest-traffic discussion threads in the app. Other targets (lessons,
+// videos, stories, and non-TOEIC/IELTS exam categories) are not capped.
+func TestCommentService_Create_ExamReplyCap(t *testing.T) {
+	tests := []struct {
+		name          string
+		category      *enums.ExamType
+		existingCount int64
+		wantStatus    int
+	}{
+		{name: "toeic under the cap is allowed", category: examTypePtr(enums.ExamTypeTOEIC), existingCount: 3},
+		{name: "toeic at the cap is refused", category: examTypePtr(enums.ExamTypeTOEIC), existingCount: 4, wantStatus: http.StatusUnprocessableEntity},
+		{name: "ielts at the cap is refused", category: examTypePtr(enums.ExamTypeIELTS), existingCount: 4, wantStatus: http.StatusUnprocessableEntity},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parent := &models.Comment{ID: rootID, ExamTestID: ptr(examID)}
+			repo := mocks.NewMockCommentRepository(t)
+			repo.On("GetByID", mock.Anything, rootID).Return(parent, nil)
+			examTests := mocks.NewMockExamTestRepository(t)
+			examTests.On("GetByID", mock.Anything, examID, false).
+				Return(&models.ExamTestCatalog{
+					ExamTest: models.ExamTest{ID: examID, Category: &models.ExamCategory{Type: *tt.category}},
+				}, nil)
+			repo.On("CountByParent", mock.Anything, rootID).Return(tt.existingCount, nil)
+			if tt.wantStatus == 0 {
+				repo.On("Create", mock.Anything, mock.Anything).Return(nil)
+			}
+			svc := services.NewCommentService(repo, examTests)
+
+			parentID := rootID
+			_, err := svc.Create(context.Background(), testUserID, examTarget(), &parentID, "another reply")
+
+			if tt.wantStatus != 0 {
+				requireAppError(t, err, tt.wantStatus)
+				repo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func examTypePtr(v enums.ExamType) *enums.ExamType { return &v }
+
 func TestCommentService_Create_TrimsAndRejectsBlank(t *testing.T) {
 	repo := mocks.NewMockCommentRepository(t)
 	repo.On("Create", mock.Anything, mock.MatchedBy(func(m *models.Comment) bool {
 		return m.Body == "hello"
 	})).Return(nil).Maybe()
-	svc := services.NewCommentService(repo)
+	svc := services.NewCommentService(repo, nil)
 
 	got, err := svc.Create(context.Background(), testUserID, examTarget(), nil, "  hello  ")
 	require.NoError(t, err)
@@ -238,13 +290,13 @@ func TestCommentService_AuthorOnlyMutations(t *testing.T) {
 			updRepo := mocks.NewMockCommentRepository(t)
 			updRepo.On("GetByID", mock.Anything, rootID).Return(row, nil)
 			updRepo.On("UpdateBody", mock.Anything, rootID, "after").Return(nil).Maybe()
-			updated, err := services.NewCommentService(updRepo).
+			updated, err := services.NewCommentService(updRepo, nil).
 				Update(context.Background(), testUserID, rootID, "after")
 
 			delRepo := mocks.NewMockCommentRepository(t)
 			delRepo.On("GetByID", mock.Anything, rootID).Return(row, nil)
 			delRepo.On("Delete", mock.Anything, rootID).Return(nil).Maybe()
-			delErr := services.NewCommentService(delRepo).
+			delErr := services.NewCommentService(delRepo, nil).
 				Delete(context.Background(), testUserID, rootID)
 
 			if tt.wantStatus != 0 {
@@ -276,7 +328,7 @@ func TestCommentService_List_NestsRepliesByParent(t *testing.T) {
 	repo.On("ListRoots", mock.Anything, examTarget(), 20, 0).Return(roots, int64(2), nil)
 	repo.On("ListReplies", mock.Anything, []string{rootID, secondRoot}).Return(replies, nil)
 
-	got, total, err := services.NewCommentService(repo).
+	got, total, err := services.NewCommentService(repo, nil).
 		List(context.Background(), examTarget(), 20, 0)
 
 	require.NoError(t, err)
@@ -291,7 +343,7 @@ func TestCommentService_List_SkipsRepliesQueryWhenEmpty(t *testing.T) {
 	repo.On("ListRoots", mock.Anything, examTarget(), 20, 0).
 		Return([]*models.Comment{}, int64(0), nil)
 
-	got, total, err := services.NewCommentService(repo).
+	got, total, err := services.NewCommentService(repo, nil).
 		List(context.Background(), examTarget(), 20, 0)
 
 	require.NoError(t, err)

@@ -26,6 +26,10 @@ import (
 type UserService interface {
 	List(ctx context.Context, req requests.ListUsers) ([]*responses.User, int64, error)
 	UpdateRole(ctx context.Context, callerUserID, id, role string) (*responses.User, error)
+	// GetByID is the single-account lookup the subscription detail page
+	// uses for its header (email/name/role/plan) — List has no per-id
+	// fetch today, only pagination.
+	GetByID(ctx context.Context, id string) (*responses.User, error)
 }
 
 // clerkUserClient is the slice of *user.Client this service actually calls
@@ -34,6 +38,7 @@ type UserService interface {
 type clerkUserClient interface {
 	List(ctx context.Context, params *user.ListParams) (*clerk.UserList, error)
 	Update(ctx context.Context, id string, params *user.UpdateParams) (*clerk.User, error)
+	Get(ctx context.Context, id string) (*clerk.User, error)
 }
 
 // subscriptionLookup is the minimal surface List needs to enrich a user
@@ -157,6 +162,18 @@ func (s *userService) List(ctx context.Context, req requests.ListUsers) ([]*resp
 	}
 	slog.InfoContext(ctx, "users listed", "count", len(out), "total", list.TotalCount)
 	return out, list.TotalCount, nil
+}
+
+func (s *userService) GetByID(ctx context.Context, id string) (*responses.User, error) {
+	u, err := s.client.Get(ctx, id)
+	if err != nil {
+		appErr := fromClerkError(err, "user")
+		logger.Report(ctx, "get clerk user failed", appErr, "id", id)
+		return nil, appErr
+	}
+	r := toUserResponse(u)
+	s.fillPlan(ctx, r)
+	return r, nil
 }
 
 // fillPlan enriches a user row with its current subscription plan, if any.

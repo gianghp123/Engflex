@@ -36,6 +36,15 @@ export class ApiError extends Error {
 	}
 }
 
+/** The backend's own message for a failed mutation — safe to show verbatim
+ *  when the error carries no `code` (plain validation/conflict messages
+ *  like "lesson is in use and cannot be deleted"). Coded errors still must
+ *  render by code, never by message; this only covers the uncoded case,
+ *  falling back to a generic message for network errors and the like. */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+	return err instanceof ApiError && !err.code ? err.message : fallback;
+}
+
 /** JSON proxy payload. Validated to a relative path so the RPC can never be
  *  steered at another host; the body rides as a string because the API wire
  *  format is JSON either way. */

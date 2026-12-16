@@ -12,6 +12,7 @@ import (
 
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
+	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/database/repositories/mocks"
 )
 
@@ -48,7 +49,7 @@ func TestLessonService_GetDetail(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, _, lessonMock, _ := setupLesson(t)
+			svc, _, lessonMock, _, _, _, _ := setupLesson(t)
 			tt.setupMock(lessonMock)
 
 			id := lessonID
@@ -97,7 +98,7 @@ func TestLessonService_GetDetailBySlug(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, _, lessonMock, _ := setupLesson(t)
+			svc, _, lessonMock, _, _, _, _ := setupLesson(t)
 			tt.setupMock(lessonMock)
 
 			res, err := svc.GetDetailBySlug(context.Background(), tt.slug, "user_1", false)
@@ -121,7 +122,7 @@ func TestLessonService_GetDetail_DraftVisibility(t *testing.T) {
 	draft := &models.Lesson{ID: lessonID, Status: enums.PublishStatusDraft}
 
 	t.Run("hidden from non-admin", func(t *testing.T) {
-		svc, _, lessonMock, _ := setupLesson(t)
+		svc, _, lessonMock, _, _, _, _ := setupLesson(t)
 		lessonMock.On("GetDetail", mock.Anything, lessonID).Return(draft, nil)
 
 		res, err := svc.GetDetail(context.Background(), lessonID, "user_1", false)
@@ -130,11 +131,18 @@ func TestLessonService_GetDetail_DraftVisibility(t *testing.T) {
 	})
 
 	t.Run("visible to admin", func(t *testing.T) {
-		svc, _, lessonMock, _ := setupLesson(t)
+		svc, _, lessonMock, _, actsMock, bookmarksMock, commentsMock := setupLesson(t)
 		lessonMock.On("GetDetail", mock.Anything, lessonID).Return(draft, nil)
+		// Admin visibility also computes the delete-impact block (B4).
+		actsMock.On("CountByLesson", mock.Anything, lessonID).Return(int64(2), nil)
+		bookmarksMock.On("CountByTarget", mock.Anything, repositories.BookmarkTarget{LessonID: &lessonID}).
+			Return(int64(1), nil)
+		commentsMock.On("CountByTarget", mock.Anything, repositories.CommentTarget{LessonID: &lessonID}).
+			Return(int64(0), nil)
 
 		res, err := svc.GetDetail(context.Background(), lessonID, "admin_1", true)
 		require.NoError(t, err)
 		require.NotNil(t, res)
+		require.Len(t, res.Usage, 3)
 	})
 }

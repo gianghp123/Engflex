@@ -30,6 +30,7 @@ import {
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import {
 	useAdminVideoExercises,
 	useAllVideoCategoryOptions,
@@ -37,6 +38,8 @@ import {
 	useDeleteVideoExercise,
 	useUpdateVideoExercise,
 } from "#/features/admin/videos/queries";
+import { getVideo } from "#/features/videos/service";
+import { apiErrorMessage } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import { VideoTranscriptsDialog } from "./video-transcripts-dialog";
 
@@ -91,8 +94,14 @@ export function VideoExercisesPanel() {
 	const [editing, setEditing] = useState<VideoExerciseResponse | null>(null);
 	const [form, setForm] = useState<ExerciseFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] =
-		useState<VideoExerciseResponse | null>(null);
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<VideoExerciseResponse>((id) =>
+		getVideo(id).then((d) => d.usage),
+	);
 
 	const categories = categoriesQuery.data ?? [];
 
@@ -191,9 +200,12 @@ export function VideoExercisesPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
-			onError: () => toast.error(m["admin.toast.error"]()),
+			// A 409 here means the video still has attempts (B6) — worth
+			// showing verbatim rather than a generic "something went wrong".
+			onError: (err) =>
+				toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 		});
 	}
 
@@ -286,7 +298,7 @@ export function VideoExercisesPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row)}
+								onClick={() => openDeleteTarget(row)}
 							>
 								<Trash2 />
 							</Button>
@@ -592,9 +604,10 @@ export function VideoExercisesPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 		</div>
 	);

@@ -38,11 +38,15 @@ func (r *savedItemRepository) library(ctx context.Context, userID string) *gorm.
 func joinSavedContent(q *gorm.DB, userID string, isAdmin bool) *gorm.DB {
 	return q.
 		Joins(`LEFT JOIN lessons AS "Lesson" ON "Lesson".id = saved_items.lesson_id
+			AND "Lesson".deleted_at IS NULL
 			AND (? OR "Lesson".status = 'published')`, isAdmin).
 		Joins(`LEFT JOIN video_exercises AS "VideoExercise" ON "VideoExercise".id = saved_items.video_exercise_id
+			AND "VideoExercise".deleted_at IS NULL
 			AND (? OR "VideoExercise".status = 'published')`, isAdmin).
-		Joins(`LEFT JOIN stories AS "Story" ON "Story".id = saved_items.story_id`).
+		Joins(`LEFT JOIN stories AS "Story" ON "Story".id = saved_items.story_id
+			AND "Story".deleted_at IS NULL`).
 		Joins(`LEFT JOIN vocabulary_items AS "VocabularyItem" ON "VocabularyItem".id = saved_items.vocabulary_item_id
+			AND "VocabularyItem".deleted_at IS NULL
 			AND (? OR "VocabularyItem".status = 'published')
 			AND ("VocabularyItem".created_by_user_id IS NULL OR "VocabularyItem".created_by_user_id = ?)`, isAdmin, userID)
 }

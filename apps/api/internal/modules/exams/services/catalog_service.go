@@ -19,10 +19,23 @@ import (
 type CatalogService struct {
 	categories repositories.ExamCategoryRepository
 	tests      repositories.ExamTestRepository
+	comments   repositories.CommentRepository
 }
 
-func NewCatalogService(categories repositories.ExamCategoryRepository, tests repositories.ExamTestRepository) *CatalogService {
-	return &CatalogService{categories: categories, tests: tests}
+func NewCatalogService(
+	categories repositories.ExamCategoryRepository,
+	tests repositories.ExamTestRepository,
+	comments repositories.CommentRepository,
+) *CatalogService {
+	return &CatalogService{categories: categories, tests: tests, comments: comments}
+}
+
+// usage computes the admin delete-impact block for one exam test.
+func (s *CatalogService) usage(ctx context.Context, id string) []common.UsageItem {
+	comments, _ := s.comments.CountByTarget(ctx, repositories.CommentTarget{ExamTestID: &id})
+	return []common.UsageItem{
+		{Label: "comments", Count: comments},
+	}
 }
 
 // GetTest is the learner-facing read: onlyPublished is kept explicit so
@@ -33,6 +46,9 @@ func (s *CatalogService) GetTest(ctx context.Context, testID string, onlyPublish
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "get exam test failed", appErr, "testID", testID)
 		return nil, appErr
+	}
+	if !onlyPublished {
+		test.Usage = s.usage(ctx, test.ID)
 	}
 	return s.parseCatalogTest(ctx, test, "testID", testID)
 }
@@ -46,6 +62,9 @@ func (s *CatalogService) GetTestBySlug(ctx context.Context, slug string, onlyPub
 		appErr := common.FromDBError(err, "exam test")
 		logger.Report(ctx, "get exam test by slug failed", appErr, "slug", slug)
 		return nil, appErr
+	}
+	if !onlyPublished {
+		test.Usage = s.usage(ctx, test.ID)
 	}
 	return s.parseCatalogTest(ctx, test, "slug", slug)
 }

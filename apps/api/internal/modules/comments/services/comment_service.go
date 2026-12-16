@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	"engflex-api/internal/logger"
@@ -25,11 +26,12 @@ type CommentService interface {
 }
 
 type commentService struct {
-	repo repositories.CommentRepository
+	repo      repositories.CommentRepository
+	examTests repositories.ExamTestRepository
 }
 
-func NewCommentService(repo repositories.CommentRepository) CommentService {
-	return &commentService{repo: repo}
+func NewCommentService(repo repositories.CommentRepository, examTests repositories.ExamTestRepository) CommentService {
+	return &commentService{repo: repo, examTests: examTests}
 }
 
 func (s *commentService) List(ctx context.Context, target repositories.CommentTarget, limit, offset int) ([]*models.Comment, int64, error) {
@@ -102,6 +104,23 @@ func (s *commentService) Create(ctx context.Context, userID string, target repos
 		if !sameCommentTarget(parentTarget, target) {
 			return nil, common.BadRequest("parent comment belongs to different content")
 		}
+		if parent.ExamTestID != nil {
+			capped, err := s.examCommentCapApplies(ctx, *parent.ExamTestID)
+			if err != nil {
+				return nil, err
+			}
+			if capped {
+				replies, err := s.repo.CountByParent(ctx, *parentID)
+				if err != nil {
+					appErr := common.FromDBError(err, "comment")
+					logger.Report(ctx, "count replies for reply cap failed", appErr, "parentID", *parentID)
+					return nil, appErr
+				}
+				if replies >= common.MaxExamCommentReplies {
+					return nil, common.UnprocessableEntity("this comment already has the maximum number of replies")
+				}
+			}
+		}
 	}
 
 	m := &models.Comment{UserID: userID, Body: body, ParentID: parentID}
@@ -167,6 +186,23 @@ func (s *commentService) owned(ctx context.Context, userID, id string) (*models.
 		return nil, common.Forbidden("not your comment")
 	}
 	return m, nil
+}
+
+// examCommentCapApplies reports whether a reply to this exam test's
+// comment thread is subject to common.MaxExamCommentReplies — TOEIC and
+// IELTS discussion threads see the heaviest traffic, so only those two
+// exam types cap; lessons/videos/stories and other exam types do not.
+func (s *commentService) examCommentCapApplies(ctx context.Context, examTestID string) (bool, error) {
+	test, err := s.examTests.GetByID(ctx, examTestID, false)
+	if err != nil {
+		appErr := common.FromDBError(err, "exam test")
+		logger.Report(ctx, "load exam test for reply cap check failed", appErr, "examTestID", examTestID)
+		return false, appErr
+	}
+	if test.Category == nil {
+		return false, nil
+	}
+	return test.Category.Type == enums.ExamTypeTOEIC || test.Category.Type == enums.ExamTypeIELTS, nil
 }
 
 func sameCommentTarget(a, b repositories.CommentTarget) bool {

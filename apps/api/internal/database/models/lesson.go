@@ -4,6 +4,9 @@ import (
 	"database/sql/driver"
 	"time"
 
+	"gorm.io/gorm"
+
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
@@ -21,11 +24,21 @@ type Lesson struct {
 	Status      enums.PublishStatus `gorm:"not null;default:draft" json:"status"`
 	// PartsTotal is a computed count filled by the service after the batch
 	// refs read; it is never a column (see "-").
-	PartsTotal int               `gorm:"-" json:"-"`
-	Section    *LessonSection    `gorm:"->;foreignKey:SectionID;references:ID" json:"section,omitempty"`
-	Activities []*LessonActivity `gorm:"->;foreignKey:LessonID;references:ID" json:"activities,omitempty"`
-	CreatedAt  time.Time         `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt  time.Time         `gorm:"autoUpdateTime" json:"updatedAt"`
+	PartsTotal int `gorm:"-" json:"-"`
+	// Usage is the admin delete-impact block (activities/bookmarks/comments
+	// that would be affected) — filled by the service only for an admin
+	// caller, never a column, same pattern as PartsTotal.
+	Usage      []common.UsageItem `gorm:"-" json:"-"`
+	Section    *LessonSection     `gorm:"->;foreignKey:SectionID;references:ID" json:"section,omitempty"`
+	Activities []*LessonActivity  `gorm:"->;foreignKey:LessonID;references:ID" json:"activities,omitempty"`
+	CreatedAt  time.Time          `gorm:"autoCreateTime" json:"createdAt"`
+	UpdatedAt  time.Time          `gorm:"autoUpdateTime" json:"updatedAt"`
+	// DeletedAt makes Delete() archive instead of destroy (B4): GORM turns
+	// a bare Delete into an UPDATE that sets this column and auto-filters
+	// deleted_at IS NULL on every subsequent read. The attempts-exist
+	// guard moves to an explicit service-layer count because this UPDATE
+	// never trips the attempts FK's ON DELETE RESTRICT.
+	DeletedAt gorm.DeletedAt `json:"-"`
 }
 
 func (Lesson) TableName() string { return "lessons" }

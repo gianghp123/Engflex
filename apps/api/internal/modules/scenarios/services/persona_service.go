@@ -14,16 +14,28 @@ import (
 
 // PersonaService owns the persona catalog.
 type PersonaService struct {
-	personas repositories.PersonaRepository
+	personas  repositories.PersonaRepository
+	scenarios repositories.ScenarioRepository
 }
 
 // NewPersonaService builds the service over the repository interface.
-func NewPersonaService(personas repositories.PersonaRepository) *PersonaService {
-	return &PersonaService{personas: personas}
+func NewPersonaService(personas repositories.PersonaRepository, scenarios repositories.ScenarioRepository) *PersonaService {
+	return &PersonaService{personas: personas, scenarios: scenarios}
 }
 
-// List pages the persona catalog.
-func (s *PersonaService) List(ctx context.Context, req requests.ListPersonas) ([]*models.Persona, int64, error) {
+// usage computes the admin delete-impact block for one persona.
+func (s *PersonaService) usage(ctx context.Context, id string) []common.UsageItem {
+	scenarios, _ := s.scenarios.CountByPersona(ctx, id)
+	return []common.UsageItem{
+		{Label: "scenarios", Count: scenarios},
+	}
+}
+
+// List pages the persona catalog. The admin table is also where a persona
+// is deleted from (no separate detail fetch), so isAdmin gates the
+// delete-impact block here rather than on a GetByID route that doesn't
+// exist.
+func (s *PersonaService) List(ctx context.Context, req requests.ListPersonas, isAdmin bool) ([]*models.Persona, int64, error) {
 	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
 		page = common.DefaultPage
@@ -44,6 +56,11 @@ func (s *PersonaService) List(ctx context.Context, req requests.ListPersonas) ([
 		appErr := common.FromDBError(err, "persona")
 		logger.Report(ctx, "count personas failed", appErr)
 		return nil, 0, appErr
+	}
+	if isAdmin {
+		for _, item := range items {
+			item.Usage = s.usage(ctx, item.ID)
+		}
 	}
 	slog.InfoContext(ctx, "personas listed", "count", len(items), "total", total)
 	return items, total, nil
@@ -99,7 +116,7 @@ func (s *PersonaService) Update(ctx context.Context, id string, req requests.Upd
 
 func (s *PersonaService) Delete(ctx context.Context, id string) error {
 	if err := s.personas.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "persona")
+		appErr := common.FromDeleteDBError(err, "persona")
 		logger.Report(ctx, "delete persona failed", appErr, "id", id)
 		return appErr
 	}

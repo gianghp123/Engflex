@@ -3,11 +3,14 @@ package responses
 import (
 	"time"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 )
 
 // VocabularyDeckDetail is the GET /vocabulary-decks/:id shape: deck header
 // plus its category. Items page separately via /vocabulary-deck-items.
+// Usage is set only for an admin caller — the delete-impact block, same
+// convention as responses.LessonDetail.Usage.
 type VocabularyDeckDetail struct {
 	ID           string                      `json:"id"`
 	CategoryID   *string                     `json:"categoryId"`
@@ -20,6 +23,7 @@ type VocabularyDeckDetail struct {
 	Category     *VocabularyCategoryResponse `json:"category"`
 	CreatedAt    time.Time                   `json:"createdAt"`
 	UpdatedAt    time.Time                   `json:"updatedAt"`
+	Usage        []common.UsageItem          `json:"usage,omitempty"`
 }
 
 // VocabularyDeckItemResponse is one flashcard row.

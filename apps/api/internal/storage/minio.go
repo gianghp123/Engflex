@@ -67,3 +67,12 @@ func (c *Client) Upload(ctx context.Context, bucket, key string, reader io.Reade
 	})
 	return err
 }
+
+// Remove deletes one object. It is the first building block toward B10/F1's
+// registry-driven cleanup — deliberately not called from any delete/update
+// path yet, since removing on a hunch risks deleting a file another row
+// still references; wiring this up needs the registry (ref-counted by id),
+// not a per-content-type guess at which key to remove.
+func (c *Client) Remove(ctx context.Context, bucket, key string) error {
+	return c.mc.RemoveObject(ctx, bucket, key, minio.RemoveObjectOptions{})
+}

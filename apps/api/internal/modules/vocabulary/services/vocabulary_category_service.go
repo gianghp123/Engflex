@@ -13,7 +13,7 @@ import (
 
 type VocabularyCategoryService interface {
 	List(ctx context.Context, limit int, offset int) ([]*models.VocabularyCategory, int64, error)
-	GetByID(ctx context.Context, id string) (*models.VocabularyCategory, error)
+	GetByID(ctx context.Context, id string, isAdmin bool) (*models.VocabularyCategory, error)
 	Create(ctx context.Context, req requests.CreateVocabularyCategory) (*models.VocabularyCategory, error)
 	Update(ctx context.Context, id string, req requests.UpdateVocabularyCategory) (*models.VocabularyCategory, error)
 	Delete(ctx context.Context, id string) error
@@ -21,11 +21,20 @@ type VocabularyCategoryService interface {
 }
 
 type vocabularyCategoryService struct {
-	repo repositories.VocabularyCategoryRepository
+	repo  repositories.VocabularyCategoryRepository
+	decks repositories.VocabularyDeckRepository
 }
 
-func NewVocabularyCategoryService(repo repositories.VocabularyCategoryRepository) VocabularyCategoryService {
-	return &vocabularyCategoryService{repo: repo}
+func NewVocabularyCategoryService(repo repositories.VocabularyCategoryRepository, decks repositories.VocabularyDeckRepository) VocabularyCategoryService {
+	return &vocabularyCategoryService{repo: repo, decks: decks}
+}
+
+// usage computes the admin delete-impact block for one vocabulary category.
+func (s *vocabularyCategoryService) usage(ctx context.Context, id string) []common.UsageItem {
+	decks, _ := s.decks.CountByCategory(ctx, id)
+	return []common.UsageItem{
+		{Label: "decks", Count: decks},
+	}
 }
 
 func (s *vocabularyCategoryService) List(ctx context.Context, limit int, offset int) ([]*models.VocabularyCategory, int64, error) {
@@ -45,12 +54,15 @@ func (s *vocabularyCategoryService) List(ctx context.Context, limit int, offset 
 	return categories, total, nil
 }
 
-func (s *vocabularyCategoryService) GetByID(ctx context.Context, id string) (*models.VocabularyCategory, error) {
+func (s *vocabularyCategoryService) GetByID(ctx context.Context, id string, isAdmin bool) (*models.VocabularyCategory, error) {
 	category, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		appErr := common.FromDBError(err, "vocabulary category")
 		logger.Report(ctx, "failed to get vocabulary category", appErr, "id", id)
 		return nil, appErr
+	}
+	if isAdmin {
+		category.Usage = s.usage(ctx, id)
 	}
 	slog.InfoContext(ctx, "vocabulary category found", "id", category.ID)
 	return category, nil
@@ -95,7 +107,7 @@ func (s *vocabularyCategoryService) Update(ctx context.Context, id string, req r
 
 func (s *vocabularyCategoryService) Delete(ctx context.Context, id string) error {
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "vocabulary category")
+		appErr := common.FromDeleteDBError(err, "vocabulary category")
 		logger.Report(ctx, "failed to delete vocabulary category", appErr, "id", id)
 		return appErr
 	}

@@ -98,6 +98,7 @@ export const APP_ROUTES = {
 		LESSONS: "/admin/lessons",
 		STORIES: "/admin/stories",
 		USERS: "/admin/users",
+		USER_DETAIL: "/admin/users/$userId",
 		PREMIUM: "/admin/premium",
 		REPORTS: "/admin/reports",
 	},

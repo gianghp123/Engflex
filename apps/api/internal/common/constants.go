@@ -35,6 +35,12 @@ const (
 	MaxDeckWords = 50
 	MaxUserWords = 100
 
+	// MaxExamCommentReplies caps a reply thread on a TOEIC/IELTS exam test
+	// comment — these threads see the heaviest traffic, so an unbounded
+	// reply count would make the panel unreadable before anyone scrolls.
+	// Other comment targets (lessons/videos/stories) are not capped.
+	MaxExamCommentReplies = 4
+
 	// Review-loop caps. Defaults apply when the learner has no user_settings
 	// row; the bounds are the settings row's CHECK mirrored in the PUT
 	// /profiles/settings binding tags. MaxReviewQueue bounds one served

@@ -65,7 +65,9 @@ var (
 )
 
 func newVideoListRouter(repo *repomocks.MockVideoExerciseRepository, attacher *recordingAttacher) *gin.Engine {
-	svc := services.NewVideoExerciseService(repo)
+	// List never computes the admin usage block, so the bookmark/comment/
+	// deck-item repos are never touched here.
+	svc := services.NewVideoExerciseService(repo, nil, nil, nil, nil)
 	ctl := controllers.NewVideoExerciseController(svc, attacher)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {

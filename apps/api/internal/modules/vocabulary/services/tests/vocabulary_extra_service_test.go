@@ -24,7 +24,7 @@ func TestVocabularyDeckService_Update_Forbidden(t *testing.T) {
 	other := "user_2"
 	mockRepo := mocks.NewMockVocabularyDeckRepository(t)
 	mockRepo.On("GetByID", mock.Anything, deckID).Return(&models.VocabularyDeck{ID: deckID, UserID: owner, Name: "Core"}, nil)
-	svc := services.NewVocabularyDeckService(mockRepo)
+	svc := services.NewVocabularyDeckService(mockRepo, nil)
 
 	res, err := svc.Update(context.Background(), other, deckID, false, requests.UpdateVocabularyDeck{})
 
@@ -43,7 +43,7 @@ func TestVocabularyDeckService_ListByUser_ForwardsIsAdmin(t *testing.T) {
 	mockRepo.On("ListByUser", mock.Anything, admin, true, f).
 		Return([]*models.VocabularyDeck{}, nil)
 	mockRepo.On("CountByUser", mock.Anything, admin, true, f).Return(int64(0), nil)
-	svc := services.NewVocabularyDeckService(mockRepo)
+	svc := services.NewVocabularyDeckService(mockRepo, nil)
 
 	res, total, err := svc.ListByUser(context.Background(), admin, true, requests.ListVocabularyDecks{
 		ListParams: common.ListParams{Page: 1, PageSize: 20},
@@ -65,7 +65,7 @@ func TestVocabularyDeckService_ListByUser_ForwardsFilters(t *testing.T) {
 	}
 	mockRepo.On("ListByUser", mock.Anything, admin, true, want).Return([]*models.VocabularyDeck{}, nil).Once()
 	mockRepo.On("CountByUser", mock.Anything, admin, true, want).Return(int64(0), nil).Once()
-	svc := services.NewVocabularyDeckService(mockRepo)
+	svc := services.NewVocabularyDeckService(mockRepo, nil)
 
 	_, _, err := svc.ListByUser(context.Background(), admin, true, requests.ListVocabularyDecks{
 		ListParams:    common.ListParams{Search: " travel ", Page: 2, PageSize: 5},

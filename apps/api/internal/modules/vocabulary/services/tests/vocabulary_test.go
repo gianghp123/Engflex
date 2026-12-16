@@ -10,11 +10,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func setupDeck(t *testing.T) (services.VocabularyDeckService, *mocks.MockVocabularyDeckRepository) {
+func setupDeck(t *testing.T) (services.VocabularyDeckService, *mocks.MockVocabularyDeckRepository, *mocks.MockVocabularyDeckItemRepository) {
 	t.Helper()
 	mockRepo := mocks.NewMockVocabularyDeckRepository(t)
-	svc := services.NewVocabularyDeckService(mockRepo)
-	return svc, mockRepo
+	itemsMock := mocks.NewMockVocabularyDeckItemRepository(t)
+	svc := services.NewVocabularyDeckService(mockRepo, itemsMock)
+	return svc, mockRepo, itemsMock
 }
 
 func requireAppError(t *testing.T, err error, expectedStatus int) *common.AppError {

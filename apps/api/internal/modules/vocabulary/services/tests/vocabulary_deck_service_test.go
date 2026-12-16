@@ -39,8 +39,12 @@ func TestVocabularyDeckService_GetDetail(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setupDeck(t)
+			svc, mockRepo, itemsMock := setupDeck(t)
 			mockRepo.On("GetDetail", mock.Anything, deckID).Return(tt.deck, nil)
+			if tt.isAdmin && !tt.wantErr {
+				// Admin visibility also computes the delete-impact block (B14).
+				itemsMock.On("CountByDeck", mock.Anything, deckID).Return(int64(7), nil)
+			}
 
 			res, err := svc.GetDetail(context.Background(), tt.callerID, deckID, tt.isAdmin)
 
@@ -50,6 +54,12 @@ func TestVocabularyDeckService_GetDetail(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				require.NotNil(t, res)
+				if tt.isAdmin {
+					require.Len(t, res.Usage, 1)
+					assert.Equal(t, int64(7), res.Usage[0].Count)
+				} else {
+					assert.Nil(t, res.Usage)
+				}
 			}
 		})
 	}
@@ -60,7 +70,7 @@ func TestVocabularyDeckService_GetDetail(t *testing.T) {
 func TestVocabularyDeckService_GetDetail_NoPremiumGating(t *testing.T) {
 	publishedSystem := &models.VocabularyDeck{ID: deckID, Name: "Curated", UserID: "admin_1", IsDefault: true, Status: enums.PublishStatusPublished}
 
-	svc, mockRepo := setupDeck(t)
+	svc, mockRepo, _ := setupDeck(t)
 	mockRepo.On("GetDetail", mock.Anything, deckID).Return(publishedSystem, nil)
 
 	res, err := svc.GetDetail(context.Background(), "user_1", deckID, false)
@@ -69,7 +79,7 @@ func TestVocabularyDeckService_GetDetail_NoPremiumGating(t *testing.T) {
 }
 
 func TestVocabularyDeckService_GetDetail_NotFound(t *testing.T) {
-	svc, mockRepo := setupDeck(t)
+	svc, mockRepo, _ := setupDeck(t)
 	mockRepo.On("GetDetail", mock.Anything, "missing").Return(nil, gorm.ErrRecordNotFound)
 
 	res, err := svc.GetDetail(context.Background(), "user_1", "missing", false)
@@ -79,7 +89,7 @@ func TestVocabularyDeckService_GetDetail_NotFound(t *testing.T) {
 }
 
 func TestVocabularyDeckService_Create(t *testing.T) {
-	svc, mockRepo := setupDeck(t)
+	svc, mockRepo, _ := setupDeck(t)
 	mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(d *models.VocabularyDeck) bool {
 		return d.UserID == "user_1" && !d.IsDefault && d.Status == enums.PublishStatusPublished
 	})).Return(nil)
@@ -94,7 +104,7 @@ func TestVocabularyDeckService_Create(t *testing.T) {
 }
 
 func TestVocabularyDeckService_CreateSystemDeck(t *testing.T) {
-	svc, mockRepo := setupDeck(t)
+	svc, mockRepo, _ := setupDeck(t)
 	mockRepo.On("Create", mock.Anything, mock.MatchedBy(func(d *models.VocabularyDeck) bool {
 		return d.UserID == "admin_1" && d.IsDefault && d.Status == enums.PublishStatusDraft
 	})).Return(nil)
@@ -146,7 +156,7 @@ func TestVocabularyDeckService_Update(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setupDeck(t)
+			svc, mockRepo, _ := setupDeck(t)
 			mockRepo.On("GetByID", mock.Anything, deckID).Return(tt.deck, nil)
 			if !tt.wantErr {
 				mockRepo.On("Update", mock.Anything, mock.Anything).Return(nil)
@@ -185,7 +195,7 @@ func TestVocabularyDeckService_Delete(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc, mockRepo := setupDeck(t)
+			svc, mockRepo, _ := setupDeck(t)
 			mockRepo.On("GetByID", mock.Anything, deckID).Return(tt.deck, nil)
 			if !tt.wantErr {
 				mockRepo.On("Delete", mock.Anything, deckID).Return(nil)

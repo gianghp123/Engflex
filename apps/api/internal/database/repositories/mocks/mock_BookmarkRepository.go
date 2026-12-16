@@ -49,6 +49,72 @@ func (_m *MockBookmarkRepository) EXPECT() *MockBookmarkRepository_Expecter {
 	return &MockBookmarkRepository_Expecter{mock: &_m.Mock}
 }
 
+// CountByTarget provides a mock function for the type MockBookmarkRepository
+func (_mock *MockBookmarkRepository) CountByTarget(ctx context.Context, target repositories.BookmarkTarget) (int64, error) {
+	ret := _mock.Called(ctx, target)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByTarget")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.BookmarkTarget) (int64, error)); ok {
+		return returnFunc(ctx, target)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.BookmarkTarget) int64); ok {
+		r0 = returnFunc(ctx, target)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.BookmarkTarget) error); ok {
+		r1 = returnFunc(ctx, target)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockBookmarkRepository_CountByTarget_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByTarget'
+type MockBookmarkRepository_CountByTarget_Call struct {
+	*mock.Call
+}
+
+// CountByTarget is a helper method to define mock.On call
+//   - ctx context.Context
+//   - target repositories.BookmarkTarget
+func (_e *MockBookmarkRepository_Expecter) CountByTarget(ctx any, target any) *MockBookmarkRepository_CountByTarget_Call {
+	return &MockBookmarkRepository_CountByTarget_Call{Call: _e.mock.On("CountByTarget", ctx, target)}
+}
+
+func (_c *MockBookmarkRepository_CountByTarget_Call) Run(run func(ctx context.Context, target repositories.BookmarkTarget)) *MockBookmarkRepository_CountByTarget_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 repositories.BookmarkTarget
+		if args[1] != nil {
+			arg1 = args[1].(repositories.BookmarkTarget)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBookmarkRepository_CountByTarget_Call) Return(n int64, err error) *MockBookmarkRepository_CountByTarget_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockBookmarkRepository_CountByTarget_Call) RunAndReturn(run func(ctx context.Context, target repositories.BookmarkTarget) (int64, error)) *MockBookmarkRepository_CountByTarget_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockBookmarkRepository
 func (_mock *MockBookmarkRepository) Create(ctx context.Context, b *models.Bookmark) error {
 	ret := _mock.Called(ctx, b)

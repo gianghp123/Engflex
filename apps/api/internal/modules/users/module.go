@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"engflex-api/internal/database/repositories"
+	accessservices "engflex-api/internal/modules/access/services"
 	paymentservices "engflex-api/internal/modules/payments/services"
 	"engflex-api/internal/modules/users/controllers"
 	"engflex-api/internal/modules/users/services"
@@ -21,17 +22,22 @@ import (
 // never a learner-facing surface. SubscriptionService is wired here (not
 // inside the payments module) so this module stays the single owner of the
 // /admin/users route group — the collision this branch closes was two
-// modules both registering that group.
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
+// modules both registering that group. admin is the access module's
+// already-built AdminAccessService singleton (router.go constructs it
+// before this call) — the subscription detail page's usage section reuses
+// it rather than standing up a second counters/events/policy stack.
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, admin *accessservices.AdminAccessService) {
 	subSvc := paymentservices.NewSubscriptionService(
-		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db), repositories.NewTransactionManager(db))
+		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db),
+		repositories.NewTransactionManager(db), repositories.NewPaymentTransactionRepository(db))
 	svc := services.NewUserService(subSvc)
-	ctl := controllers.NewUserController(svc, subSvc)
+	ctl := controllers.NewUserController(svc, subSvc, admin)
 
-	admin := rg.Group("/admin/users")
-	admin.GET("", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.List)
-	admin.PATCH("/:id/role", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.UpdateRole)
-	admin.GET("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.ListSubscriptions)
-	admin.POST("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.GrantSubscription)
-	admin.DELETE("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.RevokeSubscription)
+	adminGroup := rg.Group("/admin/users")
+	adminGroup.GET("", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.List)
+	adminGroup.PATCH("/:id/role", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.UpdateRole)
+	adminGroup.GET("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.ListSubscriptions)
+	adminGroup.POST("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.GrantSubscription)
+	adminGroup.DELETE("/:id/subscriptions", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.RevokeSubscription)
+	adminGroup.GET("/:id/subscription-detail", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.GetSubscriptionDetail)
 }

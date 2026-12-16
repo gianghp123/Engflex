@@ -184,12 +184,18 @@ export interface VocabularyIPA {
 //////////
 // source: vocabulary_category.go
 
+/**
+ * VocabularyCategoryResponse is the GET /vocabulary-categories/:id shape.
+ * Usage is set only for an admin caller — the delete-impact block, same
+ * convention as responses.LessonDetail.Usage.
+ */
 export interface VocabularyCategoryResponse {
   id: string;
   name: string;
   description: string;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
+  usage?: UsageItem[];
 }
 
 //////////
@@ -198,6 +204,8 @@ export interface VocabularyCategoryResponse {
 /**
  * VocabularyDeckDetail is the GET /vocabulary-decks/:id shape: deck header
  * plus its category. Items page separately via /vocabulary-deck-items.
+ * Usage is set only for an admin caller — the delete-impact block, same
+ * convention as responses.LessonDetail.Usage.
  */
 export interface VocabularyDeckDetail {
   id: string;
@@ -211,6 +219,7 @@ export interface VocabularyDeckDetail {
   category?: VocabularyCategoryResponse;
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
+  usage?: UsageItem[];
 }
 /**
  * VocabularyDeckItemResponse is one flashcard row.

@@ -17,17 +17,24 @@ import (
 	"engflex-api/internal/modules/lessons/services"
 )
 
-func setupLesson(t *testing.T) (services.LessonService, *mocks.MockLessonSectionRepository, *mocks.MockLessonRepository, *mocks.MockAttemptRepository) {
+func setupLesson(t *testing.T) (
+	services.LessonService, *mocks.MockLessonSectionRepository, *mocks.MockLessonRepository,
+	*mocks.MockAttemptRepository, *mocks.MockLessonActivityRepository, *mocks.MockBookmarkRepository,
+	*mocks.MockCommentRepository,
+) {
 	t.Helper()
 	secMock := mocks.NewMockLessonSectionRepository(t)
 	lessonMock := mocks.NewMockLessonRepository(t)
 	attemptsMock := mocks.NewMockAttemptRepository(t)
-	svc := services.NewLessonService(secMock, lessonMock, attemptsMock, mocks.NewMockLessonActivityRepository(t))
-	return svc, secMock, lessonMock, attemptsMock
+	actsMock := mocks.NewMockLessonActivityRepository(t)
+	bookmarksMock := mocks.NewMockBookmarkRepository(t)
+	commentsMock := mocks.NewMockCommentRepository(t)
+	svc := services.NewLessonService(secMock, lessonMock, attemptsMock, actsMock, bookmarksMock, commentsMock)
+	return svc, secMock, lessonMock, attemptsMock, actsMock, bookmarksMock, commentsMock
 }
 
 func TestLessonService_ListSections_ForwardsPublishStatus(t *testing.T) {
-	svc, sections, _, _ := setupLesson(t)
+	svc, sections, _, _, _, _, _ := setupLesson(t)
 	want := repositories.LessonUnitFilter{
 		Level: enums.CEFRB1, Search: "web", Skill: enums.ActivityTypeReading,
 		PublishStatus: enums.PublishStatusDraft,
@@ -45,7 +52,7 @@ func TestLessonService_ListSections_ForwardsPublishStatus(t *testing.T) {
 }
 
 func TestLessonService_ListSections_LearnerIgnoresPublishStatus(t *testing.T) {
-	svc, sections, _, _ := setupLesson(t)
+	svc, sections, _, _, _, _, _ := setupLesson(t)
 	want := repositories.LessonUnitFilter{}
 	sections.On("ListWithUnits", mock.Anything, want, false).
 		Return([]*models.LessonSection{}, nil).Once()

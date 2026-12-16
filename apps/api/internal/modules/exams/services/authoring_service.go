@@ -30,10 +30,15 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 type AuthoringService struct {
 	categories repositories.ExamCategoryRepository
 	tests      repositories.ExamTestRepository
+	attempts   repositories.AttemptRepository
 }
 
-func NewAuthoringService(categories repositories.ExamCategoryRepository, tests repositories.ExamTestRepository) *AuthoringService {
-	return &AuthoringService{categories: categories, tests: tests}
+func NewAuthoringService(
+	categories repositories.ExamCategoryRepository,
+	tests repositories.ExamTestRepository,
+	attempts repositories.AttemptRepository,
+) *AuthoringService {
+	return &AuthoringService{categories: categories, tests: tests, attempts: attempts}
 }
 
 // validateContent runs the same parser the import scripts run through
@@ -189,9 +194,24 @@ func (s *AuthoringService) Unpublish(ctx context.Context, testID string) (*Draft
 	return s.Get(ctx, testID)
 }
 
+// Delete archives the test (soft delete, B7) instead of destroying it, so
+// its comments survive instead of cascading away. loadEditable's
+// open-attempt check still applies; a test with ANY attempt (not just an
+// open one) stays blocked exactly like before — this second check replaces
+// the DB's ON DELETE RESTRICT on attempts.exam_test_id, which a
+// soft-delete UPDATE never trips.
 func (s *AuthoringService) Delete(ctx context.Context, testID string) error {
 	if _, err := s.loadEditable(ctx, testID); err != nil {
 		return err
+	}
+	attempts, err := s.attempts.CountByExamTest(ctx, testID)
+	if err != nil {
+		appErr := common.FromDBError(err, "exam test")
+		logger.Report(ctx, "failed to check exam attempts before delete", appErr, "testID", testID)
+		return appErr
+	}
+	if attempts > 0 {
+		return common.Conflict("exam test is in use and cannot be deleted")
 	}
 	if err := s.tests.Delete(ctx, testID); err != nil {
 		appErr := common.FromDeleteDBError(err, "exam test")

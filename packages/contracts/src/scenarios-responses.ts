@@ -4,7 +4,9 @@
 // source: persona.go
 
 /**
- * Persona is an AI partner row (name feeds turn display names).
+ * Persona is an AI partner row (name feeds turn display names). Usage is
+ * set only for an admin caller — the delete-impact block, same convention
+ * as responses.LessonDetail.Usage.
  */
 export interface Persona {
   id: string;
@@ -15,6 +17,7 @@ export interface Persona {
   objective: string;
   gender: Gender;
   defaultCefr?: CEFR;
+  usage?: UsageItem[];
 }
 
 //////////

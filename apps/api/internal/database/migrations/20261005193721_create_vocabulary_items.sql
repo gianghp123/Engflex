@@ -19,13 +19,19 @@ CREATE TABLE vocabulary_items (
     created_by_user_id text,
     details            jsonb NOT NULL DEFAULT '{}',
     created_at         timestamptz NOT NULL DEFAULT now(),
-    updated_at         timestamptz NOT NULL DEFAULT now()
+    updated_at         timestamptz NOT NULL DEFAULT now(),
+    -- Soft delete: a curated word a learner saved must not disappear out from
+    -- under their save (see user_vocabulary's RESTRICT below) just because an
+    -- admin removed it. Deleting sets this instead of removing the row; GORM
+    -- auto-filters it from every normal query.
+    deleted_at         timestamptz
 );
 CREATE UNIQUE INDEX uq_vocabulary_items_global_term
-    ON vocabulary_items (term_key) WHERE created_by_user_id IS NULL;
+    ON vocabulary_items (term_key) WHERE created_by_user_id IS NULL AND deleted_at IS NULL;
 CREATE UNIQUE INDEX uq_vocabulary_items_user_term
-    ON vocabulary_items (created_by_user_id, term_key) WHERE created_by_user_id IS NOT NULL;
+    ON vocabulary_items (created_by_user_id, term_key) WHERE created_by_user_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX idx_vocabulary_items_cefr ON vocabulary_items (cefr);
+CREATE INDEX idx_vocabulary_items_deleted_at ON vocabulary_items (deleted_at) WHERE deleted_at IS NOT NULL;
 
 -- +goose Down
 DROP TABLE IF EXISTS vocabulary_items;

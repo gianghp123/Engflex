@@ -24,7 +24,8 @@ func setupSubscription(t *testing.T) (services.SubscriptionService, *mocks.MockS
 	t.Helper()
 	mockRepo := mocks.NewMockSubscriptionRepository(t)
 	mockPlans := mocks.NewMockPlanRepository(t)
-	svc := services.NewSubscriptionService(mockRepo, mockPlans, fakeTxManager{})
+	mockTxns := mocks.NewMockPaymentTransactionRepository(t)
+	svc := services.NewSubscriptionService(mockRepo, mockPlans, fakeTxManager{}, mockTxns)
 	return svc, mockRepo, mockPlans
 }
 

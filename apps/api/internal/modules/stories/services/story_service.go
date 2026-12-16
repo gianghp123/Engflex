@@ -30,10 +30,28 @@ type StoryService interface {
 type storyService struct {
 	repo         repositories.StoryRepository
 	transactions repositories.TransactionManager
+	bookmarks    repositories.BookmarkRepository
+	comments     repositories.CommentRepository
 }
 
-func NewStoryService(repo repositories.StoryRepository, transactions repositories.TransactionManager) StoryService {
-	return &storyService{repo: repo, transactions: transactions}
+func NewStoryService(
+	repo repositories.StoryRepository,
+	transactions repositories.TransactionManager,
+	bookmarks repositories.BookmarkRepository,
+	comments repositories.CommentRepository,
+) StoryService {
+	return &storyService{repo: repo, transactions: transactions, bookmarks: bookmarks, comments: comments}
+}
+
+// usage computes the admin delete-impact block for one story.
+func (s *storyService) usage(ctx context.Context, m *models.Story) []common.UsageItem {
+	bookmarks, _ := s.bookmarks.CountByTarget(ctx, repositories.BookmarkTarget{StoryID: &m.ID})
+	comments, _ := s.comments.CountByTarget(ctx, repositories.CommentTarget{StoryID: &m.ID})
+	return []common.UsageItem{
+		{Label: "sentences", Count: int64(len(m.Sentences))},
+		{Label: "bookmarks", Count: bookmarks},
+		{Label: "comments", Count: comments},
+	}
 }
 
 // toSentenceModels converts the admin form's flat JSON input into rows
@@ -109,6 +127,9 @@ func (s *storyService) GetByID(ctx context.Context, id, userID string, isAdmin b
 	}
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("story not found")
+	}
+	if isAdmin {
+		m.Usage = s.usage(ctx, m)
 	}
 	slog.InfoContext(ctx, "story retrieved", "id", id)
 	return m, nil
@@ -196,7 +217,7 @@ func (s *storyService) Update(ctx context.Context, id string, req requests.Updat
 
 func (s *storyService) Delete(ctx context.Context, id string) error {
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "story")
+		appErr := common.FromDeleteDBError(err, "story")
 		logger.Report(ctx, "failed to delete story", appErr, "id", id)
 		return appErr
 	}

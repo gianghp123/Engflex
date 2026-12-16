@@ -116,6 +116,72 @@ func (_c *MockScenarioRepository_Count_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// CountByPersona provides a mock function for the type MockScenarioRepository
+func (_mock *MockScenarioRepository) CountByPersona(ctx context.Context, personaID string) (int64, error) {
+	ret := _mock.Called(ctx, personaID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByPersona")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, personaID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, personaID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, personaID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockScenarioRepository_CountByPersona_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByPersona'
+type MockScenarioRepository_CountByPersona_Call struct {
+	*mock.Call
+}
+
+// CountByPersona is a helper method to define mock.On call
+//   - ctx context.Context
+//   - personaID string
+func (_e *MockScenarioRepository_Expecter) CountByPersona(ctx any, personaID any) *MockScenarioRepository_CountByPersona_Call {
+	return &MockScenarioRepository_CountByPersona_Call{Call: _e.mock.On("CountByPersona", ctx, personaID)}
+}
+
+func (_c *MockScenarioRepository_CountByPersona_Call) Run(run func(ctx context.Context, personaID string)) *MockScenarioRepository_CountByPersona_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockScenarioRepository_CountByPersona_Call) Return(n int64, err error) *MockScenarioRepository_CountByPersona_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockScenarioRepository_CountByPersona_Call) RunAndReturn(run func(ctx context.Context, personaID string) (int64, error)) *MockScenarioRepository_CountByPersona_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockScenarioRepository
 func (_mock *MockScenarioRepository) Create(ctx context.Context, s *models.Scenario) error {
 	ret := _mock.Called(ctx, s)

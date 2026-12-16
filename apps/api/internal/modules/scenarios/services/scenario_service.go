@@ -280,7 +280,7 @@ func (s *ScenarioService) UpdateTopic(ctx context.Context, id string, req reques
 
 func (s *ScenarioService) DeleteTopic(ctx context.Context, id string) error {
 	if err := s.topics.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "scenario topic")
+		appErr := common.FromDeleteDBError(err, "scenario topic")
 		logger.Report(ctx, "delete scenario topic failed", appErr, "id", id)
 		return appErr
 	}

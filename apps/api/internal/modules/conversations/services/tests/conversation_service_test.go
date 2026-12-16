@@ -101,6 +101,8 @@ func TestCreate(t *testing.T) {
 			setup: func(repo *repomocks.MockConversationRepository, scenarios *repomocks.MockScenarioRepository) {
 				scenarios.On("GetByID", mock.Anything, scenarioID).
 					Return(&models.Scenario{ID: scenarioID}, nil).Once()
+				scenarios.On("GetDetail", mock.Anything, scenarioID).
+					Return(&models.Scenario{ID: scenarioID}, nil).Once()
 				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.ScenarioID != nil && *m.ScenarioID == scenarioID
 				})).Return(nil).Once()
@@ -113,8 +115,31 @@ func TestCreate(t *testing.T) {
 			setup: func(repo *repomocks.MockConversationRepository, scenarios *repomocks.MockScenarioRepository) {
 				scenarios.On("GetByID", mock.Anything, scenarioID).
 					Return(&models.Scenario{ID: scenarioID, Objectives: []byte(`[{"id":1,"label":"Greet","hint":"Say hello"}]`)}, nil).Once()
+				scenarios.On("GetDetail", mock.Anything, scenarioID).
+					Return(&models.Scenario{ID: scenarioID}, nil).Once()
 				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return string(m.Objectives) == `[{"id":1,"label":"Greet","hint":"Say hello"}]`
+				})).Return(nil).Once()
+			},
+			wantStatus: 0,
+		},
+		{
+			// B9/G8: the scenario title and partner are frozen at Create
+			// time so a later scenario/persona rename or persona delete
+			// cannot rewrite history.
+			name: "roleplay snapshots scenario title and partner persona at create",
+			req:  requests.StartConversation{Mode: enums.ConversationModeRoleplay, ScenarioID: &scenarioID},
+			setup: func(repo *repomocks.MockConversationRepository, scenarios *repomocks.MockScenarioRepository) {
+				scenarios.On("GetByID", mock.Anything, scenarioID).
+					Return(&models.Scenario{ID: scenarioID}, nil).Once()
+				scenarios.On("GetDetail", mock.Anything, scenarioID).
+					Return(&models.Scenario{
+						ID:      scenarioID,
+						Title:   "Ordering Coffee",
+						Persona: &models.Persona{Name: "Maya", RoleTitle: "Barista"},
+					}, nil).Once()
+				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+					return string(m.RoleplaySnapshot) == `{"scenarioTitle":"Ordering Coffee","personaName":"Maya","personaRoleTitle":"Barista"}`
 				})).Return(nil).Once()
 			},
 			wantStatus: 0,

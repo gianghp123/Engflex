@@ -51,8 +51,15 @@ type_mappings:
   "enums.AccessAction": "AccessAction"
   # embedded by list request DTOs tagged `tstype:",extends"`
   "common.ListParams": "ListParams"
+  # the delete-impact block admin detail DTOs embed (see common/usage.go)
+  "common.UsageItem": "UsageItem"
   # embedded by the LLM-triggering request DTOs tagged `tstype:",extends"`
   "llm.LanguageParam": "LanguageParam"
+  # the user subscription detail page composes payments/access response
+  # types into a users-module DTO (see users/dtos/responses/subscription_detail.go)
+  "paymentresponses.Subscription": "Subscription"
+  "paymentresponses.PaymentTransaction": "PaymentTransaction"
+  "accessresponses.UserUsage": "UserUsage"
 
 packages:
   - path: "engflex-api/internal/common"

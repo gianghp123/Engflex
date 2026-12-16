@@ -24,7 +24,7 @@ import (
 func TestCatalogService_ListTests_ForwardsFilters(t *testing.T) {
 	categories := repomocks.NewMockExamCategoryRepository(t)
 	tests := repomocks.NewMockExamTestRepository(t)
-	svc := services.NewCatalogService(categories, tests)
+	svc := services.NewCatalogService(categories, tests, nil)
 	categories.On("GetByID", mock.Anything, "cat_1").
 		Return(&models.ExamCategory{ID: "cat_1", Type: enums.ExamTypeTOEIC}, nil).
 		Once()
@@ -73,7 +73,7 @@ func TestGetCatalogTest(t *testing.T) {
 				catalog = &models.ExamTestCatalog{ExamTest: *tt.test}
 			}
 			repo.On("GetByID", mock.Anything, "test", mock.Anything).Return(catalog, tt.err)
-			svc := services.NewCatalogService(categories, repo)
+			svc := services.NewCatalogService(categories, repo, nil)
 			got, err := svc.GetTest(context.Background(), "test", true)
 			if tt.status != http.StatusOK {
 				var appErr *common.AppError
@@ -90,6 +90,33 @@ func TestGetCatalogTest(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An admin caller (onlyPublished=false) also gets the delete-impact block
+// (B7): a comments count computed alongside the parsed content.
+func TestGetCatalogTest_AdminGetsUsageBlock(t *testing.T) {
+	raw, err := os.ReadFile("../../toeic/tests/testdata/synthetic.json")
+	require.NoError(t, err)
+
+	testID := "test-1"
+	catalog := &models.ExamTestCatalog{ExamTest: models.ExamTest{
+		ID:       testID,
+		Category: &models.ExamCategory{Type: enums.ExamTypeTOEIC},
+		Content:  datatypes.JSON(raw),
+	}}
+
+	categories := repomocks.NewMockExamCategoryRepository(t)
+	repo := repomocks.NewMockExamTestRepository(t)
+	comments := repomocks.NewMockCommentRepository(t)
+	repo.On("GetByID", mock.Anything, testID, mock.Anything).Return(catalog, nil)
+	comments.On("CountByTarget", mock.Anything, repositories.CommentTarget{ExamTestID: &testID}).
+		Return(int64(2), nil)
+
+	svc := services.NewCatalogService(categories, repo, comments)
+	got, err := svc.GetTest(context.Background(), testID, false)
+	require.NoError(t, err)
+	require.Len(t, got.Usage, 1)
+	require.Equal(t, int64(2), got.Usage[0].Count)
 }
 
 func TestGetCatalogIeltsTest(t *testing.T) {
@@ -121,7 +148,7 @@ func TestGetCatalogIeltsTest(t *testing.T) {
 	catalog := &models.ExamTestCatalog{ExamTest: *ieltsTest}
 	repo.On("GetByID", mock.Anything, "ielts-test-id", mock.Anything).Return(catalog, nil)
 
-	svc := services.NewCatalogService(categories, repo)
+	svc := services.NewCatalogService(categories, repo, nil)
 	got, err := svc.GetTest(context.Background(), "ielts-test-id", true)
 	require.NoError(t, err)
 	require.NotNil(t, got.ParsedIeltsContent)
@@ -157,7 +184,7 @@ func TestGetCatalogTestBySlug(t *testing.T) {
 			repo := repomocks.NewMockExamTestRepository(t)
 			repo.On("GetBySlug", mock.Anything, "ets-2024-test-01", mock.Anything).Return(tt.test, tt.err)
 
-			svc := services.NewCatalogService(categories, repo)
+			svc := services.NewCatalogService(categories, repo, nil)
 			got, err := svc.GetTestBySlug(context.Background(), "ets-2024-test-01", true)
 
 			if tt.status != http.StatusOK {

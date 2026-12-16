@@ -24,6 +24,7 @@ import (
 type fakeClerkClient struct {
 	listFn   func(ctx context.Context, params *user.ListParams) (*clerk.UserList, error)
 	updateFn func(ctx context.Context, id string, params *user.UpdateParams) (*clerk.User, error)
+	getFn    func(ctx context.Context, id string) (*clerk.User, error)
 }
 
 func (f fakeClerkClient) List(ctx context.Context, params *user.ListParams) (*clerk.UserList, error) {
@@ -32,6 +33,10 @@ func (f fakeClerkClient) List(ctx context.Context, params *user.ListParams) (*cl
 
 func (f fakeClerkClient) Update(ctx context.Context, id string, params *user.UpdateParams) (*clerk.User, error) {
 	return f.updateFn(ctx, id, params)
+}
+
+func (f fakeClerkClient) Get(ctx context.Context, id string) (*clerk.User, error) {
+	return f.getFn(ctx, id)
 }
 
 // fakeSubscriptionLookup implements the service's subscriptionLookup seam.

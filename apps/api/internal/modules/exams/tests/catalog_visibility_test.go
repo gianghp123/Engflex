@@ -29,7 +29,7 @@ func newExamController(
 ) *controllers.ExamController {
 	t.Helper()
 	return controllers.NewExamController(
-		services.NewCatalogService(categories, tests),
+		services.NewCatalogService(categories, tests, nil),
 		services.NewAttemptService(
 			repomocks.NewMockAttemptRepository(t),
 			tests,

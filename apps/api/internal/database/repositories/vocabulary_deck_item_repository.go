@@ -15,6 +15,12 @@ type VocabularyDeckItemRepository interface {
 	Create(ctx context.Context, i *models.VocabularyDeckItem) error
 	Update(ctx context.Context, i *models.VocabularyDeckItem) error
 	Delete(ctx context.Context, id string) error
+	// CountByDeck is the admin delete-impact count: cards that cascade-delete
+	// with the deck (B14).
+	CountByDeck(ctx context.Context, deckID string) (int64, error)
+	// CountByVideoExercise is the admin delete-impact count: card links that
+	// SET NULL when the linked video is deleted (B6).
+	CountByVideoExercise(ctx context.Context, videoExerciseID string) (int64, error)
 	WithTx(tx *gorm.DB) VocabularyDeckItemRepository
 }
 
@@ -84,4 +90,22 @@ func (r *vocabularyDeckItemRepository) Delete(ctx context.Context, id string) er
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func (r *vocabularyDeckItemRepository) CountByDeck(ctx context.Context, deckID string) (int64, error) {
+	if _, err := parseID(deckID, "deckId"); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.VocabularyDeckItem{}).Where("deck_id = ?", deckID).Count(&count).Error
+	return count, err
+}
+
+func (r *vocabularyDeckItemRepository) CountByVideoExercise(ctx context.Context, videoExerciseID string) (int64, error) {
+	if _, err := parseID(videoExerciseID, "videoExerciseId"); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.VocabularyDeckItem{}).Where("video_exercise_id = ?", videoExerciseID).Count(&count).Error
+	return count, err
 }

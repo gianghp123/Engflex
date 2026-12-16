@@ -68,7 +68,7 @@ func TestListByIDsAppliesPublishedVisibility(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := mocks.NewMockStoryRepository(t)
 			repo.EXPECT().ListByIDs(mock.Anything, ids, tt.onlyPublish).Return(tt.mockReturn, tt.mockErr).Once()
-			svc := services.NewStoryService(repo, nil)
+			svc := services.NewStoryService(repo, nil, mocks.NewMockBookmarkRepository(t), mocks.NewMockCommentRepository(t))
 
 			got, err := svc.ListByIDs(context.Background(), ids, tt.isAdmin)
 			if tt.wantStatus != 0 {

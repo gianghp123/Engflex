@@ -33,5 +33,12 @@ ALTER TABLE conversations ADD COLUMN IF NOT EXISTS objectives jsonb NOT NULL DEF
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS summary jsonb;
 -- {takeaways:string[], objectives:[{id,status:done|partial|missed,evidence}], levelNote}
 
+-- snapshot of the roleplay scenario title and partner persona at Create
+-- time (B9/G8): history cards render this, not a live join, so renaming
+-- the scenario or renaming/deleting its persona never rewrites what the
+-- learner actually practiced with. Null for free talk.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS roleplay_snapshot jsonb;
+-- {scenarioTitle, personaName, personaRoleTitle}
+
 -- +goose Down
 DROP TABLE IF EXISTS conversations;

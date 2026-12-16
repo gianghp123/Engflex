@@ -100,7 +100,33 @@ func (s *AdminAccessService) UserUsage(ctx context.Context, userID string) (*res
 		logger.Report(ctx, "admin events read failed", appErr, "userID", userID)
 		return nil, appErr
 	}
-	out := &responses.UserUsage{Counters: counters, Events: events}
+	out := &responses.UserUsage{
+		Counters: make([]responses.AdminUsageCounter, 0, len(counters)),
+		Events:   make([]responses.AdminUsageEvent, 0, len(events)),
+	}
+	for _, c := range counters {
+		out.Counters = append(out.Counters, responses.AdminUsageCounter{
+			CounterKey: c.CounterKey,
+			PeriodKey:  c.PeriodKey,
+			Used:       c.Used,
+			Reserved:   c.Reserved,
+			UpdatedAt:  c.UpdatedAt,
+		})
+	}
+	for _, e := range events {
+		out.Events = append(out.Events, responses.AdminUsageEvent{
+			ID:         e.ID,
+			CounterKey: e.CounterKey,
+			PeriodKey:  e.PeriodKey,
+			Action:     e.Action,
+			Amount:     e.Amount,
+			Status:     e.Status,
+			RefType:    e.RefType,
+			RefID:      e.RefID,
+			CreatedAt:  e.CreatedAt,
+			SettledAt:  e.SettledAt,
+		})
+	}
 	slog.InfoContext(ctx, "admin usage listed", "userID", userID, "counters", len(counters), "events", len(events))
 	return out, nil
 }

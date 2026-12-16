@@ -45,7 +45,8 @@
     },
     "confirm": {
       "deleteTitle": "Delete this item?",
-      "deleteDescription": "This action cannot be undone."
+      "deleteDescription": "This action cannot be undone.",
+      "usageIntro": "This will also affect:"
     },
     "toast": {
       "created": "Created",
@@ -76,6 +77,37 @@
         "planLabel": "Plan",
         "planNone": "None (remove subscription)",
         "noteLabel": "Note (optional)"
+      },
+      "subscriptionDetail": {
+        "action": "View subscription detail",
+        "title": "Subscription detail",
+        "back": "Back to users",
+        "loadError": "Couldn't load this user's subscription detail.",
+        "createdLabel": "Account created",
+        "lastActiveLabel": "Last active",
+        "subscriptionsHeading": "Subscription history",
+        "transactionsHeading": "Payment attempts",
+        "usageHeading": "Usage",
+        "eventsHeading": "Recent activity",
+        "columns": {
+          "plan": "Plan",
+          "status": "Status",
+          "amount": "Amount",
+          "started": "Started",
+          "expires": "Expires",
+          "note": "Note",
+          "created": "Created",
+          "provider": "Provider",
+          "reference": "Reference",
+          "counter": "Counter",
+          "period": "Period",
+          "used": "Used",
+          "reserved": "Reserved",
+          "updated": "Updated",
+          "action": "Action",
+          "credits": "Credits",
+          "refType": "Source"
+        }
       },
       "grant": {
         "action": "Add credits",

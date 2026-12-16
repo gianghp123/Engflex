@@ -45,7 +45,8 @@
     },
     "confirm": {
       "deleteTitle": "Xoá mục này?",
-      "deleteDescription": "Hành động này không thể hoàn tác."
+      "deleteDescription": "Hành động này không thể hoàn tác.",
+      "usageIntro": "Thao tác này cũng sẽ ảnh hưởng đến:"
     },
     "toast": {
       "created": "Đã tạo",
@@ -76,6 +77,37 @@
         "planLabel": "Gói",
         "planNone": "Không (xoá subscription)",
         "noteLabel": "Ghi chú (không bắt buộc)"
+      },
+      "subscriptionDetail": {
+        "action": "Xem chi tiết subscription",
+        "title": "Chi tiết subscription",
+        "back": "Quay lại Users",
+        "loadError": "Không tải được chi tiết subscription của user này.",
+        "createdLabel": "Ngày tạo tài khoản",
+        "lastActiveLabel": "Hoạt động gần nhất",
+        "subscriptionsHeading": "Lịch sử subscription",
+        "transactionsHeading": "Lịch sử thanh toán",
+        "usageHeading": "Mức sử dụng",
+        "eventsHeading": "Hoạt động gần đây",
+        "columns": {
+          "plan": "Gói",
+          "status": "Trạng thái",
+          "amount": "Số tiền",
+          "started": "Bắt đầu",
+          "expires": "Hết hạn",
+          "note": "Ghi chú",
+          "created": "Ngày tạo",
+          "provider": "Cổng thanh toán",
+          "reference": "Mã tham chiếu",
+          "counter": "Chỉ số",
+          "period": "Kỳ",
+          "used": "Đã dùng",
+          "reserved": "Đang giữ",
+          "updated": "Cập nhật",
+          "action": "Hành động",
+          "credits": "Credits",
+          "refType": "Nguồn"
+        }
       },
       "grant": {
         "action": "Thêm credit",

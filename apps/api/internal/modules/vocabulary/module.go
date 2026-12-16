@@ -23,10 +23,10 @@ import (
 
 // RegisterRoutes mounts the vocabulary endpoints under /api/v1.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, voiceCfg config.VoiceConfig, minioCfg config.MinioConfig, generateLimiter gin.HandlerFunc, dictClient dictionary.Client, ipaLimiter gin.HandlerFunc) {
-	categorySvc := services.NewVocabularyCategoryService(repositories.NewVocabularyCategoryRepository(db))
+	categorySvc := services.NewVocabularyCategoryService(repositories.NewVocabularyCategoryRepository(db), repositories.NewVocabularyDeckRepository(db))
 	categoryCtl := controllers.NewVocabularyCategoryController(categorySvc)
 
-	deckSvc := services.NewVocabularyDeckService(repositories.NewVocabularyDeckRepository(db))
+	deckSvc := services.NewVocabularyDeckService(repositories.NewVocabularyDeckRepository(db), repositories.NewVocabularyDeckItemRepository(db))
 	deckCtl := controllers.NewVocabularyDeckController(deckSvc)
 
 	itemSvc := services.NewVocabularyDeckItemService(repositories.NewVocabularyDeckItemRepository(db), repositories.NewVocabularyDeckRepository(db))

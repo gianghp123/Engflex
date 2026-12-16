@@ -19,7 +19,7 @@ import (
 // a signed-out visitor seeing the discussion is the point. Writing is not.
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, authors *directory.Resolver) {
 	repo := repositories.NewCommentRepository(db)
-	svc := services.NewCommentService(repo)
+	svc := services.NewCommentService(repo, repositories.NewExamTestRepository(db))
 	ctl := controllers.NewCommentController(svc, authors)
 
 	g := rg.Group("/comments")

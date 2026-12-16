@@ -108,6 +108,204 @@ func (_c *MockAttemptRepository_AbandonLessonAttempt_Call) RunAndReturn(run func
 	return _c
 }
 
+// CountByExamTest provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) CountByExamTest(ctx context.Context, examTestID string) (int64, error) {
+	ret := _mock.Called(ctx, examTestID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByExamTest")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, examTestID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, examTestID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, examTestID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_CountByExamTest_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByExamTest'
+type MockAttemptRepository_CountByExamTest_Call struct {
+	*mock.Call
+}
+
+// CountByExamTest is a helper method to define mock.On call
+//   - ctx context.Context
+//   - examTestID string
+func (_e *MockAttemptRepository_Expecter) CountByExamTest(ctx any, examTestID any) *MockAttemptRepository_CountByExamTest_Call {
+	return &MockAttemptRepository_CountByExamTest_Call{Call: _e.mock.On("CountByExamTest", ctx, examTestID)}
+}
+
+func (_c *MockAttemptRepository_CountByExamTest_Call) Run(run func(ctx context.Context, examTestID string)) *MockAttemptRepository_CountByExamTest_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByExamTest_Call) Return(n int64, err error) *MockAttemptRepository_CountByExamTest_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByExamTest_Call) RunAndReturn(run func(ctx context.Context, examTestID string) (int64, error)) *MockAttemptRepository_CountByExamTest_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountByLesson provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) CountByLesson(ctx context.Context, lessonID string) (int64, error) {
+	ret := _mock.Called(ctx, lessonID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByLesson")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, lessonID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, lessonID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, lessonID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_CountByLesson_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByLesson'
+type MockAttemptRepository_CountByLesson_Call struct {
+	*mock.Call
+}
+
+// CountByLesson is a helper method to define mock.On call
+//   - ctx context.Context
+//   - lessonID string
+func (_e *MockAttemptRepository_Expecter) CountByLesson(ctx any, lessonID any) *MockAttemptRepository_CountByLesson_Call {
+	return &MockAttemptRepository_CountByLesson_Call{Call: _e.mock.On("CountByLesson", ctx, lessonID)}
+}
+
+func (_c *MockAttemptRepository_CountByLesson_Call) Run(run func(ctx context.Context, lessonID string)) *MockAttemptRepository_CountByLesson_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByLesson_Call) Return(n int64, err error) *MockAttemptRepository_CountByLesson_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByLesson_Call) RunAndReturn(run func(ctx context.Context, lessonID string) (int64, error)) *MockAttemptRepository_CountByLesson_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountByVideoExercise provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) CountByVideoExercise(ctx context.Context, videoExerciseID string) (int64, error) {
+	ret := _mock.Called(ctx, videoExerciseID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByVideoExercise")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, videoExerciseID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, videoExerciseID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, videoExerciseID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_CountByVideoExercise_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByVideoExercise'
+type MockAttemptRepository_CountByVideoExercise_Call struct {
+	*mock.Call
+}
+
+// CountByVideoExercise is a helper method to define mock.On call
+//   - ctx context.Context
+//   - videoExerciseID string
+func (_e *MockAttemptRepository_Expecter) CountByVideoExercise(ctx any, videoExerciseID any) *MockAttemptRepository_CountByVideoExercise_Call {
+	return &MockAttemptRepository_CountByVideoExercise_Call{Call: _e.mock.On("CountByVideoExercise", ctx, videoExerciseID)}
+}
+
+func (_c *MockAttemptRepository_CountByVideoExercise_Call) Run(run func(ctx context.Context, videoExerciseID string)) *MockAttemptRepository_CountByVideoExercise_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByVideoExercise_Call) Return(n int64, err error) *MockAttemptRepository_CountByVideoExercise_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountByVideoExercise_Call) RunAndReturn(run func(ctx context.Context, videoExerciseID string) (int64, error)) *MockAttemptRepository_CountByVideoExercise_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountCompleted provides a mock function for the type MockAttemptRepository
 func (_mock *MockAttemptRepository) CountCompleted(ctx context.Context, userID string) (int64, error) {
 	ret := _mock.Called(ctx, userID)
@@ -242,6 +440,72 @@ func (_c *MockAttemptRepository_CountExamAttempts_Call) Return(n int64, err erro
 }
 
 func (_c *MockAttemptRepository_CountExamAttempts_Call) RunAndReturn(run func(ctx context.Context, userID string, f repositories.ExamAttemptFilter) (int64, error)) *MockAttemptRepository_CountExamAttempts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountInProgressByActivity provides a mock function for the type MockAttemptRepository
+func (_mock *MockAttemptRepository) CountInProgressByActivity(ctx context.Context, activityID string) (int64, error) {
+	ret := _mock.Called(ctx, activityID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountInProgressByActivity")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, activityID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, activityID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, activityID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAttemptRepository_CountInProgressByActivity_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountInProgressByActivity'
+type MockAttemptRepository_CountInProgressByActivity_Call struct {
+	*mock.Call
+}
+
+// CountInProgressByActivity is a helper method to define mock.On call
+//   - ctx context.Context
+//   - activityID string
+func (_e *MockAttemptRepository_Expecter) CountInProgressByActivity(ctx any, activityID any) *MockAttemptRepository_CountInProgressByActivity_Call {
+	return &MockAttemptRepository_CountInProgressByActivity_Call{Call: _e.mock.On("CountInProgressByActivity", ctx, activityID)}
+}
+
+func (_c *MockAttemptRepository_CountInProgressByActivity_Call) Run(run func(ctx context.Context, activityID string)) *MockAttemptRepository_CountInProgressByActivity_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountInProgressByActivity_Call) Return(n int64, err error) *MockAttemptRepository_CountInProgressByActivity_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockAttemptRepository_CountInProgressByActivity_Call) RunAndReturn(run func(ctx context.Context, activityID string) (int64, error)) *MockAttemptRepository_CountInProgressByActivity_Call {
 	_c.Call.Return(run)
 	return _c
 }

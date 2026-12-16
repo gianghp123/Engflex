@@ -1,8 +1,10 @@
 import type { SubscriptionPlan, User } from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
-import { Coins, Crown, ShieldMinus, ShieldPlus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Coins, Crown, Receipt, ShieldMinus, ShieldPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { APP_ROUTES } from "#/app/app-route";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -14,7 +16,7 @@ import {
 	AlertDialogTitle,
 } from "#/components/ui/alert-dialog";
 import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
+import { Button, buttonVariants } from "#/components/ui/button";
 import { Field, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import {
@@ -290,6 +292,24 @@ export function UsersPanel() {
 						</TooltipTrigger>
 						<TooltipContent>
 							{m["admin.users.plan.grantAction"]()}
+						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Link
+								to={APP_ROUTES.ADMIN.USER_DETAIL}
+								params={{ userId: row.id }}
+								aria-label={m["admin.users.subscriptionDetail.action"]()}
+								className={buttonVariants({
+									variant: "outline",
+									size: "icon-sm",
+								})}
+							>
+								<Receipt />
+							</Link>
+						</TooltipTrigger>
+						<TooltipContent>
+							{m["admin.users.subscriptionDetail.action"]()}
 						</TooltipContent>
 					</Tooltip>
 					<Tooltip>

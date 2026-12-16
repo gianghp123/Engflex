@@ -26,6 +26,11 @@ export interface StoryItem {
   status: PublishStatus;
   createdAt: string /* RFC3339 */;
 }
+/**
+ * StoryDetail is the GET /stories/:id shape. Usage is set only for an
+ * admin caller — the delete-impact block, same convention as
+ * responses.LessonDetail.Usage.
+ */
 export interface StoryDetail {
   id: string;
   slug: string;
@@ -39,4 +44,5 @@ export interface StoryDetail {
   status: PublishStatus;
   sentences: (StorySentence | undefined)[];
   createdAt: string /* RFC3339 */;
+  usage?: UsageItem[];
 }

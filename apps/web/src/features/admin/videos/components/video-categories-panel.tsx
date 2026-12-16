@@ -17,12 +17,14 @@ import {
 	type DataTableColumn,
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import {
 	useAdminVideoCategories,
 	useCreateVideoCategory,
 	useDeleteVideoCategory,
 	useUpdateVideoCategory,
 } from "#/features/admin/videos/queries";
+import { getVideoCategory } from "#/features/admin/videos/service";
 import { m } from "#/paraglide/messages";
 
 interface CategoryFormState {
@@ -44,8 +46,14 @@ export function VideoCategoriesPanel() {
 	const [editing, setEditing] = useState<VideoCategoryResponse | null>(null);
 	const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] =
-		useState<VideoCategoryResponse | null>(null);
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<VideoCategoryResponse>((id) =>
+		getVideoCategory(id).then((d) => d.usage),
+	);
 
 	function openCreate() {
 		setEditing(null);
@@ -94,7 +102,7 @@ export function VideoCategoriesPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
 			onError: () => toast.error(m["admin.toast.error"]()),
 		});
@@ -130,7 +138,7 @@ export function VideoCategoriesPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row)}
+								onClick={() => openDeleteTarget(row)}
 							>
 								<Trash2 />
 							</Button>
@@ -194,9 +202,10 @@ export function VideoCategoriesPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 		</div>
 	);

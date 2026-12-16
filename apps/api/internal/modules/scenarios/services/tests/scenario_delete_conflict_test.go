@@ -23,5 +23,5 @@ func TestScenarioService_DeleteMapsFKToConflict(t *testing.T) {
 	err := svc.Delete(context.Background(), "scenario-1")
 	requireAppError(t, err, 409)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "scenario is in use; unpublish it instead")
+	assert.Contains(t, err.Error(), "scenario is in use and cannot be deleted")
 }

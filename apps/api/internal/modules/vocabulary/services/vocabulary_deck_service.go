@@ -35,12 +35,21 @@ func canManageDeck(d *models.VocabularyDeck, userID string, isAdmin bool) bool {
 }
 
 type vocabularyDeckService struct {
-	repo repositories.VocabularyDeckRepository
+	repo  repositories.VocabularyDeckRepository
+	items repositories.VocabularyDeckItemRepository
 }
 
 // NewVocabularyDeckService builds the service over the repository interface.
-func NewVocabularyDeckService(repo repositories.VocabularyDeckRepository) VocabularyDeckService {
-	return &vocabularyDeckService{repo: repo}
+func NewVocabularyDeckService(repo repositories.VocabularyDeckRepository, items repositories.VocabularyDeckItemRepository) VocabularyDeckService {
+	return &vocabularyDeckService{repo: repo, items: items}
+}
+
+// usage computes the admin delete-impact block for one vocabulary deck.
+func (s *vocabularyDeckService) usage(ctx context.Context, id string) []common.UsageItem {
+	cards, _ := s.items.CountByDeck(ctx, id)
+	return []common.UsageItem{
+		{Label: "cards", Count: cards},
+	}
 }
 
 func (s *vocabularyDeckService) ListByUser(ctx context.Context, userID string, isAdmin bool, req requests.ListVocabularyDecks) ([]*models.VocabularyDeck, int64, error) {
@@ -106,6 +115,9 @@ func (s *vocabularyDeckService) GetDetail(ctx context.Context, userID, id string
 		}
 	} else if m.UserID != userID {
 		return nil, common.Forbidden("not your deck")
+	}
+	if isAdmin {
+		m.Usage = s.usage(ctx, id)
 	}
 	slog.InfoContext(ctx, "vocabulary deck found", "id", m.ID)
 	return m, nil
@@ -205,7 +217,7 @@ func (s *vocabularyDeckService) Delete(ctx context.Context, userID, id string, i
 		return common.Forbidden("not your deck")
 	}
 	if err := s.repo.Delete(ctx, id); err != nil {
-		appErr := common.FromDBError(err, "vocabulary deck")
+		appErr := common.FromDeleteDBError(err, "vocabulary deck")
 		logger.Report(ctx, "delete vocabulary deck failed", appErr, "id", id)
 		return appErr
 	}

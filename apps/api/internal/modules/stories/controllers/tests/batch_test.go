@@ -23,7 +23,7 @@ func newBatchRouter(t *testing.T) (*gin.Engine, *repomocks.MockStoryRepository) 
 	// No expectations: any service call fails the test, pinning that invalid
 	// bodies never reach the repository.
 	repo := repomocks.NewMockStoryRepository(t)
-	svc := services.NewStoryService(repo, nil)
+	svc := services.NewStoryService(repo, nil, repomocks.NewMockBookmarkRepository(t), repomocks.NewMockCommentRepository(t))
 	ctl := controllers.NewStoryController(svc, nil)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {

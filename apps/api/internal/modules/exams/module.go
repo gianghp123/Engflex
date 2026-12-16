@@ -21,13 +21,13 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, m
 	categories := repositories.NewExamCategoryRepository(db)
 	tests := repositories.NewExamTestRepository(db)
 	attempts := repositories.NewAttemptRepository(db)
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(db)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
 	storageClient, err := storage.NewClient(minioCfg)
 	if err != nil {
 		slog.Warn("exams: minio client unavailable, uploads disabled", "error", err)
 		storageClient = nil
 	}
-	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests), storageClient)
+	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests, attempts), storageClient)
 	admin := []gin.HandlerFunc{middleware.RequireAuth(), middleware.RequireAdmin()}
 	rg.GET("/exam-categories", middleware.RequireAuth(), ctl.ListCategories)
 	// Admin-gated: creating a category shapes the public catalogue, and

@@ -160,8 +160,12 @@ func FromDeleteDBError(err error, resource string) *AppError {
 		return nil
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-		return Conflict(resource + " is in use; unpublish it instead")
+	// 23503 is the foreign_key_violation code every PostgreSQL version uses
+	// for a CASCADE/no-action conflict; PostgreSQL 18 reports a RESTRICT
+	// conflict as 23001 (restrict_violation) instead — both mean the same
+	// thing to a delete caller: the row is still referenced.
+	if errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001") {
+		return Conflict(resource + " is in use and cannot be deleted")
 	}
 	return FromDBError(err, resource)
 }

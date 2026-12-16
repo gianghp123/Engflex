@@ -18,12 +18,14 @@ import {
 	type DataTableColumn,
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import {
 	useAdminVocabularyCategories,
 	useCreateVocabularyCategory,
 	useDeleteVocabularyCategory,
 	useUpdateVocabularyCategory,
 } from "#/features/admin/vocabulary/queries";
+import { getVocabularyCategory } from "#/features/admin/vocabulary/service";
 import { m } from "#/paraglide/messages";
 
 interface CategoryFormState {
@@ -47,8 +49,14 @@ export function CategoriesPanel() {
 	);
 	const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] =
-		useState<VocabularyCategoryResponse | null>(null);
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<VocabularyCategoryResponse>((id) =>
+		getVocabularyCategory(id).then((d) => d.usage),
+	);
 
 	function openCreate() {
 		setEditing(null);
@@ -97,7 +105,7 @@ export function CategoriesPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
 			onError: () => toast.error(m["admin.toast.error"]()),
 		});
@@ -137,7 +145,7 @@ export function CategoriesPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row)}
+								onClick={() => openDeleteTarget(row)}
 							>
 								<Trash2 />
 							</Button>
@@ -205,9 +213,10 @@ export function CategoriesPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 		</div>
 	);

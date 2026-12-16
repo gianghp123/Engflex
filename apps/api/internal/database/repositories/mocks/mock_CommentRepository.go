@@ -49,6 +49,138 @@ func (_m *MockCommentRepository) EXPECT() *MockCommentRepository_Expecter {
 	return &MockCommentRepository_Expecter{mock: &_m.Mock}
 }
 
+// CountByParent provides a mock function for the type MockCommentRepository
+func (_mock *MockCommentRepository) CountByParent(ctx context.Context, parentID string) (int64, error) {
+	ret := _mock.Called(ctx, parentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByParent")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, parentID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, parentID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, parentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCommentRepository_CountByParent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByParent'
+type MockCommentRepository_CountByParent_Call struct {
+	*mock.Call
+}
+
+// CountByParent is a helper method to define mock.On call
+//   - ctx context.Context
+//   - parentID string
+func (_e *MockCommentRepository_Expecter) CountByParent(ctx any, parentID any) *MockCommentRepository_CountByParent_Call {
+	return &MockCommentRepository_CountByParent_Call{Call: _e.mock.On("CountByParent", ctx, parentID)}
+}
+
+func (_c *MockCommentRepository_CountByParent_Call) Run(run func(ctx context.Context, parentID string)) *MockCommentRepository_CountByParent_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCommentRepository_CountByParent_Call) Return(n int64, err error) *MockCommentRepository_CountByParent_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockCommentRepository_CountByParent_Call) RunAndReturn(run func(ctx context.Context, parentID string) (int64, error)) *MockCommentRepository_CountByParent_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CountByTarget provides a mock function for the type MockCommentRepository
+func (_mock *MockCommentRepository) CountByTarget(ctx context.Context, target repositories.CommentTarget) (int64, error) {
+	ret := _mock.Called(ctx, target)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByTarget")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.CommentTarget) (int64, error)); ok {
+		return returnFunc(ctx, target)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, repositories.CommentTarget) int64); ok {
+		r0 = returnFunc(ctx, target)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, repositories.CommentTarget) error); ok {
+		r1 = returnFunc(ctx, target)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCommentRepository_CountByTarget_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByTarget'
+type MockCommentRepository_CountByTarget_Call struct {
+	*mock.Call
+}
+
+// CountByTarget is a helper method to define mock.On call
+//   - ctx context.Context
+//   - target repositories.CommentTarget
+func (_e *MockCommentRepository_Expecter) CountByTarget(ctx any, target any) *MockCommentRepository_CountByTarget_Call {
+	return &MockCommentRepository_CountByTarget_Call{Call: _e.mock.On("CountByTarget", ctx, target)}
+}
+
+func (_c *MockCommentRepository_CountByTarget_Call) Run(run func(ctx context.Context, target repositories.CommentTarget)) *MockCommentRepository_CountByTarget_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 repositories.CommentTarget
+		if args[1] != nil {
+			arg1 = args[1].(repositories.CommentTarget)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCommentRepository_CountByTarget_Call) Return(n int64, err error) *MockCommentRepository_CountByTarget_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockCommentRepository_CountByTarget_Call) RunAndReturn(run func(ctx context.Context, target repositories.CommentTarget) (int64, error)) *MockCommentRepository_CountByTarget_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockCommentRepository
 func (_mock *MockCommentRepository) Create(ctx context.Context, m *models.Comment) error {
 	ret := _mock.Called(ctx, m)

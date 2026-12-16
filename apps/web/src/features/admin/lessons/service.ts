@@ -5,6 +5,7 @@ import type {
 	CreateLessonActivity,
 	CreateLessonSection,
 	Lesson,
+	LessonDetail,
 	PublishStatus,
 	Section,
 	UnitSection,
@@ -55,6 +56,12 @@ export function updateLesson(
 
 export function deleteLesson(id: string): Promise<void> {
 	return api<void>(API_ROUTES.LESSONS.BY_ID(id), { method: "DELETE" });
+}
+
+/** Admin-only detail read: carries the delete-impact usage block the list
+ *  rows don't, so the delete-confirm dialog fetches this before opening. */
+export function getLesson(id: string): Promise<LessonDetail> {
+	return api<LessonDetail>(API_ROUTES.LESSONS.BY_ID(id));
 }
 
 /** Every section, including ones with no lessons yet — admin-only
@@ -121,4 +128,18 @@ export function deleteLessonActivity(id: string): Promise<void> {
 	return api<void>(API_ROUTES.LESSON_ACTIVITIES.BY_ID(id), {
 		method: "DELETE",
 	});
+}
+
+/** Uploads a listening activity's audio file to the lesson-audio bucket.
+ *  The returned key is the literal value to paste into the activity
+ *  config's audioKey field — no prefix rewriting needed, unlike stories. */
+export function uploadLessonActivityAudio(
+	file: File,
+): Promise<{ key: string; url: string }> {
+	const form = new FormData();
+	form.append("file", file);
+	return api<{ key: string; url: string }>(
+		API_ROUTES.LESSON_ACTIVITIES.UPLOAD_AUDIO,
+		{ method: "POST", body: form },
+	);
 }

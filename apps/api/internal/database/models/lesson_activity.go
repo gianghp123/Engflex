@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common/enums"
 )
@@ -24,6 +25,12 @@ type LessonActivity struct {
 	Config      datatypes.JSON     `gorm:"type:jsonb;not null;default:'{}'" json:"config"`
 	CreatedAt   time.Time          `gorm:"autoCreateTime" json:"createdAt"`
 	UpdatedAt   time.Time          `gorm:"autoUpdateTime" json:"updatedAt"`
+	// DeletedAt makes Delete() archive instead of destroy: a learner's past
+	// attempt may still reference this row (attempt_activity_states,
+	// attempts.activity_ids), so a hard delete would cascade away their
+	// saved answers. The in-progress-attempt guard stays at the service
+	// layer since this UPDATE never trips an FK, same pattern as Lesson.
+	DeletedAt gorm.DeletedAt `json:"-"`
 }
 
 func (LessonActivity) TableName() string { return "lesson_activities" }

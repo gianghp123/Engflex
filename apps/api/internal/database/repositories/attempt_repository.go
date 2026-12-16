@@ -45,6 +45,17 @@ type AttemptRepository interface {
 	SetCurrentActivity(ctx context.Context, attemptID, activityID string) error
 	AbandonLessonAttempt(ctx context.Context, attemptID string) error
 	ListLessonRuns(ctx context.Context, userID, lessonID string, limit int) ([]*models.Attempt, error)
+	// CountByLesson/CountByVideoExercise/CountByExamTest back the delete
+	// precheck for soft-deletable content: once Delete becomes a soft
+	// delete (UPDATE), the DB's ON DELETE RESTRICT on these FKs never
+	// fires, so the service must ask here instead.
+	CountByLesson(ctx context.Context, lessonID string) (int64, error)
+	CountByVideoExercise(ctx context.Context, videoExerciseID string) (int64, error)
+	CountByExamTest(ctx context.Context, examTestID string) (int64, error)
+	// CountInProgressByActivity backs the B8 delete guard: an activity
+	// still inside an in-progress attempt's frozen part set must not be
+	// deleted out from under that run.
+	CountInProgressByActivity(ctx context.Context, activityID string) (int64, error)
 	WithTx(tx *gorm.DB) AttemptRepository
 }
 
@@ -312,4 +323,30 @@ func (r *attemptRepository) ListLessonRuns(ctx context.Context, userID, lessonID
 		Limit(limit).
 		Find(&rows).Error
 	return rows, err
+}
+
+func (r *attemptRepository) CountByLesson(ctx context.Context, lessonID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.Attempt{}).Where("lesson_id = ?", lessonID).Count(&n).Error
+	return n, err
+}
+
+func (r *attemptRepository) CountByVideoExercise(ctx context.Context, videoExerciseID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.Attempt{}).Where("video_exercise_id = ?", videoExerciseID).Count(&n).Error
+	return n, err
+}
+
+func (r *attemptRepository) CountByExamTest(ctx context.Context, examTestID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.Attempt{}).Where("exam_test_id = ?", examTestID).Count(&n).Error
+	return n, err
+}
+
+func (r *attemptRepository) CountInProgressByActivity(ctx context.Context, activityID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.Attempt{}).
+		Where("status = ? AND ? = ANY(activity_ids)", enums.AttemptStatusInProgress, activityID).
+		Count(&n).Error
+	return n, err
 }

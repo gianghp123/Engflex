@@ -121,7 +121,8 @@ func (h *VideoCategoryController) Delete(c *gin.Context) {
 //	@Router			/video-categories/{id} [get]
 func (h *VideoCategoryController) GetByID(c *gin.Context) {
 	id := c.Param("id")
-	m, err := h.service.GetByID(c.Request.Context(), id)
+	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
+	m, err := h.service.GetByID(c.Request.Context(), id, isAdmin)
 	if err != nil {
 		common.Fail(c, err)
 		return

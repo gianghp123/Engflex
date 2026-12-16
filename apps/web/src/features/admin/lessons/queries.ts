@@ -22,6 +22,7 @@ import {
 	updateLesson,
 	updateLessonActivity,
 	updateLessonSection,
+	uploadLessonActivityAudio,
 } from "#/features/admin/lessons/service";
 
 const keys = {
@@ -151,5 +152,11 @@ export function useDeleteLessonActivity(lessonId: string) {
 	return useMutation({
 		mutationFn: (id: string) => deleteLessonActivity(id),
 		onSuccess: invalidate,
+	});
+}
+
+export function useUploadLessonActivityAudio() {
+	return useMutation({
+		mutationFn: (file: File) => uploadLessonActivityAudio(file),
 	});
 }

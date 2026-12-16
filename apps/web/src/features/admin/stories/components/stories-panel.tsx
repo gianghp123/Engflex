@@ -40,6 +40,7 @@ import {
 } from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
+import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import {
 	useAdminStories,
 	useCreateStory,
@@ -51,6 +52,7 @@ import {
 	storyDetailByIdQueryOptions,
 	useStoryTopics,
 } from "#/features/stories/queries";
+import { getStoryById } from "#/features/stories/service";
 import { m } from "#/paraglide/messages";
 
 /** File-picker + upload button for one URL field: picks a file, uploads it
@@ -168,7 +170,14 @@ export function StoriesPanel() {
 	const [editing, setEditing] = useState<StoryItem | null>(null);
 	const [form, setForm] = useState<StoryFormState>(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
-	const [deleteTarget, setDeleteTarget] = useState<StoryItem | null>(null);
+	const {
+		target: deleteTarget,
+		usage: deleteUsage,
+		open: openDeleteTarget,
+		close: closeDeleteTarget,
+	} = useDeleteWithUsage<StoryItem>((id) =>
+		getStoryById(id).then((d) => d.usage),
+	);
 	const [loadingSentences, setLoadingSentences] = useState(false);
 	const queryClient = useQueryClient();
 
@@ -313,7 +322,7 @@ export function StoriesPanel() {
 		deleteMutation.mutate(deleteTarget.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleteTarget(null);
+				closeDeleteTarget();
 			},
 			onError: () => toast.error(m["admin.toast.error"]()),
 		});
@@ -392,7 +401,7 @@ export function StoriesPanel() {
 								variant="ghost"
 								size="icon-sm"
 								aria-label={m["admin.actions.delete"]()}
-								onClick={() => setDeleteTarget(row)}
+								onClick={() => openDeleteTarget(row)}
 							>
 								<Trash2 />
 							</Button>
@@ -681,9 +690,10 @@ export function StoriesPanel() {
 			</ResourceFormDialog>
 			<ConfirmDeleteDialog
 				open={Boolean(deleteTarget)}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => !open && closeDeleteTarget()}
 				onConfirm={confirmDelete}
 				pending={deleteMutation.isPending}
+				usage={deleteUsage}
 			/>
 		</div>
 	);

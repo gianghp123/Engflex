@@ -28,7 +28,6 @@ import { Route as AdminPremiumRouteImport } from './routes/admin/premium'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as AdminScenariosRouteImport } from './routes/admin/scenarios'
 import { Route as AdminStoriesRouteImport } from './routes/admin/stories'
-import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminVideosRouteImport } from './routes/admin/videos'
 import { Route as AdminVocabularyRouteImport } from './routes/admin/vocabulary'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
@@ -45,6 +44,8 @@ import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabular
 import { Route as AppVocabularyReviewRouteImport } from './routes/_app/vocabulary/review'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
+import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
+import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
 import { Route as ApiMediaSplatRouteImport } from './routes/api/media/$'
 import { Route as AppExamsIeltsIndexRouteImport } from './routes/_app/exams/ielts/index'
@@ -169,11 +170,6 @@ const AdminStoriesRoute = AdminStoriesRouteImport.update({
   path: '/stories',
   getParentRoute: () => AdminRouteRoute,
 } as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
 const AdminVideosRoute = AdminVideosRouteImport.update({
   id: '/videos',
   path: '/videos',
@@ -253,6 +249,16 @@ const AppVoicePreviewRoute = AppVoicePreviewRouteImport.update({
   id: '/voice/preview',
   path: '/voice/preview',
   getParentRoute: () => AppRouteRoute,
+} as any)
+const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
+  id: '/users/$userId',
+  path: '/users/$userId',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const ApiChatStreamRoute = ApiChatStreamRouteImport.update({
   id: '/api/chat/stream',
@@ -434,7 +440,6 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/scenarios': typeof AdminScenariosRoute
   '/admin/stories': typeof AdminStoriesRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/videos': typeof AdminVideosRoute
   '/admin/vocabulary': typeof AdminVocabularyRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -446,6 +451,7 @@ export interface FileRoutesByFullPath {
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons/': typeof AppLessonsIndexRoute
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/videos/': typeof AppVideosIndexRoute
   '/vocabulary/': typeof AppVocabularyIndexRoute
   '/voice/': typeof AppVoiceIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -499,7 +506,6 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/scenarios': typeof AdminScenariosRoute
   '/admin/stories': typeof AdminStoriesRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/videos': typeof AdminVideosRoute
   '/admin/vocabulary': typeof AdminVocabularyRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -511,6 +517,7 @@ export interface FileRoutesByTo {
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons': typeof AppLessonsIndexRoute
@@ -519,6 +526,7 @@ export interface FileRoutesByTo {
   '/videos': typeof AppVideosIndexRoute
   '/vocabulary': typeof AppVocabularyIndexRoute
   '/voice': typeof AppVoiceIndexRoute
+  '/admin/users': typeof AdminUsersIndexRoute
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -567,7 +575,6 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/scenarios': typeof AdminScenariosRoute
   '/admin/stories': typeof AdminStoriesRoute
-  '/admin/users': typeof AdminUsersRoute
   '/admin/videos': typeof AdminVideosRoute
   '/admin/vocabulary': typeof AdminVocabularyRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -579,6 +586,7 @@ export interface FileRoutesById {
   '/_app/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
   '/_app/vocabulary/review': typeof AppVocabularyReviewRoute
   '/_app/voice/preview': typeof AppVoicePreviewRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/_app/lessons/': typeof AppLessonsIndexRoute
@@ -587,6 +595,7 @@ export interface FileRoutesById {
   '/_app/videos/': typeof AppVideosIndexRoute
   '/_app/vocabulary/': typeof AppVocabularyIndexRoute
   '/_app/voice/': typeof AppVoiceIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/_app/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/_app/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/_app/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
@@ -635,7 +644,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/scenarios'
     | '/admin/stories'
-    | '/admin/users'
     | '/admin/videos'
     | '/admin/vocabulary'
     | '/sign-in/$'
@@ -647,6 +655,7 @@ export interface FileRouteTypes {
     | '/vocabulary/$itemId'
     | '/vocabulary/review'
     | '/voice/preview'
+    | '/admin/users/$userId'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons/'
@@ -655,6 +664,7 @@ export interface FileRouteTypes {
     | '/videos/'
     | '/vocabulary/'
     | '/voice/'
+    | '/admin/users/'
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
@@ -700,7 +710,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/scenarios'
     | '/admin/stories'
-    | '/admin/users'
     | '/admin/videos'
     | '/admin/vocabulary'
     | '/sign-in/$'
@@ -712,6 +721,7 @@ export interface FileRouteTypes {
     | '/vocabulary/$itemId'
     | '/vocabulary/review'
     | '/voice/preview'
+    | '/admin/users/$userId'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons'
@@ -720,6 +730,7 @@ export interface FileRouteTypes {
     | '/videos'
     | '/vocabulary'
     | '/voice'
+    | '/admin/users'
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
@@ -767,7 +778,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/scenarios'
     | '/admin/stories'
-    | '/admin/users'
     | '/admin/videos'
     | '/admin/vocabulary'
     | '/sign-in/$'
@@ -779,6 +789,7 @@ export interface FileRouteTypes {
     | '/_app/vocabulary/$itemId'
     | '/_app/vocabulary/review'
     | '/_app/voice/preview'
+    | '/admin/users/$userId'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/_app/lessons/'
@@ -787,6 +798,7 @@ export interface FileRouteTypes {
     | '/_app/videos/'
     | '/_app/vocabulary/'
     | '/_app/voice/'
+    | '/admin/users/'
     | '/_app/exams/ielts/history'
     | '/_app/exams/toeic/history'
     | '/_app/lessons/$slug/practice'
@@ -970,13 +982,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoriesRouteImport
       parentRoute: typeof AdminRouteRoute
     }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
     '/admin/videos': {
       id: '/admin/videos'
       path: '/videos'
@@ -1088,6 +1093,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/voice/preview'
       preLoaderRoute: typeof AppVoicePreviewRouteImport
       parentRoute: typeof AppRouteRoute
+    }
+    '/admin/users/': {
+      id: '/admin/users/'
+      path: '/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/users/$userId': {
+      id: '/admin/users/$userId'
+      path: '/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/api/chat/stream': {
       id: '/api/chat/stream'
@@ -1392,10 +1411,11 @@ interface AdminRouteRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminScenariosRoute: typeof AdminScenariosRoute
   AdminStoriesRoute: typeof AdminStoriesRoute
-  AdminUsersRoute: typeof AdminUsersRoute
   AdminVideosRoute: typeof AdminVideosRoute
   AdminVocabularyRoute: typeof AdminVocabularyRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
@@ -1405,10 +1425,11 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminScenariosRoute: AdminScenariosRoute,
   AdminStoriesRoute: AdminStoriesRoute,
-  AdminUsersRoute: AdminUsersRoute,
   AdminVideosRoute: AdminVideosRoute,
   AdminVocabularyRoute: AdminVocabularyRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminUsersIndexRoute: AdminUsersIndexRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(

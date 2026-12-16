@@ -4,7 +4,7 @@ import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { UsersPanel } from "#/features/admin/users/components/users-panel";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/admin/users")({
+export const Route = createFileRoute("/admin/users/")({
 	component: AdminUsers,
 });
 

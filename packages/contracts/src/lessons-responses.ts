@@ -294,7 +294,9 @@ export interface UnitSection {
 }
 /**
  * LessonDetail is the GET /lessons/:id shape: header + section + ordered
- * activities. No Progress in v1 (attempts stays outside the module).
+ * activities. No Progress in v1 (attempts stays outside the module). Usage
+ * is set only for an admin caller — it is the delete-impact block, not
+ * something a learner's fetch needs to pay the extra count queries for.
  */
 export interface LessonDetail {
   id: string;
@@ -306,6 +308,7 @@ export interface LessonDetail {
   details: LessonDetails;
   status: PublishStatus;
   activities: Activity[];
+  usage?: UsageItem[];
 }
 
 //////////
