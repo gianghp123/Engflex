@@ -717,7 +717,7 @@ UPSERT_SQL = """
 INSERT INTO vocabulary_items
   (term, definition, definition_vi, cefr, part_of_speech, status, details, created_at, updated_at)
 VALUES (%s, %s, %s, %s, %s, 'published', %s, now(), now())
-ON CONFLICT (term_key) WHERE created_by_user_id IS NULL DO UPDATE SET
+ON CONFLICT (term_key) WHERE created_by_user_id IS NULL AND deleted_at IS NULL DO UPDATE SET
   definition     = COALESCE(NULLIF(vocabulary_items.definition, ''), EXCLUDED.definition),
   definition_vi  = COALESCE(NULLIF(vocabulary_items.definition_vi, ''), EXCLUDED.definition_vi),
   cefr           = COALESCE(vocabulary_items.cefr, EXCLUDED.cefr),
@@ -736,7 +736,7 @@ REFRESH_SQL = """
 INSERT INTO vocabulary_items
   (term, definition, definition_vi, cefr, part_of_speech, status, details, created_at, updated_at)
 VALUES (%s, %s, %s, %s, %s, 'published', %s, now(), now())
-ON CONFLICT (term_key) WHERE created_by_user_id IS NULL DO UPDATE SET
+ON CONFLICT (term_key) WHERE created_by_user_id IS NULL AND deleted_at IS NULL DO UPDATE SET
   definition     = EXCLUDED.definition,
   definition_vi  = COALESCE(EXCLUDED.definition_vi, vocabulary_items.definition_vi),
   cefr           = COALESCE(EXCLUDED.cefr, vocabulary_items.cefr),
