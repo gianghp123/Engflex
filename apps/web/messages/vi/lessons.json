@@ -7,8 +7,8 @@
       "nextQuestion": "Câu tiếp theo"
     },
     "hub": {
-      "title": "Bài học điều hành",
-      "moBody": "15 đến 25 phút luyện nói, nghe và tranh luận kỹ thuật có chủ đích mỗi ngày.",
+      "title": "Học hằng ngày",
+      "moBody": "Mỗi ngày 15–25 phút luyện nói, nghe và hội thoại có chủ đích.",
       "inFlight": "Đang học",
       "overall": "Tiến độ chung của phần",
       "resume": "Học tiếp {unit}",
@@ -24,7 +24,7 @@
       "coach": "Huấn luyện Mo",
       "steady": "Tốc độ ổn định",
       "calmTip": "Mẹo giữ bình tĩnh của Mo",
-      "calmQuote": "Hãy hít thở giữa các câu. Vội vàng không làm code deploy nhanh hơn.",
+      "calmQuote": "Hãy hít thở giữa các câu. Vội vàng cũng chẳng giúp bạn nói nhanh hơn.",
       "startLesson": "Bắt đầu bài học (Phần {number}: {part})",
       "continueLesson": "Học tiếp (Phần {number}: {part})",
       "activitiesTitle": "Hoạt động trong bài",
@@ -48,7 +48,6 @@
       "stepOf": "Bước {done} trên {total}",
       "estDuration": "Khoảng {minutes} phút",
       "activitiesCount": "{count} hoạt động",
-      "start": "Bắt đầu",
       "meta": "{minutes} phút",
       "activityDuration": "{minutes} phút"
     },
@@ -143,7 +142,15 @@
       "micDenied": "Không dùng được micro. Hãy cấp quyền micro rồi thử lại.",
       "uploadFailed": "Tải lên thất bại. Hãy ghi âm lại.",
       "coachFlagged": "Sửa các từ được đánh dấu bên dưới.",
-      "showingErrors": "Đang hiển thị {shown}/{total} lỗi — độ tin cậy cao nhất"
+      "showingErrors": "Đang hiển thị {shown}/{total} lỗi — độ tin cậy cao nhất",
+      "curves": {
+        "title": "Ngữ điệu & đọc khớp",
+        "alignment": "Khớp từ",
+        "pitch": "Đường cao độ của bạn",
+        "match": "khớp",
+        "mismatch": "lệch"
+      },
+      "autoStopped": "Đã dừng sau khi im lặng — kiểm tra bản ghi"
     },
     "listening": {
       "title": "Luyện nghe",
@@ -170,6 +177,7 @@
       "continueHint": "Tiếp tục từ chỗ bạn đã dừng.",
       "continue": "Tiếp tục học",
       "completedTitle": "Các lượt đã hoàn thành",
+      "completedTitleOne": "Lượt đã hoàn thành",
       "recap": "Xem lại",
       "loadFailed": "Không tải được lịch sử lượt học."
     },
@@ -192,8 +200,7 @@
       "partsValue": "{done}/{total}",
       "partsHint": "Mọi phần đã chấm đều được lưu trong lượt học này",
       "breakdown": "Chi tiết từng phần",
-      "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm.",
-      "practiceAgain": "Luyện lại"
+      "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm."
     },
     "minimalPairs": {
       "title": "Cặp âm tối thiểu",

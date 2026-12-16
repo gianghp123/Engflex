@@ -45,7 +45,7 @@ interface ItemFormState {
 	term: string;
 	definition: string;
 	ipa: string;
-	cefr: CEFR;
+	cefr: CEFR | "";
 	partOfSpeech: (typeof VOCABULARY_PART_OF_SPEECH_VALUES)[number] | "";
 	status: "draft" | "published";
 }
@@ -93,7 +93,7 @@ export function DictionaryItemsPanel() {
 			term: item.term,
 			definition: item.definition,
 			ipa: item.details?.ipa ?? "",
-			cefr: item.cefr,
+			cefr: item.cefr ?? "",
 			partOfSpeech: item.partOfSpeech ?? "",
 			status: item.status === "published" ? "published" : "draft",
 		});
@@ -106,6 +106,10 @@ export function DictionaryItemsPanel() {
 			setError(m["admin.toast.error"]());
 			return;
 		}
+		if (!editing && !form.cefr) {
+			setError(m["admin.toast.error"]());
+			return;
+		}
 		if (editing) {
 			updateMutation.mutate(
 				{
@@ -114,7 +118,7 @@ export function DictionaryItemsPanel() {
 						term: form.term.trim(),
 						definition: form.definition.trim(),
 						ipa: form.ipa.trim(),
-						cefr: form.cefr,
+						cefr: form.cefr || undefined,
 						partOfSpeech: form.partOfSpeech || undefined,
 						status: form.status,
 					},

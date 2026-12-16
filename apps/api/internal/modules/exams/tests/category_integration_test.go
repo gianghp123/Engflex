@@ -54,7 +54,7 @@ func TestCreateCategoryPostgres(t *testing.T) {
 		require.Equal(t, req.Title, stored.Title)
 		require.Equal(t, req.Type, stored.Type)
 		require.Equal(t, req.SubType, stored.SubType)
-		categories, err := repo.List(ctx, req.Type)
+		categories, err := repo.List(ctx, repositories.ExamCategoryFilter{Type: req.Type})
 		require.NoError(t, err)
 		found := false
 		for _, item := range categories {

@@ -32,7 +32,7 @@ class SeedObject:
 
 @dataclass(frozen=True)
 class SeedImport:
-    kind: Literal["toeic", "story", "ielts"]
+    kind: Literal["toeic", "story", "ielts", "lexicon"]
     path: str
     slug: str | None = None
     source_key: str | None = None
@@ -124,6 +124,8 @@ def build_manifest(bundle_dir: Path, bundle_id: str, git_commit: str) -> SeedMan
             imports.append(
                 SeedImport(kind="ielts", path=obj.path, slug=content["testId"], source_key="seed_gt-reading-1")
             )
+        elif obj.path == "db/lexicon/vocabulary.json":
+            imports.append(SeedImport(kind="lexicon", path=obj.path))
     return SeedManifest(
         schema_version=SCHEMA_VERSION,
         bundle_id=bundle_id,

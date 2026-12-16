@@ -48,6 +48,16 @@ class SeedBundleTests(unittest.TestCase):
             self.assertEqual(manifest, seed_bundle.read_manifest(path))
             self.assertEqual(2, len(manifest.objects))
 
+    def test_manifest_derives_lexicon_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(root / "db/lexicon/vocabulary.json", b'[{"term":"run"}]')
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            self.assertEqual(
+                [seed_bundle.SeedImport(kind="lexicon", path="db/lexicon/vocabulary.json")],
+                [i for i in manifest.imports if i.kind == "lexicon"],
+            )
+
     def test_verify_rejects_tampered_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

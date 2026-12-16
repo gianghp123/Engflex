@@ -56,7 +56,7 @@ function VoiceModesPage() {
 	return (
 		<PageLayout
 			hero={{
-				icon: <MoMascot variant="rest" size={84} />,
+				icon: <MoMascot variant="listening" size={84} />,
 				title: m["voice.modes.title"](),
 				description: m["voice.modes.subtitle"](),
 			}}

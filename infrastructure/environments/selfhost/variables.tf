@@ -22,6 +22,12 @@ variable "git_branch" {
   type        = string
 }
 
+variable "compose_domains_enabled" {
+  description = "Write docker_compose_domains on the git-sourced web compose app. deploy.sh disables this for the first apply of a fresh environment because Coolify only accepts the domains after a deployment loads docker_compose_raw."
+  type        = bool
+  default     = true
+}
+
 variable "server_ip" {
   type = string # e.g. "192.168.1.50"
 }
@@ -126,6 +132,33 @@ variable "male_voice_id" {
 
 variable "female_voice_id" {
   type = string
+}
+
+# SePay bank-transfer QR. SEPAY_WEBHOOK_SECRET verifies incoming payment
+# notifications and is required by the API at boot; the bank account fields
+# skip the SePay API lookup (blank falls back to SEPAY_API_KEY).
+variable "sepay_webhook_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "sepay_bank_account" {
+  type = string
+}
+
+variable "sepay_bank_name" {
+  description = "VietQR short bank name (MBBank, TPBank, Vietcombank, ...)"
+  type        = string
+}
+
+variable "sepay_account_holder" {
+  type = string
+}
+
+variable "sepay_api_key" {
+  type      = string
+  sensitive = true
+  default   = ""
 }
 
 variable "expressturn_username" {

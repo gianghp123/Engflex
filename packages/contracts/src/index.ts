@@ -42,7 +42,6 @@ declare global {
   type ErrorType = Enums.ErrorType;
   type RelevanceStatus = Enums.RelevanceStatus;
   type VocabularySort = Enums.VocabularySort;
-  type VocabularySource = Enums.VocabularySource;
   type SubscriptionStatus = Enums.SubscriptionStatus;
   type SubscriptionPlan = Enums.SubscriptionPlan;
   type PaymentTransactionStatus = Enums.PaymentTransactionStatus;
@@ -55,6 +54,8 @@ declare global {
   type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;
   type ContentType = Enums.ContentType;
+  type CardState = Enums.CardState;
+  type ReviewGrade = Enums.ReviewGrade;
 }
 
 // tygo collapses a one-member union to `string`, so gen-enum-values.mjs

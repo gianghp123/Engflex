@@ -5,6 +5,7 @@
       "home": "Home",
       "pricing": "Pricing",
       "about": "About",
+      "contact": "Contact",
       "menu": "Menu",
       "openMenu": "Open menu",
       "signIn": "Sign in",
@@ -91,8 +92,7 @@
     },
     "meta": {
       "title": "Engflex — English practice for every level",
-      "description": "{lessons} lessons from A1 to C2 with reading, listening, writing and speaking, {questions} explained questions, and {scenarios} everyday roleplays with a partner who answers.",
-      "descriptionFallback": "English practice from A1 to C2 with reading, listening, writing and speaking, explained questions, and everyday roleplays with a partner who answers."
+      "description": "{lessons} lessons from A1 to C2 with reading, listening, writing and speaking, {questions} explained questions, and {scenarios} everyday roleplays with a partner who answers."
     }
   }
 }

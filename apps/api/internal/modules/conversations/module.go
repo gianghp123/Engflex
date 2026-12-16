@@ -35,6 +35,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, cfg config.VoiceConfig, ll
 		repositories.NewScenarioRepository(db), repositories.NewPersonaRepository(db),
 		repositories.NewUserProfileRepository(db), repositories.NewVoiceSettingRepository(db),
 		repositories.NewUsageEventRepository(db), accessDeps)
+	svc.SetAnalyzeLLM(llm.NewHTTPLLMClient(llmCfg, llm.WithHeader("x-opencode-session", "engflex-analyze")))
 	ctl := controllers.NewConversationController(svc)
 
 	var usageMeter accessservices.UsageMeter

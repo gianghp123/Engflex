@@ -39,11 +39,15 @@ MinIO
 ├── lesson-audio/                         # bucket
 │   ├── listening/
 │   │   └── <lesson-activity-uuid>.mp3
-│   └── speaking/
-│       └── <lesson-activity-uuid>/
-│           ├── 0.mp3
-│           ├── 1.mp3
-│           └── ...                      # chỉ số item bắt đầu từ 0
+│   ├── speaking/
+│   │   └── <lesson-activity-uuid>/
+│   │       ├── 0.mp3
+│   │       ├── 1.mp3
+│   │       └── ...                      # chỉ số item bắt đầu từ 0
+│   ├── minimal-pairs/
+│   │   └── <slug>.mp3                   # một từ cho thẻ minimal-pairs
+│   └── vocab/
+│       └── <slug>.mp3                   # audio từ điển (Kokoro), details.audioUs
 │
 ├── stories/                              # bucket: media-only
 │   └── <story-slug>/                     # ví dụ: bearskin, cinderella
@@ -220,6 +224,7 @@ Route: `apps/web/src/routes/api/media/$.ts`.
 | --- | --- | --- |
 | `/api/media/listening/<id>.mp3` | `MEDIA_BUCKET` (mặc định `lesson-audio`) | `listening/<id>.mp3` |
 | `/api/media/speaking/<id>/0.mp3` | `MEDIA_BUCKET` | `speaking/<id>/0.mp3` |
+| `/api/media/minimal-pairs/<slug>.mp3` | `MEDIA_BUCKET` | `minimal-pairs/<slug>.mp3` |
 | `/api/media/stories/<slug>/assets/narration.mp3` | `stories` | `<slug>/assets/narration.mp3` |
 | `/api/media/toeic/<category>/<test>/audio/<name>.mp3` | `toeic` | `<category>/<test>/audio/<name>.mp3` |
 | `/api/media/ielts/<category>/<test>/audio/<name>.mp3` | `ielts` | `<category>/<test>/audio/<name>.mp3` |

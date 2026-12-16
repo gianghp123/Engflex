@@ -50,8 +50,8 @@ output "voice_app_uuid" {
   value = module.voice_app.uuid
 }
 
-output "monitoring_app_uuid" {
-  value = module.monitoring_app.uuid
+output "monitoring_service_uuid" {
+  value = module.monitoring_service.uuid
 }
 
 output "grafana_url" {
@@ -72,6 +72,11 @@ output "web_host" {
 
 output "api_health_url" {
   value = "${local.api_url}/health"
+}
+
+output "sepay_webhook_url" {
+  description = "Public SePay webhook URL (empty when the Cloudflare tunnel is disabled)"
+  value       = var.cloudflare_enabled ? "https://${local.webhook_host}${local.webhook_path}" : ""
 }
 
 output "minio_uuid" {
@@ -95,6 +100,10 @@ output "tunnel_id" {
 
 output "minio_host" {
   value = local.minio_host
+}
+
+output "minio_console_url" {
+  value = local.minio_console_url
 }
 
 output "minio_root_user" {

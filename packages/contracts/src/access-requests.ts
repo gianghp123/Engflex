@@ -34,6 +34,13 @@ export interface ActionCostInput {
 export interface UpdateActionCosts {
   costs: ActionCostInput[];
 }
+/**
+ * RefundUserCredits returns AI credits to one user's current period.
+ */
+export interface RefundUserCredits {
+  amount: number /* int */;
+  reason: string;
+}
 
 //////////
 // source: ai_review.go

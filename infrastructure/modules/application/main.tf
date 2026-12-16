@@ -54,11 +54,16 @@ resource "coolify_envs_bulk" "this" {
 # own modules.
 resource "coolify_deployment" "this" {
   application_uuid = coolify_application.this.uuid
-  triggers = {
-    commit = var.deploy_commit
-    env    = sha256(jsonencode(var.environment_variables))
-    labels = sha256(var.custom_labels)
-  }
+  triggers = merge(
+    {
+      commit = var.deploy_commit
+      env    = sha256(jsonencode(var.environment_variables))
+      labels = sha256(var.custom_labels)
+    },
+    # Apps whose proxy route only exists after a deploy opt in: changing
+    # domains must replace this deployment, not just PATCH the app row.
+    var.redeploy_on_domains ? { domains = sha256(jsonencode(var.domains)) } : {},
+  )
   depends_on          = [coolify_envs_bulk.this]
   wait_for_completion = true
   timeouts            = { create = var.deployment_timeout }

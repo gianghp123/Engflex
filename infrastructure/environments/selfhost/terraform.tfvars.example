@@ -22,6 +22,14 @@
 #voice_model     = ""
 #male_voice_id   = ""
 #female_voice_id = ""
+# SePay bank-transfer QR. The webhook secret is the one chosen when creating
+# the webhook under "Tích hợp WebHooks" in the SePay dashboard; blank bank
+# account fields fall back to the SePay API (which then needs the API key).
+#sepay_webhook_secret = ""
+#sepay_bank_account   = "0000000000"
+#sepay_bank_name      = "MBBank"
+#sepay_account_holder = "NGUYEN VAN A"
+#sepay_api_key        = ""
 # Remote TURN relay (ExpressTurn free tier; shared demo creds work for pilot,
 # rotate to a private account when serious).
 #expressturn_username   = ""

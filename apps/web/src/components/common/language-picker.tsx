@@ -9,33 +9,25 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "#/components/ui/popover";
-import { Switch } from "#/components/ui/switch";
 import { explanationLanguage } from "#/lib/language/explanation-language";
 import { m } from "#/paraglide/messages";
 
 /**
- * The explanation-language picker every LLM surface mounts: a compact trigger
- * that opens the shared LanguageSelect, with a Don't-ask-again switch so the
- * first-use ask (see useExplanationLanguage) never nags twice.
- *
- * `open` is controlled by that hook rather than owned here, because the ask is
- * driven by the learner's own click — never by an effect on mount.
+ * The explanation-language picker: a trigger that opens the shared
+ * LanguageSelect. Mounted only by the topbar's global control
+ * (`ExplanationLanguageControl`) — surfaces never mount their own.
  */
 export function LanguagePicker({
 	open,
 	onOpenChange,
 	onConfirm,
 	triggerLabel,
-	showDontAsk = true,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** `askAgain` is the learner's answer to "Don't ask again", inverted. */
-	onConfirm: (code: string, askAgain: boolean) => void;
-	/** Label for the shared global control; omitted for the compact surface trigger. */
+	onConfirm: (code: string) => void;
+	/** Label for the shared global control; omitted for an icon-only trigger. */
 	triggerLabel?: string;
-	/** The global control never asks per surface, so it hides the switch. */
-	showDontAsk?: boolean;
 }) {
 	return (
 		<Popover open={open} onOpenChange={onOpenChange}>
@@ -58,7 +50,6 @@ export function LanguagePicker({
 				<LanguagePickerForm
 					key={open ? "open" : "closed"}
 					onConfirm={onConfirm}
-					showDontAsk={showDontAsk}
 				/>
 			</PopoverContent>
 		</Popover>
@@ -67,13 +58,10 @@ export function LanguagePicker({
 
 function LanguagePickerForm({
 	onConfirm,
-	showDontAsk,
 }: {
-	onConfirm: (code: string, askAgain: boolean) => void;
-	showDontAsk: boolean;
+	onConfirm: (code: string) => void;
 }) {
 	const [code, setCode] = useState(explanationLanguage);
-	const [dontAsk, setDontAsk] = useState(true);
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -88,24 +76,7 @@ function LanguagePickerForm({
 				/>
 				<FieldDescription>{m["common.language.hint"]()}</FieldDescription>
 			</div>
-			{showDontAsk ? (
-				<label
-					htmlFor="explanation-language-dont-ask"
-					className="flex items-center justify-between gap-2 text-xs font-medium"
-				>
-					{m["common.language.dontAskAgain"]()}
-					<Switch
-						id="explanation-language-dont-ask"
-						checked={dontAsk}
-						onCheckedChange={setDontAsk}
-					/>
-				</label>
-			) : null}
-			<SubmitButton
-				type="button"
-				size="sm"
-				onClick={() => onConfirm(code, !dontAsk)}
-			>
+			<SubmitButton type="button" size="sm" onClick={() => onConfirm(code)}>
 				{m["common.actions.save"]()}
 			</SubmitButton>
 		</div>

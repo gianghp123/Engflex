@@ -35,17 +35,6 @@
         "content": "Nội dung chuyển khoản (bắt buộc)"
       }
     },
-    "return": {
-      "crumb": "Kết quả thanh toán",
-      "successTitle": "Thanh toán thành công",
-      "successBody": "Tài khoản của bạn đã được nâng cấp lên Premium.",
-      "failedTitle": "Thanh toán không thành công",
-      "failedBody": "Giao dịch chưa hoàn tất. Bạn có thể thử lại.",
-      "pendingTitle": "Đang xử lý",
-      "pendingBody": "Chúng tôi đang xác nhận giao dịch của bạn.",
-      "backHome": "Về trang chủ",
-      "tryAgain": "Thử lại"
-    },
     "entitlements": {
       "pill": "✦ {remaining} credit AI",
       "modal": {

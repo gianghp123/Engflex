@@ -42,7 +42,7 @@ func (s *vocabularyWordDraftService) Generate(ctx context.Context, req requests.
 	}
 	prompt := prompts.BuildWordDraftPrompt(term, strings.TrimSpace(req.Context), languageName)
 	var out schemas.WordDraft
-	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.WordDraftSchemaName, schemas.WordDraftSchema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.WordDraftSchemaName, schemas.WordDraftSchema); err != nil {
 		appErr := common.ServiceUnavailable("generation unavailable")
 		logger.Report(ctx, "word draft engine call failed", appErr, "term", term)
 		return nil, appErr

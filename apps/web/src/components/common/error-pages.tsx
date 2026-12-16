@@ -51,7 +51,7 @@ export function RouteErrorFallback({ error }: { error: unknown }) {
 		return (
 			<ErrorComponent
 				badge={m["errors.quota.badge"]()}
-				mascot="cry"
+				mascot="sad"
 				caption={m["errors.quota.caption"]()}
 				title={m["errors.quota.title"]()}
 				body={
@@ -70,7 +70,7 @@ export function RouteErrorFallback({ error }: { error: unknown }) {
 		return (
 			<ErrorComponent
 				badge={m["errors.sessionRequired.badge"]()}
-				mascot="heart"
+				mascot="wave"
 				caption={m["errors.sessionRequired.caption"]()}
 				title={m["errors.sessionRequired.title"]()}
 				body={m["errors.sessionRequired.body"]()}

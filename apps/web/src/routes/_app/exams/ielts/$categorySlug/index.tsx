@@ -1,21 +1,10 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { BackButton } from "#/components/common/back-button";
-import { CardShell } from "#/components/common/card-shell";
-import { PageLayout } from "#/components/common/page-layout";
-import { Pager } from "#/components/common/pager";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "#/components/ui/empty";
-import { Skeleton } from "#/components/ui/skeleton";
-import {
-	IeltsTestCard,
-	type IeltsTestCardItem,
-} from "#/features/exams/components/ielts/ielts-test-card";
+	ExamTestList,
+	ExamTestListPending,
+} from "#/features/exams/components/list/exam-test-list";
 import {
 	examCategoriesQueryOptions,
 	examTestsQueryOptions,
@@ -58,37 +47,9 @@ export const Route = createFileRoute("/_app/exams/ielts/$categorySlug/")({
 		}
 		return { category, tests };
 	},
-	pendingComponent: CategoryPending,
+	pendingComponent: ExamTestListPending,
 	component: IeltsCategoryDetailPage,
 });
-
-function CategoryPending() {
-	return (
-		<PageLayout>
-			<CardShell
-				pending
-				skeleton={<Skeleton className="h-36 w-full rounded-xl" />}
-				className="p-6"
-			/>
-			<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-				{[0, 1, 2, 3].map((card) => (
-					<CardShell
-						key={card}
-						pending
-						skeleton={
-							<>
-								<Skeleton className="h-5 w-3/4" />
-								<Skeleton className="mt-4 h-4 w-1/2" />
-								<Skeleton className="mt-4 ml-auto h-8 w-28" />
-							</>
-						}
-						className="p-5"
-					/>
-				))}
-			</div>
-		</PageLayout>
-	);
-}
 
 function IeltsCategoryDetailPage() {
 	const { category, tests } = Route.useLoaderData();
@@ -100,81 +61,46 @@ function IeltsCategoryDetailPage() {
 	]);
 
 	return (
-		<PageLayout>
-			<div className="flex flex-col gap-6">
-				<div>
-					<BackButton
-						to={APP_ROUTES.EXAMS.IELTS.LIST}
-						label={m["exams.ielts.category.back"]()}
-					/>
-					<div className="mt-3 flex flex-wrap items-center gap-3">
-						<h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-							{category.title}
-						</h1>
-						{category.subType && (
-							<span className="rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary uppercase">
-								{category.subType}
-							</span>
-						)}
-					</div>
-				</div>
-
-				<div className="flex flex-col gap-4">
-					<h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-						{m["exams.ielts.category.testsListTitle"]()}
-					</h2>
-
-					{items.length === 0 ? (
-						<Empty>
-							<EmptyHeader>
-								<EmptyTitle>
-									{m["exams.ielts.category.emptyTitle"]()}
-								</EmptyTitle>
-								<EmptyDescription>
-									{m["exams.ielts.category.emptyDesc"]()}
-								</EmptyDescription>
-							</EmptyHeader>
-						</Empty>
-					) : (
-						<div className="flex flex-col gap-3">
-							{items.map((test) => {
-								const cardItem: IeltsTestCardItem = {
-									slug: test.slug,
-									categorySlug: category.slug,
-									title: test.title,
-									skill: test.skill,
-									questionsCount:
-										test.ieltsContent?.sections.reduce(
-											(sum, s) => sum + s.questionCount,
-											0,
-										) ?? 40,
-									durationMinutes:
-										test.skill === "listening"
-											? 40
-											: test.skill === "writing"
-												? 60
-												: 60,
-								};
-								return <IeltsTestCard key={test.id} item={cardItem} />;
-							})}
-						</div>
-					)}
-
-					{pagination.totalPages > 1 && (
-						<div className="mt-4 flex justify-center">
-							<Pager
-								page={pagination.page}
-								totalPages={pagination.totalPages}
-								onPageChange={(page) => {
-									void navigate({
-										search: { page },
-									});
-								}}
-							/>
-						</div>
-					)}
-				</div>
-			</div>
-		</PageLayout>
+		<ExamTestList
+			examType="ielts"
+			backLabel={m["exams.ielts.category.back"]()}
+			title={category.title}
+			badge={category.subType}
+			testsTitle={m["exams.ielts.category.testsListTitle"]()}
+			emptyTitle={m["exams.ielts.category.emptyTitle"]()}
+			emptyDesc={m["exams.ielts.category.emptyDesc"]()}
+			items={items.map((test) => ({
+				slug: test.slug,
+				categorySlug: category.slug,
+				title: test.title,
+				badge: test.skill,
+				questionsCountLabel: m["exams.ielts.category.questionsCount"]({
+					count:
+						test.ieltsContent?.sections.reduce(
+							(sum, section) => sum + section.questionCount,
+							0,
+						) ?? 40,
+				}),
+				durationMinutesLabel: m["exams.ielts.category.durationMinutes"]({
+					count: test.skill === "listening" ? 40 : 60,
+				}),
+				viewDetailLabel: m["exams.ielts.category.viewDetail"](),
+			}))}
+			pagination={pagination}
+			onPageChange={(page) => {
+				void navigate({ search: { page } });
+			}}
+			pagerSummary={
+				pagination.totalPages > 1
+					? m["exams.ielts.category.pagination.range"]({
+							from: (pagination.page - 1) * PAGE_SIZE + 1,
+							to: Math.min(pagination.page * PAGE_SIZE, pagination.total),
+							total: pagination.total,
+						})
+					: m["exams.ielts.category.pagination.all"]({
+							count: pagination.total,
+						})
+			}
+		/>
 	);
 }

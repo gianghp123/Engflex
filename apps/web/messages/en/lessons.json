@@ -7,8 +7,8 @@
       "nextQuestion": "Next question"
     },
     "hub": {
-      "title": "Executive lesson hub",
-      "moBody": "15 to 25 minutes of intentional speaking, listening, and technical debate every day.",
+      "title": "Daily Learning",
+      "moBody": "15 to 25 minutes of intentional speaking, listening, and conversation every day.",
       "inFlight": "In flight",
       "overall": "Overall section completion",
       "resume": "Resume {unit}",
@@ -24,7 +24,7 @@
       "coach": "Coach Mo",
       "steady": "Steady speed",
       "calmTip": "Mo's calm tip",
-      "calmQuote": "Take a breath between sentences. Rushing doesn't make code deploy faster.",
+      "calmQuote": "Take a breath between sentences. Rushing doesn't get the words out any faster.",
       "startLesson": "Start lesson (Part {number}: {part})",
       "continueLesson": "Continue lesson (Part {number}: {part})",
       "activitiesTitle": "Lesson activities",
@@ -48,7 +48,6 @@
       "stepOf": "Step {done} of {total}",
       "estDuration": "Est. {minutes} mins",
       "activitiesCount": "{count} activities",
-      "start": "Start",
       "meta": "{minutes} min",
       "activityDuration": "{minutes} mins"
     },
@@ -143,7 +142,15 @@
       "micDenied": "Microphone unavailable. Please allow microphone access and try again.",
       "uploadFailed": "Upload failed. Please try recording again.",
       "coachFlagged": "Fix the highlighted words below.",
-      "showingErrors": "Showing {shown} of {total} — highest confidence"
+      "showingErrors": "Showing {shown} of {total} — highest confidence",
+      "curves": {
+        "title": "Pitch & alignment",
+        "alignment": "Word alignment",
+        "pitch": "Your pitch",
+        "match": "matched",
+        "mismatch": "off"
+      },
+      "autoStopped": "Stopped after a pause — check your recording"
     },
     "listening": {
       "title": "Listening",
@@ -170,6 +177,7 @@
       "continueHint": "Continue where you left off.",
       "continue": "Continue lesson",
       "completedTitle": "Past attempts",
+      "completedTitleOne": "Past attempt",
       "recap": "View recap",
       "loadFailed": "Could not load attempt history."
     },
@@ -192,8 +200,7 @@
       "partsValue": "{done}/{total}",
       "partsHint": "Every graded part is saved to this run",
       "breakdown": "Part breakdown",
-      "unavailable": "AI feedback was unavailable for this part — retry the part to score it.",
-      "practiceAgain": "Practice again"
+      "unavailable": "AI feedback was unavailable for this part — retry the part to score it."
     },
     "minimalPairs": {
       "title": "Minimal pairs",

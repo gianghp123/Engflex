@@ -19,7 +19,6 @@ type Config struct {
 	Redis      RedisConfig
 	RateLimit  RateLimitConfig
 	Media      MediaConfig
-	Payment    PaymentConfig
 	Access     AccessConfig
 	Minio      MinioConfig
 	Sepay      SepayConfig
@@ -51,7 +50,6 @@ func Load(dotEnvPaths ...string) (Config, error) {
 		Redis:      LoadRedisConfig(),
 		RateLimit:  LoadRateLimitConfig(),
 		Media:      LoadMediaConfig(),
-		Payment:    LoadPaymentConfig(),
 		Access:     LoadAccessConfig(),
 		Minio:      LoadMinioConfig(),
 		Sepay:      LoadSepayConfig(),

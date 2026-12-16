@@ -93,31 +93,6 @@ type StartResponse struct {
 	ICEConfig *responses.IceConfig `json:"iceConfig,omitempty"`
 }
 
-// AnalyzeTurnRequest is the per-turn analysis payload. It carries the turn
-// text and the prior turns: the conversation context already expresses the
-// topic, and "is this correct English" does not vary by CEFR level. Language
-// is the resolved English name of the language the explanation prose is
-// written in — never the corrected text, which stays English. "" selects the
-// engine's default brief.
-type AnalyzeTurnRequest struct {
-	ConversationID string
-	TurnID         string
-	Text           string
-	Context        []ContextTurn
-	Language       string
-}
-
-// ContextTurn is one prior transcript line supplied as analysis context.
-type ContextTurn struct {
-	Role enums.TurnRole `json:"role"`
-	Text string         `json:"text"`
-}
-
-// AnalyzeTurnResponse carries the engine's feedback object verbatim.
-type AnalyzeTurnResponse struct {
-	Feedback json.RawMessage `json:"feedback"`
-}
-
 // VoiceClient talks to the Python voice engine.
 type VoiceClient interface {
 	Start(ctx context.Context, req StartRequest) (*StartResponse, error)
@@ -126,7 +101,6 @@ type VoiceClient interface {
 	// session is success (204). The engine cancels the pipeline task, which
 	// closes the WebRTC peer connection in run_session's finally.
 	End(ctx context.Context, engineSessionID string) error
-	AnalyzeTurn(ctx context.Context, req AnalyzeTurnRequest) (*AnalyzeTurnResponse, error)
 	// Transcript is the one learner-initiated, session-scoped command. The
 	// engine owns the live transcript and the reviewed turn, so Go only checks
 	// ownership and forwards.
@@ -164,6 +138,8 @@ type httpVoiceClient struct {
 	http           *http.Client
 	startTimeout   time.Duration
 	offerTimeout   time.Duration
+	// analyzeTimeout now bounds the transcript/transcribe commands; the name
+	// is kept for config compatibility (spec §5.8.7).
 	analyzeTimeout time.Duration
 }
 
@@ -182,47 +158,6 @@ func NewHTTPVoiceClient(cfg config.VoiceConfig) VoiceClient {
 // dispatcher rejects requests without it.
 func (c *httpVoiceClient) authorize(req *http.Request) {
 	req.Header.Set(internalSecretHeader, c.internalSecret)
-}
-
-func (c *httpVoiceClient) AnalyzeTurn(ctx context.Context, req AnalyzeTurnRequest) (*AnalyzeTurnResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.analyzeTimeout)
-	defer cancel()
-
-	payload, err := json.Marshal(map[string]any{
-		"conversationId": req.ConversationID,
-		"turnId":         req.TurnID,
-		"text":           req.Text,
-		"context":        req.Context,
-		"language":       req.Language,
-	})
-	if err != nil {
-		return nil, err
-	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/analyze", bytes.NewReader(payload))
-	if err != nil {
-		return nil, err
-	}
-	c.authorize(httpReq)
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := c.http.Do(httpReq)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("voice analyze failed: %d", resp.StatusCode)
-	}
-	var out AnalyzeTurnResponse
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
 }
 
 func (c *httpVoiceClient) Start(ctx context.Context, req StartRequest) (*StartResponse, error) {

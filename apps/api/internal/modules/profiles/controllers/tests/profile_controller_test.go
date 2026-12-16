@@ -21,8 +21,8 @@ const controllerUserID = "user_controller_1"
 // newRouter mounts the profile controller with a stub auth middleware. The
 // string "userID" must match middleware.userIDKey (unexported), which is the
 // gin context key production's RequireAuth stamps.
-func newRouter(repo *repomocks.MockUserProfileRepository) *gin.Engine {
-	svc := services.NewProfileService(repo)
+func newRouter(t *testing.T, repo *repomocks.MockUserProfileRepository) *gin.Engine {
+	svc := services.NewProfileService(repo, repomocks.NewMockUserSettingsRepository(t))
 	ctl := controllers.NewProfileController(svc)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
@@ -42,7 +42,7 @@ func TestUpdateMeRejectsInvalidBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	repo := repomocks.NewMockUserProfileRepository(t)
 
-	r := newRouter(repo)
+	r := newRouter(t, repo)
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/profiles/me", strings.NewReader(`{"topics":["travel"]}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -59,7 +59,7 @@ func TestUpdateMeRejectsEmptyGoals(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	repo := repomocks.NewMockUserProfileRepository(t)
 
-	r := newRouter(repo)
+	r := newRouter(t, repo)
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/profiles/me", strings.NewReader(`{"goals":[]}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -78,7 +78,7 @@ func TestGetMeNoProfileReturns404(t *testing.T) {
 	repo := repomocks.NewMockUserProfileRepository(t)
 	repo.On("GetByUserID", mock.Anything, controllerUserID).Return(nil, gorm.ErrRecordNotFound)
 
-	r := newRouter(repo)
+	r := newRouter(t, repo)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/profiles/me", nil))
 

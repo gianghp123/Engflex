@@ -321,11 +321,12 @@
       "adminNote": "Admin note",
       "refundLabel": "Refund the committed AI credit",
       "refundedCredits": "{credits} credits refunded",
-      "directTitle": "Refund by conversation ID",
-      "directDescription": "For support cases with no user report.",
-      "conversationId": "Conversation ID",
+      "directTitle": "Refund credits to user",
+      "directDescription": "For support cases with no user report. Returns AI credits to the user's current period.",
+      "userId": "User ID",
+      "credits": "Credits",
       "reason": "Reason",
-      "refundSubmit": "Refund conversation"
+      "refundSubmit": "Refund credits"
     }
   }
 }

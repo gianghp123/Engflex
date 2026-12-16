@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"engflex-api/internal/llm"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -47,16 +48,16 @@ func (_m *MockLLMClient) EXPECT() *MockLLMClient_Expecter {
 }
 
 // CompleteStructured provides a mock function for the type MockLLMClient
-func (_mock *MockLLMClient) CompleteStructured(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) error {
-	ret := _mock.Called(ctx, prompt, output, schemaName, schema)
+func (_mock *MockLLMClient) CompleteStructured(ctx context.Context, messages []llm.Message, output any, schemaName string, schema map[string]any) error {
+	ret := _mock.Called(ctx, messages, output, schemaName, schema)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CompleteStructured")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, any, string, map[string]any) error); ok {
-		r0 = returnFunc(ctx, prompt, output, schemaName, schema)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []llm.Message, any, string, map[string]any) error); ok {
+		r0 = returnFunc(ctx, messages, output, schemaName, schema)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -70,23 +71,23 @@ type MockLLMClient_CompleteStructured_Call struct {
 
 // CompleteStructured is a helper method to define mock.On call
 //   - ctx context.Context
-//   - prompt string
+//   - messages []llm.Message
 //   - output any
 //   - schemaName string
 //   - schema map[string]any
-func (_e *MockLLMClient_Expecter) CompleteStructured(ctx any, prompt any, output any, schemaName any, schema any) *MockLLMClient_CompleteStructured_Call {
-	return &MockLLMClient_CompleteStructured_Call{Call: _e.mock.On("CompleteStructured", ctx, prompt, output, schemaName, schema)}
+func (_e *MockLLMClient_Expecter) CompleteStructured(ctx any, messages any, output any, schemaName any, schema any) *MockLLMClient_CompleteStructured_Call {
+	return &MockLLMClient_CompleteStructured_Call{Call: _e.mock.On("CompleteStructured", ctx, messages, output, schemaName, schema)}
 }
 
-func (_c *MockLLMClient_CompleteStructured_Call) Run(run func(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any)) *MockLLMClient_CompleteStructured_Call {
+func (_c *MockLLMClient_CompleteStructured_Call) Run(run func(ctx context.Context, messages []llm.Message, output any, schemaName string, schema map[string]any)) *MockLLMClient_CompleteStructured_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 []llm.Message
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].([]llm.Message)
 		}
 		var arg2 any
 		if args[2] != nil {
@@ -116,7 +117,7 @@ func (_c *MockLLMClient_CompleteStructured_Call) Return(err error) *MockLLMClien
 	return _c
 }
 
-func (_c *MockLLMClient_CompleteStructured_Call) RunAndReturn(run func(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) error) *MockLLMClient_CompleteStructured_Call {
+func (_c *MockLLMClient_CompleteStructured_Call) RunAndReturn(run func(ctx context.Context, messages []llm.Message, output any, schemaName string, schema map[string]any) error) *MockLLMClient_CompleteStructured_Call {
 	_c.Call.Return(run)
 	return _c
 }

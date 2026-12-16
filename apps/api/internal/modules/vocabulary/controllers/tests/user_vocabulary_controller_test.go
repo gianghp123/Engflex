@@ -58,14 +58,13 @@ func TestUserVocabularyController_List(t *testing.T) {
 		{
 			name: "saved rows carry their joined dictionary item",
 			rows: []*models.UserVocabulary{{
-				UserID:     userVocabularyUserID,
-				ItemID:     "11111111-1111-4111-8111-111111111111",
-				SourceType: enums.VocabularySourceLesson,
+				UserID: userVocabularyUserID,
+				ItemID: "11111111-1111-4111-8111-111111111111",
 				Item: &models.VocabularyItem{
 					ID:         "11111111-1111-4111-8111-111111111111",
 					Term:       "give up",
 					Definition: "to stop trying",
-					CEFR:       enums.CEFRB2,
+					CEFR:       cefrPtr(enums.CEFRB2),
 					Status:     enums.PublishStatusPublished,
 				},
 			}},
@@ -136,3 +135,5 @@ func TestUserVocabularyController_List(t *testing.T) {
 		})
 	}
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

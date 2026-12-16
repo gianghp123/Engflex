@@ -19,7 +19,6 @@
       "./messages/{locale}/lessons.json",
       "./messages/{locale}/vocabulary.json",
       "./messages/{locale}/voice.json",
-      "./messages/{locale}/mistakes.json",
       "./messages/{locale}/progress.json",
       "./messages/{locale}/errors.json",
       "./messages/{locale}/about.json",
@@ -33,7 +32,10 @@
       "./messages/{locale}/notes.json",
       "./messages/{locale}/comments.json",
       "./messages/{locale}/chat.json",
-      "./messages/{locale}/selection.json"
+      "./messages/{locale}/selection.json",
+      "./messages/{locale}/lookup.json",
+      "./messages/{locale}/contact.json",
+      "./messages/{locale}/settings.json"
     ]
   }
 }

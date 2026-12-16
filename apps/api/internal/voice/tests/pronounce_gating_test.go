@@ -30,6 +30,9 @@ func TestGatingRecordedFixtures(t *testing.T) {
 		assert.Equal(t, "good", gated[0].Word)
 		assert.Equal(t, "morning", gated[1].Word)
 		assert.Equal(t, "name", gated[2].Word)
+		// good's /ʊ/→/ə/ reduced-vowel claim is pruned; /d/→/w/ survives.
+		assert.Len(t, gated[0].Phones, 2)
+		assert.Contains(t, gated[0].Tip, "ridge", "the surviving d→w phone selects the gated tip")
 		// name's /eɪ/→/æ/ claim was 0.314; the other two phones survive.
 		assert.Len(t, gated[2].Phones, 2)
 	})

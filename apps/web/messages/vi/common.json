@@ -28,8 +28,7 @@
       "label": "Ngôn ngữ giải thích",
       "aiTrigger": "Ngôn ngữ AI",
       "changed": "Phản hồi AI mới sẽ dùng ngôn ngữ này.",
-      "hint": "Mẹo, lý do, tổng kết và lộ trình học AI dùng ngôn ngữ này. Phần sửa tiếng Anh, câu gợi ý và ví dụ vẫn giữ tiếng Anh.",
-      "dontAskAgain": "Không hỏi lại"
+      "hint": "Mẹo, lý do, tổng kết và lộ trình học AI dùng ngôn ngữ này. Phần sửa tiếng Anh, câu gợi ý và ví dụ vẫn giữ tiếng Anh."
     },
     "pager": {
       "previous": "Trước",
@@ -37,7 +36,6 @@
     },
     "toast": {
       "copiedClipboard": "Đã sao chép",
-      "linkCopied": "Đã sao chép liên kết",
       "clipboardUnavailable": "Không thể sao chép trong trình duyệt này",
       "addedToVocabulary": "Đã thêm vào từ vựng của bạn",
       "error": "Có lỗi xảy ra, vui lòng thử lại"
@@ -62,6 +60,15 @@
     "dev": {
       "title": "Đang xây dựng",
       "body": "Góc này của app vẫn đang làm dở. Bạn quay lại sau nhé!"
+    },
+    "articulation": {
+      "mouthAlt": "Khẩu hình cho {shape}",
+      "tongueAlt": "Vị trí lưỡi cho {phone}"
+    },
+    "lookup": {
+      "trigger": "Tra cứu hoặc dịch",
+      "pill": "Tra cứu",
+      "description": "Tra một từ hoặc dịch một câu."
     }
   }
 }

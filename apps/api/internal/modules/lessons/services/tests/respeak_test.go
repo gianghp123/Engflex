@@ -64,7 +64,7 @@ func TestRespeak(t *testing.T) {
 						Transcription: "TINK",
 						Errors: []pronunciation.MispronouncedWord{
 							{Word: "think", Expected: "θɪŋk", Heard: "tɪŋk", Confidence: 0.92},
-							{Word: "she", Expected: "ʃiː", Heard: "siː", Confidence: 0.81},
+							{Word: "ship", Expected: "ʃiː", Heard: "siː", Confidence: 0.81},
 							{Word: "light", Expected: "laɪt", Heard: "naɪt", Confidence: 0.74},
 							{Word: "call", Expected: "kɔːl", Heard: "kɑːl", Confidence: 0.40},
 						},

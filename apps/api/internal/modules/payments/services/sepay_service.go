@@ -40,8 +40,9 @@ type SepayWebhook struct {
 	ReferenceCode   string `json:"referenceCode"`
 }
 
-// SepayConfig is the subset of config.SepayConfig the service needs,
-// narrowed here for the same reason VNPayConfig is (see vnpay_service.go).
+// SepayConfig is the subset of config.SepayConfig the service needs. It is
+// redeclared here rather than importing config directly, keeping the
+// service package free of a dependency on config.
 type SepayConfig struct {
 	APIKey        string
 	WebhookSecret string

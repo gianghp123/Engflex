@@ -163,8 +163,6 @@ function LessonDetailPage() {
 							key={activity.id}
 							activity={activity}
 							done={completedIds.has(activity.id)}
-							onStart={() => void starting.begin(detail.slug, detail.id)}
-							startPending={starting.pending}
 						/>
 					))}
 				</div>

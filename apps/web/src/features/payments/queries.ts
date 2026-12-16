@@ -4,7 +4,6 @@ import { invalidateEntitlements } from "#/features/payments/entitlements";
 import {
 	getPricingCatalog,
 	getSepayStatus,
-	startCheckout,
 	startSepayCheckout,
 } from "#/features/payments/service";
 
@@ -23,12 +22,6 @@ export function usePricingCatalog() {
 	return useQuery({
 		queryKey: keys.pricingCatalog,
 		queryFn: getPricingCatalog,
-	});
-}
-
-export function useStartCheckout() {
-	return useMutation({
-		mutationFn: (body: Checkout) => startCheckout(body),
 	});
 }
 

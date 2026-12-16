@@ -17,6 +17,12 @@ export interface UserUsage {
   counters: (unknown /* models.UsageCounter */ | undefined)[];
   events: (unknown /* models.UsageEvent */ | undefined)[];
 }
+/**
+ * CreditRefundResult reports how many credits were actually returned.
+ */
+export interface CreditRefundResult {
+  refundedCredits: number /* int */;
+}
 
 //////////
 // source: admin_pricing.go

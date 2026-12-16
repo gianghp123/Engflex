@@ -1,20 +1,25 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
-import { toast } from "sonner";
+import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
+import { useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
+import { BackButton } from "#/components/common/back-button";
 import { PageLayout } from "#/components/common/page-layout";
 import { QueryErrorCard } from "#/components/common/query-error-card";
-import { Button } from "#/components/ui/button";
 import { useUpdateSavedNote } from "#/features/bookmarks/queries";
+import { useVoicedSpan } from "#/features/vocabulary/articulation/use-voiced-span";
+import { vocabAudioSrc } from "#/features/vocabulary/audio";
 import { AcousticBreakdownCard } from "#/features/vocabulary/components/acoustic-breakdown-card";
+import { ArticulationPlate } from "#/features/vocabulary/components/articulation-plate";
 import { CollocationsGrid } from "#/features/vocabulary/components/collocations-grid";
 import { ContextsSection } from "#/features/vocabulary/components/contexts-section";
+import { LongDefinitionSection } from "#/features/vocabulary/components/long-definition-section";
 import { MorphologyCard } from "#/features/vocabulary/components/morphology-card";
 import { PersonalNoteCard } from "#/features/vocabulary/components/personal-note-card";
 import { WordHeroCard } from "#/features/vocabulary/components/word-hero-card";
+import { WordRelations } from "#/features/vocabulary/components/word-relations";
+import { useDefinitionLanguage } from "#/features/vocabulary/definition-language";
 import {
-	useSaveUserVocabulary,
 	useVocabularyItemDetail,
 	vocabularyItemQueryOptions,
 } from "#/features/vocabulary/queries";
@@ -34,8 +39,8 @@ export const Route = createFileRoute("/_app/vocabulary/$itemId")({
 function WordDetailPage() {
 	const { itemId } = Route.useParams();
 	const itemQuery = useVocabularyItemDetail(itemId);
-	const saveState = useSaveUserVocabulary();
 	const updateNote = useUpdateSavedNote();
+	const definitionLanguage = useDefinitionLanguage();
 
 	if (itemQuery.isError) throw itemQuery.error;
 	const item = itemQuery.data;
@@ -47,67 +52,123 @@ function WordDetailPage() {
 				]
 			: [],
 	);
+	// One play clock for the page: the hero speaker and the rail plate share
+	// it, so the mouth animation always syncs with whatever audio is playing.
+	const [playId, setPlayId] = useState(0);
+	const span = useVoicedSpan(item ? vocabAudioSrc(item) : undefined);
 	if (!item) return null;
 	const details = item.details;
-
-	const userState = item.userState;
-
-	function toggleMastered() {
-		if (!userState) return;
-		saveState.mutate(
-			{
-				itemId,
-				sourceType: userState.sourceType,
-				sourceId: userState.sourceId,
-				note: userState.note,
-				mastered: !userState.mastered,
-			},
-			{ onError: () => toast.error(m["common.toast.error"]()) },
-		);
-	}
+	const wordForms = details?.wordForms ?? [];
+	const contextForms = wordForms.flatMap((form) => form.forms);
+	const hasMorphology =
+		wordForms.some((form) => form.forms.length > 0) ||
+		(details?.etymology.trim().length ?? 0) > 0;
+	const hasAcoustic =
+		(details?.syllables.trim().length ?? 0) > 0 ||
+		(details?.stressTip.trim().length ?? 0) > 0 ||
+		(details?.commonSlip.trim().length ?? 0) > 0;
+	const ipa = details?.ipa || details?.pronunciations?.[0] || "";
+	// The rail exists only when there is something glanceable to put in it; a
+	// stub word with neither IPA nor reference cards stays one reading column.
+	const hasRail = Boolean(
+		ipa ||
+			hasMorphology ||
+			hasAcoustic ||
+			(details?.synonyms?.length ?? 0) > 0 ||
+			(details?.antonyms?.length ?? 0) > 0 ||
+			(details?.collocations?.length ?? 0) > 0,
+	);
 
 	return (
 		<PageLayout
 			action={
-				<Button asChild variant="ghost" size="sm" className="w-fit">
-					<Link to={APP_ROUTES.VOCABULARY.LIST}>
-						<ArrowLeft data-icon="inline-start" />
-						{m["common.actions.back"]()}
-					</Link>
-				</Button>
+				<BackButton
+					to={APP_ROUTES.VOCABULARY.LIST}
+					label={m["common.actions.back"]()}
+				/>
 			}
 		>
-			<WordHeroCard item={item} onToggleMastered={toggleMastered} />
+			<div
+				className={cn(
+					"flex flex-col gap-5",
+					hasRail &&
+						"lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-6",
+				)}
+			>
+				<WordHeroCard
+					item={item}
+					onPlay={() => setPlayId((value) => value + 1)}
+				/>
 
-			{details ? (
-				<>
-					<ContextsSection term={item.term} contexts={details.contexts} />
-					<CollocationsGrid collocations={details.collocations} />
-					<div className="grid gap-5 lg:grid-cols-2">
-						<MorphologyCard
-							wordForms={details.wordForms}
-							etymology={details.etymology}
-						/>
+				{hasRail ? (
+					<ArticulationPlate
+						ipa={ipa}
+						playId={playId}
+						delayMs={span?.delayMs}
+						durationMs={span?.durationMs}
+						className="lg:col-start-2"
+					/>
+				) : null}
+
+				<div
+					className={cn(
+						"flex min-w-0 flex-col gap-5",
+						hasRail && "lg:col-start-1",
+					)}
+				>
+					<ContextsSection
+						term={item.term}
+						forms={contextForms}
+						contexts={details?.contexts ?? null}
+					/>
+					<LongDefinitionSection
+						text={
+							definitionLanguage === "vi" && details?.longDefinitionVi
+								? details.longDefinitionVi
+								: (details?.longDefinition ?? "")
+						}
+						primary={
+							definitionLanguage === "vi" && item.definitionVi
+								? item.definitionVi
+								: item.definition
+						}
+					/>
+				</div>
+
+				{hasRail ? (
+					<aside className="flex min-w-0 flex-col gap-5 lg:col-start-2">
 						<AcousticBreakdownCard
-							syllables={details.syllables}
-							stressTip={details.stressTip}
-							commonSlip={details.commonSlip}
+							syllables={details?.syllables ?? ""}
+							stressTip={details?.stressTip ?? ""}
+							commonSlip={details?.commonSlip ?? ""}
 						/>
-					</div>
-					{details.longDefinition ? (
-						<section className="rounded-xl border bg-card p-5">
-							<h2 className="text-sm font-bold tracking-tight text-foreground">
-								{m["vocabulary.card.fullDefinition"]()}
-							</h2>
-							<p className="mt-2 text-sm text-muted-foreground">
-								{details.longDefinition}
-							</p>
-						</section>
-					) : null}
-				</>
-			) : null}
+						<MorphologyCard
+							wordForms={wordForms}
+							etymology={details?.etymology ?? ""}
+						/>
+						<WordRelations
+							synonyms={details?.synonyms}
+							antonyms={details?.antonyms}
+						/>
+						<CollocationsGrid collocations={details?.collocations ?? null} />
+						{item.userState ? (
+							<PersonalNoteCard
+								note={item.userState.note}
+								createdAt={item.userState.createdAt}
+								pending={updateNote.isPending}
+								onSave={(note) =>
+									updateNote.mutateAsync({
+										target: { vocabId: itemId },
+										note,
+									})
+								}
+							/>
+						) : null}
+					</aside>
+				) : null}
+			</div>
 
-			{item.userState ? (
+			{item.userState && !hasRail ? (
 				<PersonalNoteCard
 					note={item.userState.note}
 					createdAt={item.userState.createdAt}

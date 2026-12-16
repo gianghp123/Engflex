@@ -124,12 +124,8 @@ const TOPIC_ICONS: Record<string, ReactNode> = {
 	),
 };
 
-export function LandingPageMarkup({
-	catalog,
-}: {
-	catalog: LandingCatalog | null;
-}) {
-	const data = catalog ?? FALLBACK_CATALOG;
+export function LandingPageMarkup() {
+	const data = FALLBACK_CATALOG;
 	return (
 		<>
 			{/* 1 HERO */}

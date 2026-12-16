@@ -424,7 +424,6 @@ function DictationWorkspace({
 			</div>
 
 			<SelectionActions
-				source={{ type: "video", id: video.id }}
 				resolveStoredTranslation={(raw) =>
 					video.transcripts?.find((line) => line.content === raw)?.vietnamese ??
 					null

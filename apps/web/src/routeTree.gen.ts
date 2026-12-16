@@ -13,12 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ErrorRouteImport } from './routes/error'
 import { Route as NotFoundRouteImport } from './routes/not-found'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminExamsRouteImport } from './routes/admin/exams'
 import { Route as AdminLessonsRouteImport } from './routes/admin/lessons'
@@ -32,7 +34,6 @@ import { Route as AdminVocabularyRouteImport } from './routes/admin/vocabulary'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as AppLessonsIndexRouteImport } from './routes/_app/lessons/index'
-import { Route as AppMistakesIndexRouteImport } from './routes/_app/mistakes/index'
 import { Route as AppNotesIndexRouteImport } from './routes/_app/notes/index'
 import { Route as AppPaymentsPricingRouteImport } from './routes/_app/payments/pricing'
 import { Route as AppPaymentsUsageRouteImport } from './routes/_app/payments/usage'
@@ -41,6 +42,7 @@ import { Route as AppStoriesSlugRouteImport } from './routes/_app/stories/$slug'
 import { Route as AppVideosIndexRouteImport } from './routes/_app/videos/index'
 import { Route as AppVocabularyIndexRouteImport } from './routes/_app/vocabulary/index'
 import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabulary/$itemId'
+import { Route as AppVocabularyReviewRouteImport } from './routes/_app/vocabulary/review'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
 import { Route as ApiChatStreamRouteImport } from './routes/api/chat/stream'
@@ -51,7 +53,6 @@ import { Route as AppExamsToeicIndexRouteImport } from './routes/_app/exams/toei
 import { Route as AppExamsToeicHistoryRouteImport } from './routes/_app/exams/toeic/history'
 import { Route as AppLessonsSlugIndexRouteImport } from './routes/_app/lessons/$slug/index'
 import { Route as AppLessonsSlugPracticeRouteImport } from './routes/_app/lessons/$slug/practice'
-import { Route as AppPaymentsVnpayReturnRouteImport } from './routes/_app/payments/vnpay/return'
 import { Route as AppVideosSlugDictationRouteImport } from './routes/_app/videos/$slug/dictation'
 import { Route as AppVideosSlugShadowingRouteImport } from './routes/_app/videos/$slug/shadowing'
 import { Route as AppVideosCategoriesCategorySlugRouteImport } from './routes/_app/videos/categories/$categorySlug'
@@ -93,6 +94,11 @@ const AdminRouteRoute = AdminRouteRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ErrorRoute = ErrorRouteImport.update({
   id: '/error',
   path: '/error',
@@ -121,6 +127,11 @@ const AppChatRoute = AppChatRouteImport.update({
 const AppHomeRoute = AppHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -188,11 +199,6 @@ const AppLessonsIndexRoute = AppLessonsIndexRouteImport.update({
   path: '/lessons/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppMistakesIndexRoute = AppMistakesIndexRouteImport.update({
-  id: '/mistakes/',
-  path: '/mistakes/',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppNotesIndexRoute = AppNotesIndexRouteImport.update({
   id: '/notes/',
   path: '/notes/',
@@ -231,6 +237,11 @@ const AppVocabularyIndexRoute = AppVocabularyIndexRouteImport.update({
 const AppVocabularyItemIdRoute = AppVocabularyItemIdRouteImport.update({
   id: '/vocabulary/$itemId',
   path: '/vocabulary/$itemId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppVocabularyReviewRoute = AppVocabularyReviewRouteImport.update({
+  id: '/vocabulary/review',
+  path: '/vocabulary/review',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppVoiceIndexRoute = AppVoiceIndexRouteImport.update({
@@ -281,11 +292,6 @@ const AppLessonsSlugIndexRoute = AppLessonsSlugIndexRouteImport.update({
 const AppLessonsSlugPracticeRoute = AppLessonsSlugPracticeRouteImport.update({
   id: '/lessons/$slug/practice',
   path: '/lessons/$slug/practice',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppPaymentsVnpayReturnRoute = AppPaymentsVnpayReturnRouteImport.update({
-  id: '/payments/vnpay/return',
-  path: '/payments/vnpay/return',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppVideosSlugDictationRoute = AppVideosSlugDictationRouteImport.update({
@@ -414,12 +420,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/error': typeof ErrorRoute
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -436,11 +444,11 @@ export interface FileRoutesByFullPath {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons/': typeof AppLessonsIndexRoute
-  '/mistakes/': typeof AppMistakesIndexRoute
   '/notes/': typeof AppNotesIndexRoute
   '/stories/': typeof AppStoriesIndexRoute
   '/videos/': typeof AppVideosIndexRoute
@@ -449,7 +457,6 @@ export interface FileRoutesByFullPath {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
   '/videos/categories/$categorySlug': typeof AppVideosCategoriesCategorySlugRoute
@@ -478,12 +485,14 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/error': typeof ErrorRoute
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -500,11 +509,11 @@ export interface FileRoutesByTo {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/lessons': typeof AppLessonsIndexRoute
-  '/mistakes': typeof AppMistakesIndexRoute
   '/notes': typeof AppNotesIndexRoute
   '/stories': typeof AppStoriesIndexRoute
   '/videos': typeof AppVideosIndexRoute
@@ -513,7 +522,6 @@ export interface FileRoutesByTo {
   '/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
   '/videos/categories/$categorySlug': typeof AppVideosCategoriesCategorySlugRoute
@@ -545,12 +553,14 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/admin': typeof AdminRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/error': typeof ErrorRoute
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
   '/_app/chat': typeof AppChatRoute
   '/_app/home': typeof AppHomeRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -567,11 +577,11 @@ export interface FileRoutesById {
   '/_app/payments/usage': typeof AppPaymentsUsageRoute
   '/_app/stories/$slug': typeof AppStoriesSlugRoute
   '/_app/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/_app/vocabulary/review': typeof AppVocabularyReviewRoute
   '/_app/voice/preview': typeof AppVoicePreviewRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/media/$': typeof ApiMediaSplatRoute
   '/_app/lessons/': typeof AppLessonsIndexRoute
-  '/_app/mistakes/': typeof AppMistakesIndexRoute
   '/_app/notes/': typeof AppNotesIndexRoute
   '/_app/stories/': typeof AppStoriesIndexRoute
   '/_app/videos/': typeof AppVideosIndexRoute
@@ -580,7 +590,6 @@ export interface FileRoutesById {
   '/_app/exams/ielts/history': typeof AppExamsIeltsHistoryRoute
   '/_app/exams/toeic/history': typeof AppExamsToeicHistoryRoute
   '/_app/lessons/$slug/practice': typeof AppLessonsSlugPracticeRoute
-  '/_app/payments/vnpay/return': typeof AppPaymentsVnpayReturnRoute
   '/_app/videos/$slug/dictation': typeof AppVideosSlugDictationRoute
   '/_app/videos/$slug/shadowing': typeof AppVideosSlugShadowingRoute
   '/_app/videos/categories/$categorySlug': typeof AppVideosCategoriesCategorySlugRoute
@@ -612,12 +621,14 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/about'
+    | '/contact'
     | '/error'
     | '/not-found'
     | '/onboarding'
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -634,11 +645,11 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons/'
-    | '/mistakes/'
     | '/notes/'
     | '/stories/'
     | '/videos/'
@@ -647,7 +658,6 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
-    | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
     | '/videos/categories/$categorySlug'
@@ -676,12 +686,14 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/contact'
     | '/error'
     | '/not-found'
     | '/onboarding'
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -698,11 +710,11 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/lessons'
-    | '/mistakes'
     | '/notes'
     | '/stories'
     | '/videos'
@@ -711,7 +723,6 @@ export interface FileRouteTypes {
     | '/exams/ielts/history'
     | '/exams/toeic/history'
     | '/lessons/$slug/practice'
-    | '/payments/vnpay/return'
     | '/videos/$slug/dictation'
     | '/videos/$slug/shadowing'
     | '/videos/categories/$categorySlug'
@@ -742,12 +753,14 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/about'
+    | '/contact'
     | '/error'
     | '/not-found'
     | '/onboarding'
     | '/pricing'
     | '/_app/chat'
     | '/_app/home'
+    | '/_app/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -764,11 +777,11 @@ export interface FileRouteTypes {
     | '/_app/payments/usage'
     | '/_app/stories/$slug'
     | '/_app/vocabulary/$itemId'
+    | '/_app/vocabulary/review'
     | '/_app/voice/preview'
     | '/api/chat/stream'
     | '/api/media/$'
     | '/_app/lessons/'
-    | '/_app/mistakes/'
     | '/_app/notes/'
     | '/_app/stories/'
     | '/_app/videos/'
@@ -777,7 +790,6 @@ export interface FileRouteTypes {
     | '/_app/exams/ielts/history'
     | '/_app/exams/toeic/history'
     | '/_app/lessons/$slug/practice'
-    | '/_app/payments/vnpay/return'
     | '/_app/videos/$slug/dictation'
     | '/_app/videos/$slug/shadowing'
     | '/_app/videos/categories/$categorySlug'
@@ -809,6 +821,7 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  ContactRoute: typeof ContactRoute
   ErrorRoute: typeof ErrorRoute
   NotFoundRoute: typeof NotFoundRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -852,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/error': {
       id: '/error'
       path: '/error'
@@ -892,6 +912,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AppHomeRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/admin/': {
@@ -985,13 +1012,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLessonsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/mistakes/': {
-      id: '/_app/mistakes/'
-      path: '/mistakes'
-      fullPath: '/mistakes/'
-      preLoaderRoute: typeof AppMistakesIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/notes/': {
       id: '/_app/notes/'
       path: '/notes'
@@ -1046,6 +1066,13 @@ declare module '@tanstack/react-router' {
       path: '/vocabulary/$itemId'
       fullPath: '/vocabulary/$itemId'
       preLoaderRoute: typeof AppVocabularyItemIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/vocabulary/review': {
+      id: '/_app/vocabulary/review'
+      path: '/vocabulary/review'
+      fullPath: '/vocabulary/review'
+      preLoaderRoute: typeof AppVocabularyReviewRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/voice/': {
@@ -1116,13 +1143,6 @@ declare module '@tanstack/react-router' {
       path: '/lessons/$slug/practice'
       fullPath: '/lessons/$slug/practice'
       preLoaderRoute: typeof AppLessonsSlugPracticeRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/payments/vnpay/return': {
-      id: '/_app/payments/vnpay/return'
-      path: '/payments/vnpay/return'
-      fullPath: '/payments/vnpay/return'
-      preLoaderRoute: typeof AppPaymentsVnpayReturnRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/videos/$slug/dictation': {
@@ -1278,13 +1298,14 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppHomeRoute: typeof AppHomeRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppPaymentsPricingRoute: typeof AppPaymentsPricingRoute
   AppPaymentsUsageRoute: typeof AppPaymentsUsageRoute
   AppStoriesSlugRoute: typeof AppStoriesSlugRoute
   AppVocabularyItemIdRoute: typeof AppVocabularyItemIdRoute
+  AppVocabularyReviewRoute: typeof AppVocabularyReviewRoute
   AppVoicePreviewRoute: typeof AppVoicePreviewRoute
   AppLessonsIndexRoute: typeof AppLessonsIndexRoute
-  AppMistakesIndexRoute: typeof AppMistakesIndexRoute
   AppNotesIndexRoute: typeof AppNotesIndexRoute
   AppStoriesIndexRoute: typeof AppStoriesIndexRoute
   AppVideosIndexRoute: typeof AppVideosIndexRoute
@@ -1293,7 +1314,6 @@ interface AppRouteRouteChildren {
   AppExamsIeltsHistoryRoute: typeof AppExamsIeltsHistoryRoute
   AppExamsToeicHistoryRoute: typeof AppExamsToeicHistoryRoute
   AppLessonsSlugPracticeRoute: typeof AppLessonsSlugPracticeRoute
-  AppPaymentsVnpayReturnRoute: typeof AppPaymentsVnpayReturnRoute
   AppVideosSlugDictationRoute: typeof AppVideosSlugDictationRoute
   AppVideosSlugShadowingRoute: typeof AppVideosSlugShadowingRoute
   AppVideosCategoriesCategorySlugRoute: typeof AppVideosCategoriesCategorySlugRoute
@@ -1320,13 +1340,14 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppHomeRoute: AppHomeRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppPaymentsPricingRoute: AppPaymentsPricingRoute,
   AppPaymentsUsageRoute: AppPaymentsUsageRoute,
   AppStoriesSlugRoute: AppStoriesSlugRoute,
   AppVocabularyItemIdRoute: AppVocabularyItemIdRoute,
+  AppVocabularyReviewRoute: AppVocabularyReviewRoute,
   AppVoicePreviewRoute: AppVoicePreviewRoute,
   AppLessonsIndexRoute: AppLessonsIndexRoute,
-  AppMistakesIndexRoute: AppMistakesIndexRoute,
   AppNotesIndexRoute: AppNotesIndexRoute,
   AppStoriesIndexRoute: AppStoriesIndexRoute,
   AppVideosIndexRoute: AppVideosIndexRoute,
@@ -1335,7 +1356,6 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppExamsIeltsHistoryRoute: AppExamsIeltsHistoryRoute,
   AppExamsToeicHistoryRoute: AppExamsToeicHistoryRoute,
   AppLessonsSlugPracticeRoute: AppLessonsSlugPracticeRoute,
-  AppPaymentsVnpayReturnRoute: AppPaymentsVnpayReturnRoute,
   AppVideosSlugDictationRoute: AppVideosSlugDictationRoute,
   AppVideosSlugShadowingRoute: AppVideosSlugShadowingRoute,
   AppVideosCategoriesCategorySlugRoute: AppVideosCategoriesCategorySlugRoute,
@@ -1400,6 +1420,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  ContactRoute: ContactRoute,
   ErrorRoute: ErrorRoute,
   NotFoundRoute: NotFoundRoute,
   OnboardingRoute: OnboardingRoute,

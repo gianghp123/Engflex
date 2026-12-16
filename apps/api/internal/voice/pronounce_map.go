@@ -2,8 +2,10 @@ package voice
 
 import (
 	"encoding/json"
-	"engflex-api/internal/modules/conversations/dtos/responses"
 	"math"
+
+	"engflex-api/internal/modules/conversations/dtos/responses"
+	"engflex-api/internal/voice/calibration"
 )
 
 // maxPronounceCurvePoints caps every contour the panel draws. The container
@@ -22,11 +24,13 @@ type containerPhone struct {
 // Actual is any: the phone path carries a string, the word path carries null
 // (or omits the key) — both map to "".
 type containerWordError struct {
-	Word       string           `json:"word"`
-	Expected   string           `json:"expected"`
-	Actual     any              `json:"actual"`
-	Confidence float64          `json:"confidence"`
-	Phones     []containerPhone `json:"phones"`
+	Word          string           `json:"word"`
+	Expected      string           `json:"expected"`
+	Actual        any              `json:"actual"`
+	Position      int              `json:"position"`
+	PhoneDistance float64          `json:"phone_distance"`
+	Confidence    float64          `json:"confidence"`
+	Phones        []containerPhone `json:"phones"`
 }
 
 type containerDifferences struct {
@@ -35,6 +39,8 @@ type containerDifferences struct {
 	Errors            []containerWordError `json:"errors"`
 	ExpectedVector    []float64            `json:"expected_vector"`
 	TranscribedVector []float64            `json:"transcribed_vector"`
+	WordsWithErrors   []string             `json:"words_with_errors"`
+	ExpectedPhones    [][]string           `json:"expected_phones"`
 }
 
 type containerProsody struct {
@@ -44,11 +50,13 @@ type containerProsody struct {
 
 // containerAssessment is the raw POST /pronunciation reply: no envelope.
 type containerAssessment struct {
-	AcousticDistance float64              `json:"acoustic_distance"`
-	Transcribe       string               `json:"transcribe"`
-	Differences      containerDifferences `json:"differences"`
-	Prosody          containerProsody     `json:"prosody"`
-	Feedback         string               `json:"feedback"`
+	AcousticDistance    float64              `json:"acoustic_distance"`
+	ReferenceDurationMS int                  `json:"reference_duration_ms"`
+	LearnerDurationMS   int                  `json:"learner_duration_ms"`
+	Transcribe          string               `json:"transcribe"`
+	Differences         containerDifferences `json:"differences"`
+	Prosody             containerProsody     `json:"prosody"`
+	Feedback            string               `json:"feedback"`
 }
 
 // containerPhonemes is the raw POST /phonemes reply: the token each word owns.
@@ -57,15 +65,75 @@ type containerPhonemes struct {
 	Words    []string `json:"words"`
 }
 
-// learningScore grades pronunciation only: the container's blended score gives
-// 30% to an acoustic term that measures voice-timbre similarity to a TTS
-// reference, not pronunciation, so Go recomputes from the error rates.
-// acoustic_distance stays on the wire as a diagnostic, excluded from the grade.
-func learningScore(phonemeErrorRate, wordErrorRate float64) float64 {
-	term := func(rate float64) float64 {
-		return min(max(100*(1-rate), 0), 100)
+// ExtractFeatures computes the D11 v1 feature set from the raw assessment.
+// Missing fields degrade deterministically to zero; durations absent (old
+// containers) make LogLength 0 rather than a panic or an infinite value.
+func ExtractFeatures(a containerAssessment) calibration.Features {
+	diffs := a.Differences
+	words := len(diffs.ExpectedPhones)
+	flagged := len(diffs.WordsWithErrors)
+	flaggedShare := 0.0
+	if words > 0 {
+		flaggedShare = float64(flagged) / float64(words)
 	}
-	return math.Round((0.6*term(phonemeErrorRate)+0.4*term(wordErrorRate))*100) / 100
+
+	// D11 editMean: mean over ALL expected words; unflagged words contribute
+	// zero, so one bad word in ten is 0.1 rather than 1.0.
+	editTotal := 0.0
+	if words > 0 {
+		distances := make(map[int]float64, len(diffs.Errors))
+		for _, entry := range diffs.Errors {
+			distances[entry.Position] = entry.PhoneDistance
+		}
+		for index, phones := range diffs.ExpectedPhones {
+			denom := len(phones)
+			if denom < 1 {
+				denom = 1
+			}
+			editTotal += math.Min(1, distances[index]/float64(denom))
+		}
+	}
+	editMean := 0.0
+	if words > 0 {
+		editMean = editTotal / float64(words)
+	}
+
+	confidenceSum := 0.0
+	confidenceCount := 0
+	for _, entry := range diffs.Errors {
+		for _, phone := range entry.Phones {
+			if phone.Expected == phone.Heard {
+				continue
+			}
+			confidenceSum += phone.Confidence
+			confidenceCount++
+		}
+	}
+	meanWrongConfidence := 0.0
+	if confidenceCount > 0 {
+		meanWrongConfidence = confidenceSum / float64(confidenceCount)
+	}
+
+	acousticNorm := 0.0
+	if words > 0 {
+		acousticNorm = a.AcousticDistance / float64(words)
+	}
+	logLength := 0.0
+	logLengthKnown := a.ReferenceDurationMS > 0 && a.LearnerDurationMS > 0
+	if logLengthKnown {
+		logLength = math.Log(float64(a.LearnerDurationMS) / float64(a.ReferenceDurationMS))
+	}
+
+	return calibration.Features{
+		PhoneErrorRate:      diffs.PhonemeErrorRate,
+		WordErrorRate:       diffs.WordErrorRate,
+		FlaggedShare:        flaggedShare,
+		EditMean:            editMean,
+		MeanWrongConfidence: meanWrongConfidence,
+		AcousticNorm:        acousticNorm,
+		LogLength:           logLength,
+		LogLengthKnown:      logLengthKnown,
+	}
 }
 
 // downsampleCurve keeps short contours whole and strides long ones to at most
@@ -141,8 +209,15 @@ func mapContainerAssessment(assessmentRaw, phonemesRaw []byte) (*responses.Prono
 		})
 	}
 
+	// Degenerate assessments have no calibrated meaning: no expected words,
+	// or everything wrong, stays at the floor rather than being rewarded by
+	// the acoustic feature.
+	score := 0.0
+	if len(diffs.ExpectedPhones) > 0 && diffs.PhonemeErrorRate < 1 && diffs.WordErrorRate < 1 {
+		score = calibration.CalibratedScore(ExtractFeatures(assessment))
+	}
 	return &responses.PronounceResult{
-		Score:            learningScore(diffs.PhonemeErrorRate, diffs.WordErrorRate),
+		Score:            score,
 		Transcription:    assessment.Transcribe,
 		PhonemeErrorRate: diffs.PhonemeErrorRate,
 		WordErrorRate:    diffs.WordErrorRate,
@@ -157,4 +232,14 @@ func mapContainerAssessment(assessmentRaw, phonemesRaw []byte) (*responses.Prono
 		ReferencePhones: groupReferencePhones(phonemes.Phonemes, phonemes.Words),
 		Feedback:        assessment.Feedback,
 	}, nil
+}
+
+// ExtractFeaturesFromJSON decodes a recorded /pronunciation reply and extracts
+// its features; the fixture tests and benchmarks use this seam.
+func ExtractFeaturesFromJSON(raw []byte) (calibration.Features, error) {
+	var a containerAssessment
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return calibration.Features{}, err
+	}
+	return ExtractFeatures(a), nil
 }

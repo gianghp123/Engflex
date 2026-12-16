@@ -25,8 +25,8 @@ func NewCatalogService(categories repositories.ExamCategoryRepository, tests rep
 	return &CatalogService{categories: categories, tests: tests}
 }
 
-// onlyPublished is passed down from the caller's role: a learner may
-// only open a published test, an admin may preview a draft.
+// GetTest is the learner-facing read: onlyPublished is kept explicit so
+// callers must decide, but public handlers always pass true.
 func (s *CatalogService) GetTest(ctx context.Context, testID string, onlyPublished bool) (*models.ExamTestCatalog, error) {
 	test, err := s.tests.GetByID(ctx, testID, onlyPublished)
 	if err != nil {
@@ -95,11 +95,11 @@ func (s *CatalogService) parseCatalogTest(ctx context.Context, test *models.Exam
 	return test, nil
 }
 
-func (s *CatalogService) ListCategories(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error) {
-	if examType != "" && examType != enums.ExamTypeTOEIC && examType != enums.ExamTypeIELTS {
+func (s *CatalogService) ListCategories(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error) {
+	if f.Type != "" && f.Type != enums.ExamTypeTOEIC && f.Type != enums.ExamTypeIELTS {
 		return nil, common.BadRequest("invalid exam type")
 	}
-	categories, err := s.categories.List(ctx, examType)
+	categories, err := s.categories.List(ctx, f)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
 		logger.Report(ctx, "list exam categories failed", appErr)
@@ -109,7 +109,7 @@ func (s *CatalogService) ListCategories(ctx context.Context, examType enums.Exam
 	return categories, nil
 }
 
-func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req requests.ListExamTests, isAdmin bool) ([]*models.ExamTestCatalog, int64, error) {
+func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req requests.ListExamTests, includeDrafts bool) ([]*models.ExamTestCatalog, int64, error) {
 	category, err := s.categories.GetByID(ctx, categoryID)
 	if err != nil {
 		appErr := common.FromDBError(err, "exam category")
@@ -130,7 +130,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req r
 		pageSize = common.MaxPageSize
 	}
 	status := req.PublishStatus
-	if !isAdmin {
+	if !includeDrafts {
 		status = ""
 	}
 	f := repositories.ExamTestFilter{
@@ -138,7 +138,7 @@ func (s *CatalogService) ListTests(ctx context.Context, categoryID string, req r
 		Status:        status,
 		Skill:         req.Skill,
 		SubType:       req.SubType,
-		OnlyPublished: !isAdmin,
+		OnlyPublished: !includeDrafts,
 		Limit:         pageSize,
 		Offset:        utils.Offset(page, pageSize),
 	}

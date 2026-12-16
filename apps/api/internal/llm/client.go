@@ -9,8 +9,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"engflex-api/config"
@@ -20,10 +22,32 @@ import (
 	"github.com/openai/openai-go/v3/shared"
 )
 
+// Message is one chat message. Role is "system", "user" or "assistant".
+type Message struct {
+	Role    string
+	Content string
+}
+
+// ErrRefused means the model explicitly refused to answer. Callers map it to
+// 422 and must not retry — a reminder cannot un-refuse.
+var ErrRefused = errors.New("llm refused to answer")
+
+// ClientOption configures the SDK handle (headers, transport). It is a
+// function (not an interface alias) so mockery does not try to mock the SDK's
+// internal RequestOption interface.
+type ClientOption func(*[]option.RequestOption)
+
+// WithHeader adds one request header (e.g. the analyze session marker).
+func WithHeader(key, value string) ClientOption {
+	return func(opts *[]option.RequestOption) {
+		*opts = append(*opts, option.WithHeader(key, value))
+	}
+}
+
 // LLMClient talks to an OpenAI-compatible chat endpoint.
 type LLMClient interface {
 	CompleteText(ctx context.Context, prompt string) (string, error)
-	CompleteStructured(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) error
+	CompleteStructured(ctx context.Context, messages []Message, output any, schemaName string, schema map[string]any) error
 }
 
 type httpLLMClient struct {
@@ -33,11 +57,20 @@ type httpLLMClient struct {
 }
 
 // NewHTTPLLMClient builds the client over the shared SDK handle.
-func NewHTTPLLMClient(cfg config.LLMConfig) LLMClient {
-	sdk := openai.NewClient(
+func NewHTTPLLMClient(cfg config.LLMConfig, opts ...ClientOption) LLMClient {
+	userAgent := cfg.UserAgent
+	if userAgent == "" {
+		userAgent = "engflex-voice/0.1"
+	}
+	base := []option.RequestOption{
 		option.WithAPIKey(cfg.APIKey),
 		option.WithBaseURL(cfg.BaseURL),
-	)
+		option.WithHeader("User-Agent", userAgent),
+	}
+	for _, apply := range opts {
+		apply(&base)
+	}
+	sdk := openai.NewClient(base...)
 	return &httpLLMClient{sdk: &sdk, model: cfg.Model, timeout: cfg.Timeout}
 }
 
@@ -73,13 +106,13 @@ func (c *httpLLMClient) CompleteText(ctx context.Context, prompt string) (string
 	return resp.Choices[0].Message.Content, nil
 }
 
-func (c *httpLLMClient) CompleteStructured(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) error {
+func (c *httpLLMClient) CompleteStructured(ctx context.Context, messages []Message, output any, schemaName string, schema map[string]any) error {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	resp, err := c.sdk.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 		Model:    openai.ChatModel(c.model),
-		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage(prompt)},
+		Messages: chatMessages(messages),
 		ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{
 			OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{
 				Type: "json_schema",
@@ -95,21 +128,29 @@ func (c *httpLLMClient) CompleteStructured(ctx context.Context, prompt string, o
 	if err != nil {
 		slog.InfoContext(ctx, "llm call",
 			"model", c.model, "op", "complete_structured", "schema", schemaName,
-			"prompt_hash", promptHash(prompt), "prompt_len", len(prompt),
+			"prompt_hash", messagesHash(messages), "prompt_len", messagesLen(messages),
 			"latency_ms", time.Since(start).Milliseconds(), "status", "error")
 		return err
 	}
 	if len(resp.Choices) == 0 {
 		slog.InfoContext(ctx, "llm call",
 			"model", c.model, "op", "complete_structured", "schema", schemaName,
-			"prompt_hash", promptHash(prompt), "prompt_len", len(prompt),
+			"prompt_hash", messagesHash(messages), "prompt_len", messagesLen(messages),
 			"latency_ms", time.Since(start).Milliseconds(), "status", "empty_choices")
 		return fmt.Errorf("no completion choices returned")
+	}
+	if refusal := resp.Choices[0].Message.Refusal; refusal != "" {
+		// Never log the refusal text: it can quote learner content.
+		slog.InfoContext(ctx, "llm call",
+			"model", c.model, "op", "complete_structured", "schema", schemaName,
+			"prompt_hash", messagesHash(messages), "prompt_len", messagesLen(messages),
+			"latency_ms", time.Since(start).Milliseconds(), "status", "refused")
+		return ErrRefused
 	}
 	content := resp.Choices[0].Message.Content
 	logArgs := []any{
 		"model", c.model, "op", "complete_structured", "schema", schemaName,
-		"prompt_hash", promptHash(prompt), "prompt_len", len(prompt),
+		"prompt_hash", messagesHash(messages), "prompt_len", messagesLen(messages),
 		"prompt_tokens", resp.Usage.PromptTokens, "completion_tokens", resp.Usage.CompletionTokens,
 		"latency_ms", time.Since(start).Milliseconds(),
 	}
@@ -128,6 +169,41 @@ func (c *httpLLMClient) CompleteStructured(ctx context.Context, prompt string, o
 	}
 	slog.InfoContext(ctx, "llm call", append(logArgs, "status", "repaired")...)
 	return nil
+}
+
+func chatMessages(messages []Message) []openai.ChatCompletionMessageParamUnion {
+	out := make([]openai.ChatCompletionMessageParamUnion, 0, len(messages))
+	for _, message := range messages {
+		switch strings.ToLower(strings.TrimSpace(message.Role)) {
+		case "system":
+			out = append(out, openai.SystemMessage(message.Content))
+		case "assistant":
+			out = append(out, openai.AssistantMessage(message.Content))
+		default:
+			out = append(out, openai.UserMessage(message.Content))
+		}
+	}
+	return out
+}
+
+func messagesLen(messages []Message) int {
+	total := 0
+	for _, message := range messages {
+		total += len(message.Role) + len(message.Content)
+	}
+	return total
+}
+
+// messagesHash is the logging-only digest of a multi-message prompt.
+func messagesHash(messages []Message) string {
+	h := sha256.New()
+	for _, message := range messages {
+		_, _ = h.Write([]byte(strings.ToLower(message.Role)))
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write([]byte(message.Content))
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // promptHash is a 16-hex-char prefix of the prompt's sha256. Logs carry the

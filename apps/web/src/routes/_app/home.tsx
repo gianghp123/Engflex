@@ -1,25 +1,15 @@
 import { useUser } from "@clerk/tanstack-react-start";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { BookOpenText, Flame } from "lucide-react";
-import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { QueryErrorCard } from "#/components/common/query-error-card";
 import { ProgressRing, StatCard } from "#/components/common/stat-card";
-import { Button } from "#/components/ui/button";
-import {
-	Empty,
-	EmptyContent,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useProgress } from "#/features/attempts/queries";
 import { ActiveLessonCard } from "#/features/dashboard/components/active-lesson-card";
 import { LiveVoicePartnerCard } from "#/features/dashboard/components/live-voice-partner-card";
-import { TopMistakesCard } from "#/features/dashboard/components/top-mistakes-card";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
@@ -28,10 +18,9 @@ export const Route = createFileRoute("/_app/home")({
 });
 
 function DashboardPage() {
-	useBreadcrumbs([
-		{ label: m["nav.item.home"](), to: APP_ROUTES.HOME },
-		{ label: m["nav.group.practice"]() },
-	]);
+	// Single crumb: the dashboard IS home — a self-link plus the sidebar group
+	// label ("Trang chủ > Luyện tập hằng ngày") read as a broken trail.
+	useBreadcrumbs([{ label: m["nav.item.home"]() }]);
 	const { user } = useUser();
 	const firstName = user?.firstName;
 	const progress = useProgress();
@@ -56,21 +45,6 @@ function DashboardPage() {
 				description: today,
 			}}
 		>
-			<div className="grid gap-4 lg:grid-cols-12">
-				<div className="lg:col-span-7">
-					<ActiveLessonCard />
-				</div>
-				<div className="lg:col-span-5">
-					<LiveVoicePartnerCard />
-				</div>
-			</div>
-
-			<div className="grid gap-4 lg:grid-cols-12">
-				<div className="lg:col-span-7">
-					<TopMistakesCard />
-				</div>
-			</div>
-
 			{progress.isError ? (
 				<QueryErrorCard
 					onRetry={() => void progress.refetch()}
@@ -127,28 +101,14 @@ function DashboardPage() {
 					/>
 				</div>
 			) : null}
-
-			<section className="flex flex-col gap-3">
-				<h2 className="text-lg font-bold tracking-tight text-foreground">
-					{m["dashboard.sequence.title"]()}
-				</h2>
-				<Empty className="surface-card items-center text-center">
-					<MoMascot variant="nice" size={72} />
-					<EmptyHeader>
-						<EmptyTitle>{m["dashboard.zero.sequenceTitle"]()}</EmptyTitle>
-						<EmptyDescription>
-							{m["dashboard.zero.sequenceBody"]()}
-						</EmptyDescription>
-					</EmptyHeader>
-					<EmptyContent>
-						<Button asChild className="btn btn-primary">
-							<Link to={APP_ROUTES.LESSONS.LIST}>
-								{m["dashboard.zero.sequenceCta"]()}
-							</Link>
-						</Button>
-					</EmptyContent>
-				</Empty>
-			</section>
+			<div className="grid gap-4 lg:grid-cols-12">
+				<div className="lg:col-span-7">
+					<ActiveLessonCard />
+				</div>
+				<div className="lg:col-span-5">
+					<LiveVoicePartnerCard />
+				</div>
+			</div>
 		</PageLayout>
 	);
 }

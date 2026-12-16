@@ -99,8 +99,7 @@ export function AudioPlayer({
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
-					className="btn btn-outline px-2"
+					className="btn btn-outline h-12 px-2"
 					aria-label={m["lessons.listening.restart"]()}
 					title={m["lessons.listening.restart"]()}
 					onClick={() => {

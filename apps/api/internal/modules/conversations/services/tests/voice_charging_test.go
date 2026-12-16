@@ -6,7 +6,6 @@ package tests
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -35,13 +34,11 @@ import (
 // panics on the nil embedded value — an unexpected call fails loudly.
 type fakeVoice struct {
 	voice.VoiceClient
-	start      *voice.StartResponse
-	startErr   error
-	analyze    *voice.AnalyzeTurnResponse
-	analyzeErr error
-	startReq   **voice.StartRequest
-	endErr     error
-	ended      *[]string
+	start    *voice.StartResponse
+	startErr error
+	startReq **voice.StartRequest
+	endErr   error
+	ended    *[]string
 }
 
 func (f fakeVoice) Start(ctx context.Context, req voice.StartRequest) (*voice.StartResponse, error) {
@@ -49,10 +46,6 @@ func (f fakeVoice) Start(ctx context.Context, req voice.StartRequest) (*voice.St
 		*f.startReq = &req
 	}
 	return f.start, f.startErr
-}
-
-func (f fakeVoice) AnalyzeTurn(ctx context.Context, req voice.AnalyzeTurnRequest) (*voice.AnalyzeTurnResponse, error) {
-	return f.analyze, f.analyzeErr
 }
 
 func (f fakeVoice) End(ctx context.Context, engineSessionID string) error {
@@ -427,18 +420,19 @@ func TestAnalyzeTurnEnforcement(t *testing.T) {
 
 			turns := repomocks.NewMockConversationTurnRepository(t)
 			feedbacks := repomocks.NewMockFeedbackRepository(t)
-			var engine fakeVoice
+			client := llmmocks.NewMockLLMClient(t)
 			if tt.wantStatus == 0 {
 				turns.EXPECT().GetTurnByPosition(mock.Anything, convID, 1).Return(voiceChargingTurn(), nil).Once()
 				turns.EXPECT().ListTurns(mock.Anything, convID).Return([]*models.ConversationTurn{voiceChargingTurn()}, nil).Once()
-				engine = fakeVoice{analyze: &voice.AnalyzeTurnResponse{Feedback: json.RawMessage(good)}}
+				client.On("CompleteStructured", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+					Run(fillFeedback(t, good)).Return(nil).Once()
 				feedbacks.EXPECT().GetByTurnID(mock.Anything, voiceChargingTurn().ID).
 					Return(nil, gorm.ErrRecordNotFound).Once()
 				feedbacks.EXPECT().Upsert(mock.Anything, mock.Anything).Return(nil).Once()
 			}
 
-			svc := services.NewConversationService(conversations, turns, engine,
-				voicemocks.NewMockPronounceEngine(t), llmmocks.NewMockLLMClient(t), 300, feedbacks,
+			svc := services.NewConversationService(conversations, turns, voicemocks.NewMockVoiceClient(t),
+				voicemocks.NewMockPronounceEngine(t), client, 300, feedbacks,
 				repomocks.NewMockScenarioRepository(t), repomocks.NewMockPersonaRepository(t),
 				repomocks.NewMockUserProfileRepository(t), repomocks.NewMockVoiceSettingRepository(t),
 				usageEvents, deps)

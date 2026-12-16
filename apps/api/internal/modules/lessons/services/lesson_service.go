@@ -133,7 +133,7 @@ func (s *lessonService) filterByStatus(ctx context.Context, secs []*models.Lesso
 		logger.Report(ctx, "list lesson attempts for status filter failed", appErr, "userID", userID)
 		return nil, appErr
 	}
-	best := latestLessonAttempts(rows)
+	best := representativeLessonAttempts(rows)
 	out := make([]*models.LessonSection, 0, len(secs))
 	for _, sec := range secs {
 		units := sec.Units[:0]

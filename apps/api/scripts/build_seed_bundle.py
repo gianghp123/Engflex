@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
+import seed_lexicon
 from minio.error import S3Error
 from seed_local import package_missing_assets
 from toeic_storage import minio_client
@@ -19,6 +20,7 @@ API_DIR = ROOT / "apps/api"
 CRAWL_ROOT = ROOT / "docs/crawl"
 TOEIC_IDS = ("6853", "6854", "6855", "6856", "6857", "6859", "6860")
 STORIES = ("ammachi-s-amazing-machines", "the-cloud-messenger", "the-girl-who-could-not-stop-laughing", "too-big-too-small")
+LEXICON_PATH = "db/lexicon/vocabulary.json"
 
 
 def copy_file(source: Path, destination: Path) -> None:
@@ -122,12 +124,26 @@ def copy_source_archive(output: Path) -> None:
     copy_file(API_DIR / "data/stories/translations_vi.json", output / "db/stories/translations_vi.json")
 
 
+def copy_lexicon(output: Path, conn) -> seed_bundle.SeedImport:
+    """Bake the preinstalled dictionary into the bundle as upsert-ready rows.
+
+    Runs the lexicon pipeline (WordNet + CMUdict + EN-VI, CEFR ranked by the
+    content visible to `conn`) so a deploy never touches the upstream
+    sources; the consumer upserts the payload as-is.
+    """
+    rows, _skipped, _content_terms = seed_lexicon.gather_rows(conn)
+    destination = output / LEXICON_PATH
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    return seed_bundle.SeedImport(kind="lexicon", path=LEXICON_PATH)
+
+
 def git_commit() -> str:
     import subprocess
     return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str]) -> seed_bundle.SeedManifest:
+def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str], conn) -> seed_bundle.SeedManifest:
     output.mkdir(parents=True, exist_ok=True)
     client = minio_client()
     imports: list[seed_bundle.SeedImport] = []
@@ -139,6 +155,8 @@ def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str
         copy_lesson_audio(output, client)
     if "ielts" not in skip:
         imports.append(copy_ielts(output))
+    if "lexicon" not in skip:
+        imports.append(copy_lexicon(output, conn))
     copy_source_archive(output)
     manifest = seed_bundle.build_manifest(output, bundle_id, git_commit())
     manifest = seed_bundle.SeedManifest(
@@ -158,7 +176,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--allow-incomplete", action="store_true")
-    parser.add_argument("--skip", action="append", default=[], choices=("toeic", "stories", "lesson-audio", "ielts"))
+    parser.add_argument("--skip", action="append", default=[], choices=("toeic", "stories", "lesson-audio", "ielts", "lexicon"))
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.dry_run:
@@ -169,7 +187,14 @@ def main() -> None:
     from dotenv import load_dotenv
 
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-    manifest = build(args.output, args.bundle_id, allow_incomplete=args.allow_incomplete, skip=set(args.skip))
+    import seed_local
+
+    seed_local.load_env()
+    conn = seed_local.connect()
+    try:
+        manifest = build(args.output, args.bundle_id, allow_incomplete=args.allow_incomplete, skip=set(args.skip), conn=conn)
+    finally:
+        conn.close()
     print(f"built {manifest.bundle_id}: {len(manifest.objects)} objects, {len(manifest.imports)} imports")
 
 

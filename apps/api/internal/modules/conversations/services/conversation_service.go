@@ -61,6 +61,9 @@ type ConversationService struct {
 	voice         voice.VoiceClient
 	pronounce     voice.PronounceEngine
 	llm           llm.LLMClient
+	// analyzeLLM is the same client with the analyze session header; nil falls
+	// back to llm (tests that do not wire the split).
+	analyzeLLM    llm.LLMClient
 	maxDuration   int
 	feedbacks     repositories.FeedbackRepository
 	scenarios     repositories.ScenarioRepository
@@ -70,6 +73,10 @@ type ConversationService struct {
 	usageEvents   repositories.UsageEventRepository
 	access        *AccessDependencies
 }
+
+// SetAnalyzeLLM installs the analyze-specific client (session header only on
+// analyze, not on session summaries).
+func (s *ConversationService) SetAnalyzeLLM(client llm.LLMClient) { s.analyzeLLM = client }
 
 // NewConversationService builds the service over repository + engine interfaces.
 // access must be non-nil: Start and AnalyzeTurn fail closed (503
@@ -763,7 +770,7 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 	transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
 	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
 	var out schemas.SessionSummaryLLM
-	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
 		logger.Report(ctx, "session summary failed", err, "conversationID", id)
 		return nil, common.ServiceUnavailable("summary unavailable")
 	}

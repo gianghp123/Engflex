@@ -2,14 +2,29 @@ package repositories
 
 import (
 	"context"
-	"engflex-api/internal/database/models"
 
 	"gorm.io/gorm"
+
+	"engflex-api/internal/common/enums"
+	"engflex-api/internal/database/models"
 )
+
+// VideoCategoryPreviewFilter is the category-preview predicate. OnlyPublished
+// forces the learner scope (published counts and previews, empty categories
+// dropped); the caller derives it from the requester's role at the
+// controller boundary.
+type VideoCategoryPreviewFilter struct {
+	PreviewK      int
+	OnlyPublished bool
+}
 
 type VideoCategoryRepository interface {
 	List(ctx context.Context, limit, offset int) ([]*models.VideoCategory, error)
-	ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error)
+	// ListWithPreview returns every category with its video count and up to
+	// PreviewK newest videos in filter scope. Unscoped filters keep totals
+	// and draft previews (admin authoring); OnlyPublished keeps published
+	// only, so no draft card reaches the learner hub.
+	ListWithPreview(ctx context.Context, f VideoCategoryPreviewFilter) ([]*models.VideoCategoryCatalog, error)
 	GetByID(ctx context.Context, id string) (*models.VideoCategory, error)
 	Create(ctx context.Context, category *models.VideoCategory) error
 	Update(ctx context.Context, category *models.VideoCategory) error
@@ -85,19 +100,35 @@ func (r *videoCategoryRepository) List(ctx context.Context, limit int, offset in
 	return categories, nil
 }
 
-func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, previewK int) ([]*models.VideoCategoryCatalog, error) {
+func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, f VideoCategoryPreviewFilter) ([]*models.VideoCategoryCatalog, error) {
+	// Null statusParam disables the predicate (unscoped); published scopes
+	// the ranking itself, so the learner top-k is taken among published rows.
+	var statusParam any
+	if f.OnlyPublished {
+		statusParam = string(enums.PublishStatusPublished)
+	}
 	const rankedVideoIDs = `
 		SELECT ranked.id FROM (
 			SELECT e.id,
 				ROW_NUMBER() OVER (PARTITION BY e.category_id ORDER BY e.created_at DESC, e.id ASC) AS rn
 			FROM video_exercises e
+			WHERE (CAST(? AS TEXT) IS NULL OR e.status = CAST(? AS TEXT))
 		) AS ranked WHERE ranked.rn <= ?`
 	categories := make([]*models.VideoCategoryCatalog, 0)
 	if err := r.db.WithContext(ctx).
-		Select("video_categories.*, (SELECT COUNT(*) FROM video_exercises e WHERE e.category_id = video_categories.id) AS video_count").
+		Select("video_categories.*, (SELECT COUNT(*) FROM video_exercises e WHERE e.category_id = video_categories.id AND (? OR e.status = ?)) AS video_count", !f.OnlyPublished, enums.PublishStatusPublished).
 		Order("video_categories.name ASC").
 		Find(&categories).Error; err != nil {
 		return nil, err
+	}
+	if f.OnlyPublished {
+		visible := categories[:0]
+		for _, c := range categories {
+			if c.VideoCount > 0 {
+				visible = append(visible, c)
+			}
+		}
+		categories = visible
 	}
 	if len(categories) == 0 {
 		return categories, nil
@@ -110,10 +141,14 @@ func (r *videoCategoryRepository) ListWithPreview(ctx context.Context, previewK 
 		byID[c.ID] = c
 	}
 
-	var videos []*models.VideoExercise
-	if err := r.db.WithContext(ctx).
+	videosQuery := r.db.WithContext(ctx).
 		Where("video_exercises.category_id IN ?", ids).
-		Where("video_exercises.id IN ("+rankedVideoIDs+")", previewK).
+		Where("video_exercises.id IN ("+rankedVideoIDs+")", statusParam, statusParam, f.PreviewK)
+	if f.OnlyPublished {
+		videosQuery = videosQuery.Where("video_exercises.status = ?", enums.PublishStatusPublished)
+	}
+	var videos []*models.VideoExercise
+	if err := videosQuery.
 		Order("video_exercises.created_at DESC, video_exercises.id ASC").
 		Find(&videos).Error; err != nil {
 		return nil, err

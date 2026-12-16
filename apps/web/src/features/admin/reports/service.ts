@@ -34,15 +34,16 @@ export function resolveConversationReport(
 	);
 }
 
-export function refundConversation(
-	id: string,
+export function refundUserCredits(
+	userId: string,
+	amount: number,
 	reason: string,
 ): Promise<{ refundedCredits: number }> {
 	return api<{ refundedCredits: number }>(
-		API_ROUTES.ADMIN.CONVERSATION_REFUND(id),
+		API_ROUTES.ADMIN.USER_CREDIT_REFUND(userId),
 		{
 			method: "POST",
-			body: JSON.stringify({ reason }),
+			body: JSON.stringify({ amount, reason }),
 		},
 	);
 }

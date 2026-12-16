@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "lookup": {
+    "placeholder": "Search a word or sentence…",
+    "tab": {
+      "dictionary": "Dictionary",
+      "translate": "Translate"
+    },
+    "translation": {
+      "title": "Translation",
+      "action": "Translate",
+      "hint": "Press Enter or Translate.",
+      "translating": "Translating…",
+      "failed": "Couldn’t translate that. Please try again.",
+      "rateLimited": "Too many translations — please wait a moment and try again.",
+      "empty": "Type a sentence to translate.",
+      "unavailable": "Set an explanation language other than English to translate.",
+      "tooLong": "Translation is limited to {max} characters.",
+      "fallback": "No dictionary entry — translated instead."
+    },
+    "close": "Close"
+  }
+}

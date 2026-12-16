@@ -5,6 +5,7 @@
       "home": "Trang chủ",
       "pricing": "Bảng giá",
       "about": "Giới thiệu",
+      "contact": "Liên hệ",
       "menu": "Menu",
       "openMenu": "Mở menu",
       "signIn": "Đăng nhập",
@@ -51,13 +52,13 @@
     "testimonials": {
       "title": "Học viên nói gì",
       "body": "Lời chứng thực mẫu — sẽ thay bằng lời thật trước khi ra mắt.",
-      "oneQuote": "Trước đây tôi nhẩm lại câu năm lần trong đầu rồi mới dám nói. Giờ tôi gọi cà phê luôn.",
+      "oneQuote": "Trước đây tôi phải nhẩm đi nhẩm lại câu trong đầu mãi mới dám nói. Giờ tôi gọi cà phê bằng tiếng Anh luôn.",
       "oneName": "Linh N.",
       "oneLevel": "Trình độ A2",
       "twoQuote": "Phản hồi cho tôi biết người bản xứ sẽ nói thế nào, chứ không chỉ đúng hay sai.",
       "twoName": "Trang P.",
       "twoLevel": "Trình độ B1",
-      "threeQuote": "Hai mươi phút trên tàu mỗi sáng. Cả thói quen chỉ có vậy, và ngắn nên tôi giữ được.",
+      "threeQuote": "Hai mươi phút trên tàu mỗi sáng. Thói quen chỉ có vậy — ngắn nên tôi giữ được.",
       "threeName": "Minh Đ.",
       "threeLevel": "Trình độ B2"
     },
@@ -91,8 +92,7 @@
     },
     "meta": {
       "title": "Engflex — luyện tiếng Anh ở mọi trình độ",
-      "description": "{lessons} bài học từ A1 đến C2 với đủ bốn kỹ năng nghe, nói, đọc, viết, {questions} câu hỏi có giải thích và {scenarios} tình huống hội thoại cùng người bạn luôn đáp lời.",
-      "descriptionFallback": "Luyện tiếng Anh từ A1 đến C2 với đủ bốn kỹ năng nghe, nói, đọc, viết, câu hỏi có giải thích và tình huống hội thoại cùng người bạn luôn đáp lời."
+      "description": "{lessons} bài học từ A1 đến C2 với đủ bốn kỹ năng nghe, nói, đọc, viết, {questions} câu hỏi có giải thích và {scenarios} tình huống hội thoại cùng người bạn luôn đáp lời."
     }
   }
 }

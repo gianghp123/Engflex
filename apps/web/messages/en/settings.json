@@ -1,0 +1,33 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settings": {
+    "nav": {
+      "label": "Settings"
+    },
+    "page": {
+      "title": "Settings",
+      "subtitle": "Manage your learning preferences and app settings."
+    },
+    "review": {
+      "title": "Review schedule",
+      "hint": "Daily limits and the FSRS memory model. Changes apply to your next review session.",
+      "loadError": "Could not load your settings.",
+      "newPerDay": {
+        "label": "New words per day",
+        "hint": "How many never-reviewed words a session may introduce (5–100)."
+      },
+      "reviewsPerDay": {
+        "label": "Reviews per day",
+        "hint": "How many due reviews a session may serve (10–500)."
+      },
+      "requestRetention": {
+        "label": "Desired retention",
+        "hint": "The recall probability you aim for at review time, 0.70–0.99. Higher means more frequent reviews."
+      },
+      "maximumInterval": {
+        "label": "Maximum interval",
+        "hint": "The longest gap between reviews, in days (1–36500)."
+      }
+    }
+  }
+}

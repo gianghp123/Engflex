@@ -38,7 +38,7 @@ import {
 } from "#/features/admin/components/data-table";
 import {
 	useConversationReports,
-	useRefundConversation,
+	useRefundUserCredits,
 	useResolveConversationReport,
 } from "#/features/admin/reports/queries";
 import { enumOptions } from "#/lib/enum-options";
@@ -62,13 +62,19 @@ export function ReportsPanel() {
 	const [status, setStatus] = useState<ConversationReportStatus | "">("open");
 	const query = useConversationReports(page, DefaultPageSize, status);
 	const resolveMutation = useResolveConversationReport();
-	const refundMutation = useRefundConversation();
+	const refundMutation = useRefundUserCredits();
 
 	const [target, setTarget] = useState<ConversationReport | null>(null);
 	const [adminNote, setAdminNote] = useState("");
 	const [doRefund, setDoRefund] = useState(false);
-	const [conversationId, setConversationId] = useState("");
+	const [userId, setUserId] = useState("");
+	const [amount, setAmount] = useState("1");
 	const [reason, setReason] = useState("");
+	const parsedAmount = Number(amount);
+	const refundAmountValid =
+		Number.isInteger(parsedAmount) &&
+		parsedAmount >= 1 &&
+		parsedAmount <= 100000;
 
 	const rows = query.data?.items ?? [];
 	const columns: DataTableColumn<ConversationReport>[] = [
@@ -165,8 +171,9 @@ export function ReportsPanel() {
 	}
 
 	function submitDirectRefund() {
+		if (!refundAmountValid) return;
 		refundMutation.mutate(
-			{ id: conversationId.trim(), reason },
+			{ userId: userId.trim(), amount: parsedAmount, reason },
 			{
 				onSuccess: (result) => {
 					toast.success(
@@ -174,7 +181,8 @@ export function ReportsPanel() {
 							credits: result.refundedCredits,
 						}),
 					);
-					setConversationId("");
+					setUserId("");
+					setAmount("1");
 					setReason("");
 				},
 				onError: (error) =>
@@ -241,11 +249,22 @@ export function ReportsPanel() {
 					</p>
 				</div>
 				<Field>
-					<FieldLabel>{m["admin.reports.conversationId"]()}</FieldLabel>
+					<FieldLabel>{m["admin.reports.userId"]()}</FieldLabel>
 					<Input
-						value={conversationId}
-						onChange={(event) => setConversationId(event.target.value)}
-						placeholder="00000000-0000-0000-0000-000000000000"
+						value={userId}
+						onChange={(event) => setUserId(event.target.value)}
+						placeholder="user_..."
+					/>
+				</Field>
+				<Field>
+					<FieldLabel>{m["admin.reports.credits"]()}</FieldLabel>
+					<Input
+						type="number"
+						min={1}
+						max={100000}
+						step={1}
+						value={amount}
+						onChange={(event) => setAmount(event.target.value)}
 					/>
 				</Field>
 				<Field>
@@ -260,7 +279,9 @@ export function ReportsPanel() {
 					type="button"
 					className="w-fit"
 					pending={refundMutation.isPending}
-					disabled={!conversationId.trim() || reason.trim().length === 0}
+					disabled={
+						!userId.trim() || !refundAmountValid || reason.trim().length === 0
+					}
 					onClick={submitDirectRefund}
 				>
 					{m["admin.reports.refundSubmit"]()}

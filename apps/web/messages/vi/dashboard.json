@@ -16,17 +16,9 @@
       "voiceGoal": "{done} / {goal} phút",
       "lessons": "Bài đã xong"
     },
-    "sequence": {
-      "title": "Chuỗi luyện tập hôm nay"
-    },
-    "zero": {
-      "sequenceTitle": "Sắp tới",
-      "sequenceBody": "Học xong một bài, Mo sẽ xếp bài tiếp theo cho bạn.",
-      "sequenceCta": "Xem các bài học"
-    },
     "voicePartner": {
       "title": "Đóng vai hội thoại tự nhiên",
-      "description": "Luyện hội thoại trực tiếp với nhận diện giọng nói độ trễ thấp.",
+      "description": "Trò chuyện trực tiếp cùng Mo — AI nghe bạn nói và đáp lời gần như tức thì.",
       "selected": "Đã chọn",
       "ready": "Sẵn sàng",
       "start": "Bắt đầu hội thoại"

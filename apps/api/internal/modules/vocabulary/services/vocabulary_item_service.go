@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -28,7 +29,7 @@ import (
 type VocabularyItemService interface {
 	List(ctx context.Context, req requests.ListVocabulary, isAdmin bool) ([]*models.VocabularyItem, int64, error)
 	GetByID(ctx context.Context, id, userID string, isAdmin bool) (*models.VocabularyItem, error)
-	Lookup(ctx context.Context, userID, term string) (*models.VocabularyItem, bool, error)
+	Lookup(ctx context.Context, userID, term string) (*models.VocabularyItem, bool, string, error)
 	AddWord(ctx context.Context, userID string, req requests.AddUserVocabularyWord) (*models.VocabularyItem, error)
 	Create(ctx context.Context, userID string, req requests.CreateVocabularyItem) (*models.VocabularyItem, error)
 	CreateSystemEntry(ctx context.Context, req requests.CreateVocabularyItem) (*models.VocabularyItem, error)
@@ -81,8 +82,99 @@ func (s *vocabularyItemService) List(ctx context.Context, req requests.ListVocab
 		logger.Report(ctx, "count vocabulary items failed", appErr)
 		return nil, 0, appErr
 	}
+	if f.OnlyPublished && f.Search != "" && page == 1 {
+		key := utils.TermKey(f.Search)
+		if len(items) < pageSize && len([]rune(key)) >= 3 {
+			items, err = s.fillFuzzy(ctx, items, f, key, pageSize)
+			if err != nil {
+				return nil, 0, err
+			}
+		}
+	}
+	// Fuzzy fills are additions beyond the substring count; never report a
+	// total smaller than the page the learner can actually see.
+	if int64(len(items)) > total {
+		total = int64(len(items))
+	}
 	slog.InfoContext(ctx, "vocabulary items listed", "count", len(items), "total", total)
 	return items, total, nil
+}
+
+// fuzzyCandidateCap bounds the one extra query that feeds typo suggestions.
+const fuzzyCandidateCap = 300
+
+// fuzzyMaxDistance is the suggestion threshold by search length: short words
+// tolerate one edit, medium two, long three.
+func fuzzyMaxDistance(n int) int {
+	switch {
+	case n <= 4:
+		return 1
+	case n <= 7:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// fillFuzzy appends near-spelling dictionary headwords to a short first page.
+// Candidates come from one prefix query; filtering and ordering stay in Go so
+// Count (substring semantics) is untouched.
+func (s *vocabularyItemService) fillFuzzy(ctx context.Context, items []*models.VocabularyItem, f repositories.VocabularyItemFilter, key string, pageSize int) ([]*models.VocabularyItem, error) {
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		seen[utils.TermKey(item.Term)] = true
+	}
+	r := []rune(key)
+	cands, err := s.repo.ListByTermKeyPrefix(ctx, string(r[:3]), fuzzyCandidateCap)
+	if err != nil {
+		appErr := common.FromDBError(err, "vocabulary item")
+		logger.Report(ctx, "list vocabulary prefix candidates failed", appErr, "prefix", string(r[:3]))
+		return nil, appErr
+	}
+	type scored struct {
+		item     *models.VocabularyItem
+		distance int
+		lenDiff  int
+	}
+	maxDistance := fuzzyMaxDistance(len(r))
+	fills := make([]scored, 0, len(cands))
+	for _, cand := range cands {
+		termKey := utils.TermKey(cand.Term)
+		if seen[termKey] || termKey == key {
+			continue
+		}
+		if f.CEFR != "" && (cand.CEFR == nil || *cand.CEFR != f.CEFR) {
+			continue
+		}
+		distance := utils.Levenshtein(termKey, key)
+		if distance > maxDistance {
+			continue
+		}
+		fills = append(fills, scored{item: cand, distance: distance, lenDiff: abs(len([]rune(termKey)) - len(r))})
+	}
+	sort.SliceStable(fills, func(i, j int) bool {
+		if fills[i].distance != fills[j].distance {
+			return fills[i].distance < fills[j].distance
+		}
+		if fills[i].lenDiff != fills[j].lenDiff {
+			return fills[i].lenDiff < fills[j].lenDiff
+		}
+		return utils.TermKey(fills[i].item.Term) < utils.TermKey(fills[j].item.Term)
+	})
+	for _, fill := range fills {
+		if len(items) >= pageSize {
+			break
+		}
+		items = append(items, fill.item)
+	}
+	return items, nil
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // GetByID: a draft entry is invisible to non-admins (404, not just hidden
@@ -98,9 +190,35 @@ func (s *vocabularyItemService) GetByID(ctx context.Context, id, userID string, 
 	if m.Status != enums.PublishStatusPublished && !isAdmin {
 		return nil, common.NotFound("vocabulary item not found")
 	}
+	s.enrichWordForms(ctx, m)
 	slog.InfoContext(ctx, "vocabulary item found", "id", m.ID)
 	return m, nil
 }
+
+// enrichWordForms fills the read-only morphology the detail screen renders
+// when the stored entry has none. Seed rows carry WordNet/CMUdict data but no
+// forms; LLM-authored rows already have richer stored forms, which win.
+func (s *vocabularyItemService) enrichWordForms(ctx context.Context, m *models.VocabularyItem) {
+	if len(m.Details.WordForms) > 0 {
+		return
+	}
+	pos := ""
+	if m.PartOfSpeech != nil {
+		pos = string(*m.PartOfSpeech)
+	}
+	groups := utils.WordFormGroups(m.Term, pos)
+	if len(groups) == 0 {
+		return
+	}
+	var forms []models.WordForm
+	if err := utils.MapSlice(&forms, groups); err != nil {
+		logger.Report(ctx, "map generated word forms failed", err, "term", m.Term)
+		return
+	}
+	m.Details.WordForms = forms
+}
+
+func cefrPointer(value enums.CEFR) *enums.CEFR { return &value }
 
 // Create adds the caller's own custom word. Always published: no review
 // step for personal words.
@@ -110,7 +228,7 @@ func (s *vocabularyItemService) Create(ctx context.Context, userID string, req r
 		logger.Report(ctx, "map create vocabulary item failed", err)
 		return nil, common.Internal()
 	}
-	i.CEFR = enums.CEFR(req.CEFR)
+	i.CEFR = cefrPointer(enums.CEFR(req.CEFR))
 	i.Details.IPA = strings.TrimSpace(req.IPA)
 	if userID != "" {
 		uid := userID
@@ -134,7 +252,7 @@ func (s *vocabularyItemService) CreateSystemEntry(ctx context.Context, req reque
 		logger.Report(ctx, "map create system vocabulary item failed", err)
 		return nil, common.Internal()
 	}
-	i.CEFR = enums.CEFR(req.CEFR)
+	i.CEFR = cefrPointer(enums.CEFR(req.CEFR))
 	i.Details.IPA = strings.TrimSpace(req.IPA)
 	i.Status = enums.PublishStatusDraft
 	if err := s.repo.Create(ctx, i); err != nil {
@@ -167,7 +285,7 @@ func (s *vocabularyItemService) Update(ctx context.Context, id string, req reque
 		i.Definition = *req.Definition
 	}
 	if req.CEFR != nil {
-		i.CEFR = enums.CEFR(*req.CEFR)
+		i.CEFR = cefrPointer(enums.CEFR(*req.CEFR))
 	}
 	if req.PartOfSpeech != nil {
 		i.PartOfSpeech = req.PartOfSpeech
@@ -207,26 +325,39 @@ func (s *vocabularyItemService) Delete(ctx context.Context, id string) error {
 }
 
 // Lookup resolves a term to the caller's visible dictionary entry: their own
-// entry first, then the published curated one. A miss is (nil, false, nil) —
-// a normal answer in a reading flow, not a 404. saved reports whether the
-// entry is already in the caller's library.
-func (s *vocabularyItemService) Lookup(ctx context.Context, userID, term string) (*models.VocabularyItem, bool, error) {
+// entry first, then the published curated one. When the exact term key misses,
+// inflection candidates are tried in order (running → run) and the surface form
+// is returned as matchedForm so the UI can say "from running". A miss is
+// (nil, false, "", nil) — a normal answer in a reading flow, not a 404. saved
+// reports whether the entry is already in the caller's library.
+func (s *vocabularyItemService) Lookup(ctx context.Context, userID, term string) (*models.VocabularyItem, bool, string, error) {
 	key := utils.TermKey(term)
 	if key == "" {
-		return nil, false, common.BadRequest("term is required")
+		return nil, false, "", common.BadRequest("term is required")
 	}
 	if len([]rune(key)) > common.TermMaxLength {
-		return nil, false, common.BadRequest("term is too long")
+		return nil, false, "", common.BadRequest("term is too long")
 	}
-	item, err := s.repo.GetVisibleByTermKey(ctx, userID, key)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		slog.InfoContext(ctx, "vocabulary lookup missed", "termKey", key)
-		return nil, false, nil
-	}
+	item, err := s.lookupKey(ctx, userID, key)
 	if err != nil {
-		appErr := common.FromDBError(err, "vocabulary item")
-		logger.Report(ctx, "lookup vocabulary item failed", appErr, "termKey", key)
-		return nil, false, appErr
+		return nil, false, "", err
+	}
+	matchedForm := ""
+	if item == nil {
+		for _, base := range utils.BaseFormCandidates(key) {
+			item, err = s.lookupKey(ctx, userID, base)
+			if err != nil {
+				return nil, false, "", err
+			}
+			if item != nil {
+				matchedForm = key
+				break
+			}
+		}
+	}
+	if item == nil {
+		slog.InfoContext(ctx, "vocabulary lookup missed", "termKey", key)
+		return nil, false, "", nil
 	}
 
 	saved := false
@@ -235,10 +366,25 @@ func (s *vocabularyItemService) Lookup(ctx context.Context, userID, term string)
 	} else if !errors.Is(sErr, gorm.ErrRecordNotFound) {
 		appErr := common.FromDBError(sErr, "user vocabulary")
 		logger.Report(ctx, "lookup saved state failed", appErr, "itemID", item.ID)
-		return nil, false, appErr
+		return nil, false, "", appErr
 	}
-	slog.InfoContext(ctx, "vocabulary lookup hit", "termKey", key, "itemID", item.ID, "saved", saved)
-	return item, saved, nil
+	slog.InfoContext(ctx, "vocabulary lookup hit", "termKey", key, "matchedForm", matchedForm, "itemID", item.ID, "saved", saved)
+	return item, saved, matchedForm, nil
+}
+
+// lookupKey resolves one normalized key, treating record-not-found as a normal
+// nil (the next candidate may resolve).
+func (s *vocabularyItemService) lookupKey(ctx context.Context, userID, key string) (*models.VocabularyItem, error) {
+	item, err := s.repo.GetVisibleByTermKey(ctx, userID, key)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		appErr := common.FromDBError(err, "vocabulary item")
+		logger.Report(ctx, "lookup vocabulary item failed", appErr, "termKey", key)
+		return nil, appErr
+	}
+	return item, nil
 }
 
 func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req requests.AddUserVocabularyWord) (*models.VocabularyItem, error) {
@@ -261,11 +407,18 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 
 	item, err := s.repo.GetVisibleByTermKey(ctx, userID, key)
 	switch {
+	case err == nil:
+		// A visible entry is enrolled, never rewritten. A definition the
+		// caller typed for an existing word cannot be stored (no per-user
+		// override), so reject it instead of silently discarding it.
+		if strings.TrimSpace(req.Definition) != "" && req.Definition != item.Definition {
+			return nil, common.Conflict("word already exists in the dictionary")
+		}
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		item = &models.VocabularyItem{
 			Term:       term,
 			Definition: req.Definition,
-			CEFR:       enums.CEFR(req.CEFR),
+			CEFR:       cefrPointer(enums.CEFR(req.CEFR)),
 			Status:     enums.PublishStatusPublished,
 		}
 		uid := userID
@@ -282,6 +435,9 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 		}
 		item.Details = sanitizeDetails(item.Details)
 		item.Details = prependContext(item.Details, req.Context)
+		// Stub is server-owned truth: an empty definition is exactly the
+		// enroll-without-definition path, regardless of request details.
+		item.Details.Stub = strings.TrimSpace(req.Definition) == ""
 
 		if cErr := s.repo.Create(ctx, item); cErr != nil {
 			if isDuplicateKey(cErr) {
@@ -304,7 +460,7 @@ func (s *vocabularyItemService) AddWord(ctx context.Context, userID string, req 
 		return nil, appErr
 	}
 
-	if err := s.enroll(ctx, userID, item.ID, req.SourceType, req.SourceID); err != nil {
+	if err := s.enroll(ctx, userID, item.ID, noteSeed(req.Context)); err != nil {
 		return nil, err
 	}
 	slog.InfoContext(ctx, "vocabulary word added", "itemID", item.ID, "termKey", key)
@@ -316,6 +472,7 @@ const (
 	detailsContextsCap     = 4
 	detailsCollocationsCap = 6
 	detailsFormsCap        = 4
+	detailsListCap         = 8
 )
 
 // sanitizeDetails caps client-supplied details so one request cannot bloat
@@ -337,6 +494,21 @@ func sanitizeDetails(d models.VocabularyDetails) models.VocabularyDetails {
 	d.CommonSlip = capText(d.CommonSlip)
 	d.LongDefinition = capText(d.LongDefinition)
 	d.Etymology = capText(d.Etymology)
+	capList := func(in []string) []string {
+		out := make([]string, 0, len(in))
+		for _, v := range in {
+			if v = capText(v); v != "" {
+				out = append(out, v)
+			}
+			if len(out) == detailsListCap {
+				break
+			}
+		}
+		return out
+	}
+	d.Pronunciations = capList(d.Pronunciations)
+	d.Synonyms = capList(d.Synonyms)
+	d.Antonyms = capList(d.Antonyms)
 
 	contexts := make([]models.VocabularyContext, 0, len(d.Contexts))
 	for _, c := range d.Contexts {
@@ -411,39 +583,56 @@ func prependContext(d models.VocabularyDetails, context string) models.Vocabular
 // enroll creates the per-user row only when it does not exist. An existing
 // enrolment is never touched: a re-add must not reset note, source, mastery,
 // or the SRS schedule, and only a new enrolment counts against the word cap.
-func (s *vocabularyItemService) enroll(ctx context.Context, userID, itemID, source string, sourceID *string) error {
-	if _, err := s.userVocab.Get(ctx, userID, itemID); err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			appErr := common.FromDBError(err, "user vocabulary")
-			logger.Report(ctx, "lookup enrolment failed", appErr, "itemID", itemID)
-			return appErr
+// noteSeed turns the capture sentence into an enrolment note, nil when blank.
+func noteSeed(context string) *string {
+	note := strings.TrimSpace(context)
+	if note == "" {
+		return nil
+	}
+	return &note
+}
+
+func (s *vocabularyItemService) enroll(ctx context.Context, userID, itemID string, note *string) error {
+	existing, err := s.userVocab.Get(ctx, userID, itemID)
+	switch {
+	case err == nil:
+		// A re-save may fill a NULL note, but never replaces the learner's
+		// own note. Existing rows otherwise stay untouched (no cap charge).
+		if existing.Note == nil && note != nil {
+			if nErr := s.userVocab.FillNoteIfNull(ctx, userID, itemID, note); nErr != nil {
+				appErr := common.FromDBError(nErr, "user vocabulary")
+				logger.Report(ctx, "fill enrolment note failed", appErr, "itemID", itemID)
+				return appErr
+			}
+			slog.InfoContext(ctx, "enrolment note filled", "itemID", itemID)
 		}
-		owned, cErr := s.userVocab.CountByUser(ctx, userID)
-		if cErr != nil {
-			appErr := common.FromDBError(cErr, "user vocabulary")
-			logger.Report(ctx, "count saved words failed", appErr)
-			return appErr
-		}
-		if owned >= common.MaxUserWords {
-			return common.UnprocessableEntity("word list limit reached")
-		}
-		now := time.Now().UTC()
-		src := enums.VocabularySourceManual
-		if source != "" {
-			src = enums.VocabularySource(source)
-		}
-		u := &models.UserVocabulary{
-			UserID:     userID,
-			ItemID:     itemID,
-			SourceType: src,
-			SourceID:   sourceID,
-			SRSDueAt:   &now,
-		}
-		if uErr := s.userVocab.Upsert(ctx, u); uErr != nil {
-			appErr := common.FromDBError(uErr, "user vocabulary")
-			logger.Report(ctx, "enrol added word failed", appErr, "itemID", itemID)
-			return appErr
-		}
+		return nil
+	case !errors.Is(err, gorm.ErrRecordNotFound):
+		appErr := common.FromDBError(err, "user vocabulary")
+		logger.Report(ctx, "lookup enrolment failed", appErr, "itemID", itemID)
+		return appErr
+	}
+
+	owned, cErr := s.userVocab.CountByUser(ctx, userID)
+	if cErr != nil {
+		appErr := common.FromDBError(cErr, "user vocabulary")
+		logger.Report(ctx, "count saved words failed", appErr)
+		return appErr
+	}
+	if owned >= common.MaxUserWords {
+		return common.UnprocessableEntity("word list limit reached")
+	}
+	now := time.Now().UTC()
+	u := &models.UserVocabulary{
+		UserID:   userID,
+		ItemID:   itemID,
+		Note:     note,
+		SRSDueAt: &now,
+	}
+	if uErr := s.userVocab.Upsert(ctx, u); uErr != nil {
+		appErr := common.FromDBError(uErr, "user vocabulary")
+		logger.Report(ctx, "enrol added word failed", appErr, "itemID", itemID)
+		return appErr
 	}
 	return nil
 }

@@ -45,7 +45,7 @@ type UsageEventRepository interface {
 	// LOCKED, batched), returning them for the counter decrement.
 	ReleaseExpired(ctx context.Context, before time.Time, limit int) ([]*models.UsageEvent, error)
 	// HasCommitted reports whether any of the keys has a committed event —
-	// the AnalyzeTurn "was this session paid" guard.
+	// the per-turn analysis "was this session paid" guard.
 	HasCommitted(ctx context.Context, userID string, keys []string) (bool, error)
 	// GetByRef returns the newest event for one reference (the voice
 	// conversation ledger survives Finalize deleting an empty conversation).

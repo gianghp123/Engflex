@@ -55,6 +55,8 @@ import {
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import {
+	adminExamCategoriesQueryOptions,
+	adminExamTestsQueryOptions,
 	useAuthoringTest,
 	useCreateExamCategory,
 	useCreateExamTest,
@@ -65,10 +67,6 @@ import {
 	useUpdateExamCategory,
 	useUpdateExamTest,
 } from "#/features/admin/exams/queries";
-import {
-	examCategoriesQueryOptions,
-	examTestsQueryOptions,
-} from "#/features/exams/queries";
 import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import {
@@ -140,7 +138,7 @@ export function AdminExams({
 		count < 3;
 
 	const catalog = useQuery({
-		...examCategoriesQueryOptions({ type: examType }),
+		...adminExamCategoriesQueryOptions({ type: examType }),
 		enabled: isLoaded,
 		retry,
 	});
@@ -155,7 +153,7 @@ export function AdminExams({
 	const [subTypeFilter, setSubTypeFilter] = useState<ExamSubType | "">("");
 
 	const tests = useQuery({
-		...examTestsQueryOptions(activeCategoryId ?? "", {
+		...adminExamTestsQueryOptions(activeCategoryId ?? "", {
 			page,
 			pageSize: DefaultPageSize,
 			search,

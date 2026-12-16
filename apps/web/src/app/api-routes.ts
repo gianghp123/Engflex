@@ -10,6 +10,7 @@ export const API_ROUTES = {
 	PROFILES: {
 		ME: "/profiles/me",
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
+		SETTINGS: "/profiles/settings",
 	},
 	PRONUNCIATION: {
 		RESPEAK: "/pronunciation/respeak",
@@ -23,7 +24,15 @@ export const API_ROUTES = {
 		LOOKUP: "/vocabulary-items/lookup",
 		IPA: "/vocabulary-items/ipa",
 		GENERATE: "/vocabulary-items/generate",
+		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
+		REVIEWS: (id: ApiId) => `/vocabulary-items/${id}/reviews`,
+	},
+	VOCABULARY_REVIEWS: {
+		QUEUE: "/vocabulary-reviews/queue",
+		SUBMIT: "/vocabulary-reviews",
+		RELEARN: "/vocabulary-reviews/relearn",
+		TODAY: "/vocabulary-reviews/today",
 	},
 	VOCABULARY_DECKS: {
 		LIST: "/vocabulary-decks",
@@ -75,6 +84,7 @@ export const API_ROUTES = {
 		PREMIUM_LIMIT: (plan: ApiId) => `/admin/premium/limits/${plan}`,
 		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
+		USER_CREDIT_REFUND: (id: ApiId) => `/admin/users/${id}/credits/refund`,
 		VOICE_SETTINGS: "/admin/voice-settings",
 		CONVERSATION_REPORTS: "/admin/conversation-reports",
 		CONVERSATION_REPORT_RESOLVE: (id: ApiId) =>
@@ -83,8 +93,6 @@ export const API_ROUTES = {
 		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {
-		PLANS: "/payments/vnpay/plans",
-		CHECKOUT: "/payments/vnpay/checkout",
 		ME: "/premium/me",
 		USAGE: "/premium/usage",
 		SEPAY_CHECKOUT: "/payments/sepay/checkout",
@@ -92,9 +100,6 @@ export const API_ROUTES = {
 	},
 	PRICING: {
 		CATALOG: "/pricing",
-	},
-	MARKETING: {
-		LANDING: "/marketing/landing",
 	},
 	PERSONAS: {
 		LIST: "/personas",
@@ -146,8 +151,6 @@ export const API_ROUTES = {
 	},
 	PROGRESS: {
 		SUMMARY: "/progress",
-		ERRORS: "/progress/errors",
-		MISTAKES: "/progress/mistakes",
 	},
 	VIDEOS: {
 		LIST: "/video-exercises",
@@ -210,10 +213,13 @@ export const API_ROUTES = {
 	EXAMS: {
 		CATEGORIES: {
 			LIST: "/exam-categories",
+			ADMIN_LIST: "/admin/exam-categories",
 			CREATE: "/exam-categories",
 			UPDATE: (id: ApiId) => `/exam-categories/${id}`,
 			DELETE: (id: ApiId) => `/exam-categories/${id}`,
 			TESTS: (categoryId: ApiId) => `/exam-categories/${categoryId}/tests`,
+			ADMIN_TESTS: (categoryId: ApiId) =>
+				`/admin/exam-categories/${categoryId}/tests`,
 		},
 		TESTS: {
 			BY_ID: (id: ApiId) => `/exam-tests/${id}`,

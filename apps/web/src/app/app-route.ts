@@ -3,9 +3,10 @@ export const APP_ROUTES = {
 	/** Public landing page — the front door for signed-out visitors. */
 	LANDING: "/",
 	HOME: "/home",
-	MISTAKES: "/mistakes",
 	ABOUT: "/about",
+	SETTINGS: "/settings",
 	PRICING: "/pricing",
+	CONTACT: "/contact",
 	ONBOARDING: "/onboarding",
 	NOTES: {
 		LIST: "/notes",
@@ -26,6 +27,7 @@ export const APP_ROUTES = {
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		DETAIL: "/vocabulary/$itemId",
+		REVIEW: "/vocabulary/review",
 	},
 	VOICE: {
 		LIST: "/voice",
@@ -53,10 +55,6 @@ export const APP_ROUTES = {
 	},
 	MEDIA: {
 		DETAIL: "/api/media/$",
-	},
-	/** Static audio under `public/` — not a backend path. */
-	AUDIO: {
-		MINIMAL_PAIRS: "/audio/minimal-pairs",
 	},
 	EXAMS: {
 		TOEIC: {
@@ -106,6 +104,5 @@ export const APP_ROUTES = {
 	PAYMENTS: {
 		PRICING: "/payments/pricing",
 		USAGE: "/payments/usage",
-		RETURN: "/payments/vnpay/return",
 	},
 } as const;

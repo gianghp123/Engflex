@@ -509,7 +509,7 @@ The [CI workflow](.github/workflows/ci.yml) runs four jobs on every push and pul
 
 ## Deployment
 
-EngFlex's implemented deployment topology uses a single machine running Coolify, Docker, and Traefik. Terraform provisions the Coolify resources and application configuration, while deployment automation applies migrations, prepares the pronunciation artifact, deploys services, and checks health.
+EngFlex's implemented deployment topology uses a single machine running Coolify, Docker, and Traefik. Terraform provisions the Coolify resources and application configuration, while deployment automation applies migrations, bootstraps seed data on a fresh environment, prepares the pronunciation artifact, deploys services, and checks health.
 
 A managed-services alternative is retained as an architectural reference rather than the primary implemented deployment path.
 
@@ -521,6 +521,9 @@ A managed-services alternative is retained as an architectural reference rather 
 - Terraform >= 1.6.
 - Docker.
 - Goose v3, available at the configured executable path.
+- `uv`, used by the seed scripts.
+- A seed bundle at `tmp/engflex-seed-bundle` (or `SEED_BUNDLE_DIR`) when the
+  environment is fresh; build one with `make -C apps/api seed-bundle`.
 - Provider credentials and deployment-specific configuration stored outside version control.
 
 ### Bootstrap
@@ -549,12 +552,22 @@ Pronunciation artifact preparation
 terraform apply
   ├── Provision Coolify resources and application configuration
   ├── Configure PostgreSQL, Redis, MinIO, domains, and environment variables
+  ├── On a fresh environment, create + deploy the web compose app without
+  │   docker_compose_domains first, then apply its service domain map
+  │   (Coolify only accepts it after a deployment loads docker_compose_raw)
+  ├── Create the monitoring service from inline compose/configs and map Grafana
+  │   with the service URL (no git checkout or host bind mounts at runtime)
   ├── Roll out the API, web, voice-engine, pronunciation, and monitoring deployments
   │   (Terraform-owned deployments; no manual deploy triggers)
   └── Configure the voice engine with external ExpressTURN relay credentials
 
 goose migrations
   └── Apply database schema changes
+
+seed (bootstrap-only, SEED=auto by default)
+  └── Upload $SEED_BUNDLE_DIR (default tmp/engflex-seed-bundle) and apply the
+      bundle only when the database or the private engflex-seed bucket is
+      empty; an already-seeded environment is skipped
 
 Health checks
   └── Verify external API/web endpoints, internal voice/pronunciation endpoints,
@@ -564,15 +577,35 @@ Health checks
 
 The exact deployment targets and commands are defined in the repository's Makefiles and Terraform configuration.
 
-### Seed deployment resources
+### Seed data
 
-After deployment:
+`make deploy` bootstraps seed data automatically on a fresh environment. The
+stage uploads a local bundle when the private `engflex-seed` bucket has no
+`latest.json`, then imports TOEIC/IELTS exams, stories, lesson audio, and story
+media. On an already-seeded environment it skips the import, so code deploys do
+not re-download or re-apply content.
+
+The local bundle defaults to `tmp/engflex-seed-bundle`; override it with
+`SEED_BUNDLE_DIR`. Build one after a content change with:
+
+```bash
+make -C apps/api seed-bundle
+```
+
+Controls:
+
+- `SEED=auto` (default) — bootstrap only when the DB or seed bucket is empty.
+- `SEED=always` — run the full seed during `make deploy`.
+- `SEED=skip` — skip the seed stage.
+
+Content refreshes stay explicit:
 
 ```bash
 make deploy-seed
 ```
 
-This prepares the lesson-audio bucket, configures the required read access, and seeds lesson audio through TTS.
+That runs the same pipeline without the bootstrap check and ends with the media
+policy probe gate.
 
 ### Observability
 

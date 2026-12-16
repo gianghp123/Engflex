@@ -152,7 +152,10 @@ function ShadowingWorkspace({
 		start: startRecording,
 		stop: stopRecording,
 		reset: resetRecording,
-	} = useRecorder(m["videos.shadowing.record.micDenied"]());
+	} = useRecorder({
+		micDeniedMessage: m["videos.shadowing.record.micDenied"](),
+		autoStopMessage: m["videos.shadowing.record.autoStopped"](),
+	});
 	const recording = recorderState.status === "recording";
 	const hasRecording = recorderState.status === "ready";
 	const pronounce = usePronounceShadowing();
@@ -359,7 +362,6 @@ function ShadowingWorkspace({
 			</div>
 
 			<SelectionActions
-				source={{ type: "video", id: video.id }}
 				resolveStoredTranslation={(raw) =>
 					video.transcripts?.find((line) => line.content === raw)?.vietnamese ??
 					null

@@ -12,24 +12,23 @@ import (
 )
 
 // PaymentTransactionRepository is the DB access layer for the
-// payment_transactions table. GetByProviderTxnRef is the lookup VNPay's IPN
-// callback uses; provider+provider_txn_ref is unique, so the first
+// payment_transactions table. GetByProviderTxnRef is the lookup SePay's
+// webhook callback uses; provider+provider_txn_ref is unique, so the first
 // transition away from pending makes a replay a no-op (service layer's job,
 // not this repository's — it only reads/writes rows).
 type PaymentTransactionRepository interface {
 	Create(ctx context.Context, t *models.PaymentTransaction) error
 	GetByProviderTxnRef(ctx context.Context, provider, txnRef string) (*models.PaymentTransaction, error)
 	// GetByProviderTxnRefForUpdate is GetByProviderTxnRef with a row lock
-	// (SELECT ... FOR UPDATE). The IPN handler calls this one inside its
-	// transaction so two concurrent deliveries of the same vnp_TxnRef (VNPay
-	// retries IPN until it gets an ack) serialize on this row instead of
-	// both reading "pending" and both applying the result.
+	// (SELECT ... FOR UPDATE). The webhook handler calls this one inside its
+	// transaction so two concurrent deliveries of the same reference (SePay
+	// retries its webhook until it gets an ack) serialize on this row
+	// instead of both reading "pending" and both applying the result.
 	GetByProviderTxnRefForUpdate(ctx context.Context, provider, txnRef string) (*models.PaymentTransaction, error)
 	// FindPendingMatchForUpdate locks and returns the one pending row whose
 	// provider_txn_ref appears as a substring of text. SePay's bank-transfer
 	// content often arrives prefixed/suffixed by the sender's own banking
-	// app, so webhook matching can't assume an exact match the way VNPay's
-	// vnp_TxnRef round-trip does.
+	// app, so webhook matching can't assume an exact match.
 	FindPendingMatchForUpdate(ctx context.Context, provider, text string) (*models.PaymentTransaction, error)
 	ListBySubscriptionID(ctx context.Context, subscriptionID string) ([]*models.PaymentTransaction, error)
 	UpdateResult(ctx context.Context, id string, status enums.PaymentTransactionStatus, providerTxnNo, responseCode *string, rawResponse datatypes.JSON) error

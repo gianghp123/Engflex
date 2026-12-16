@@ -121,3 +121,29 @@ func TestScorer(t *testing.T) {
 		})
 	}
 }
+
+func TestScorerPerPhoneTips(t *testing.T) {
+	engine := voicemocks.NewMockPronounceEngine(t)
+	engine.On("Pronounce", mock.Anything, mock.Anything, "en", mock.Anything, mock.Anything).
+		Return(&conversationsresponses.PronounceResult{
+			Errors: []conversationsresponses.MispronouncedWord{
+				{
+					Word: "cat", Expected: "kæt", Heard: "kæ", Confidence: 0.9,
+					Phones: []conversationsresponses.PhoneDetail{{Expected: "k", Heard: "k", Confidence: 0.99}},
+				},
+				{
+					Word: "vest", Expected: "vest", Heard: "west", Confidence: 0.95,
+					Phones: []conversationsresponses.PhoneDetail{
+						{Expected: "v", Heard: "w", Confidence: 0.95},
+						{Expected: "e", Heard: "ɛ", Confidence: 0.99},
+					},
+				},
+			},
+		}, nil).Once()
+
+	got, err := pronunciation.NewScorer(engine).Score(context.Background(), "cat vest", []byte("audio"), "audio/webm")
+	require.NoError(t, err)
+	require.Len(t, got.Errors, 2)
+	assert.Contains(t, got.Errors[0].Tip, "final consonant", "no phone rule falls back to the whole word")
+	assert.Contains(t, got.Errors[1].Tip, "lower lip", "the worst phone rule wins over the whole-word fallback")
+}

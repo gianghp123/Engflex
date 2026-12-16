@@ -41,13 +41,13 @@ func TestSavedLibraryPostgres(t *testing.T) {
 		Status: enums.PublishStatusDraft,
 	}
 	require.NoError(t, tx.Create(draftVideo).Error)
-	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: enums.CEFR("B1"), Status: enums.PublishStatusPublished}
+	word := &models.VocabularyItem{Term: uuid.NewString(), CEFR: cefrPtr(enums.CEFR("B1")), Status: enums.PublishStatusPublished}
 	require.NoError(t, tx.Create(word).Error)
 	created := time.Now().UTC().Truncate(time.Second)
 	due := created.Add(time.Hour)
 	vocab := repositories.NewUserVocabularyRepository(tx)
 	require.NoError(t, vocab.Upsert(ctx, &models.UserVocabulary{
-		UserID: userID, ItemID: word.ID, SourceType: "manual", Mastered: true, SRSDueAt: &due, CreatedAt: created.Add(-2 * time.Second),
+		UserID: userID, ItemID: word.ID, State: enums.CardStateReview, Stability: 3.2, SRSDueAt: &due, CreatedAt: created.Add(-2 * time.Second),
 	}))
 	bookmarks := repositories.NewBookmarkRepository(tx)
 	storyID := story.ID
@@ -66,7 +66,8 @@ func TestSavedLibraryPostgres(t *testing.T) {
 	require.ErrorIs(t, vocab.UpdateNote(ctx, otherUser, word.ID, &note), gorm.ErrRecordNotFound)
 	state, err := vocab.Get(ctx, userID, word.ID)
 	require.NoError(t, err)
-	require.True(t, state.Mastered)
+	require.Equal(t, enums.CardStateReview, state.State)
+	require.InDelta(t, 3.2, state.Stability, 0.0001)
 	require.True(t, due.Equal(*state.SRSDueAt))
 	storyTarget := repositories.BookmarkTarget{StoryID: &story.ID}
 	require.NoError(t, bookmarks.UpdateNote(ctx, userID, storyTarget, &note))
@@ -144,3 +145,5 @@ func TestSavedLibraryPostgres(t *testing.T) {
 		})
 	}
 }
+
+func cefrPtr(v enums.CEFR) *enums.CEFR { return &v }

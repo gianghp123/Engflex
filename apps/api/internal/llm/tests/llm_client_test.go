@@ -65,7 +65,7 @@ func TestCompleteStructured(t *testing.T) {
 			})
 			var out probeOut
 			schema := map[string]any{"type": "object"}
-			err := client.CompleteStructured(context.Background(), "p", &out, "probe", schema)
+			err := client.CompleteStructured(context.Background(), []llm.Message{{Role: "user", Content: "p"}}, &out, "probe", schema)
 			if tt.wantErr {
 				require.Error(t, err)
 				return
@@ -74,4 +74,60 @@ func TestCompleteStructured(t *testing.T) {
 			assert.Equal(t, tt.want, out.Answer)
 		})
 	}
+}
+
+func TestCompleteStructuredHeadersAndMessages(t *testing.T) {
+	var gotUA, gotSession string
+	var gotMessages []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		gotSession = r.Header.Get("x-opencode-session")
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		gotMessages = req.Messages
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"content": `{"answer":"yes"}`}}},
+		})
+	}))
+	defer srv.Close()
+
+	client := llm.NewHTTPLLMClient(config.LLMConfig{
+		BaseURL: srv.URL, APIKey: "k", Model: "m", Timeout: 5 * time.Second,
+		UserAgent: "engflex-voice/0.1",
+	}, llm.WithHeader("x-opencode-session", "engflex-analyze"))
+	var out probeOut
+	err := client.CompleteStructured(context.Background(), []llm.Message{
+		{Role: "system", Content: "brief"},
+		{Role: "user", Content: `{"utterance":"hello"}`},
+	}, &out, "probe", map[string]any{"type": "object"})
+	require.NoError(t, err)
+	assert.Equal(t, "engflex-voice/0.1", gotUA)
+	assert.Equal(t, "engflex-analyze", gotSession)
+	require.Len(t, gotMessages, 2)
+	assert.Equal(t, "system", gotMessages[0]["role"])
+	assert.Equal(t, "brief", gotMessages[0]["content"])
+	assert.Equal(t, "user", gotMessages[1]["role"])
+}
+
+func TestCompleteStructuredRefusal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{
+				"refusal": "I can't help with that", "content": "",
+			}}},
+		})
+	}))
+	defer srv.Close()
+	client := llm.NewHTTPLLMClient(config.LLMConfig{
+		BaseURL: srv.URL, APIKey: "k", Model: "m", Timeout: 5 * time.Second,
+		UserAgent: "engflex-voice/0.1",
+	})
+	var out probeOut
+	err := client.CompleteStructured(context.Background(), []llm.Message{{Role: "user", Content: "p"}}, &out, "probe", map[string]any{"type": "object"})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, llm.ErrRefused)
 }

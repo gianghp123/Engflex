@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { FALLBACK_CATALOG } from "#/features/marketing/landing-fallback";
 import { MarketingShell } from "#/features/marketing/marketing-shell";
 import { LandingPageMarkup } from "#/features/marketing/pages/landing-page";
-import { getLandingCatalog } from "#/features/marketing/service";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -12,31 +12,22 @@ import { m } from "#/paraglide/messages";
  * `MarketingShell` supplies the marketing chrome and the scoping the mockup's
  * stylesheet needs; the page supplies its own sections and closing band.
  *
- * The catalog is public, so the loader asks for it without credentials. A
- * failure or an unseeded database falls back to the page's static snapshot
- * rather than taking the front door down.
+ * The catalog is the static snapshot, not a fetch: the deployed database has
+ * drifted from the seeded inventory (an extra "Test" section, extra questions),
+ * and the front door should advertise the curated numbers, not live drift.
+ * Update `FALLBACK_CATALOG` when the published inventory changes.
  */
 export const Route = createFileRoute("/")({
-	loader: async () => {
-		const catalog = await getLandingCatalog().catch(() => null);
-		if (!catalog) return null;
-		if (catalog.lessons.total === 0 && catalog.scenarios.total === 0) {
-			return null;
-		}
-		return catalog;
-	},
-	head: ({ loaderData }) => ({
+	head: () => ({
 		meta: [
 			{ title: m["landing.meta.title"]() },
 			{
 				name: "description",
-				content: loaderData
-					? m["landing.meta.description"]({
-							lessons: loaderData.lessons.total,
-							questions: loaderData.lessons.questions,
-							scenarios: loaderData.scenarios.total,
-						})
-					: m["landing.meta.descriptionFallback"](),
+				content: m["landing.meta.description"]({
+					lessons: FALLBACK_CATALOG.lessons.total,
+					questions: FALLBACK_CATALOG.lessons.questions,
+					scenarios: FALLBACK_CATALOG.scenarios.total,
+				}),
 			},
 		],
 	}),
@@ -44,10 +35,9 @@ export const Route = createFileRoute("/")({
 });
 
 function LandingPage() {
-	const catalog = Route.useLoaderData();
 	return (
 		<MarketingShell>
-			<LandingPageMarkup catalog={catalog} />
+			<LandingPageMarkup />
 		</MarketingShell>
 	);
 }

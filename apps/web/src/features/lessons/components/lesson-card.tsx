@@ -75,6 +75,11 @@ export function LessonCard({
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
 					<CefrBadge value={lesson.cefrLevel} />
+					{recommended && !locked ? (
+						<span className="chip chip-accent w-fit px-2 py-0.5 text-xs">
+							{m["lessons.status.recommended"]()}
+						</span>
+					) : null}
 				</div>
 				<LessonStatusPill
 					status={progress.status}
@@ -82,11 +87,7 @@ export function LessonCard({
 					locked={locked}
 				/>
 			</div>
-			{recommended && !locked ? (
-				<span className="chip chip-accent w-fit px-2 py-0.5 text-xs">
-					{m["lessons.status.recommended"]()}
-				</span>
-			) : null}
+
 			<h3 className="text-base font-bold text-foreground">{lesson.title}</h3>
 			<p className="text-[15px] leading-[22px] font-medium text-muted-foreground">
 				{lesson.description}
@@ -152,34 +153,24 @@ export function LessonCard({
 					</span>
 				)}
 				{locked ? (
-					<Button type="button" variant="ghost" size="sm" disabled>
+					<Button type="button" variant="ghost" disabled>
 						{m["lessons.status.locked"]()}
 					</Button>
 				) : progress.status === "completed" ? (
-					<Button
-						asChild
-						variant="outline"
-						size="sm"
-						className="btn btn-outline"
-					>
+					<Button asChild variant="outline" className="btn btn-outline">
 						<Link to={APP_ROUTES.LESSONS.DETAIL} params={{ slug: lesson.slug }}>
 							<RotateCcw data-icon="inline-start" />
 							{m["lessons.card.actionReview"]()}
 						</Link>
 					</Button>
 				) : progress.status === "in_progress" ? (
-					<Button asChild size="sm" className="btn btn-primary">
+					<Button asChild className="btn btn-primary">
 						<Link to={APP_ROUTES.LESSONS.DETAIL} params={{ slug: lesson.slug }}>
 							{m["lessons.card.actionContinue"]()}
 						</Link>
 					</Button>
 				) : (
-					<Button
-						asChild
-						variant="outline"
-						size="sm"
-						className="btn btn-outline"
-					>
+					<Button asChild variant="outline" className="btn btn-outline">
 						<Link to={APP_ROUTES.LESSONS.DETAIL} params={{ slug: lesson.slug }}>
 							{m["lessons.hub.start"]()}
 						</Link>

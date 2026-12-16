@@ -2,8 +2,8 @@ import { getLocale, locales } from "#/paraglide/runtime";
 
 /**
  * The learner's explanation language: the language the LLM writes its
- * definitions, tips and reasons in, plus the per-surface record of whether
- * that surface's first-use pick has been answered.
+ * definitions, tips and reasons in. Set from the topbar control (the only
+ * picker mount); surfaces read it at request time.
  *
  * Device-local by design — the value rides every LLM request explicitly, so
  * the server never has to read storage. See the design note on why this is not
@@ -70,18 +70,4 @@ export function explanationLanguage(): string {
 export function setExplanationLanguage(code: string): void {
 	writePreference("value", code);
 	for (const listener of explanationLanguageListeners) listener();
-}
-
-/**
- * Whether `key`'s first-use pick has been answered. The key names the surface
- * ("vocabulary", "writing", "analyze", …): per surface, not per browser, so
- * each one introduces the control on its own first use rather than a screen
- * answering for a screen the learner has never seen.
- */
-export function explanationLanguageAsked(key: string): boolean {
-	return readPreference(`asked:${key}`) === "1";
-}
-
-export function markExplanationLanguageAsked(key: string): void {
-	writePreference(`asked:${key}`, "1");
 }

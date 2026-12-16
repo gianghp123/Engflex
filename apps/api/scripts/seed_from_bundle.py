@@ -18,13 +18,17 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
+import seed_lexicon
 import seed_local
+import upload_seed_bundle
 from minio.commonconfig import CopySource
 from minio.error import S3Error
 from toeic_storage import minio_client
 
 API_DIR = Path(__file__).resolve().parents[1]
 ROOT = API_DIR.parents[1]
+
+DEFAULT_ONLY = "toeic,stories,ielts,lesson-audio,lexicon"
 
 ONLY_ALIASES = {"stories": "story", "story": "stories"}
 
@@ -98,6 +102,64 @@ def download_bundle(
     return manifest
 
 
+def bootstrap_needed(conn, client, bucket: str) -> bool:
+    """Return True when the DB or seed bucket has not been bootstrapped.
+
+    Bootstrap-only deploys treat one exam, one story, and the ``latest.json``
+    pointer as proof that seeding already ran. Content refreshes remain an
+    explicit ``make deploy-seed`` operation.
+    """
+    row = conn.execute(
+        "SELECT (SELECT count(*) FROM exam_tests), (SELECT count(*) FROM stories)"
+    ).fetchone()
+    if row is None or not row[0] or not row[1]:
+        return True
+    try:
+        client.stat_object(bucket, "latest.json")
+    except S3Error as error:
+        if error.code in ("NoSuchKey", "NoSuchBucket"):
+            return True
+        raise
+    return False
+
+
+def ensure_bundle(
+    client, bucket: str, ref: str, bundle_dir: Path | None, *, apply: bool
+) -> None:
+    """Ensure the requested bundle exists, uploading a local bundle if missing.
+
+    ``latest`` is bootstrapped from ``bundle_dir``. An explicit id is accepted
+    only when the local manifest carries the same id. Dry runs never upload.
+    """
+    pointer_key = "latest.json" if ref == "latest" else f"bundles/{ref}/manifest.json"
+    try:
+        client.stat_object(bucket, pointer_key)
+        return
+    except S3Error as error:
+        if error.code not in ("NoSuchKey", "NoSuchBucket"):
+            raise
+    manifest_path = bundle_dir / "manifest.json" if bundle_dir is not None else None
+    if manifest_path is None or not manifest_path.is_file():
+        raise SystemExit(
+            f"seed bundle {ref!r} is missing from {bucket} and no local bundle exists at "
+            f"{bundle_dir}; run `make -C apps/api seed-bundle` first or set SEED_BUNDLE_DIR"
+        )
+    manifest = seed_bundle.read_manifest(manifest_path)
+    if ref != "latest" and manifest.bundle_id != ref:
+        raise SystemExit(
+            f"seed bundle {ref!r} is missing from {bucket} and the local bundle is "
+            f"{manifest.bundle_id!r}; refusing to upload a different bundle"
+        )
+    if not apply:
+        raise SystemExit(
+            f"seed bundle {ref!r} is missing from {bucket}; rerun with --apply to upload "
+            f"{manifest.bundle_id!r}"
+        )
+    upload_seed_bundle.ensure_private_bucket(client, bucket)
+    upload_seed_bundle.upload_bundle(client, bundle_dir, bucket, manifest.bundle_id)
+    print(f"uploaded seed bundle {manifest.bundle_id} to {bucket}")
+
+
 def copy_runtime_objects(client, bucket: str, prefix: str, manifest, apply: bool, buckets: set[str]) -> int:
     copied = 0
     for obj in manifest.objects:
@@ -160,7 +222,7 @@ def verify_runtime_objects(client, manifest, buckets: set[str]) -> None:
 
 def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
     only = normalize_only(only)
-    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0}
+    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0, "lexicon": []}
     for item in manifest.imports:
         if item.kind not in only:
             continue
@@ -178,6 +240,8 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
             result["stories"].append(item)
         elif item.kind == "ielts":
             result["ielts"].append(item)
+        elif item.kind == "lexicon":
+            result["lexicon"].append(item)
     if "lesson-audio" in only:
         result["lesson_audio"] = sum(
             1 for obj in manifest.objects
@@ -186,10 +250,11 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
     return result
 
 
-def run_toeic(bundle_dir: Path, items, apply: bool) -> None:
+def run_toeic(conn, bundle_dir: Path, items, apply: bool) -> None:
     test_ids = [Path(item.path).name for item in items]
     if not test_ids:
         return
+    seed_local.ensure_category(conn, seed_local.TOEIC_CATEGORY, apply)
     command = [
         sys.executable,
         str(API_DIR / "scripts/import_study4_previews.py"),
@@ -213,14 +278,36 @@ def run_ielts(conn, bundle_dir: Path, items, apply: bool) -> None:
         seed_local.seed_ielts(conn, apply, seed_path=bundle_dir / item.path)
 
 
+def run_lexicon(conn, bundle_dir: Path, items, apply: bool) -> None:
+    """Upsert the bundle's lexicon rows (idempotent: existing details win)."""
+    if not items:
+        return
+    payload = bundle_dir / items[0].path
+    rows = json.loads(payload.read_text(encoding="utf-8"))
+    print(f"lexicon: {len(rows)} rows from {items[0].path}")
+    if apply:
+        seed_lexicon.apply_rows(conn, rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default="latest")
     parser.add_argument("--bucket", default="engflex-seed")
+    parser.add_argument(
+        "--bundle-dir",
+        type=Path,
+        default=ROOT / "tmp/engflex-seed-bundle",
+        help="local bundle used to bootstrap a missing seed bucket",
+    )
     parser.add_argument("--source", choices=("minio", "local"), default="minio")
     parser.add_argument("--local-path", type=Path)
-    parser.add_argument("--only", default="toeic,stories,ielts,lesson-audio")
+    parser.add_argument("--only", default=DEFAULT_ONLY)
     parser.add_argument("--allow-incomplete", action="store_true")
+    parser.add_argument(
+        "--bootstrap-only",
+        action="store_true",
+        help="skip when the database and seed bucket already have content",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -232,25 +319,37 @@ def main() -> None:
         parser.error("choose exactly one of --dry-run or --apply")
     if args.source == "local" and args.apply:
         parser.error("--source local is dry-run only; use --source minio to apply")
+    if args.bootstrap_only and args.source != "minio":
+        parser.error("--bootstrap-only requires --source minio")
     only = normalize_only(set(args.only.split(",")))
     seed_local.load_env()
     conn = seed_local.connect()
     try:
         with tempfile.TemporaryDirectory(prefix="engflex-seed-") as directory:
-            bundle_dir = Path(directory)
+            download_dir = Path(directory)
             if args.source == "local":
                 if args.local_path is None:
                     parser.error("--local-path is required with --source local")
-                bundle_dir = args.local_path
-                manifest = seed_bundle.read_manifest(bundle_dir / "manifest.json")
-                seed_bundle.verify_manifest(bundle_dir, manifest)
+                download_dir = args.local_path
+                manifest = seed_bundle.read_manifest(download_dir / "manifest.json")
+                seed_bundle.verify_manifest(download_dir, manifest)
                 client = None
                 prefix = ""
             else:
                 client = minio_client()
+                if args.bootstrap_only and not bootstrap_needed(conn, client, args.bucket):
+                    print("seed: already bootstrapped; skipping")
+                    return
+                ensure_bundle(
+                    client,
+                    args.bucket,
+                    args.bundle,
+                    args.bundle_dir,
+                    apply=args.apply,
+                )
                 prefix, expected_sha256 = resolve_bundle(client, args.bucket, args.bundle)
                 manifest = download_bundle(
-                    client, args.bucket, prefix, bundle_dir, expected_sha256=expected_sha256
+                    client, args.bucket, prefix, download_dir, expected_sha256=expected_sha256
                 )
             planned = plan(conn, manifest, only, args.allow_incomplete)
             print(json.dumps({k: len(v) if isinstance(v, list) else v for k, v in planned.items()}, indent=2))
@@ -262,9 +361,10 @@ def main() -> None:
                     )
                     print(f"copied {copied} runtime object(s)")
                     verify_runtime_objects(client, manifest, runtime_buckets)
-                run_toeic(bundle_dir, planned["toeic"], apply=True)
-                run_stories(conn, bundle_dir, planned["stories"], apply=True)
-                run_ielts(conn, bundle_dir, planned["ielts"], apply=True)
+                run_toeic(conn, download_dir, planned["toeic"], apply=True)
+                run_stories(conn, download_dir, planned["stories"], apply=True)
+                run_ielts(conn, download_dir, planned["ielts"], apply=True)
+                run_lexicon(conn, download_dir, planned["lexicon"], apply=True)
     finally:
         conn.close()
 

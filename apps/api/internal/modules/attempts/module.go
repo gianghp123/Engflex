@@ -20,12 +20,6 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB) {
 		repositories.NewConversationRepository(db),
 		repositories.NewUserProfileRepository(db),
 	)
-	errorsSvc := services.NewErrorStatsService(
-		repositories.NewFeedbackRepository(db),
-		repositories.NewAttemptRepository(db),
-	)
-	ctl := controllers.NewProgressController(svc, errorsSvc)
+	ctl := controllers.NewProgressController(svc)
 	rg.GET("/progress", middleware.RequireAuth(), ctl.Get)
-	rg.GET("/progress/errors", middleware.RequireAuth(), ctl.Errors)
-	rg.GET("/progress/mistakes", middleware.RequireAuth(), ctl.Mistakes)
 }

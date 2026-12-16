@@ -10,6 +10,7 @@ __pycache__/
 !AGENTS.md
 *.png
 !public/*.png
+!apps/web/src/assets/mouths/*.png
 
 *.html
 !index.html
@@ -51,7 +52,7 @@ coverage/
 .eslintcache
 .vite/
 
-# --- Generated minimal-pair word audio (run `make minimal-pair-audio`) ---
+# --- Generated minimal-pair word audio (run `make minimal-pair-audio`; uploaded to MinIO lesson-audio) ---
 /apps/web/public/audio/minimal-pairs/
 
 # --- TypeScript ---

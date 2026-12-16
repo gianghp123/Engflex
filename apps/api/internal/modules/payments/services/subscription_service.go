@@ -21,7 +21,7 @@ import (
 // SubscriptionService answers "what access does this user currently have"
 // and owns the admin manual-grant path (no payment, straight to active).
 // The payment-driven pending->active/failed transition lives in
-// VNPayService, which reuses the same repository.
+// SepayService, which reuses the same repository.
 type SubscriptionService interface {
 	GetActive(ctx context.Context, userID string) (*responses.Subscription, error)
 	ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*responses.Subscription, int64, error)

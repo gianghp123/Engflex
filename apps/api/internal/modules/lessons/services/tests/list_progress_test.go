@@ -67,7 +67,7 @@ func TestListProgress(t *testing.T) {
 			},
 		},
 		{
-			name: "newest open beats older completed",
+			name: "newer open replay does not downgrade completed lesson",
 			setup: func(attempts *mocks.MockAttemptRepository) {
 				attempts.EXPECT().ListLessonAttempts(mock.Anything, userID).
 					Return([]*models.Attempt{
@@ -76,7 +76,7 @@ func TestListProgress(t *testing.T) {
 					}, nil).Once()
 			},
 			want: []*responses.LessonProgressSummary{
-				{LessonID: l1, Status: enums.AttemptStatusInProgress, CompletedActivityIDs: []string{a1}},
+				{LessonID: l1, Status: enums.AttemptStatusCompleted, CompletedActivityIDs: []string{a1, a2, a3}},
 			},
 		},
 		{

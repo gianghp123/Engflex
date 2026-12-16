@@ -1,0 +1,23 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"contact": {
+		"meta": {
+			"title": "Contact Engflex",
+			"description": "Get in touch with the Engflex team."
+		},
+		"hero": {
+			"title": "Get in touch.",
+			"body": "Questions, feedback, or something broken? Send us an email and we will get back to you."
+		},
+		"card": {
+			"eyebrow": "Support",
+			"title": "We read every message.",
+			"body": "This is a placeholder address for the student project — replies are not monitored yet."
+		},
+		"closing": {
+			"title": "Ready to start speaking?",
+			"body": "A1 to C2 — start anywhere.",
+			"cta": "Get started"
+		}
+	}
+}

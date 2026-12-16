@@ -1,0 +1,13 @@
+--- a/openpronounce/speech.py
++++ b/openpronounce/speech.py
+@@ -412,6 +412,10 @@
+         "score": score,
+         "distance": distance,
+         "acoustic_distance": round(acoustic_distance, 3),
++        # D11 pace signals: both waveforms are in scope here. Optional fields;
++        # old clients ignore them.
++        "reference_duration_ms": round(len(audio_2) / sampling_rate * 1000),
++        "learner_duration_ms": round(len(audio_1) / sampling_rate * 1000),
+         "differences": differences,
+         "feedback": differences["feedback"],
+         "transcribe": differences["transcribe"],

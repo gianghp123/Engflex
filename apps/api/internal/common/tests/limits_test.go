@@ -64,3 +64,22 @@ func TestUserVocabularyFitsOnePage(t *testing.T) {
 		})
 	}
 }
+
+// The review loop's caps must stay sane against the schema CHECKs (the two
+// must never drift: the DB and the API disagreeing means one rejects what the
+// other accepted) and one served session must fit a page.
+func TestReviewLoopLimits(t *testing.T) {
+	t.Run("bounds match the user_settings CHECKs", func(t *testing.T) {
+		require.LessOrEqual(t, common.MinNewPerDay, common.DefaultNewPerDay)
+		require.GreaterOrEqual(t, common.MaxNewPerDay, common.DefaultNewPerDay)
+		require.LessOrEqual(t, common.MinReviewsPerDay, common.DefaultReviewsPerDay)
+		require.GreaterOrEqual(t, common.MaxReviewsPerDay, common.DefaultReviewsPerDay)
+		require.LessOrEqual(t, common.MinRequestRetention, common.DefaultRequestRetention)
+		require.GreaterOrEqual(t, common.MaxRequestRetention, common.DefaultRequestRetention)
+		require.LessOrEqual(t, common.MinMaximumInterval, common.DefaultMaximumInterval)
+		require.GreaterOrEqual(t, common.MaxMaximumInterval, common.DefaultMaximumInterval)
+	})
+	t.Run("queue cap fits the maximum page", func(t *testing.T) {
+		require.LessOrEqual(t, common.MaxReviewQueue, common.MaxPageSize)
+	})
+}

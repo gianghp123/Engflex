@@ -126,12 +126,11 @@ func TestExamCatalogStatisticsPostgres(t *testing.T) {
 				}
 				if cat["id"] == emptyCategory.ID {
 					foundEmpty = true
-					require.EqualValues(t, 0, cat["testsCount"])
-					require.EqualValues(t, 0, cat["attemptsCount"])
 				}
 			}
 			require.True(t, foundCategory)
-			require.True(t, foundEmpty)
+			// Learner scope drops categories with no published tests.
+			require.False(t, foundEmpty)
 			listing := get("/categories/" + category.ID + "/tests?page=1&pageSize=1")
 			require.EqualValues(t, 2, listing["pagination"].(map[string]any)["total"])
 			items := listing["data"].([]any)

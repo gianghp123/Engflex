@@ -166,17 +166,6 @@ func (c *instrumentedVoiceClient) End(ctx context.Context, engineSessionID strin
 	return err
 }
 
-func (c *instrumentedVoiceClient) AnalyzeTurn(ctx context.Context, req voice.AnalyzeTurnRequest) (*voice.AnalyzeTurnResponse, error) {
-	started := time.Now()
-	res, err := c.next.AnalyzeTurn(ctx, req)
-	status := "ok"
-	if err != nil {
-		status = "error"
-	}
-	c.record("analyze", started, status, err)
-	return res, err
-}
-
 func (c *instrumentedVoiceClient) Transcript(ctx context.Context, conversationID, action, text string) (*responses.TranscriptResult, error) {
 	started := time.Now()
 	res, err := c.next.Transcript(ctx, conversationID, action, text)

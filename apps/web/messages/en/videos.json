@@ -170,7 +170,8 @@
         "stop": "Stop recording",
         "playback": "Play recording",
         "micDenied": "Microphone unavailable. Please allow microphone access and try again.",
-        "scoreFailed": "Could not score this recording. Please try again."
+        "scoreFailed": "Could not score this recording. Please try again.",
+        "autoStopped": "Stopped after a pause — check your recording"
       },
       "transcript": {
         "phonetic": "IPA",

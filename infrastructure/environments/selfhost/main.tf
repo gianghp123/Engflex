@@ -21,13 +21,23 @@ locals {
   api_host   = "${local.apps.api.name}.${local.ip_dashed}.sslip.io"
   web_host   = "${local.apps.web.name}.${local.ip_dashed}.sslip.io"
   minio_host = "${local.services.minio.name}.${local.ip_dashed}.sslip.io"
+  # Console gets its own hostname routed to the minio service's :9001;
+  # the API hostname (→ :9000) otherwise redirect-loops browsers.
+  minio_console_host = "engflex-minio-console.${local.ip_dashed}.sslip.io"
 
   # Plain HTTP by intent (tunnel-only + localhost): no TLS on local routes.
   # Browsers reach the stack via the tunnel (real certs) or localhost;
   # direct-LAN https (mkcert) is not served.
-  api_url   = "http://${local.api_host}"
-  web_url   = "http://${local.web_host}"
-  minio_url = "http://${local.minio_host}"
+  api_url           = "http://${local.api_host}"
+  web_url           = "http://${local.web_host}"
+  minio_url         = "http://${local.minio_host}"
+  minio_console_url = "http://${local.minio_console_host}"
+
+  # SePay callback hostname: the tunnel routes only this path to the Coolify
+  # proxy, so the API is not broadly exposed under the public webhook host.
+  webhook_host = var.cloudflare_enabled ? "engflex-webhook.${var.cloudflare_zone}" : ""
+  webhook_path = "/api/v1/payments/sepay/webhook"
+  api_domains  = concat([local.api_url], var.cloudflare_enabled ? ["http://${local.webhook_host}"] : [])
   # Grafana is the monitoring stack's only public surface. Coolify routes
   # this domain to the compose service `grafana:3000`.
   grafana_host = "engflex-grafana.${local.ip_dashed}.sslip.io"
@@ -116,8 +126,9 @@ module "api_app" {
   # containers are otherwise aliased only by versioned names).
   network_aliases = "engflex-api"
 
-  domains           = [local.api_url]
-  health_check_path = "/health"
+  domains             = local.api_domains
+  redeploy_on_domains = true
+  health_check_path   = "/health"
 
   # Plain-HTTP domains must not redirect (no TLS served locally anymore).
   is_force_https_enabled = false
@@ -144,10 +155,17 @@ module "api_app" {
     LLM_API_KEY                = var.llm_api_key
     LLM_BASE_URL               = var.llm_base_url
     LLM_MODEL                  = var.llm_model
-    SENTRY_DSN                 = module.sentry.dsns["api"]
-    VOICE_SERVICE_URL          = "http://${local.apps.voice.name}:${local.apps.voice.port}"
-    VOICE_INTERNAL_SECRET      = var.voice_internal_secret
-    VOICE_MAX_DURATION_SEC     = local.voice_limits.max_duration_sec
+    # SePay bank-transfer QR: webhook verification + the account the QR pays
+    # into (configured here so checkout never trusts SePay's API lookup).
+    SEPAY_WEBHOOK_SECRET   = var.sepay_webhook_secret
+    SEPAY_BANK_ACCOUNT     = var.sepay_bank_account
+    SEPAY_BANK_NAME        = var.sepay_bank_name
+    SEPAY_ACCOUNT_HOLDER   = var.sepay_account_holder
+    SEPAY_API_KEY          = var.sepay_api_key
+    SENTRY_DSN             = module.sentry.dsns["api"]
+    VOICE_SERVICE_URL      = "http://${local.apps.voice.name}:${local.apps.voice.port}"
+    VOICE_INTERNAL_SECRET  = var.voice_internal_secret
+    VOICE_MAX_DURATION_SEC = local.voice_limits.max_duration_sec
     # Internal Prometheus listener, never the publicly routed API port.
     METRICS_ADDR          = ":9091"
     PRONOUNCE_SERVICE_URL = "http://${local.apps.pronounce.name}:${local.apps.pronounce.port}"
@@ -171,7 +189,10 @@ module "web_app" {
   docker_compose_location = "/infrastructure/composes/web/compose.yaml"
   ports_exposes           = local.apps.web.port
 
-  docker_compose_domains = jsonencode([{ name = "web", domain = join(",", concat([local.web_url], var.cloudflare_enabled ? ["https://${module.tunnel[0].hostname}"] : [])) }])
+  # Coolify only accepts compose-service domains after a deployment has
+  # loaded docker_compose_raw; deploy.sh runs a domains-disabled apply first
+  # on a fresh environment, then this stage.
+  docker_compose_domains = var.compose_domains_enabled ? jsonencode([{ name = "web", domain = join(",", concat([local.web_url], var.cloudflare_enabled ? ["https://${module.tunnel[0].hostname}"] : [])) }]) : null
   health_check_path      = "/"
 
   # Tunnel (web-only front door): the tunnel delivers plain HTTP to the
@@ -262,28 +283,18 @@ module "pronounce_app" {
   deploy_commit             = data.external.origin_head.result.sha
 }
 
-# Monitoring stack: the only public surface is Grafana (domain map below);
-# Prometheus/Alertmanager/cAdvisor are internal-only on the coolify network.
-# Health checks live in the compose file (Coolify ignores the app-level path
-# for compose apps). Rollout is TF-owned like the other applications.
-module "monitoring_app" {
-  source         = "../../modules/application"
-  name           = local.services.monitoring.name
-  project_uuid   = coolify_project.engflex.uuid
-  server_uuid    = var.server_uuid
-  git_repository = var.git_repository
-  git_branch     = var.git_branch
+# Monitoring stack as a Coolify service with inline compose. A git-sourced
+# compose application cannot mount repo-relative configs: Coolify's app
+# directory only holds the generated compose file, so Docker creates empty
+# directories and file mounts fail. The module embeds the Prometheus /
+# Alertmanager / Grafana configs as Compose configs and maps Grafana via urls.
+module "monitoring_service" {
+  source = "../../modules/monitoring"
 
-  build_pack              = "dockercompose"
-  base_directory          = "/"
-  docker_compose_location = "/infrastructure/composes/monitoring/compose.yaml"
-  ports_exposes           = "3000"
-
-  # Coolify assigns the domain to the `grafana` compose service, not the
-  # first service (Prometheus) and never to the internal ones.
-  docker_compose_domains = jsonencode([{ name = "grafana", domain = local.grafana_public_url }])
-  health_check_path      = "/api/health"
-  is_force_https_enabled = false
+  name               = local.services.monitoring.name
+  project_uuid       = coolify_project.engflex.uuid
+  server_uuid        = var.server_uuid
+  grafana_public_url = local.grafana_public_url
 
   environment_variables = {
     GRAFANA_ADMIN_USER        = var.grafana_admin_user
@@ -292,23 +303,21 @@ module "monitoring_app" {
     PROMETHEUS_RETENTION_TIME = local.monitoring_retention.time
     PROMETHEUS_RETENTION_SIZE = local.monitoring_retention.size
   }
-
-  deploy_commit      = data.external.origin_head.result.sha
-  deployment_timeout = "10m"
 }
 
 module "minio" {
-  source        = "../../modules/minio"
-  name          = local.services.minio.name
-  project_uuid  = coolify_project.engflex.uuid
-  server_uuid   = var.server_uuid
-  minio_host    = local.minio_host
-  root_password = var.minio_root_password
-  bucket        = local.minio_net.bucket
+  source             = "../../modules/minio"
+  name               = local.services.minio.name
+  project_uuid       = coolify_project.engflex.uuid
+  server_uuid        = var.server_uuid
+  minio_host         = local.minio_host
+  minio_console_host = local.minio_console_host
+  root_password      = var.minio_root_password
+  bucket             = local.minio_net.bucket
   environment_variables = {
     SERVICE_USER_MINIO         = var.minio_root_user
     MINIO_SERVER_URL           = "http://${local.minio_host}"
-    MINIO_BROWSER_REDIRECT_URL = "http://${local.minio_host}"
+    MINIO_BROWSER_REDIRECT_URL = "http://${local.minio_console_host}"
     SERVICE_PASSWORD_MINIO     = var.minio_root_password
   }
 }
@@ -330,6 +339,10 @@ module "tunnel" {
   cloudflare_zone_id     = var.cloudflare_zone_id
   cloudflare_zone        = var.cloudflare_zone
   app_name               = var.cloudflare_app_name
+  extra_routes = var.cloudflare_enabled ? [{
+    hostname = local.webhook_host
+    path     = "^${local.webhook_path}$"
+  }] : []
 }
 
 # Sentry projects + DSNs for the three instrumented services. The DSNs feed

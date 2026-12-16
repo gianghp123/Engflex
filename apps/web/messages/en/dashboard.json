@@ -16,17 +16,9 @@
       "voiceGoal": "{done} / {goal} min",
       "lessons": "Lessons done"
     },
-    "sequence": {
-      "title": "Today's practice sequence"
-    },
-    "zero": {
-      "sequenceTitle": "Up next",
-      "sequenceBody": "Finish a lesson and Mo will line up what to practice next.",
-      "sequenceCta": "Browse lessons"
-    },
     "voicePartner": {
       "title": "Spontaneous speaking roleplay",
-      "description": "Real-time conversational sparring with low latency speech recognition.",
+      "description": "Real-time conversation with a partner who answers instantly.",
       "selected": "Selected",
       "ready": "Ready",
       "start": "Start conversation"
