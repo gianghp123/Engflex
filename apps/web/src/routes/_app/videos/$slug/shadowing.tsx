@@ -8,6 +8,7 @@ import { Clock3, Eye, EyeOff, Mic, MonitorPlay } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { type CrumbItem, useBreadcrumbs } from "#/app/breadcrumbs";
+import { BackButton } from "#/components/common/back-button";
 import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
@@ -80,7 +81,14 @@ function ShadowingSession({ video }: { video: VideoExerciseResponse }) {
 	}
 	if (hasLines && attempt.isError) {
 		return (
-			<PageLayout>
+			<PageLayout
+				action={
+					<BackButton
+						to={APP_ROUTES.VIDEOS.LIST}
+						label={m["videos.dictation.empty.back"]()}
+					/>
+				}
+			>
 				<Empty className="surface-card">
 					<EmptyTitle>{m["videos.shadowing.attempt.loadFailed"]()}</EmptyTitle>
 					<SubmitButton
@@ -302,7 +310,14 @@ function ShadowingWorkspace({
 	};
 
 	return (
-		<PageLayout>
+		<PageLayout
+			action={
+				<BackButton
+					to={APP_ROUTES.VIDEOS.LIST}
+					label={m["videos.dictation.empty.back"]()}
+				/>
+			}
+		>
 			<PracticeToolsDialogs
 				mode="shadowing"
 				open={toolsOpen}
