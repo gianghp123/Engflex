@@ -15,7 +15,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { LanguagePicker } from "#/components/common/language-picker";
 import { PageSplit } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { CheckQuestionPanel } from "#/features/lessons/components/check-question-panel";
@@ -49,10 +48,7 @@ import {
 	partNumbersFor,
 } from "#/features/lessons/store";
 import { SelectionActions } from "#/features/selection/selection-actions";
-import {
-	useExplanationLanguage,
-	useExplanationLanguageValue,
-} from "#/hooks/use-explanation-language";
+import { useExplanationLanguageValue } from "#/hooks/use-explanation-language";
 import { ApiError } from "#/lib/api/api";
 import {
 	languageDisplayName,
@@ -148,17 +144,6 @@ function PracticeInner({
 	const fallback = detail.activities[0];
 	if (!fallback) throw new Error("practice: lesson has no activities");
 
-	// Always-on refresh guard: browsers show their own generic prompt text,
-	// so no message key exists for it. Cleanup detaches it on unmount so the
-	// prompt never leaks onto other pages.
-	useEffect(() => {
-		const handler = (event: BeforeUnloadEvent) => {
-			event.preventDefault();
-		};
-		window.addEventListener("beforeunload", handler);
-		return () => window.removeEventListener("beforeunload", handler);
-	}, []);
-
 	const { isLoaded } = useAuth();
 	// Read-only mount: the run is opened by the entry click (LessonHeader /
 	// ActivityRow) or the fallback card below. Remounts are pure reads by
@@ -169,8 +154,6 @@ function PracticeInner({
 	// on hard loads. In-flight token dips are covered by the
 	// retry-except-404 in the query options instead.
 
-	const { asking, withLanguage, confirm, dismiss, reopen } =
-		useExplanationLanguage("writing");
 	const openQuery = useQuery({
 		...openAttemptQueryOptions(lessonId),
 		enabled: isLoaded,
@@ -249,22 +232,12 @@ function PracticeInner({
 	}
 
 	return (
-		<SelectionActions source={{ type: "lesson", id: lessonId }}>
+		<SelectionActions>
 			<PartShell
 				lessonId={lessonId}
 				detail={detail}
 				activityId={currentActivityId}
 				onSelect={selectActivity}
-				headerExtra={
-					<LanguagePicker
-						open={asking}
-						onOpenChange={(next) => {
-							if (next) reopen();
-							else dismiss();
-						}}
-						onConfirm={confirm}
-					/>
-				}
 			>
 				{activity.type === "reading" &&
 				activity?.reading &&
@@ -299,7 +272,6 @@ function PracticeInner({
 				{activity.type === "writing" && activity?.writing ? (
 					<WritingActivity
 						key={`${activity.id}:${attemptId ?? "none"}`}
-						withLanguage={withLanguage}
 						lessonId={lessonId}
 						slug={slug}
 						activity={activity}
@@ -654,7 +626,6 @@ function ListeningActivity({
 }
 
 function WritingActivity({
-	withLanguage,
 	lessonId,
 	slug,
 	activity,
@@ -663,7 +634,6 @@ function WritingActivity({
 	attemptId,
 	activityState,
 }: {
-	withLanguage: (action: () => void) => void;
 	lessonId: string;
 	slug: string;
 	activity: Activity;
@@ -717,28 +687,24 @@ function WritingActivity({
 		saveState.mutate,
 	]);
 
-	// The first Check writing on this browser picks the explanation language
-	// first; later submits run straight through.
 	function handleSubmit() {
 		if (!attemptId || score.isPending) return;
-		withLanguage(() =>
-			score.mutate(
-				{ activityId: activity.id, attemptId, text },
-				{
-					onSuccess: (value) => {
-						setSessionResult(value);
-						setSessionStored(true);
-						saveState.mutate({
-							activityId: activity.id,
-							attemptId,
-							state: {},
-						});
-					},
-					onError: () => {
-						toast.error(m["lessons.writing.score.failed"]());
-					},
+		score.mutate(
+			{ activityId: activity.id, attemptId, text },
+			{
+				onSuccess: (value) => {
+					setSessionResult(value);
+					setSessionStored(true);
+					saveState.mutate({
+						activityId: activity.id,
+						attemptId,
+						state: {},
+					});
 				},
-			),
+				onError: () => {
+					toast.error(m["lessons.writing.score.failed"]());
+				},
+			},
 		);
 	}
 

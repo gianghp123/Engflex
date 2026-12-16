@@ -20,7 +20,8 @@ type VoiceConfig struct {
 	StartTimeout time.Duration
 	// OfferTimeout bounds the engine offer/ICE calls.
 	OfferTimeout time.Duration
-	// AnalyzeTimeout bounds the engine /analyze call (one LLM pass).
+	// AnalyzeTimeout now bounds the transcript/transcribe commands; the name is
+	// kept for config compatibility (the Python /analyze route was removed).
 	AnalyzeTimeout time.Duration
 	// PronounceURL is the OpenPronounce container base URL (models baked into
 	// the image, loaded lazily once per container start).

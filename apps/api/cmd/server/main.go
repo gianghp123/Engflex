@@ -26,7 +26,6 @@ import (
 // @title			EngFlex API
 // @version		1.0
 // @description	English learning control plane. Success responses use the {message, data[, pagination]} envelope; failures use {message} with the HTTP status code.
-// @host			localhost:8000
 // @BasePath		/api/v1
 // @securitydefinitions.apikey	BearerAuth
 // @in							header

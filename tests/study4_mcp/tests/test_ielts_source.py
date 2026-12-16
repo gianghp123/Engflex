@@ -71,6 +71,18 @@ class IeltsSourceTests(unittest.TestCase):
     def test_toeic_url_not_classified_as_ielts(self):
         self.assertIsNone(source_skill({"source": {"url": "https://study4.com/tests/9999/toeic-test-1/"}}))
 
+    def test_gt_ielts_reading_url_is_classified(self):
+        self.assertEqual(
+            source_skill({"source": {"url": "https://study4.com/tests/6892/gt-ielts-collection-1-reading-test-1/results/1/details/"}}),
+            "reading",
+        )
+
+    def test_recent_ielts_reading_url_is_classified(self):
+        self.assertEqual(
+            source_skill({"source": {"url": "https://study4.com/tests/34/recent-ielts-reading-actual-test-87/results/1/details/"}}),
+            "reading",
+        )
+
     def test_selected_input_is_not_an_answer(self):
         data = fixture("reading")
         data["content"][0]["children"][0]["children"][-1] = {"tag": "input", "class": "correct", "value": "A"}

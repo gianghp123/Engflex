@@ -7,7 +7,7 @@ export const Route = createFileRoute("/error")({
 	component: () => (
 		<ErrorComponent
 			badge={m["errors.server.badge"]()}
-			mascot="cry"
+			mascot="sad"
 			caption={m["errors.server.caption"]()}
 			title={m["errors.server.title"]()}
 			body={m["errors.server.body"]()}

@@ -20,7 +20,6 @@ DATA_ROUTES = [
     ("post", "/sessions/any/end"),
     ("post", "/transcript"),
     ("post", "/transcribe"),
-    ("post", "/analyze"),
     ("post", "/drain"),
 ]
 
@@ -69,12 +68,12 @@ def test_non_ascii_secret_is_401_not_500():
 
 
 def test_the_right_secret_reaches_the_route():
-    # 401 must not mask other refusals: with the secret present, /analyze's
+    # 401 must not mask other refusals: with the secret present, the route's
     # own validation answers instead.
     with _client() as client:
         resp = client.post(
-            "/analyze",
-            json={"conversationId": "c1", "turnId": "t1"},
+            "/transcribe",
+            data={},
             headers={"X-Internal-Secret": SECRET},
         )
         assert resp.status_code == 422

@@ -1,5 +1,7 @@
 import type {
+	CreditGrantResult,
 	GrantSubscription,
+	GrantUserCredits,
 	Pagination,
 	Subscription,
 	SubscriptionDetail,
@@ -47,4 +49,14 @@ export function getSubscriptionDetail(
 	return api<SubscriptionDetail>(
 		API_ROUTES.ADMIN.USER_SUBSCRIPTION_DETAIL(userId),
 	);
+}
+
+export function grantUserCredits(
+	userId: string,
+	body: GrantUserCredits,
+): Promise<CreditGrantResult> {
+	return api<CreditGrantResult>(API_ROUTES.ADMIN.USER_CREDIT_GRANT(userId), {
+		method: "POST",
+		body: JSON.stringify(body),
+	});
 }

@@ -10,6 +10,7 @@ CREATE TABLE user_vocabulary (
         CHECK (source_type IN ('lesson', 'conversation', 'video', 'manual', 'story')),
     source_id        uuid,
     note             text,
+    encountered_form text,
     mastered         boolean NOT NULL DEFAULT false,
     srs_due_at       timestamptz,
     interval_days    integer NOT NULL DEFAULT 0,

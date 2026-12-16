@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -78,7 +79,8 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		return nil, common.UnprocessableEntity("word is not published yet")
 	}
 
-	_, err = s.repo.Get(ctx, userID, req.ItemID)
+	var existing *models.UserVocabulary
+	existing, err = s.repo.Get(ctx, userID, req.ItemID)
 	switch {
 	case err == nil:
 		// Already saved: re-saving (note/mastered edits) never counts
@@ -104,7 +106,23 @@ func (s *userVocabularyService) Save(ctx context.Context, userID string, req req
 		logger.Report(ctx, "map save user vocabulary failed", err)
 		return nil, common.Internal()
 	}
-	u.SourceType = enums.VocabularySource(req.SourceType)
+	if existing != nil {
+		// Preserve the schedule and FSRS state; the request only edits what
+		// it names. The review loop owns these fields — Save never advances
+		// or resets them.
+		u.SRSDueAt = existing.SRSDueAt
+		u.State = existing.State
+		u.Stability = existing.Stability
+		u.Difficulty = existing.Difficulty
+		u.Reps = existing.Reps
+		u.Lapses = existing.Lapses
+		u.RemainingSteps = existing.RemainingSteps
+		u.LastReviewedAt = existing.LastReviewedAt
+	} else {
+		now := time.Now().UTC()
+		u.SRSDueAt = &now
+		u.State = enums.CardStateNew
+	}
 	if err := s.repo.Upsert(ctx, u); err != nil {
 		appErr := common.FromDBError(err, "vocabulary item")
 		logger.Report(ctx, "save user vocabulary failed", appErr)

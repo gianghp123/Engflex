@@ -112,7 +112,7 @@ func writingScoredAttempt(t *testing.T) *models.Attempt {
 
 func expectLLMCanned(llm *llmmocks.MockLLMClient, canned schemas.WritingFeedback) {
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) {
+		Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
 			*output.(*schemas.WritingFeedback) = canned
 		}).Return(nil).Once()
 }
@@ -279,8 +279,8 @@ func TestScoreWriting(t *testing.T) {
 				attempts.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 				var prompt string
 				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-					Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-						prompt = got
+					Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+						prompt = messages[0].Content
 						*output.(*schemas.WritingFeedback) = writingCanned()
 					}).Return(nil).Once()
 				svc := services.NewLessonActivityService(repo, pronunciation.NewScorer(voicemocks.NewMockPronounceEngine(t)), llm, attempts, newStateRepo(t), mocks.NewMockLessonRepository(t))

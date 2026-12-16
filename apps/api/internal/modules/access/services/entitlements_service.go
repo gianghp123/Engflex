@@ -39,7 +39,7 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 		return nil, err
 	}
 	now := time.Now().UTC()
-	usage, err := s.currentUsage(ctx, userID, isAdmin, limits, now)
+	usage, err := s.currentUsage(ctx, p, userID, isAdmin, limits, now)
 	if err != nil {
 		return nil, err
 	}
@@ -48,22 +48,23 @@ func (s *EntitlementsService) MyEntitlements(ctx context.Context, userID string,
 	if sub != nil {
 		out.ExpiresAt = sub.ExpiresAt
 	}
-	out.Credits = s.counterView(enums.CounterKindAICredit, limits, usage, now)
+	out.Credits = s.counterView(p, enums.CounterKindAICredit, limits, usage, now)
 	out.Costs = s.actionCosts()
 	slog.InfoContext(ctx, "entitlements resolved", "userID", userID, "plan", string(p.Plan))
 	return out, nil
 }
 
-func (s *EntitlementsService) counterView(counter enums.CounterKind, limits map[enums.CounterKind]Limit, usage map[enums.CounterKind]CounterUsage, now time.Time) responses.CounterView {
+func (s *EntitlementsService) counterView(p Principal, counter enums.CounterKind, limits map[enums.CounterKind]Limit, usage map[enums.CounterKind]CounterUsage, now time.Time) responses.CounterView {
 	lim := limits[counter]
 	u := usage[counter]
-	remaining := lim.Value - u.Used - u.Reserved
+	effective := lim.Value + u.Granted
+	remaining := effective - u.Used - u.Reserved
 	if !lim.Enabled || remaining < 0 {
 		remaining = 0
 	}
-	view := responses.CounterView{Limit: lim.Value, Used: u.Used, Reserved: u.Reserved, Remaining: remaining}
+	view := responses.CounterView{Limit: effective, Used: u.Used, Reserved: u.Reserved, Remaining: remaining}
 	if lim.Period != enums.UsagePeriodTotal && lim.Enabled {
-		resetAt := s.policy.ResetAt(lim.Period, now)
+		resetAt := s.policy.ResetAtFor(p, lim.Period, now)
 		view.ResetAt = &resetAt
 	}
 	return view
@@ -85,7 +86,7 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 		return nil, err
 	}
 	now := time.Now().UTC()
-	usage, err := s.currentUsage(ctx, userID, isAdmin, limits, now)
+	usage, err := s.currentUsage(ctx, p, userID, isAdmin, limits, now)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +136,7 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 	out := &responses.MyUsage{
 		Plan: p.Plan,
 		Counters: []responses.UsageCounterView{
-			s.usageCounterView(enums.CounterKindAICredit, limits, usage, now),
+			s.usageCounterView(p, enums.CounterKindAICredit, limits, usage, now),
 		},
 		Costs: s.actionCosts(),
 		History: responses.UsageHistory{
@@ -148,6 +149,31 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 	if sub != nil {
 		out.StartedAt = sub.StartedAt
 		out.ExpiresAt = sub.ExpiresAt
+		actives, aerr := s.policy.ActiveSubscriptions(ctx, userID)
+		if aerr != nil {
+			return nil, aerr
+		}
+		var paidThrough *time.Time
+		upcoming := make([]responses.SubscriptionWindow, 0)
+		for _, a := range actives {
+			if a.ExpiresAt != nil && (paidThrough == nil || a.ExpiresAt.After(*paidThrough)) {
+				paidThrough = a.ExpiresAt
+			}
+			if a.StartedAt != nil && a.StartedAt.After(now) {
+				upcoming = append(upcoming, responses.SubscriptionWindow{
+					Plan:      a.Plan,
+					StartedAt: a.StartedAt,
+					ExpiresAt: a.ExpiresAt,
+				})
+			}
+		}
+		if paidThrough == nil {
+			paidThrough = sub.ExpiresAt
+		}
+		out.PaidThrough = paidThrough
+		if len(upcoming) > 0 {
+			out.Upcoming = upcoming
+		}
 	}
 	for _, e := range events {
 		out.History.Items = append(out.History.Items, responses.UsageHistoryItem{
@@ -167,9 +193,10 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 
 // currentUsage reads the caller's counters for the live period of each plan
 // limit. Admins bypass metering (zero views, like /premium/me); a counter
-// row whose period key does not match the plan's current key belongs to a
+// row whose period key does not match the principal's current key (the
+// subscription cycle for cycled plans, the calendar otherwise) belongs to a
 // rolled-over period and is ignored.
-func (s *EntitlementsService) currentUsage(ctx context.Context, userID string, isAdmin bool, limits map[enums.CounterKind]Limit, now time.Time) (map[enums.CounterKind]CounterUsage, error) {
+func (s *EntitlementsService) currentUsage(ctx context.Context, p Principal, userID string, isAdmin bool, limits map[enums.CounterKind]Limit, now time.Time) (map[enums.CounterKind]CounterUsage, error) {
 	usage := map[enums.CounterKind]CounterUsage{}
 	if isAdmin {
 		return usage, nil
@@ -182,8 +209,8 @@ func (s *EntitlementsService) currentUsage(ctx context.Context, userID string, i
 	}
 	for _, r := range rows {
 		period := limits[r.CounterKey].Period
-		if r.PeriodKey == s.policy.PeriodKey(period, now) {
-			usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved}
+		if r.PeriodKey == s.policy.PeriodKeyFor(p, period, now) {
+			usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved, Granted: r.Granted}
 		}
 	}
 	return usage, nil
@@ -191,8 +218,8 @@ func (s *EntitlementsService) currentUsage(ctx context.Context, userID string, i
 
 // usageCounterView is the keyed form of counterView for the /premium/usage
 // counters list. One helper owns both shapes so the two views cannot drift.
-func (s *EntitlementsService) usageCounterView(counter enums.CounterKind, limits map[enums.CounterKind]Limit, usage map[enums.CounterKind]CounterUsage, now time.Time) responses.UsageCounterView {
-	v := s.counterView(counter, limits, usage, now)
+func (s *EntitlementsService) usageCounterView(p Principal, counter enums.CounterKind, limits map[enums.CounterKind]Limit, usage map[enums.CounterKind]CounterUsage, now time.Time) responses.UsageCounterView {
+	v := s.counterView(p, counter, limits, usage, now)
 	return responses.UsageCounterView{
 		Counter:   counter,
 		Limit:     v.Limit,

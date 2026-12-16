@@ -16,22 +16,13 @@
         "title": "TOEIC Exam Practice",
         "description": "Free online TOEIC practice with full mock tests adhering to the TOEIC standard. Each test includes all 7 Listening and Reading parts with automatic scoring, detailed answer explanations, and progress tracking to help you improve faster.",
         "historyButton": "Exam History",
-        "analyticsButton": "Result Analysis",
         "startPractice": "Practice Now",
         "testsCount": "{count} tests",
         "attemptsCount": "{count} attempts",
-        "analytics": {
-          "title": "Result Analysis",
-          "viewAll": "View all",
-          "completedTests": "COMPLETED TESTS",
-          "highestScore": "HIGHEST SCORE",
-          "averageScore": "AVERAGE SCORE",
-          "latestScore": "LATEST ATTEMPT",
-          "scoreDescription": "Scores show answer accuracy (%). Only completed tests are included."
-        },
+        "emptyTitle": "No exam sets available",
+        "emptyDesc": "The system is updating the latest TOEIC test collections. Please check back later!",
         "history": {
           "title": "Exam History",
-          "viewAll": "View all",
           "modeExam": "Exam Mode",
           "modePractice": "Practice Mode",
           "cancel": "CANCEL",
@@ -48,9 +39,7 @@
         },
         "load": {
           "categoriesFailed": "Could not load exam sets. Please try again.",
-          "attemptsFailed": "Could not load exam history. Please try again.",
-          "retry": "Retry",
-          "statisticsFailed": "Could not load exam statistics. Please try again."
+          "retry": "Retry"
         }
       },
       "category": {
@@ -222,7 +211,11 @@
         "durationMinutes": "{count} minutes",
         "viewDetail": "VIEW DETAIL",
         "emptyTitle": "No tests available",
-        "emptyDesc": "This collection currently has no tests."
+        "emptyDesc": "This collection currently has no tests.",
+        "pagination": {
+          "range": "Showing {from}–{to} of {total} tests",
+          "all": "{count} tests"
+        }
       },
       "test": {
         "back": "Back to test list",

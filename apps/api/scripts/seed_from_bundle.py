@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
+import seed_lexicon
 import seed_local
 import upload_seed_bundle
 from minio.commonconfig import CopySource
@@ -26,6 +27,8 @@ from toeic_storage import minio_client
 
 API_DIR = Path(__file__).resolve().parents[1]
 ROOT = API_DIR.parents[1]
+
+DEFAULT_ONLY = "toeic,stories,ielts,lesson-audio,lexicon"
 
 ONLY_ALIASES = {"stories": "story", "story": "stories"}
 
@@ -219,7 +222,7 @@ def verify_runtime_objects(client, manifest, buckets: set[str]) -> None:
 
 def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
     only = normalize_only(only)
-    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0}
+    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0, "lexicon": []}
     for item in manifest.imports:
         if item.kind not in only:
             continue
@@ -237,6 +240,8 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
             result["stories"].append(item)
         elif item.kind == "ielts":
             result["ielts"].append(item)
+        elif item.kind == "lexicon":
+            result["lexicon"].append(item)
     if "lesson-audio" in only:
         result["lesson_audio"] = sum(
             1 for obj in manifest.objects
@@ -273,6 +278,17 @@ def run_ielts(conn, bundle_dir: Path, items, apply: bool) -> None:
         seed_local.seed_ielts(conn, apply, seed_path=bundle_dir / item.path)
 
 
+def run_lexicon(conn, bundle_dir: Path, items, apply: bool) -> None:
+    """Upsert the bundle's lexicon rows (idempotent: existing details win)."""
+    if not items:
+        return
+    payload = bundle_dir / items[0].path
+    rows = json.loads(payload.read_text(encoding="utf-8"))
+    print(f"lexicon: {len(rows)} rows from {items[0].path}")
+    if apply:
+        seed_lexicon.apply_rows(conn, rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default="latest")
@@ -285,7 +301,7 @@ def main() -> None:
     )
     parser.add_argument("--source", choices=("minio", "local"), default="minio")
     parser.add_argument("--local-path", type=Path)
-    parser.add_argument("--only", default="toeic,stories,ielts,lesson-audio")
+    parser.add_argument("--only", default=DEFAULT_ONLY)
     parser.add_argument("--allow-incomplete", action="store_true")
     parser.add_argument(
         "--bootstrap-only",
@@ -348,6 +364,7 @@ def main() -> None:
                 run_toeic(conn, download_dir, planned["toeic"], apply=True)
                 run_stories(conn, download_dir, planned["stories"], apply=True)
                 run_ielts(conn, download_dir, planned["ielts"], apply=True)
+                run_lexicon(conn, download_dir, planned["lexicon"], apply=True)
     finally:
         conn.close()
 

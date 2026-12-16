@@ -118,27 +118,3 @@ func (h *ConversationReportController) Attention(c *gin.Context) {
 	_ = utils.MapSlice(&dtos, rows)
 	common.OK(c, "attention listed", dtos)
 }
-
-// RefundConversation godoc
-// @Summary      Refund a conversation's committed charge (admin)
-// @Tags         admin-conversations
-// @Security     BearerAuth
-// @Accept       json
-// @Produce      json
-// @Param        id path string true "conversation id"
-// @Param        request body requests.RefundConversation true "reason"
-// @Success      200 {object} common.ApiResponse{data=responses.RefundResult}
-// @Router       /admin/conversations/{id}/refund [post]
-func (h *ConversationReportController) RefundConversation(c *gin.Context) {
-	var req requests.RefundConversation
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.Fail(c, common.BadRequest(err.Error()))
-		return
-	}
-	credits, err := h.reports.RefundConversation(c.Request.Context(), middleware.UserID(c), c.Param("id"), req.Reason)
-	if err != nil {
-		common.Fail(c, err)
-		return
-	}
-	common.OK(c, "conversation refunded", responses.RefundResult{RefundedCredits: credits})
-}

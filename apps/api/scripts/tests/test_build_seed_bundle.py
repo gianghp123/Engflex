@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_seed_bundle
@@ -124,6 +125,23 @@ class BuildSeedBundleTests(unittest.TestCase):
             count = build_seed_bundle.copy_lesson_audio(output, client)
             self.assertEqual(1, count)
             self.assertTrue((output / "lesson-audio/listening/a.mp3").is_file())
+
+
+    def test_copy_lexicon_bakes_rows_and_returns_import(self):
+        rows = [{"term": "run", "definition": "move fast on foot", "details": {"ipa": "ɹʌn"}}]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            with mock.patch.object(
+                build_seed_bundle.seed_lexicon, "gather_rows", return_value=(rows, 3, 1)
+            ) as gather:
+                record = build_seed_bundle.copy_lexicon(output, conn=object())
+            gather.assert_called_once()
+            self.assertEqual("lexicon", record.kind)
+            self.assertEqual("db/lexicon/vocabulary.json", record.path)
+            payload = json.loads(
+                (output / "db/lexicon/vocabulary.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(rows, payload)
 
 
 if __name__ == "__main__":

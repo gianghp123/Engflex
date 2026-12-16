@@ -24,3 +24,15 @@ export interface Profile {
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
 }
+/**
+ * UserSettings is the central per-user app settings row. Absent row = the
+ * service answers with the defaults (20 new / 100 reviews / 0.90 retention /
+ * 36500-day max interval).
+ */
+export interface UserSettings {
+  newPerDay: number /* int */;
+  reviewsPerDay: number /* int */;
+  requestRetention: number /* float64 */;
+  maximumInterval: number /* int */;
+  updatedAt: string /* RFC3339 */;
+}

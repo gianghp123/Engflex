@@ -20,6 +20,7 @@ import (
 type Services struct {
 	Policy       *accessservices.PolicyService
 	Usage        *accessservices.UsageService
+	Grants       *accessservices.GrantService
 	Entitlements *accessservices.EntitlementsService
 	Admin        *accessservices.AdminAccessService
 	Pricing      *accessservices.PricingService
@@ -37,6 +38,8 @@ func NewServices(db *gorm.DB, cfg config.Config) *Services {
 	policy := accessservices.NewPolicyService(subscriptions, counters, limits, creditCosts, cfg.Access)
 	txManager := repositories.NewTransactionManager(db)
 	usage := accessservices.NewUsageService(counters, events, txManager, policy)
+	grants := accessservices.NewGrantService(
+		repositories.NewCreditGrantRepository(db), counters, txManager, policy)
 	if db != nil {
 		_ = policy.SnapshotCatalog(context.Background())
 		usage.StartSweeper(context.Background())
@@ -44,8 +47,9 @@ func NewServices(db *gorm.DB, cfg config.Config) *Services {
 	return &Services{
 		Policy:       policy,
 		Usage:        usage,
+		Grants:       grants,
 		Entitlements: accessservices.NewEntitlementsService(policy, events),
-		Admin:        accessservices.NewAdminAccessService(limits, counters, events, creditCosts, txManager, policy),
+		Admin:        accessservices.NewAdminAccessService(limits, counters, events, creditCosts, txManager, grants, policy),
 		Pricing:      accessservices.NewPricingService(repositories.NewPlanRepository(db), policy),
 	}
 }
@@ -64,4 +68,5 @@ func RegisterRoutes(rg *gin.RouterGroup, svc *Services) {
 	admin.GET("/premium/action-costs", adminCtl.ListActionCosts)
 	admin.PUT("/premium/action-costs", adminCtl.UpdateActionCosts)
 	admin.GET("/users/:id/usage", adminCtl.UserUsage)
+	admin.POST("/users/:id/credits/grant", adminCtl.GrantUserCredits)
 }

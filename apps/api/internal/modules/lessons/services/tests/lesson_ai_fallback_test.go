@@ -19,10 +19,14 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/llm"
 	"engflex-api/internal/modules/lessons/schemas"
 	"engflex-api/internal/modules/lessons/services"
 	"engflex-api/internal/voice/pronunciation"
 )
+
+// llmMessages avoids the local `llm` client variables shadowing the package name.
+type llmMessages = []llm.Message
 
 // fakeScorer satisfies pronunciation.Scorer with a canned failure. The
 // writing paths never reach the scorer; it exists for constructor
@@ -42,7 +46,7 @@ type fakeLLM struct {
 }
 
 func (f fakeLLM) CompleteText(ctx context.Context, prompt string) (string, error) { return "", f.err }
-func (f fakeLLM) CompleteStructured(ctx context.Context, prompt string, output any, schemaName string, schema map[string]any) error {
+func (f fakeLLM) CompleteStructured(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) error {
 	if f.err != nil {
 		return f.err
 	}

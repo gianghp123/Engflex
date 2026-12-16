@@ -48,7 +48,10 @@ import {
 	useUpdateStory,
 	useUploadStoryAsset,
 } from "#/features/admin/stories/queries";
-import { storyDetailByIdQueryOptions, useStoryTopics } from "#/features/stories/queries";
+import {
+	storyDetailByIdQueryOptions,
+	useStoryTopics,
+} from "#/features/stories/queries";
 import { getStoryById } from "#/features/stories/service";
 import { m } from "#/paraglide/messages";
 

@@ -54,7 +54,18 @@
         "easy": "Easy",
         "normal": "Normal",
         "hard": "Hard",
-        "locked": "You can choose a different difficulty in your next attempt."
+        "description": {
+          "easy": "Fill in about 1/3 of the words",
+          "normal": "Fill in about 1/2 of the words",
+          "hard": "Listen and type the full sentence"
+        },
+        "switchTitle": "Switch difficulty?",
+        "switchConfirm": "Switching difficulty will reset your current progress and start a new attempt.",
+        "switchAction": "Switch and restart"
+      },
+      "check": {
+        "submit": "Check",
+        "incomplete": "Some words are missing or incorrect. Check the highlighted slots and try again."
       },
       "hints": {
         "reveal": "Reveal word {index}",
@@ -77,12 +88,8 @@
         "sound": "Feedback sounds"
       },
       "review": {
-        "hinted": "Submitted with hints",
-        "submitted": "Submitted",
-        "pending": "Not submitted",
         "lineScore": "{earned}/{total} points",
         "noScore": "No score available",
-        "details": "Sentence details",
         "finalScore": "Final score: {score}%",
         "hintCount": "Hints used on {count} words",
         "restart": "Start a new attempt"
@@ -163,7 +170,8 @@
         "stop": "Stop recording",
         "playback": "Play recording",
         "micDenied": "Microphone unavailable. Please allow microphone access and try again.",
-        "scoreFailed": "Could not score this recording. Please try again."
+        "scoreFailed": "Could not score this recording. Please try again.",
+        "autoStopped": "Stopped after a pause — check your recording"
       },
       "transcript": {
         "phonetic": "IPA",

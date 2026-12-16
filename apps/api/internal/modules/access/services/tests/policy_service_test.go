@@ -7,7 +7,9 @@ package tests
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"testing"
 	"time"
 
@@ -26,12 +28,23 @@ import (
 )
 
 type fakeSubscriptions struct {
-	sub *models.Subscription
-	err error
+	sub        *models.Subscription
+	err        error
+	covering   *models.Subscription
+	coveringEr error
+	active     []*models.Subscription
 }
 
 func (f fakeSubscriptions) GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error) {
 	return f.sub, f.err
+}
+
+func (f fakeSubscriptions) GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error) {
+	return f.covering, f.coveringEr
+}
+
+func (f fakeSubscriptions) ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	return f.active, nil
 }
 
 func paidSub(plan enums.SubscriptionPlan) *models.Subscription {
@@ -55,6 +68,152 @@ func newPolicy(t *testing.T, subs accessservices.SubscriptionPlanSource, counter
 	return accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 }
 
+func TestPrincipalBillingStoreFailureIs503(t *testing.T) {
+	storeErr := errors.New("connection refused")
+	tests := []struct {
+		name    string
+		repoErr error
+		wantErr int
+		wantPl  enums.PlanKey
+	}{
+		{name: "store failure is 503, not a free downgrade", repoErr: storeErr, wantErr: http.StatusServiceUnavailable},
+		{name: "not found resolves free", repoErr: gorm.ErrRecordNotFound, wantPl: enums.PlanKeyFree},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(nil, tt.repoErr).Once()
+			svc := accessservices.NewPolicyService(subs, nil, nil, nil, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+			p, _, err := svc.PrincipalWithSubscription(context.Background(), "user_1", false)
+			if tt.wantErr != 0 {
+				appErr := requireAppError(t, err, tt.wantErr)
+				assert.Equal(t, common.CodePolicyUnavailable, appErr.Code)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantPl, p.Plan)
+		})
+	}
+}
+
+func TestPrincipalWithSubscriptionMidCycleUpgrade(t *testing.T) {
+	now := time.Now().UTC()
+	oldStart := now.AddDate(0, 0, -10)
+	futureStart := now.AddDate(0, 0, 20)
+	planEnd := futureStart.AddDate(0, 3, 0)
+	oldEnd := futureStart
+	planSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000b", UserID: "user_1", Plan: "3m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &futureStart, ExpiresAt: &planEnd,
+	}
+	coverSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000a", UserID: "user_1", Plan: "1m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &oldStart, ExpiresAt: &oldEnd,
+	}
+	normalSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000c", UserID: "user_1", Plan: "3m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &oldStart, ExpiresAt: &planEnd,
+	}
+	tests := []struct {
+		name       string
+		planSub    *models.Subscription
+		coverSub   *models.Subscription
+		coverErr   error
+		wantErr    int
+		wantPlan   enums.PlanKey
+		wantSubID  string
+		wantAnchor time.Time
+		wantKey    string
+	}{
+		{
+			name:       "future-starting stacked plan keeps the covering plan and cycle",
+			planSub:    planSub,
+			coverSub:   coverSub,
+			wantPlan:   enums.PlanKey1M,
+			wantSubID:  coverSub.ID,
+			wantAnchor: oldStart,
+			wantKey:    "sub:" + coverSub.ID + ":0",
+		},
+		{
+			name:       "active plan sub owns its cycle",
+			planSub:    normalSub,
+			wantPlan:   enums.PlanKey3M,
+			wantSubID:  normalSub.ID,
+			wantAnchor: oldStart,
+			wantKey:    "sub:" + normalSub.ID + ":0",
+		},
+		{
+			name:       "no covering row falls back to the plan sub",
+			planSub:    planSub,
+			coverErr:   gorm.ErrRecordNotFound,
+			wantPlan:   enums.PlanKey3M,
+			wantSubID:  planSub.ID,
+			wantAnchor: futureStart,
+			wantKey:    "sub:" + planSub.ID + ":0",
+		},
+		{
+			name:     "covering lookup failure fails closed",
+			planSub:  planSub,
+			coverErr: errors.New("db down"),
+			wantErr:  http.StatusServiceUnavailable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(tt.planSub, nil).Once()
+			if tt.planSub.StartedAt != nil && tt.planSub.StartedAt.After(time.Now().UTC()) {
+				subs.EXPECT().GetCoveringByUserID(mock.Anything, "user_1", mock.Anything).
+					Return(tt.coverSub, tt.coverErr).Once()
+			}
+			svc := accessservices.NewPolicyService(subs, nil, nil, nil, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+			p, sub, err := svc.PrincipalWithSubscription(context.Background(), "user_1", false)
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantSubID, sub.ID, "the covering subscription is returned for plan-window views")
+			assert.Equal(t, tt.wantPlan, p.Plan)
+			assert.Equal(t, tt.wantSubID, p.SubID)
+			assert.True(t, p.CycleAnchor.Equal(tt.wantAnchor), "anchor %v want %v", p.CycleAnchor, tt.wantAnchor)
+			assert.Equal(t, tt.wantKey, svc.PeriodKeyFor(p, enums.UsagePeriodMonth, now))
+		})
+	}
+}
+
+func TestDecideBillingStoreFailureIs503(t *testing.T) {
+	tests := []struct {
+		name    string
+		repoErr error
+		wantErr int
+		wantPl  enums.PlanKey
+	}{
+		{name: "store failure fails 503, never a 429 under the free cap", repoErr: errors.New("connection refused"), wantErr: http.StatusServiceUnavailable},
+		{name: "not found evaluates under the free cap", repoErr: gorm.ErrRecordNotFound, wantPl: enums.PlanKeyFree},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(nil, tt.repoErr).Once()
+			counters := repomocks.NewMockUsageCounterRepository(t)
+			counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
+			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+			limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
+			svc := newPolicy(t, subs, counters, limits)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			if tt.wantErr != 0 {
+				appErr := requireAppError(t, err, tt.wantErr)
+				assert.Equal(t, common.CodePolicyUnavailable, appErr.Code, "a billing-store outage never degrades to a 429 under the free cap")
+				return
+			}
+			require.NoError(t, err)
+			require.True(t, d.Allow)
+			assert.Equal(t, tt.wantPl, d.Plan)
+		})
+	}
+}
+
 func TestPrincipalResolutionPlanOrder(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -64,7 +223,7 @@ func TestPrincipalResolutionPlanOrder(t *testing.T) {
 	}{
 		{name: "paid subscription resolves to its plan", sub: paidSub(enums.SubscriptionPlanOneMonth), wantPlan: enums.PlanKey1M},
 		{name: "no subscription is free", wantPlan: enums.PlanKeyFree},
-		{name: "subscription lookup error falls back to free", subErr: gorm.ErrInvalidDB, wantPlan: enums.PlanKeyFree},
+		{name: "record not found is free", subErr: gorm.ErrRecordNotFound, wantPlan: enums.PlanKeyFree},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -428,4 +587,102 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDecideFiltersSubscriptionCycleKeys pins the F2 cycle filter: a paid
+// principal's usage rows match by subscription-cycle key, so a cycle row at
+// limit-1 denies (amount 5) while a calendar row alone allows. The denial
+// resetAt is the cycle boundary, not the calendar 1st.
+func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
+	anchor := periodAt("2026-12-15 00:00")
+	sub := &models.Subscription{
+		ID: "sub-1", Plan: enums.SubscriptionPlanOneMonth,
+		Status: enums.SubscriptionStatusActive, StartedAt: &anchor,
+	}
+	limits := []*models.PlanFeatureLimit{
+		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
+	}
+	costs := []*models.ActionCreditCost{
+		{Action: enums.AccessActionExamReview, Credits: 5},
+	}
+	newSvc := func(t *testing.T, rows []*models.UsageCounter) *accessservices.PolicyService {
+		t.Helper()
+		limitsRepo := repomocks.NewMockPlanFeatureLimitRepository(t)
+		limitsRepo.EXPECT().ListAll(mock.Anything).Return(limits, nil).Once()
+		costsRepo := repomocks.NewMockActionCreditCostRepository(t)
+		costsRepo.EXPECT().List(mock.Anything).Return(costs, nil).Once()
+		counters := repomocks.NewMockUsageCounterRepository(t)
+		counters.EXPECT().ListByUser(mock.Anything, "user_1").Return(rows, nil).Once()
+		svc := accessservices.NewPolicyService(fakeSubscriptions{sub: sub}, counters, limitsRepo, costsRepo,
+			config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+		// Warm the snapshot: Decide reads charges before its own refresh, so
+		// a cold service would evaluate the default cost (1), not the
+		// catalog cost (5). Wiring pre-loads before serving; tests do it here.
+		require.NoError(t, svc.SnapshotCatalog(context.Background()))
+		return svc
+	}
+
+	now := time.Now().UTC()
+	paid := accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M, SubID: "sub-1", CycleAnchor: anchor}
+	cycleKey := accessservices.CycleKeyForTests(paid, enums.UsagePeriodMonth, now, periodLoc)
+	calendarKey := now.In(periodLoc).Format("2006-01")
+	_, _, wantReset := accessservices.CycleBounds(anchor, now, periodLoc)
+
+	tests := []struct {
+		name      string
+		rows      []*models.UsageCounter
+		wantAllow bool
+	}{
+		{
+			name: "cycle row at limit-1 denies",
+			rows: []*models.UsageCounter{
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: cycleKey, Used: 99},
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: calendarKey, Used: 99},
+			},
+		},
+		{
+			name: "calendar row alone allows",
+			rows: []*models.UsageCounter{
+				{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: calendarKey, Used: 99},
+			},
+			wantAllow: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newSvc(t, tt.rows)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			require.NoError(t, err)
+			if tt.wantAllow {
+				require.True(t, d.Allow, "a calendar row must not count against a cycled principal")
+				return
+			}
+			require.False(t, d.Allow, "the cycle row at limit-1 with amount 5 must deny")
+			assert.Equal(t, common.CodeInsufficientCredits, d.Code)
+			assert.Equal(t, 100, d.Limit)
+			assert.Equal(t, 99, d.Used)
+			require.NotNil(t, d.ResetAt, "a month-limit denial names its reset")
+			assert.True(t, d.ResetAt.Equal(wantReset),
+				"resetAt follows the cycle boundary %v, got %v", wantReset, d.ResetAt)
+		})
+	}
+}
+
+// TestCurrentPeriodKeyCutsCycleKey pins the grant-targeting seam: a paid
+// principal with an active subscription resolves its subscription-cycle key
+// (sub:<id>:0 for a fresh anchor), never the calendar month.
+func TestCurrentPeriodKeyCutsCycleKey(t *testing.T) {
+	anchor := time.Now().UTC()
+	sub := &models.Subscription{
+		ID: "sub-7", Plan: enums.SubscriptionPlanOneMonth,
+		Status: enums.SubscriptionStatusActive, StartedAt: &anchor,
+	}
+	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
+	svc := newPolicy(t, fakeSubscriptions{sub: sub},
+		repomocks.NewMockUsageCounterRepository(t), limits)
+
+	key, err := svc.CurrentPeriodKey(context.Background(), "user_1")
+	require.NoError(t, err)
+	require.Equal(t, "sub:sub-7:0", key, "a fresh anchor sits in cycle 0")
 }

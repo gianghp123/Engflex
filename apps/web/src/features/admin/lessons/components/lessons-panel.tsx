@@ -32,7 +32,6 @@ import { ResourceFormDialog } from "#/features/admin/components/resource-form-di
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import { useDeleteWithUsage } from "#/features/admin/components/use-delete-with-usage";
 import { ActivitiesDialog } from "#/features/admin/lessons/components/activities-dialog";
-import { apiErrorMessage } from "#/lib/api";
 import {
 	useAdminLessonHub,
 	useAdminLessonSections,
@@ -41,6 +40,7 @@ import {
 	useUpdateLesson,
 } from "#/features/admin/lessons/queries";
 import { getLesson } from "#/features/admin/lessons/service";
+import { apiErrorMessage } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];

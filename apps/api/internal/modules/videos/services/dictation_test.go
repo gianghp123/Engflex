@@ -48,6 +48,73 @@ func TestDictationHintStillCostsWhenCorrected(t *testing.T) {
 	require.Equal(t, 2, *result.Total)
 }
 
+func TestDictationRevealedWordsAllowCompletionAcrossModes(t *testing.T) {
+	tests := []struct {
+		name         string
+		content      string
+		level        string
+		input        requests.DictationLineInput
+		previous     responses.DictationLineResult
+		wantEarned   int
+		wantTotal    int
+		wantRevealed []int
+	}{
+		{
+			name:         "easy skips typing revealed blank",
+			content:      "One two three four",
+			level:        "easy",
+			input:        requests.DictationLineInput{Answers: []string{"", "three"}, Completed: true},
+			previous:     responses.DictationLineResult{Revealed: []int{0}},
+			wantEarned:   1,
+			wantTotal:    2,
+			wantRevealed: []int{0},
+		},
+		{
+			name:         "normal skips typing revealed blank",
+			content:      "One two three",
+			level:        "normal",
+			input:        requests.DictationLineInput{Answers: []string{"", "two"}, Completed: true},
+			previous:     responses.DictationLineResult{Revealed: []int{0}},
+			wantEarned:   1,
+			wantTotal:    2,
+			wantRevealed: []int{0},
+		},
+		{
+			name:         "hard skips typing revealed word",
+			content:      "Go now please",
+			level:        "hard",
+			input:        requests.DictationLineInput{Draft: "go please", Completed: true},
+			previous:     responses.DictationLineResult{Revealed: []int{1}},
+			wantEarned:   2,
+			wantTotal:    3,
+			wantRevealed: []int{1},
+		},
+		{
+			name:         "hard revealAll aligns unrevealed words",
+			content:      "Go now please",
+			level:        "hard",
+			input:        requests.DictationLineInput{Draft: "go", Completed: true, RevealAll: true},
+			previous:     responses.DictationLineResult{Revealed: []int{1}},
+			wantEarned:   1,
+			wantTotal:    3,
+			wantRevealed: []int{1, 2},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := gradeDictationLine(tt.content, tt.level, tt.input, tt.previous)
+			require.NoError(t, err)
+			require.True(t, result.Completed)
+			require.NotNil(t, result.Earned)
+			require.NotNil(t, result.Total)
+			require.Equal(t, tt.wantEarned, *result.Earned)
+			require.Equal(t, tt.wantTotal, *result.Total)
+			require.Equal(t, tt.wantRevealed, result.Revealed)
+		})
+	}
+}
+
 func TestDictationCheckpointFreezesSubmittedLines(t *testing.T) {
 	lines := []*models.VideoTranscript{
 		{ID: "first", Content: "Go now"},

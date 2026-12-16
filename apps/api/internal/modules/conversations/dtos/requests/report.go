@@ -16,9 +16,4 @@ type ListConversationReports struct {
 type ResolveConversationReport struct {
 	Status    enums.ConversationReportStatus `json:"status" binding:"required,oneof=resolved dismissed"`
 	AdminNote string                         `json:"adminNote" binding:"max=2000"`
-	Refund    bool                           `json:"refund"`
-}
-
-type RefundConversation struct {
-	Reason string `json:"reason" binding:"required,min=1,max=2000"`
 }

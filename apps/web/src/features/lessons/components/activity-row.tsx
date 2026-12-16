@@ -1,17 +1,12 @@
 import type { Activity } from "@engflex/contracts";
-import { SubmitButton } from "#/components/common/submit-button";
 import { m } from "#/paraglide/messages";
 
 export function ActivityRow({
 	activity,
 	done,
-	onStart,
-	startPending,
 }: {
 	activity: Activity;
 	done: boolean;
-	onStart: () => void;
-	startPending: boolean;
 }) {
 	return (
 		<div className="surface-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:gap-4">
@@ -38,16 +33,6 @@ export function ActivityRow({
 					{activity.description}
 				</p>
 			</div>
-			<SubmitButton
-				type="button"
-				variant="outline"
-				size="sm"
-				className="btn btn-outline sm:ml-auto"
-				onClick={onStart}
-				pending={startPending}
-			>
-				{m["lessons.card.start"]()}
-			</SubmitButton>
 		</div>
 	);
 }

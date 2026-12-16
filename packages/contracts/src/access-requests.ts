@@ -34,6 +34,14 @@ export interface ActionCostInput {
 export interface UpdateActionCosts {
   costs: ActionCostInput[];
 }
+/**
+ * GrantUserCredits adds AI credits to one user's current period.
+ */
+export interface GrantUserCredits {
+  amount: number /* int */;
+  reason: string;
+  grantId: string;
+}
 
 //////////
 // source: ai_review.go

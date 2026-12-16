@@ -11,8 +11,6 @@ import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { ProgressRing, StatCard } from "#/components/common/stat-card";
-import { SubmitButton } from "#/components/common/submit-button";
-import { useStartPractice } from "#/features/lessons/hooks/use-start-practice";
 import { PART_META } from "#/features/lessons/parts";
 import { m } from "#/paraglide/messages";
 
@@ -64,7 +62,6 @@ export function LessonSummaryView({
 	detail: LessonDetail;
 	summary: LessonRunSummary;
 }) {
-	const starting = useStartPractice();
 	useBreadcrumbs([
 		{ label: m["nav.item.lessons"](), to: APP_ROUTES.LESSONS.LIST },
 		{ label: detail.title, to: APP_ROUTES.LESSONS.DETAIL, params: { slug } },
@@ -81,7 +78,7 @@ export function LessonSummaryView({
 				/>
 			}
 			hero={{
-				icon: <MoMascot variant="cheer" size={84} />,
+				icon: <MoMascot variant="win" size={84} />,
 				title: m["lessons.summary.title"](),
 				description: m["lessons.summary.subtitle"]({ title: detail.title }),
 			}}
@@ -121,17 +118,6 @@ export function LessonSummaryView({
 					))}
 				</div>
 			</section>
-
-			<div className="flex flex-wrap items-center gap-3">
-				<SubmitButton
-					type="button"
-					className="btn btn-primary"
-					pending={starting.pending}
-					onClick={() => void starting.begin(detail.slug, detail.id)}
-				>
-					{m["lessons.summary.practiceAgain"]()}
-				</SubmitButton>
-			</div>
 		</PageLayout>
 	);
 }

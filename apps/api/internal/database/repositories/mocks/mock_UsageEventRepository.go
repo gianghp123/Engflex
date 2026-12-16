@@ -548,80 +548,6 @@ func (_c *MockUsageEventRepository_ListHistory_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
-// RefundCommitted provides a mock function for the type MockUsageEventRepository
-func (_mock *MockUsageEventRepository) RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error) {
-	ret := _mock.Called(ctx, userID, keys)
-
-	if len(ret) == 0 {
-		panic("no return value specified for RefundCommitted")
-	}
-
-	var r0 []*models.UsageEvent
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) ([]*models.UsageEvent, error)); ok {
-		return returnFunc(ctx, userID, keys)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) []*models.UsageEvent); ok {
-		r0 = returnFunc(ctx, userID, keys)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*models.UsageEvent)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string) error); ok {
-		r1 = returnFunc(ctx, userID, keys)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockUsageEventRepository_RefundCommitted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommitted'
-type MockUsageEventRepository_RefundCommitted_Call struct {
-	*mock.Call
-}
-
-// RefundCommitted is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID string
-//   - keys []string
-func (_e *MockUsageEventRepository_Expecter) RefundCommitted(ctx any, userID any, keys any) *MockUsageEventRepository_RefundCommitted_Call {
-	return &MockUsageEventRepository_RefundCommitted_Call{Call: _e.mock.On("RefundCommitted", ctx, userID, keys)}
-}
-
-func (_c *MockUsageEventRepository_RefundCommitted_Call) Run(run func(ctx context.Context, userID string, keys []string)) *MockUsageEventRepository_RefundCommitted_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 []string
-		if args[2] != nil {
-			arg2 = args[2].([]string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockUsageEventRepository_RefundCommitted_Call) Return(usageEvents []*models.UsageEvent, err error) *MockUsageEventRepository_RefundCommitted_Call {
-	_c.Call.Return(usageEvents, err)
-	return _c
-}
-
-func (_c *MockUsageEventRepository_RefundCommitted_Call) RunAndReturn(run func(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error)) *MockUsageEventRepository_RefundCommitted_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // ReleaseExpired provides a mock function for the type MockUsageEventRepository
 func (_mock *MockUsageEventRepository) ReleaseExpired(ctx context.Context, before time.Time, limit int) ([]*models.UsageEvent, error) {
 	ret := _mock.Called(ctx, before, limit)
@@ -697,8 +623,8 @@ func (_c *MockUsageEventRepository_ReleaseExpired_Call) RunAndReturn(run func(ct
 }
 
 // ReuseAsReserved provides a mock function for the type MockUsageEventRepository
-func (_mock *MockUsageEventRepository) ReuseAsReserved(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, expiresAt time.Time) (bool, error) {
-	ret := _mock.Called(ctx, id, reservationID, action, amount, expiresAt)
+func (_mock *MockUsageEventRepository) ReuseAsReserved(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, periodKey string, expiresAt time.Time) (bool, error) {
+	ret := _mock.Called(ctx, id, reservationID, action, amount, periodKey, expiresAt)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReuseAsReserved")
@@ -706,16 +632,16 @@ func (_mock *MockUsageEventRepository) ReuseAsReserved(ctx context.Context, id s
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, enums.AccessAction, int, time.Time) (bool, error)); ok {
-		return returnFunc(ctx, id, reservationID, action, amount, expiresAt)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, enums.AccessAction, int, string, time.Time) (bool, error)); ok {
+		return returnFunc(ctx, id, reservationID, action, amount, periodKey, expiresAt)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, enums.AccessAction, int, time.Time) bool); ok {
-		r0 = returnFunc(ctx, id, reservationID, action, amount, expiresAt)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, enums.AccessAction, int, string, time.Time) bool); ok {
+		r0 = returnFunc(ctx, id, reservationID, action, amount, periodKey, expiresAt)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, enums.AccessAction, int, time.Time) error); ok {
-		r1 = returnFunc(ctx, id, reservationID, action, amount, expiresAt)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, enums.AccessAction, int, string, time.Time) error); ok {
+		r1 = returnFunc(ctx, id, reservationID, action, amount, periodKey, expiresAt)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -733,12 +659,13 @@ type MockUsageEventRepository_ReuseAsReserved_Call struct {
 //   - reservationID string
 //   - action enums.AccessAction
 //   - amount int
+//   - periodKey string
 //   - expiresAt time.Time
-func (_e *MockUsageEventRepository_Expecter) ReuseAsReserved(ctx any, id any, reservationID any, action any, amount any, expiresAt any) *MockUsageEventRepository_ReuseAsReserved_Call {
-	return &MockUsageEventRepository_ReuseAsReserved_Call{Call: _e.mock.On("ReuseAsReserved", ctx, id, reservationID, action, amount, expiresAt)}
+func (_e *MockUsageEventRepository_Expecter) ReuseAsReserved(ctx any, id any, reservationID any, action any, amount any, periodKey any, expiresAt any) *MockUsageEventRepository_ReuseAsReserved_Call {
+	return &MockUsageEventRepository_ReuseAsReserved_Call{Call: _e.mock.On("ReuseAsReserved", ctx, id, reservationID, action, amount, periodKey, expiresAt)}
 }
 
-func (_c *MockUsageEventRepository_ReuseAsReserved_Call) Run(run func(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, expiresAt time.Time)) *MockUsageEventRepository_ReuseAsReserved_Call {
+func (_c *MockUsageEventRepository_ReuseAsReserved_Call) Run(run func(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, periodKey string, expiresAt time.Time)) *MockUsageEventRepository_ReuseAsReserved_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -760,9 +687,13 @@ func (_c *MockUsageEventRepository_ReuseAsReserved_Call) Run(run func(ctx contex
 		if args[4] != nil {
 			arg4 = args[4].(int)
 		}
-		var arg5 time.Time
+		var arg5 string
 		if args[5] != nil {
-			arg5 = args[5].(time.Time)
+			arg5 = args[5].(string)
+		}
+		var arg6 time.Time
+		if args[6] != nil {
+			arg6 = args[6].(time.Time)
 		}
 		run(
 			arg0,
@@ -771,6 +702,7 @@ func (_c *MockUsageEventRepository_ReuseAsReserved_Call) Run(run func(ctx contex
 			arg3,
 			arg4,
 			arg5,
+			arg6,
 		)
 	})
 	return _c
@@ -781,7 +713,7 @@ func (_c *MockUsageEventRepository_ReuseAsReserved_Call) Return(b bool, err erro
 	return _c
 }
 
-func (_c *MockUsageEventRepository_ReuseAsReserved_Call) RunAndReturn(run func(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, expiresAt time.Time) (bool, error)) *MockUsageEventRepository_ReuseAsReserved_Call {
+func (_c *MockUsageEventRepository_ReuseAsReserved_Call) RunAndReturn(run func(ctx context.Context, id string, reservationID string, action enums.AccessAction, amount int, periodKey string, expiresAt time.Time) (bool, error)) *MockUsageEventRepository_ReuseAsReserved_Call {
 	_c.Call.Return(run)
 	return _c
 }

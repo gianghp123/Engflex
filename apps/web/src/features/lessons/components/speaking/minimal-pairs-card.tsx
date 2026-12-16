@@ -348,7 +348,7 @@ export function MinimalPairsCard() {
 
 			<div className="flex flex-col gap-2 rounded-xl bg-secondary/60 p-3">
 				<div className="flex flex-wrap items-center gap-2">
-					<Button type="button" size="sm" onClick={playRound}>
+					<Button type="button" onClick={playRound}>
 						<Volume2 data-icon="inline-start" />
 						{m["lessons.minimalPairs.play"]()}
 					</Button>
@@ -375,7 +375,6 @@ export function MinimalPairsCard() {
 					<Button
 						type="button"
 						variant={choice === "a" ? "default" : "outline"}
-						size="sm"
 						disabled={quiz === null}
 						onClick={() => setChoice("a")}
 					>
@@ -384,7 +383,6 @@ export function MinimalPairsCard() {
 					<Button
 						type="button"
 						variant={choice === "b" ? "default" : "outline"}
-						size="sm"
 						disabled={quiz === null}
 						onClick={() => setChoice("b")}
 					>
@@ -401,7 +399,6 @@ export function MinimalPairsCard() {
 					<Button
 						type="button"
 						variant={target === "a" ? "default" : "outline"}
-						size="sm"
 						onClick={() => repeat("a")}
 						disabled={recording || respeak.isPending}
 					>
@@ -410,7 +407,6 @@ export function MinimalPairsCard() {
 					<Button
 						type="button"
 						variant={target === "b" ? "default" : "outline"}
-						size="sm"
 						onClick={() => repeat("b")}
 						disabled={recording || respeak.isPending}
 					>
@@ -419,7 +415,6 @@ export function MinimalPairsCard() {
 					{!recording && result === null ? (
 						<SubmitButton
 							type="button"
-							size="sm"
 							className="btn btn-primary"
 							disabled={state.status === "ready"}
 							pending={respeak.isPending}
@@ -433,12 +428,7 @@ export function MinimalPairsCard() {
 						</SubmitButton>
 					) : null}
 					{recording ? (
-						<Button
-							type="button"
-							size="sm"
-							disabled={respeak.isPending}
-							onClick={stop}
-						>
+						<Button type="button" disabled={respeak.isPending} onClick={stop}>
 							{m["lessons.minimalPairs.stop"]()}
 						</Button>
 					) : null}
@@ -446,7 +436,6 @@ export function MinimalPairsCard() {
 						<Button
 							type="button"
 							variant="outline"
-							size="sm"
 							disabled={respeak.isPending}
 							onClick={resetRound}
 						>

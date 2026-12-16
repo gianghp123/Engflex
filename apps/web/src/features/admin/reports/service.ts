@@ -33,16 +33,3 @@ export function resolveConversationReport(
 		},
 	);
 }
-
-export function refundConversation(
-	id: string,
-	reason: string,
-): Promise<{ refundedCredits: number }> {
-	return api<{ refundedCredits: number }>(
-		API_ROUTES.ADMIN.CONVERSATION_REFUND(id),
-		{
-			method: "POST",
-			body: JSON.stringify({ reason }),
-		},
-	);
-}

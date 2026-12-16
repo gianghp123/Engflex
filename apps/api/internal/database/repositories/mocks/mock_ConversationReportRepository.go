@@ -384,8 +384,8 @@ func (_c *MockConversationReportRepository_List_Call) RunAndReturn(run func(ctx 
 }
 
 // Resolve provides a mock function for the type MockConversationReportRepository
-func (_mock *MockConversationReportRepository) Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string, refundedCredits int) (*models.ConversationReport, error) {
-	ret := _mock.Called(ctx, id, status, adminNote, resolvedBy, refundedCredits)
+func (_mock *MockConversationReportRepository) Resolve(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string) (*models.ConversationReport, error) {
+	ret := _mock.Called(ctx, id, status, adminNote, resolvedBy)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Resolve")
@@ -393,18 +393,18 @@ func (_mock *MockConversationReportRepository) Resolve(ctx context.Context, id s
 
 	var r0 *models.ConversationReport
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ConversationReportStatus, string, string, int) (*models.ConversationReport, error)); ok {
-		return returnFunc(ctx, id, status, adminNote, resolvedBy, refundedCredits)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ConversationReportStatus, string, string) (*models.ConversationReport, error)); ok {
+		return returnFunc(ctx, id, status, adminNote, resolvedBy)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ConversationReportStatus, string, string, int) *models.ConversationReport); ok {
-		r0 = returnFunc(ctx, id, status, adminNote, resolvedBy, refundedCredits)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.ConversationReportStatus, string, string) *models.ConversationReport); ok {
+		r0 = returnFunc(ctx, id, status, adminNote, resolvedBy)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.ConversationReport)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.ConversationReportStatus, string, string, int) error); ok {
-		r1 = returnFunc(ctx, id, status, adminNote, resolvedBy, refundedCredits)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.ConversationReportStatus, string, string) error); ok {
+		r1 = returnFunc(ctx, id, status, adminNote, resolvedBy)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -422,12 +422,11 @@ type MockConversationReportRepository_Resolve_Call struct {
 //   - status enums.ConversationReportStatus
 //   - adminNote string
 //   - resolvedBy string
-//   - refundedCredits int
-func (_e *MockConversationReportRepository_Expecter) Resolve(ctx any, id any, status any, adminNote any, resolvedBy any, refundedCredits any) *MockConversationReportRepository_Resolve_Call {
-	return &MockConversationReportRepository_Resolve_Call{Call: _e.mock.On("Resolve", ctx, id, status, adminNote, resolvedBy, refundedCredits)}
+func (_e *MockConversationReportRepository_Expecter) Resolve(ctx any, id any, status any, adminNote any, resolvedBy any) *MockConversationReportRepository_Resolve_Call {
+	return &MockConversationReportRepository_Resolve_Call{Call: _e.mock.On("Resolve", ctx, id, status, adminNote, resolvedBy)}
 }
 
-func (_c *MockConversationReportRepository_Resolve_Call) Run(run func(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string, refundedCredits int)) *MockConversationReportRepository_Resolve_Call {
+func (_c *MockConversationReportRepository_Resolve_Call) Run(run func(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string)) *MockConversationReportRepository_Resolve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -449,17 +448,12 @@ func (_c *MockConversationReportRepository_Resolve_Call) Run(run func(ctx contex
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
-		var arg5 int
-		if args[5] != nil {
-			arg5 = args[5].(int)
-		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
-			arg5,
 		)
 	})
 	return _c
@@ -470,7 +464,7 @@ func (_c *MockConversationReportRepository_Resolve_Call) Return(conversationRepo
 	return _c
 }
 
-func (_c *MockConversationReportRepository_Resolve_Call) RunAndReturn(run func(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string, refundedCredits int) (*models.ConversationReport, error)) *MockConversationReportRepository_Resolve_Call {
+func (_c *MockConversationReportRepository_Resolve_Call) RunAndReturn(run func(ctx context.Context, id string, status enums.ConversationReportStatus, adminNote string, resolvedBy string) (*models.ConversationReport, error)) *MockConversationReportRepository_Resolve_Call {
 	_c.Call.Return(run)
 	return _c
 }

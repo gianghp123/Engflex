@@ -1,5 +1,5 @@
-import { MaxExamCommentReplies } from "@engflex/contracts";
 import type { Comment } from "@engflex/contracts";
+import { MaxExamCommentReplies } from "@engflex/contracts";
 import { useState } from "react";
 import {
 	AlertDialog,

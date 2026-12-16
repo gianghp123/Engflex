@@ -58,6 +58,23 @@ seed-ipa:
 seed-audio:
 	@uv run --with edge-tts --with minio --with "psycopg[binary]" --with python-dotenv scripts/seed_audio.py
 
+# Seed the preinstalled dictionary from WordNet + CMUdict (dry-run; writes nothing).
+seed-lexicon:
+	@uv run --with "psycopg[binary]" --with python-dotenv scripts/seed_lexicon.py --dry-run
+
+# Apply the lexicon seed (idempotent: existing details win on re-run).
+seed-lexicon-apply:
+	@uv run --with "psycopg[binary]" --with python-dotenv scripts/seed_lexicon.py --apply
+
+# Reproduce the D11 score benchmark (downloads speechocean762 parquet once).
+benchmark-pronounce:
+	@uv run --with requests --with pyarrow --with numpy --with scipy --with huggingface_hub scripts/benchmark_pronounce.py $(ARGS)
+
+# Generate Kokoro word audio and upload to MinIO lesson-audio/vocab/. Idempotent:
+# rows with details.audioUs are skipped. Review with `ARGS=--dry-run` first.
+vocab-audio:
+	@uv run --with kokoro-onnx --with soundfile --with minio --with "psycopg[binary]" --with python-dotenv scripts/generate_vocab_audio.py $(ARGS)
+
 # Generate the one-word MP3s for the minimal-pairs card and upload to MinIO lesson-audio/minimal-pairs/.
 minimal-pair-audio:
 	@uv run --with edge-tts --with minio --with python-dotenv scripts/generate_minimal_pair_audio.py
@@ -66,7 +83,8 @@ minimal-pair-audio:
 seed-stories:
 	@uv run --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests scripts/seed_stories.py
 
-# Local content seed from the private bundle: exams (TOEIC + IELTS) and stories, idempotent.
+# Local content seed from the private bundle: exams (TOEIC + IELTS), stories,
+# and the preinstalled dictionary lexicon, idempotent.
 # Prerequisites: `make migration-up` and `docker compose up -d minio minio-init`.
 # Build + upload once per seed refresh: `make seed-bundle seed-upload`.
 seed-bundle:

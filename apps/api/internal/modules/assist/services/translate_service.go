@@ -40,7 +40,8 @@ func (s *translateService) Translate(ctx context.Context, req requests.Translate
 	}
 
 	var out schemas.Translation
-	if err := s.llm.CompleteStructured(ctx, prompts.BuildTranslatePrompt(text, language),
+	if err := s.llm.CompleteStructured(ctx,
+		[]llm.Message{{Role: "user", Content: prompts.BuildTranslatePrompt(text, language)}},
 		&out, schemas.TranslationSchemaName, schemas.TranslationSchema); err != nil {
 		appErr := common.ServiceUnavailable("translation unavailable")
 		logger.Report(ctx, "translation engine call failed", appErr, "language", language)

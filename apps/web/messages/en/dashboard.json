@@ -18,7 +18,7 @@
     },
     "voicePartner": {
       "title": "Spontaneous speaking roleplay",
-      "description": "Real-time conversational sparring with low latency speech recognition.",
+      "description": "Real-time conversation with a partner who answers instantly.",
       "selected": "Selected",
       "ready": "Ready",
       "start": "Start conversation"

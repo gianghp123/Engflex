@@ -46,7 +46,6 @@ declare global {
   type ErrorType = Enums.ErrorType;
   type RelevanceStatus = Enums.RelevanceStatus;
   type VocabularySort = Enums.VocabularySort;
-  type VocabularySource = Enums.VocabularySource;
   type SubscriptionStatus = Enums.SubscriptionStatus;
   type SubscriptionPlan = Enums.SubscriptionPlan;
   type PaymentTransactionStatus = Enums.PaymentTransactionStatus;
@@ -59,6 +58,8 @@ declare global {
   type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;
   type ContentType = Enums.ContentType;
+  type CardState = Enums.CardState;
+  type ReviewGrade = Enums.ReviewGrade;
   // the user subscription detail page composes these cross-module response
   // types (see users/dtos/responses/subscription_detail.go)
   type Subscription = PaymentsResponses.Subscription;
@@ -89,6 +90,7 @@ export * from './assist-requests.ts';
 export * from './assist-responses.ts';
 export type {
   CreateCategory as CreateExamCategory,
+  UpdateCategory as UpdateExamCategory,
   CreateExamTest,
   UpdateExamTest,
   PatchAttempt as PatchExamAttempt,
@@ -101,6 +103,7 @@ export type {
   TestMetadata as ExamTestMetadata,
   TestDetail as ExamTestDetail,
   AuthoringTest as ExamAuthoringTest,
+  UploadedExamMedia,
   ExamAttempt,
   ExamAttemptSummary,
   ExamStatistics,

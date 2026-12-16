@@ -63,10 +63,15 @@ func (s *videoAttemptService) StartAttempt(ctx context.Context, userID, videoExe
 		attempts := s.attempts.WithTx(tx)
 		open, err := attempts.GetVideoAttempt(ctx, userID, videoExerciseID, attemptType)
 		if err == nil {
-			attempt = open
-			return nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			if !req.Reset {
+				attempt = open
+				return nil
+			}
+			open.Status = enums.AttemptStatusAbandoned
+			if err := attempts.Update(ctx, open); err != nil {
+				return common.FromDBError(err, "attempt")
+			}
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return common.FromDBError(err, "attempt")
 		}
 		attempt = &models.Attempt{

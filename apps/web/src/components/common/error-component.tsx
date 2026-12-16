@@ -69,7 +69,7 @@ export function ErrorComponent({
 				</p>
 				<div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
 					{extraAction}
-					<Button asChild size="lg">
+					<Button asChild>
 						<Link
 							to={
 								primaryTo ?? (isSignedIn ? APP_ROUTES.HOME : APP_ROUTES.LANDING)

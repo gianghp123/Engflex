@@ -20,13 +20,15 @@ type UsageEventRepository interface {
 	Insert(ctx context.Context, m *models.UsageEvent) error
 	// ReuseAsReserved transitions a released/expired row back to reserved
 	// under a new reservation id with a fresh lease (spec §7.2 reuse path).
-	// It also rewrites action/amount to the current charge: an admin price
-	// change between release and retry must not strand the difference in
-	// reserved when CommitTx later settles the row's amount.
+	// It also rewrites action/amount/period_key to the current charge: an
+	// admin price change between release and retry must not strand the
+	// difference in reserved when CommitTx later settles the row's amount,
+	// and a period or subscription-cycle change between release and retry
+	// must not settle against the row's stale key (ErrCounterDrift).
 	// It reports whether exactly one row moved: false means the row was not
 	// in a reusable state (already settled or concurrently reused) and the
 	// caller must fail closed, never insert a duplicate.
-	ReuseAsReserved(ctx context.Context, id, reservationID string, action enums.AccessAction, amount int, expiresAt time.Time) (bool, error)
+	ReuseAsReserved(ctx context.Context, id, reservationID string, action enums.AccessAction, amount int, periodKey string, expiresAt time.Time) (bool, error)
 	// SettleReserved transitions every reserved row of one reservation to
 	// the target status, returning the settled rows so the caller adjusts
 	// counters per (counter, period, amount). There is intentionally no
@@ -45,16 +47,11 @@ type UsageEventRepository interface {
 	// LOCKED, batched), returning them for the counter decrement.
 	ReleaseExpired(ctx context.Context, before time.Time, limit int) ([]*models.UsageEvent, error)
 	// HasCommitted reports whether any of the keys has a committed event —
-	// the AnalyzeTurn "was this session paid" guard.
+	// the per-turn analysis "was this session paid" guard.
 	HasCommitted(ctx context.Context, userID string, keys []string) (bool, error)
 	// GetByRef returns the newest event for one reference (the voice
 	// conversation ledger survives Finalize deleting an empty conversation).
 	GetByRef(ctx context.Context, refType enums.UsageRefType, refID string) (*models.UsageEvent, error)
-	// RefundCommitted releases committed rows for the given idempotency keys
-	// (spec §8.1 engine-loss refund): the engine forgot a session the meter
-	// already settled, so the charge is returned without deleting the audit
-	// rows. Returns the refunded rows so the caller can counter-refund each.
-	RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error)
 	// ListByUser returns the most recent events for one user, newest first
 	// (constant query backing the admin usage lookup).
 	ListByUser(ctx context.Context, userID string, limit int) ([]*models.UsageEvent, error)
@@ -95,12 +92,12 @@ func (r *usageEventRepository) Insert(ctx context.Context, m *models.UsageEvent)
 	return r.db.WithContext(ctx).Create(m).Error
 }
 
-func (r *usageEventRepository) ReuseAsReserved(ctx context.Context, id, reservationID string, action enums.AccessAction, amount int, expiresAt time.Time) (bool, error) {
+func (r *usageEventRepository) ReuseAsReserved(ctx context.Context, id, reservationID string, action enums.AccessAction, amount int, periodKey string, expiresAt time.Time) (bool, error) {
 	res := r.db.WithContext(ctx).Exec(`
 UPDATE usage_events
-SET status = 'reserved', action = ?, amount = ?, reservation_id = ?, expires_at = ?, settled_at = NULL
+SET status = 'reserved', action = ?, amount = ?, reservation_id = ?, period_key = ?, expires_at = ?, settled_at = NULL
 WHERE id = ? AND status IN ('released', 'expired')`,
-		string(action), amount, reservationID, expiresAt, id)
+		string(action), amount, reservationID, periodKey, expiresAt, id)
 	if res.Error != nil {
 		return false, res.Error
 	}
@@ -178,22 +175,6 @@ func (r *usageEventRepository) GetByRef(ctx context.Context, refType enums.Usage
 		return nil, err
 	}
 	return &m, nil
-}
-
-func (r *usageEventRepository) RefundCommitted(ctx context.Context, userID string, keys []string) ([]*models.UsageEvent, error) {
-	out := make([]*models.UsageEvent, 0)
-	if len(keys) == 0 {
-		return out, nil
-	}
-	err := r.db.WithContext(ctx).Raw(`
-UPDATE usage_events
-SET status = 'released', settled_at = now()
-WHERE user_id = ? AND idempotency_key IN ? AND status = 'committed'
-RETURNING *`, userID, keys).Scan(&out).Error
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (r *usageEventRepository) ListByUser(ctx context.Context, userID string, limit int) ([]*models.UsageEvent, error) {

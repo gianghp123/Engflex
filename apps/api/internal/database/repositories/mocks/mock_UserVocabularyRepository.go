@@ -8,6 +8,7 @@ import (
 	"context"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
+	"time"
 
 	mock "github.com/stretchr/testify/mock"
 	"gorm.io/gorm"
@@ -47,6 +48,69 @@ type MockUserVocabularyRepository_Expecter struct {
 
 func (_m *MockUserVocabularyRepository) EXPECT() *MockUserVocabularyRepository_Expecter {
 	return &MockUserVocabularyRepository_Expecter{mock: &_m.Mock}
+}
+
+// ApplyReview provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ApplyReview(ctx context.Context, u *models.UserVocabulary, log *models.VocabularyReviewLog) error {
+	ret := _mock.Called(ctx, u, log)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApplyReview")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.UserVocabulary, *models.VocabularyReviewLog) error); ok {
+		r0 = returnFunc(ctx, u, log)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserVocabularyRepository_ApplyReview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApplyReview'
+type MockUserVocabularyRepository_ApplyReview_Call struct {
+	*mock.Call
+}
+
+// ApplyReview is a helper method to define mock.On call
+//   - ctx context.Context
+//   - u *models.UserVocabulary
+//   - log *models.VocabularyReviewLog
+func (_e *MockUserVocabularyRepository_Expecter) ApplyReview(ctx any, u any, log any) *MockUserVocabularyRepository_ApplyReview_Call {
+	return &MockUserVocabularyRepository_ApplyReview_Call{Call: _e.mock.On("ApplyReview", ctx, u, log)}
+}
+
+func (_c *MockUserVocabularyRepository_ApplyReview_Call) Run(run func(ctx context.Context, u *models.UserVocabulary, log *models.VocabularyReviewLog)) *MockUserVocabularyRepository_ApplyReview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *models.UserVocabulary
+		if args[1] != nil {
+			arg1 = args[1].(*models.UserVocabulary)
+		}
+		var arg2 *models.VocabularyReviewLog
+		if args[2] != nil {
+			arg2 = args[2].(*models.VocabularyReviewLog)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ApplyReview_Call) Return(err error) *MockUserVocabularyRepository_ApplyReview_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ApplyReview_Call) RunAndReturn(run func(ctx context.Context, u *models.UserVocabulary, log *models.VocabularyReviewLog) error) *MockUserVocabularyRepository_ApplyReview_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CountByUser provides a mock function for the type MockUserVocabularyRepository
@@ -115,6 +179,90 @@ func (_c *MockUserVocabularyRepository_CountByUser_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// CountDueByLifecycle provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) CountDueByLifecycle(ctx context.Context, userID string, dueBefore time.Time) (int64, int64, int64, error) {
+	ret := _mock.Called(ctx, userID, dueBefore)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountDueByLifecycle")
+	}
+
+	var r0 int64
+	var r1 int64
+	var r2 int64
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) (int64, int64, int64, error)); ok {
+		return returnFunc(ctx, userID, dueBefore)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) int64); ok {
+		r0 = returnFunc(ctx, userID, dueBefore)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time) int64); ok {
+		r1 = returnFunc(ctx, userID, dueBefore)
+	} else {
+		r1 = ret.Get(1).(int64)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, time.Time) int64); ok {
+		r2 = returnFunc(ctx, userID, dueBefore)
+	} else {
+		r2 = ret.Get(2).(int64)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, string, time.Time) error); ok {
+		r3 = returnFunc(ctx, userID, dueBefore)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
+}
+
+// MockUserVocabularyRepository_CountDueByLifecycle_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountDueByLifecycle'
+type MockUserVocabularyRepository_CountDueByLifecycle_Call struct {
+	*mock.Call
+}
+
+// CountDueByLifecycle is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - dueBefore time.Time
+func (_e *MockUserVocabularyRepository_Expecter) CountDueByLifecycle(ctx any, userID any, dueBefore any) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	return &MockUserVocabularyRepository_CountDueByLifecycle_Call{Call: _e.mock.On("CountDueByLifecycle", ctx, userID, dueBefore)}
+}
+
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) Run(run func(ctx context.Context, userID string, dueBefore time.Time)) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) Return(newCount int64, learningCount int64, reviewCount int64, err error) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	_c.Call.Return(newCount, learningCount, reviewCount, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_CountDueByLifecycle_Call) RunAndReturn(run func(ctx context.Context, userID string, dueBefore time.Time) (int64, int64, int64, error)) *MockUserVocabularyRepository_CountDueByLifecycle_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Delete provides a mock function for the type MockUserVocabularyRepository
 func (_mock *MockUserVocabularyRepository) Delete(ctx context.Context, userID string, itemID string) error {
 	ret := _mock.Called(ctx, userID, itemID)
@@ -174,6 +322,75 @@ func (_c *MockUserVocabularyRepository_Delete_Call) Return(err error) *MockUserV
 }
 
 func (_c *MockUserVocabularyRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, userID string, itemID string) error) *MockUserVocabularyRepository_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FillNoteIfNull provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) FillNoteIfNull(ctx context.Context, userID string, itemID string, note *string) error {
+	ret := _mock.Called(ctx, userID, itemID, note)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FillNoteIfNull")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, *string) error); ok {
+		r0 = returnFunc(ctx, userID, itemID, note)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockUserVocabularyRepository_FillNoteIfNull_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FillNoteIfNull'
+type MockUserVocabularyRepository_FillNoteIfNull_Call struct {
+	*mock.Call
+}
+
+// FillNoteIfNull is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - itemID string
+//   - note *string
+func (_e *MockUserVocabularyRepository_Expecter) FillNoteIfNull(ctx any, userID any, itemID any, note any) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	return &MockUserVocabularyRepository_FillNoteIfNull_Call{Call: _e.mock.On("FillNoteIfNull", ctx, userID, itemID, note)}
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) Run(run func(ctx context.Context, userID string, itemID string, note *string)) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 *string
+		if args[3] != nil {
+			arg3 = args[3].(*string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) Return(err error) *MockUserVocabularyRepository_FillNoteIfNull_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_FillNoteIfNull_Call) RunAndReturn(run func(ctx context.Context, userID string, itemID string, note *string) error) *MockUserVocabularyRepository_FillNoteIfNull_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -248,6 +465,80 @@ func (_c *MockUserVocabularyRepository_Get_Call) Return(userVocabulary *models.U
 }
 
 func (_c *MockUserVocabularyRepository_Get_Call) RunAndReturn(run func(ctx context.Context, userID string, itemID string) (*models.UserVocabulary, error)) *MockUserVocabularyRepository_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListByItemIDs provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListByItemIDs(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, itemIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListByItemIDs")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, itemIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, itemIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string) error); ok {
+		r1 = returnFunc(ctx, userID, itemIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListByItemIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListByItemIDs'
+type MockUserVocabularyRepository_ListByItemIDs_Call struct {
+	*mock.Call
+}
+
+// ListByItemIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - itemIDs []string
+func (_e *MockUserVocabularyRepository_Expecter) ListByItemIDs(ctx any, userID any, itemIDs any) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	return &MockUserVocabularyRepository_ListByItemIDs_Call{Call: _e.mock.On("ListByItemIDs", ctx, userID, itemIDs)}
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) Run(run func(ctx context.Context, userID string, itemIDs []string)) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListByItemIDs_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListByItemIDs_Call) RunAndReturn(run func(ctx context.Context, userID string, itemIDs []string) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListByItemIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -328,6 +619,234 @@ func (_c *MockUserVocabularyRepository_ListByUser_Call) Return(userVocabularys [
 }
 
 func (_c *MockUserVocabularyRepository_ListByUser_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int, offset int) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListByUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListDueNew provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListDueNew(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListDueNew")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, userID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListDueNew_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListDueNew'
+type MockUserVocabularyRepository_ListDueNew_Call struct {
+	*mock.Call
+}
+
+// ListDueNew is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - limit int
+func (_e *MockUserVocabularyRepository_Expecter) ListDueNew(ctx any, userID any, limit any) *MockUserVocabularyRepository_ListDueNew_Call {
+	return &MockUserVocabularyRepository_ListDueNew_Call{Call: _e.mock.On("ListDueNew", ctx, userID, limit)}
+}
+
+func (_c *MockUserVocabularyRepository_ListDueNew_Call) Run(run func(ctx context.Context, userID string, limit int)) *MockUserVocabularyRepository_ListDueNew_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListDueNew_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListDueNew_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListDueNew_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListDueNew_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListDueReviewState provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListDueReviewState(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListDueReviewState")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, userID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListDueReviewState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListDueReviewState'
+type MockUserVocabularyRepository_ListDueReviewState_Call struct {
+	*mock.Call
+}
+
+// ListDueReviewState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - limit int
+func (_e *MockUserVocabularyRepository_Expecter) ListDueReviewState(ctx any, userID any, limit any) *MockUserVocabularyRepository_ListDueReviewState_Call {
+	return &MockUserVocabularyRepository_ListDueReviewState_Call{Call: _e.mock.On("ListDueReviewState", ctx, userID, limit)}
+}
+
+func (_c *MockUserVocabularyRepository_ListDueReviewState_Call) Run(run func(ctx context.Context, userID string, limit int)) *MockUserVocabularyRepository_ListDueReviewState_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListDueReviewState_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListDueReviewState_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListDueReviewState_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListDueReviewState_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListGradedSince provides a mock function for the type MockUserVocabularyRepository
+func (_mock *MockUserVocabularyRepository) ListGradedSince(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error) {
+	ret := _mock.Called(ctx, userID, since, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListGradedSince")
+	}
+
+	var r0 []*models.UserVocabulary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, int) ([]*models.UserVocabulary, error)); ok {
+		return returnFunc(ctx, userID, since, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, int) []*models.UserVocabulary); ok {
+		r0 = returnFunc(ctx, userID, since, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.UserVocabulary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, int) error); ok {
+		r1 = returnFunc(ctx, userID, since, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUserVocabularyRepository_ListGradedSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListGradedSince'
+type MockUserVocabularyRepository_ListGradedSince_Call struct {
+	*mock.Call
+}
+
+// ListGradedSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - since time.Time
+//   - limit int
+func (_e *MockUserVocabularyRepository_Expecter) ListGradedSince(ctx any, userID any, since any, limit any) *MockUserVocabularyRepository_ListGradedSince_Call {
+	return &MockUserVocabularyRepository_ListGradedSince_Call{Call: _e.mock.On("ListGradedSince", ctx, userID, since, limit)}
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) Run(run func(ctx context.Context, userID string, since time.Time, limit int)) *MockUserVocabularyRepository_ListGradedSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) Return(userVocabularys []*models.UserVocabulary, err error) *MockUserVocabularyRepository_ListGradedSince_Call {
+	_c.Call.Return(userVocabularys, err)
+	return _c
+}
+
+func (_c *MockUserVocabularyRepository_ListGradedSince_Call) RunAndReturn(run func(ctx context.Context, userID string, since time.Time, limit int) ([]*models.UserVocabulary, error)) *MockUserVocabularyRepository_ListGradedSince_Call {
 	_c.Call.Return(run)
 	return _c
 }

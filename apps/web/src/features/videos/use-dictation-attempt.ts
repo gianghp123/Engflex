@@ -71,6 +71,7 @@ function restoreCheckpoint(
 export function useDictationAttempt(
 	video: VideoExerciseResponse,
 	initialAttempt: VideoAttemptResponse | null,
+	preferredLevel: DictationLevel = "easy",
 ) {
 	const [lines] = useState(() =>
 		(video.transcripts ?? []).filter(
@@ -82,27 +83,40 @@ export function useDictationAttempt(
 	);
 	const saved = useRef(checkpoint);
 	const attemptId = useRef(initialAttempt?.id);
-	const [level, setLevel] = useState(() =>
-		attemptLevel(initialAttempt?.result),
+	const sessionGen = useRef(0);
+	const [level, setLevel] = useState<DictationLevel>(() =>
+		initialAttempt?.result
+			? attemptLevel(initialAttempt.result)
+			: preferredLevel,
 	);
 	const [result, setResult] = useState(initialAttempt);
 	const finished = result?.status === "completed";
 	const queryClient = useQueryClient();
 	const { mutate, isPending, isError, reset } = useMutation({
-		mutationFn: async (next: Checkpoint) => {
+		mutationFn: async ({
+			next,
+			gen,
+			targetLevel,
+		}: {
+			next: Checkpoint;
+			gen: number;
+			targetLevel: DictationLevel;
+		}) => {
 			const line = lines?.[next.activeIndex];
 			if (!line) return null;
 			if (!attemptId.current) {
-				const opened = await startDictationAttempt(video.id, level);
+				const opened = await startDictationAttempt(video.id, targetLevel);
+				if (gen !== sessionGen.current) return null;
 				attemptId.current = opened.id;
-				if (attemptLevel(opened.result) !== level) return opened;
+				if (attemptLevel(opened.result) !== targetLevel) return opened;
 			}
 			const id = attemptId.current;
+			if (!id) return null;
 
-			const result = await saveDictationProgress(video.id, id, {
+			const response = await saveDictationProgress(video.id, id, {
 				activeSequence: next.activeIndex,
 				activeTranscriptId: line.id,
-				level,
+				level: targetLevel,
 				dictationVersion: 1,
 				completedTranscriptIds: lines
 					.filter((item) => next.practice[item.id]?.completed)
@@ -113,20 +127,23 @@ export function useDictationAttempt(
 					),
 				),
 			});
-			if (result.status === "completed") return result;
+			if (gen !== sessionGen.current) return null;
+			if (response.status === "completed") return response;
 
-			const completed = new Set(result.result?.completedTranscriptIds);
-			if (lines.every(({ id }) => completed.has(id))) {
-				return completeDictationAttempt(video.id, id);
+			const completed = new Set(response.result?.completedTranscriptIds);
+			if (lines.every(({ id: lineId }) => completed.has(lineId))) {
+				const completedAttempt = await completeDictationAttempt(video.id, id);
+				if (gen !== sessionGen.current) return null;
+				return completedAttempt;
 			}
-			return result;
+			return response;
 		},
-		onSuccess: (response, next) => {
-			if (!response) return;
+		onSuccess: (response, { next, gen, targetLevel }) => {
+			if (!response || gen !== sessionGen.current) return;
 			saved.current = next;
 			setResult(response);
 			const actualLevel = attemptLevel(response.result);
-			if (actualLevel !== level) {
+			if (actualLevel !== targetLevel) {
 				const restored = restoreCheckpoint(lines, response.result);
 				setLevel(actualLevel);
 				saved.current = restored;
@@ -139,6 +156,25 @@ export function useDictationAttempt(
 					refetchType: "inactive",
 				});
 			}
+		},
+	});
+
+	const switchMutation = useMutation({
+		mutationFn: async ({
+			nextLevel,
+			gen,
+		}: {
+			nextLevel: DictationLevel;
+			gen: number;
+		}) => {
+			const opened = await startDictationAttempt(video.id, nextLevel, true);
+			if (gen !== sessionGen.current) return null;
+			return opened;
+		},
+		onSuccess: (opened, { gen }) => {
+			if (!opened || gen !== sessionGen.current) return;
+			attemptId.current = opened.id;
+			setResult(opened);
 		},
 	});
 
@@ -158,6 +194,7 @@ export function useDictationAttempt(
 		checkpoint !== saved.current &&
 		Boolean(attemptId.current || Object.keys(checkpoint.practice).length);
 	const hasUnsavedChanges = dirty && !finished;
+	const isSwitching = switchMutation.isPending;
 
 	useEffect(() => {
 		if (!hasUnsavedChanges) return;
@@ -169,12 +206,15 @@ export function useDictationAttempt(
 	useEffect(() => {
 		if (
 			finished ||
+			isSwitching ||
 			isPending ||
 			isError ||
 			(!dirty && !allCompleted) ||
 			(!attemptId.current && Object.keys(checkpoint.practice).length === 0)
 		)
 			return;
+		const gen = sessionGen.current;
+		const targetLevel = level;
 		const immediate =
 			allCompleted ||
 			activeIndex !== saved.current.activeIndex ||
@@ -185,10 +225,13 @@ export function useDictationAttempt(
 						(saved.current.practice[id]?.revealed.length ?? 0),
 			);
 		if (immediate) {
-			mutate(checkpoint);
+			mutate({ next: checkpoint, gen, targetLevel });
 			return;
 		}
-		const timer = window.setTimeout(() => mutate(checkpoint), 400);
+		const timer = window.setTimeout(
+			() => mutate({ next: checkpoint, gen, targetLevel }),
+			400,
+		);
 		return () => window.clearTimeout(timer);
 	}, [
 		activeIndex,
@@ -198,33 +241,60 @@ export function useDictationAttempt(
 		finished,
 		isError,
 		isPending,
+		isSwitching,
+		level,
 		mutate,
 	]);
+
+	const switchLevel = (nextLevel: DictationLevel) => {
+		if (nextLevel === level && !finished) return;
+		const gen = ++sessionGen.current;
+		const hadOpenAttempt = Boolean(attemptId.current) && !finished;
+		const keepIndex =
+			completedCount === 0 && !finished ? checkpoint.activeIndex : 0;
+		const empty: Checkpoint = { activeIndex: keepIndex, practice: {} };
+		attemptId.current = undefined;
+		saved.current = empty;
+		setResult(null);
+		setCheckpoint(empty);
+		setLevel(nextLevel);
+		reset();
+		switchMutation.reset();
+		if (hadOpenAttempt) {
+			switchMutation.mutate({ nextLevel, gen });
+		}
+	};
 
 	return {
 		activeIndex,
 		lines,
 		practice,
 		level,
-		setLevel,
-		levelLocked: Boolean(
-			attemptId.current || Object.keys(checkpoint.practice).length,
-		),
+		switchLevel,
+		hasCompletedProgress: completedCount > 0,
 		finished,
 		score: result?.score,
-		restart: () => {
+		restart: (nextLevel = preferredLevel) => {
+			sessionGen.current += 1;
 			const empty = restoreCheckpoint(lines, undefined);
 			attemptId.current = undefined;
 			saved.current = empty;
 			setResult(null);
 			setCheckpoint(empty);
-			setLevel("hard");
+			setLevel(nextLevel);
 			reset();
+			switchMutation.reset();
 		},
 		completedCount,
-		isSaving: isPending || (hasUnsavedChanges && !isError),
-		saveFailed: isError,
-		retrySave: reset,
+		isSaving:
+			isPending ||
+			isSwitching ||
+			(hasUnsavedChanges && !isError && !switchMutation.isError),
+		saveFailed: isError || switchMutation.isError,
+		retrySave: () => {
+			reset();
+			switchMutation.reset();
+		},
 		setActiveIndex: (index: number) =>
 			setCheckpoint((previous) =>
 				previous.activeIndex === index

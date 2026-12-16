@@ -17,6 +17,7 @@
       "perMonth": "{amount}/month",
       "cta": "Upgrade now",
       "checkoutError": "Couldn't start checkout. Please try again.",
+      "renewalNote": "Your plan is active until {date}. This payment extends your subscription from that date.",
       "costs": {
         "title": "Credit costs",
         "item": "{action}: {credits} credits",
@@ -37,6 +38,7 @@
     },
     "entitlements": {
       "pill": "✦ {remaining} AI credits",
+      "unlimited": "Unlimited",
       "modal": {
         "title": "You're out of AI credits",
         "body": "Paid plans include monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",
@@ -86,7 +88,8 @@
       "plan": {
         "title": "Current plan",
         "free": "Free",
-        "admin": "Admin"
+        "admin": "Admin",
+        "paidThrough": "Paid through {date}"
       },
       "subscription": {
         "expiresOn": "Expires {date}",
@@ -98,6 +101,7 @@
       "balance": {
         "creditsTitle": "AI credits",
         "creditsValue": "{remaining} of {limit} left",
+        "unlimited": "Unlimited",
         "resetOn": "Resets {date}",
         "noReset": "Never resets"
       },
@@ -134,6 +138,10 @@
         "emptyBody": "Voice sessions and AI reviews will show up here once you use them.",
         "range": "Showing {from}–{to} of {total}",
         "all": "{count} items"
+      },
+      "upcoming": {
+        "title": "Upcoming plans",
+        "window": "{start} – {end}"
       }
     }
   }

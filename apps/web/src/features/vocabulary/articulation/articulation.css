@@ -1,0 +1,132 @@
+/* Scoped engclaw tokens: the articulation widget keeps engclaw's exact palette
+   regardless of engflex's indigo theme. Light values from engclaw index.css;
+   dark values under .dark. */
+.art-scope {
+	--art-bg: oklch(0.985 0.005 190);
+	--art-fg: oklch(0.24 0.02 220);
+	--art-card: oklch(1 0 0);
+	--art-primary: oklch(0.525 0.0895 195.8);
+	--art-border: oklch(0.92 0.01 190);
+	--art-rose-300: oklch(0.81 0.117 11.638);
+	--art-rose-400: oklch(0.712 0.194 13.428);
+	--art-rose-500: oklch(0.645 0.246 16.439);
+}
+.dark .art-scope {
+	--art-bg: oklch(0.19 0.015 200);
+	--art-fg: oklch(0.96 0.008 190);
+	--art-card: oklch(0.23 0.018 200);
+	--art-primary: oklch(0.74 0.1 190);
+	--art-border: oklch(1 0 0 / 10%);
+}
+.art-view {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.art-mouth {
+	width: 7rem;
+	height: 7rem;
+	flex: none;
+	border: 1px solid var(--art-border);
+	border-radius: 6px;
+	object-fit: contain;
+	background: var(--art-card);
+}
+.art-tongue {
+	height: 7rem;
+	width: 9rem;
+	flex: none;
+	border: 1px solid var(--art-border);
+	border-radius: 6px;
+	background: var(--art-card);
+}
+.art-tongue-shape {
+	fill: var(--art-rose-300);
+	stroke: var(--art-rose-500);
+}
+.dark .art-tongue-shape {
+	fill: color-mix(in oklab, var(--art-rose-400) 70%, transparent);
+	stroke: var(--art-rose-300);
+}
+
+/* Lexicon specimen plate (engflex addition): frames the engclaw pair as one
+   instrument with an IPA caption and a selectable phone filmstrip. Reads the
+   same --art-* tokens, so plate and widget share one palette in both themes.
+   Sizes clamp so the pair fits one row on a 320px phone, whether it sits in
+   the 22rem lookup popover or the narrow detail hero. */
+.art-plate {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	background: var(--art-bg);
+	border: 1px solid var(--art-border);
+	border-radius: 16px;
+	padding: 12px;
+}
+.art-plate-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.art-plate-title {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--art-fg);
+	opacity: 0.6;
+	white-space: nowrap;
+}
+.art-plate-body {
+	display: flex;
+	justify-content: center;
+}
+.art-plate .art-view {
+	flex-wrap: nowrap;
+	justify-content: center;
+}
+.art-plate .art-mouth {
+	width: clamp(4.25rem, 21vw, 7rem);
+	height: clamp(4.25rem, 21vw, 7rem);
+}
+.art-plate .art-tongue {
+	width: clamp(5.75rem, 28vw, 9rem);
+	height: clamp(4.25rem, 21vw, 7rem);
+}
+.art-plate-phones {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+.art-plate-phone {
+	border: 1.5px solid var(--art-border);
+	border-radius: 9999px;
+	background: var(--art-card);
+	color: var(--art-fg);
+	padding: 1px 12px;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.5;
+	cursor: pointer;
+	transition:
+		background-color 80ms ease,
+		border-color 80ms ease;
+}
+.art-plate-phone[aria-pressed="true"] {
+	background: var(--art-primary);
+	border-color: var(--art-primary);
+	color: var(--art-card);
+}
+.art-plate-phone:focus-visible {
+	outline: 2px solid var(--art-primary);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.art-plate-phone {
+		transition: none;
+	}
+}

@@ -178,34 +178,34 @@
     },
     "modes": {
       "title": "Chọn chế độ nói",
-      "subtitle": "Chọn cách bạn muốn luyện hôm nay. Khởi động tự do hoặc thử sức với đóng vai có cấu trúc.",
+      "subtitle": "Chọn cách bạn muốn luyện hôm nay — khởi động tự do, hoặc vào vai theo tình huống.",
       "option": {
         "spontaneous": {
           "badge": "Chế độ 01 · Hội thoại tự nhiên",
-          "title": "Nói tự do & luyện phản xạ",
-          "description": "Luyện đối đáp mở không kịch bản định sẵn. AI thích ứng linh hoạt với mọi chủ đề, thách thức cách diễn đạt, nhịp ngắt và thành ngữ tự nhiên của bạn.",
+          "title": "Nói tự do và luyện phản xạ",
+          "description": "Luyện hội thoại mở, không theo kịch bản sẵn. AI theo mọi chủ đề bạn đưa ra và luôn thử thách bạn dùng từ, ngắt nghỉ và thành ngữ cho tự nhiên hơn.",
           "meta": "Khuyên dùng: 10–15 phút mỗi ngày",
           "cta": "Bắt đầu nói tự do",
           "ctaWithCost": "Bắt đầu nói tự do · {credits} credit",
           "feature0": "Chuyển chủ đề linh hoạt",
-          "feature1": "Đo nhịp & tốc độ (mục tiêu 135 từ/phút)",
-          "feature2": "Luyện phản xạ với độ trễ bằng không"
+          "feature1": "Đo nhịp và tốc độ nói (mục tiêu 135 từ/phút)",
+          "feature2": "AI đáp lời gần như tức thì"
         },
         "structured": {
           "badge": "Chế độ 02 · Mô phỏng có cấu trúc",
           "title": "Đóng vai đời thường",
-          "description": "Luyện những tình huống ngoài đời thật với nhân vật y như thật — gọi món, hỏi đường, tán gẫu.",
-          "meta": "Gồm 4 nhóm chính · 12 tình huống",
+          "description": "Luyện các tình huống đời thường với nhân vật trò chuyện như người thật — gọi món, hỏi đường, tán gẫu.",
+          "meta": "8 chủ đề · 18 tình huống",
           "cta": "Khám phá tình huống",
-          "feature0": "12 nhân vật & tình huống gần gũi",
-          "feature1": "Sửa phát âm & cách nói tự nhiên",
-          "feature2": "Hiệu chỉnh độ khó CEFR B1 đến C1"
+          "feature0": "6 nhân vật · 18 tình huống đời thường",
+          "feature1": "Luyện phát âm và các cách nói tự nhiên",
+          "feature2": "Độ khó CEFR từ A1 đến B1"
         }
       }
     },
     "scenarios": {
       "title": "Chọn tình huống đóng vai",
-      "subtitle": "Chọn chủ đề và tình huống để luyện nói như ngoài đời thật, có nhận xét ngay.",
+      "subtitle": "Chọn chủ đề và tình huống, luyện hội thoại ngoài đời thật — nhận xét hiện ngay sau mỗi lượt nói.",
       "filter": {
         "search": "Tìm tình huống"
       },

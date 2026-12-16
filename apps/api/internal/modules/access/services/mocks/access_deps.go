@@ -637,8 +637,8 @@ func (_c *MockUsageMeter_Release_Call) RunAndReturn(run func(ctx context.Context
 }
 
 // Reserve provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) Reserve(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error) {
-	ret := _mock.Called(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+func (_mock *MockUsageMeter) Reserve(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error) {
+	ret := _mock.Called(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Reserve")
@@ -646,18 +646,18 @@ func (_mock *MockUsageMeter) Reserve(ctx context.Context, userID string, plan en
 
 	var r0 *accessservices.Reservation
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) (*accessservices.Reservation, error)); ok {
-		return returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) (*accessservices.Reservation, error)); ok {
+		return returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) *accessservices.Reservation); ok {
-		r0 = returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) *accessservices.Reservation); ok {
+		r0 = returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*accessservices.Reservation)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, enums.PlanKey, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) error); ok {
-		r1 = returnFunc(ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.Principal, accessservices.Action, []accessservices.Charge, string, enums.UsageRefType, string, time.Duration, time.Time, *time.Location) error); ok {
+		r1 = returnFunc(ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -671,8 +671,7 @@ type MockUsageMeter_Reserve_Call struct {
 
 // Reserve is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID string
-//   - plan enums.PlanKey
+//   - p accessservices.Principal
 //   - action accessservices.Action
 //   - charges []accessservices.Charge
 //   - idempotencyBase string
@@ -681,55 +680,51 @@ type MockUsageMeter_Reserve_Call struct {
 //   - lease time.Duration
 //   - now time.Time
 //   - loc *time.Location
-func (_e *MockUsageMeter_Expecter) Reserve(ctx any, userID any, plan any, action any, charges any, idempotencyBase any, refType any, refID any, lease any, now any, loc any) *MockUsageMeter_Reserve_Call {
-	return &MockUsageMeter_Reserve_Call{Call: _e.mock.On("Reserve", ctx, userID, plan, action, charges, idempotencyBase, refType, refID, lease, now, loc)}
+func (_e *MockUsageMeter_Expecter) Reserve(ctx any, p any, action any, charges any, idempotencyBase any, refType any, refID any, lease any, now any, loc any) *MockUsageMeter_Reserve_Call {
+	return &MockUsageMeter_Reserve_Call{Call: _e.mock.On("Reserve", ctx, p, action, charges, idempotencyBase, refType, refID, lease, now, loc)}
 }
 
-func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location)) *MockUsageMeter_Reserve_Call {
+func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location)) *MockUsageMeter_Reserve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 accessservices.Principal
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(accessservices.Principal)
 		}
-		var arg2 enums.PlanKey
+		var arg2 accessservices.Action
 		if args[2] != nil {
-			arg2 = args[2].(enums.PlanKey)
+			arg2 = args[2].(accessservices.Action)
 		}
-		var arg3 accessservices.Action
+		var arg3 []accessservices.Charge
 		if args[3] != nil {
-			arg3 = args[3].(accessservices.Action)
+			arg3 = args[3].([]accessservices.Charge)
 		}
-		var arg4 []accessservices.Charge
+		var arg4 string
 		if args[4] != nil {
-			arg4 = args[4].([]accessservices.Charge)
+			arg4 = args[4].(string)
 		}
-		var arg5 string
+		var arg5 enums.UsageRefType
 		if args[5] != nil {
-			arg5 = args[5].(string)
+			arg5 = args[5].(enums.UsageRefType)
 		}
-		var arg6 enums.UsageRefType
+		var arg6 string
 		if args[6] != nil {
-			arg6 = args[6].(enums.UsageRefType)
+			arg6 = args[6].(string)
 		}
-		var arg7 string
+		var arg7 time.Duration
 		if args[7] != nil {
-			arg7 = args[7].(string)
+			arg7 = args[7].(time.Duration)
 		}
-		var arg8 time.Duration
+		var arg8 time.Time
 		if args[8] != nil {
-			arg8 = args[8].(time.Duration)
+			arg8 = args[8].(time.Time)
 		}
-		var arg9 time.Time
+		var arg9 *time.Location
 		if args[9] != nil {
-			arg9 = args[9].(time.Time)
-		}
-		var arg10 *time.Location
-		if args[10] != nil {
-			arg10 = args[10].(*time.Location)
+			arg9 = args[9].(*time.Location)
 		}
 		run(
 			arg0,
@@ -742,7 +737,6 @@ func (_c *MockUsageMeter_Reserve_Call) Run(run func(ctx context.Context, userID 
 			arg7,
 			arg8,
 			arg9,
-			arg10,
 		)
 	})
 	return _c
@@ -753,7 +747,7 @@ func (_c *MockUsageMeter_Reserve_Call) Return(reservation *accessservices.Reserv
 	return _c
 }
 
-func (_c *MockUsageMeter_Reserve_Call) RunAndReturn(run func(ctx context.Context, userID string, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error)) *MockUsageMeter_Reserve_Call {
+func (_c *MockUsageMeter_Reserve_Call) RunAndReturn(run func(ctx context.Context, p accessservices.Principal, action accessservices.Action, charges []accessservices.Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*accessservices.Reservation, error)) *MockUsageMeter_Reserve_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -821,143 +815,101 @@ func (_c *MockUsageMeter_CommitTx_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
-// RefundCommittedTx provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error) {
-	ret := _mock.Called(ctx, tx, userID, idempotencyBase)
-
-	if len(ret) == 0 {
-		panic("no return value specified for RefundCommittedTx")
+// NewMockCreditGranter creates a new instance of MockCreditGranter. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockCreditGranter(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockCreditGranter {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
 	}
 
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) (int, error)); ok {
-		return returnFunc(ctx, tx, userID, idempotencyBase)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, string, string) int); ok {
-		r0 = returnFunc(ctx, tx, userID, idempotencyBase)
-	} else if ret.Get(0) != nil {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, string, string) error); ok {
-		r1 = returnFunc(ctx, tx, userID, idempotencyBase)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
+	mock := &MockCreditGranter{}
+	mock.Mock.Test(t)
 
-// MockUsageMeter_RefundCommittedTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommittedTx'
-type MockUsageMeter_RefundCommittedTx_Call struct {
-	*mock.Call
-}
-
-// RefundCommittedTx is a helper method to define mock.On call
-func (_e *MockUsageMeter_Expecter) RefundCommittedTx(ctx any, tx any, userID any, idempotencyBase any) *MockUsageMeter_RefundCommittedTx_Call {
-	return &MockUsageMeter_RefundCommittedTx_Call{Call: _e.mock.On("RefundCommittedTx", ctx, tx, userID, idempotencyBase)}
-}
-
-func (_c *MockUsageMeter_RefundCommittedTx_Call) Run(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string)) *MockUsageMeter_RefundCommittedTx_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
 		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		run(arg0, arg1, arg2, arg3)
+		mock.AssertExpectations(t)
 	})
-	return _c
+
+	return mock
 }
 
-func (_c *MockUsageMeter_RefundCommittedTx_Call) Return(count int, err error) *MockUsageMeter_RefundCommittedTx_Call {
-	_c.Call.Return(count, err)
-	return _c
+// MockCreditGranter is a hand-maintained mock type for the CreditGranter type
+type MockCreditGranter struct {
+	mock.Mock
 }
 
-func (_c *MockUsageMeter_RefundCommittedTx_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommittedTx_Call {
-	_c.Call.Return(run)
-	return _c
+type MockCreditGranter_Expecter struct {
+	mock *mock.Mock
 }
 
-// RefundCommitted provides a mock function for the type MockUsageMeter
-func (_mock *MockUsageMeter) RefundCommitted(ctx context.Context, userID string, idempotencyBase string) (int, error) {
-	ret := _mock.Called(ctx, userID, idempotencyBase)
+func (_m *MockCreditGranter) EXPECT() *MockCreditGranter_Expecter {
+	return &MockCreditGranter_Expecter{mock: &_m.Mock}
+}
+
+// Grant provides a mock function for the type MockCreditGranter
+func (_mock *MockCreditGranter) Grant(ctx context.Context, in accessservices.GrantInput) (int, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RefundCommitted")
+		panic("no return value specified for Grant")
 	}
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (int, error)); ok {
-		return returnFunc(ctx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.GrantInput) (int, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) int); ok {
-		r0 = returnFunc(ctx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, accessservices.GrantInput) int); ok {
+		r0 = returnFunc(ctx, in)
 	} else if ret.Get(0) != nil {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, userID, idempotencyBase)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, accessservices.GrantInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockUsageMeter_RefundCommitted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RefundCommitted'
-type MockUsageMeter_RefundCommitted_Call struct {
+// MockCreditGranter_Grant_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Grant'
+type MockCreditGranter_Grant_Call struct {
 	*mock.Call
 }
 
-// RefundCommitted is a helper method to define mock.On call
+// Grant is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID string
-//   - idempotencyBase string
-func (_e *MockUsageMeter_Expecter) RefundCommitted(ctx any, userID any, idempotencyBase any) *MockUsageMeter_RefundCommitted_Call {
-	return &MockUsageMeter_RefundCommitted_Call{Call: _e.mock.On("RefundCommitted", ctx, userID, idempotencyBase)}
+//   - in accessservices.GrantInput
+func (_e *MockCreditGranter_Expecter) Grant(ctx any, in any) *MockCreditGranter_Grant_Call {
+	return &MockCreditGranter_Grant_Call{Call: _e.mock.On("Grant", ctx, in)}
 }
 
-func (_c *MockUsageMeter_RefundCommitted_Call) Run(run func(ctx context.Context, userID string, idempotencyBase string)) *MockUsageMeter_RefundCommitted_Call {
+func (_c *MockCreditGranter_Grant_Call) Run(run func(ctx context.Context, in accessservices.GrantInput)) *MockCreditGranter_Grant_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 accessservices.GrantInput
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(accessservices.GrantInput)
 		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
+		run(arg0, arg1)
 	})
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommitted_Call) Return(count int, err error) *MockUsageMeter_RefundCommitted_Call {
+func (_c *MockCreditGranter_Grant_Call) Return(count int, err error) *MockCreditGranter_Grant_Call {
 	_c.Call.Return(count, err)
 	return _c
 }
 
-func (_c *MockUsageMeter_RefundCommitted_Call) RunAndReturn(run func(ctx context.Context, userID string, idempotencyBase string) (int, error)) *MockUsageMeter_RefundCommitted_Call {
+func (_c *MockCreditGranter_Grant_Call) RunAndReturn(run func(ctx context.Context, in accessservices.GrantInput) (int, error)) *MockCreditGranter_Grant_Call {
 	_c.Call.Return(run)
 	return _c
 }

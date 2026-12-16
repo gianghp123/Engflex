@@ -2,12 +2,14 @@ import type {
 	CEFR,
 	VocabularyDetails,
 	VocabularyPartOfSpeech,
+	WordDraft,
 } from "@engflex/contracts";
 import {
 	CEFR_VALUES,
 	MaxUserWords,
 	VOCABULARY_PART_OF_SPEECH_VALUES,
 } from "@engflex/contracts";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -42,12 +44,11 @@ import {
 } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import { isTermCandidate } from "#/features/selection/selection";
-import type { SelectionSource } from "#/features/selection/types";
 import { POS_LABELS } from "#/features/vocabulary/components/pos-label";
 import {
+	lookupVocabularyOptions,
 	useAddVocabularyWord,
 	useGenerateWordDraft,
-	useLookupVocabulary,
 	useVocabularyIPA,
 } from "#/features/vocabulary/queries";
 import { ApiError } from "#/lib/api";
@@ -59,8 +60,8 @@ const CEFR_OPTIONS = enumOptions(CEFR_VALUES);
 const POS_OPTIONS = enumOptions(VOCABULARY_PART_OF_SPEECH_VALUES, POS_LABELS);
 
 const EMPTY_FORM = {
-	cefr: "B2" as CEFR,
-	partOfSpeech: "noun" as VocabularyPartOfSpeech,
+	cefr: "" as CEFR | "",
+	partOfSpeech: "" as VocabularyPartOfSpeech | "",
 	definition: "",
 	details: null as VocabularyDetails | null,
 };
@@ -80,39 +81,57 @@ const EMPTY_DETAILS: VocabularyDetails = {
 };
 
 /**
- * The one way to add a word, wherever the flow starts.
- *
- * Opened from the selection dock, the selected term and its sentence arrive
- * as prefill and the capture surface rides the save. A term already in the
- * dictionary switches the dialog to a read-only card with one action — add
- * the existing entry — because the flat model has no per-user definition
- * override. A new term shows the form; Generate fills editable fields and
- * never saves by itself.
+ * The explicit create form, reached from the vocabulary hub or the dictionary
+ * panel's "Create my own word". A term already in the dictionary is refused
+ * with a pointer to the panel: the flat model has no per-user definition
+ * override, so accepting the text here would silently discard it. Generate
+ * fills editable fields and never saves by itself.
  */
 export function AddWordDialog({
 	open: controlledOpen,
 	onOpenChange,
 	initialTerm,
 	initialContext,
-	source,
+	initialDraft,
 }: {
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	initialTerm?: string;
 	initialContext?: string;
-	source?: SelectionSource;
+	initialDraft?: WordDraft;
 }) {
 	const [selfOpen, setSelfOpen] = useState(false);
 	const controlled = controlledOpen !== undefined;
 	const open = controlledOpen ?? selfOpen;
 	const setOpen = onOpenChange ?? setSelfOpen;
 
+	const queryClient = useQueryClient();
 	const [term, setTerm] = useState(initialTerm ?? "");
 	const [debouncedTerm, setDebouncedTerm] = useState(initialTerm ?? "");
 	const [form, setForm] = useState(EMPTY_FORM);
 	const [error, setError] = useState<string | null>(null);
+	const [checking, setChecking] = useState(false);
+	// The dialog is mounted eagerly by LookupPanel; re-seed it when the caller
+	// opens it for a new term instead of keeping the first render's value.
+	useEffect(() => {
+		if (!open) return;
+		setTerm(initialTerm ?? "");
+		setDebouncedTerm((initialTerm ?? "").trim());
+		setForm(
+			initialDraft
+				? {
+						cefr: initialDraft.cefr as CEFR,
+						partOfSpeech: (initialDraft.partOfSpeech || "") as
+							| VocabularyPartOfSpeech
+							| "",
+						definition: initialDraft.definition,
+						details: initialDraft.details,
+					}
+				: EMPTY_FORM,
+		);
+		setError(null);
+	}, [initialDraft, initialTerm, open]);
 
-	const lookup = useLookupVocabulary(debouncedTerm.trim() || null);
 	const generate = useGenerateWordDraft();
 	const addWord = useAddVocabularyWord();
 
@@ -122,15 +141,11 @@ export function AddWordDialog({
 		return () => window.clearTimeout(id);
 	}, [term]);
 
-	const hit = lookup.data?.item;
-	const inDictionary = Boolean(hit);
-	const alreadySaved = lookup.data?.saved ?? false;
-	const storedIPA = hit?.details?.ipa ?? "";
 	const ipaQuery = useVocabularyIPA(
 		debouncedTerm.trim() || null,
-		open && isTermCandidate(debouncedTerm) && !storedIPA,
+		open && isTermCandidate(debouncedTerm),
 	);
-	const ipa = storedIPA || ipaQuery.data?.ipa || "";
+	const ipa = ipaQuery.data?.ipa || "";
 
 	function detailsWithIPA(): VocabularyDetails {
 		return {
@@ -173,12 +188,29 @@ export function AddWordDialog({
 		);
 	}
 
-	function submit() {
+	async function submit() {
 		const value = term.trim();
 		const definition = form.definition.trim();
-		if (!value || !definition) {
+		if (!value || !definition || !form.cefr) {
 			setError(m["vocabulary.addWord.required"]());
 			return;
+		}
+		// A curated entry cannot receive a learner's definition (the flat model
+		// has no per-user override). Say so instead of silently discarding it.
+		setChecking(true);
+		try {
+			const existing = await queryClient.fetchQuery(
+				lookupVocabularyOptions(value),
+			);
+			if (existing.item) {
+				setError(m["vocabulary.addWord.existsInDictionary"]());
+				return;
+			}
+		} catch {
+			toast.error(m["common.toast.error"]());
+			return;
+		} finally {
+			setChecking(false);
 		}
 		setError(null);
 		addWord.mutate(
@@ -186,42 +218,9 @@ export function AddWordDialog({
 				term: value,
 				definition,
 				cefr: form.cefr,
-				partOfSpeech: form.partOfSpeech,
+				partOfSpeech: form.partOfSpeech || undefined,
 				context: initialContext ?? "",
 				details: detailsWithIPA(),
-				sourceType: source?.type ?? "",
-				sourceId: source?.id,
-			},
-			{
-				onSuccess: () => {
-					toast.success(m["common.toast.addedToVocabulary"]());
-					close();
-				},
-				onError: (err) => {
-					if (err instanceof ApiError && err.status === 422) {
-						setError(
-							m["vocabulary.addWord.limitReached"]({ max: MaxUserWords }),
-						);
-						return;
-					}
-					toast.error(m["vocabulary.addWord.failed"]());
-				},
-			},
-		);
-	}
-
-	function addExisting() {
-		if (!hit) return;
-		addWord.mutate(
-			{
-				term: hit.term,
-				definition: hit.definition,
-				cefr: hit.cefr,
-				partOfSpeech: hit.partOfSpeech,
-				context: initialContext ?? "",
-				details: hit.details,
-				sourceType: source?.type ?? "",
-				sourceId: source?.id,
 			},
 			{
 				onSuccess: () => {
@@ -244,7 +243,11 @@ export function AddWordDialog({
 	return (
 		<>
 			{controlled ? null : (
-				<Button type="button" onClick={() => setOpen(true)}>
+				<Button
+					type="button"
+					className="btn btn-primary"
+					onClick={() => setOpen(true)}
+				>
 					<Plus data-icon="inline-start" />
 					{m["vocabulary.addWord.button"]()}
 				</Button>
@@ -264,168 +267,118 @@ export function AddWordDialog({
 						</DialogDescription>
 					</DialogHeader>
 
-					{inDictionary ? (
-						<div className="flex flex-col gap-3">
+					<FieldGroup>
+						<Field data-invalid={Boolean(error)}>
+							<FieldLabel htmlFor="word-term">
+								{m["vocabulary.addWord.termLabel"]()}
+							</FieldLabel>
+							<Input
+								id="word-term"
+								value={term}
+								onChange={(event) => setTerm(event.target.value)}
+							/>
+						</Field>
+						<IpaLine ipa={ipa} />
+						<div className="grid gap-3 sm:grid-cols-2">
 							<Field>
-								<FieldLabel htmlFor="word-term">
-									{m["vocabulary.addWord.termLabel"]()}
-								</FieldLabel>
-								<Input
-									id="word-term"
-									value={term}
-									onChange={(event) => setTerm(event.target.value)}
-								/>
+								<FieldLabel>{m["vocabulary.addWord.cefrLabel"]()}</FieldLabel>
+								<Select
+									value={form.cefr}
+									onValueChange={(value) =>
+										setForm((current) => ({
+											...current,
+											cefr: value as CEFR,
+										}))
+									}
+								>
+									<SelectTrigger className="w-full">
+										<SelectValue
+											placeholder={m["vocabulary.addWord.cefrPlaceholder"]()}
+										/>
+									</SelectTrigger>
+									<SelectContent>
+										{CEFR_OPTIONS.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.label()}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
 							</Field>
-							<IpaLine ipa={ipa} />
-							<p className="text-sm font-bold text-muted-foreground">
-								{lookup.data?.personal
-									? m["selection.yourWord"]()
-									: m["selection.inDictionary"]()}
-							</p>
-							{hit?.definition ? (
-								<p className="text-sm">{hit.definition}</p>
-							) : null}
-							{hit?.details ? <DetailsPreview details={hit.details} /> : null}
-							{error ? <FieldError>{error}</FieldError> : null}
-							<DialogFooter>
-								<Button type="button" variant="ghost" onClick={close}>
-									{m["common.actions.cancel"]()}
-								</Button>
-								<SubmitButton
-									type="button"
-									pending={addWord.isPending}
-									disabled={alreadySaved}
-									onClick={addExisting}
+							<Field>
+								<FieldLabel>{m["vocabulary.addWord.posLabel"]()}</FieldLabel>
+								<Select
+									value={form.partOfSpeech || "none"}
+									onValueChange={(value) =>
+										setForm((current) => ({
+											...current,
+											partOfSpeech:
+												value === "none"
+													? ""
+													: (value as VocabularyPartOfSpeech),
+										}))
+									}
 								>
-									{alreadySaved
-										? m["vocabulary.addWord.saved"]()
-										: m["vocabulary.addWord.addToVocabulary"]()}
-								</SubmitButton>
-							</DialogFooter>
+									<SelectTrigger className="w-full">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="none">—</SelectItem>
+										{POS_OPTIONS.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.label()}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</Field>
 						</div>
-					) : (
-						<>
-							{lookup.isError ? (
-								<p className="text-xs text-muted-foreground">
-									{m["selection.lookupFailed"]()}
-								</p>
-							) : null}
-							<FieldGroup>
-								<Field data-invalid={Boolean(error)}>
-									<FieldLabel htmlFor="word-term">
-										{m["vocabulary.addWord.termLabel"]()}
-									</FieldLabel>
-									<Input
-										id="word-term"
-										value={term}
-										onChange={(event) => setTerm(event.target.value)}
-									/>
-								</Field>
-								<IpaLine ipa={ipa} />
-								<div className="grid gap-3 sm:grid-cols-2">
-									<Field>
-										<FieldLabel>
-											{m["vocabulary.addWord.cefrLabel"]()}
-										</FieldLabel>
-										<Select
-											value={form.cefr}
-											onValueChange={(value) =>
-												setForm((current) => ({
-													...current,
-													cefr: value as CEFR,
-												}))
-											}
-										>
-											<SelectTrigger className="w-full">
-												<SelectValue
-													placeholder={m[
-														"vocabulary.addWord.cefrPlaceholder"
-													]()}
-												/>
-											</SelectTrigger>
-											<SelectContent>
-												{CEFR_OPTIONS.map((option) => (
-													<SelectItem key={option.value} value={option.value}>
-														{option.label()}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</Field>
-									<Field>
-										<FieldLabel>
-											{m["vocabulary.addWord.posLabel"]()}
-										</FieldLabel>
-										<Select
-											value={form.partOfSpeech}
-											onValueChange={(value) =>
-												setForm((current) => ({
-													...current,
-													partOfSpeech: value as VocabularyPartOfSpeech,
-												}))
-											}
-										>
-											<SelectTrigger className="w-full">
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
-												{POS_OPTIONS.map((option) => (
-													<SelectItem key={option.value} value={option.value}>
-														{option.label()}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</Field>
-								</div>
-								<Field data-invalid={Boolean(error)}>
-									<FieldLabel htmlFor="word-definition">
-										{m["vocabulary.addWord.definitionLabel"]()}
-									</FieldLabel>
-									<Textarea
-										id="word-definition"
-										rows={2}
-										value={form.definition}
-										onChange={(event) =>
-											setForm((current) => ({
-												...current,
-												definition: event.target.value,
-											}))
-										}
-									/>
-								</Field>
-								<div className="flex items-start justify-between gap-3">
-									<SubmitButton
-										type="button"
-										size="sm"
-										variant="outline"
-										pending={generate.isPending}
-										disabled={!term.trim()}
-										onClick={generateDraft}
-									>
-										<Sparkles data-icon="inline-start" />
-										{m["vocabulary.addWord.generate"]()}
-									</SubmitButton>
-								</div>
-								{form.details ? (
-									<DetailsPreview details={detailsWithIPA()} />
-								) : null}
-								{error ? <FieldError>{error}</FieldError> : null}
-							</FieldGroup>
-							<DialogFooter>
-								<Button type="button" variant="ghost" onClick={close}>
-									{m["common.actions.cancel"]()}
-								</Button>
-								<SubmitButton
-									type="button"
-									pending={addWord.isPending}
-									onClick={submit}
-								>
-									{m["vocabulary.addWord.save"]()}
-								</SubmitButton>
-							</DialogFooter>
-						</>
-					)}
+						<Field data-invalid={Boolean(error)}>
+							<FieldLabel htmlFor="word-definition">
+								{m["vocabulary.addWord.definitionLabel"]()}
+							</FieldLabel>
+							<Textarea
+								id="word-definition"
+								rows={2}
+								value={form.definition}
+								onChange={(event) =>
+									setForm((current) => ({
+										...current,
+										definition: event.target.value,
+									}))
+								}
+							/>
+						</Field>
+						<div className="flex items-start justify-between gap-3">
+							<SubmitButton
+								type="button"
+								size="sm"
+								variant="outline"
+								pending={generate.isPending}
+								disabled={!term.trim()}
+								onClick={generateDraft}
+							>
+								<Sparkles data-icon="inline-start" />
+								{m["vocabulary.addWord.generate"]()}
+							</SubmitButton>
+						</div>
+						{form.details ? (
+							<DetailsPreview details={detailsWithIPA()} />
+						) : null}
+						{error ? <FieldError>{error}</FieldError> : null}
+					</FieldGroup>
+					<DialogFooter>
+						<Button type="button" variant="ghost" onClick={close}>
+							{m["common.actions.cancel"]()}
+						</Button>
+						<SubmitButton
+							type="button"
+							pending={addWord.isPending || checking}
+							onClick={submit}
+						>
+							{m["vocabulary.addWord.save"]()}
+						</SubmitButton>
+					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 		</>

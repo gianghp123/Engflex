@@ -17,6 +17,7 @@
       "perMonth": "{amount}/tháng",
       "cta": "Nâng cấp ngay",
       "checkoutError": "Không thể tạo thanh toán. Vui lòng thử lại.",
+      "renewalNote": "Gói của bạn còn hiệu lực đến {date}. Thanh toán này sẽ gia hạn từ ngày đó.",
       "costs": {
         "title": "Chi phí credit",
         "item": "{action}: {credits} credit",
@@ -37,6 +38,7 @@
     },
     "entitlements": {
       "pill": "✦ {remaining} credit AI",
+      "unlimited": "Không giới hạn",
       "modal": {
         "title": "Bạn đã hết credit AI",
         "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",
@@ -86,7 +88,8 @@
       "plan": {
         "title": "Gói hiện tại",
         "free": "Miễn phí",
-        "admin": "Quản trị"
+        "admin": "Quản trị",
+        "paidThrough": "Đã thanh toán đến {date}"
       },
       "subscription": {
         "expiresOn": "Hết hạn {date}",
@@ -98,6 +101,7 @@
       "balance": {
         "creditsTitle": "Credit AI",
         "creditsValue": "Còn {remaining}/{limit}",
+        "unlimited": "Không giới hạn",
         "resetOn": "Làm mới vào {date}",
         "noReset": "Không bao giờ đặt lại"
       },
@@ -134,6 +138,10 @@
         "emptyBody": "Các buổi luyện nói và lượt chấm AI sẽ hiển thị ở đây sau khi bạn sử dụng.",
         "range": "Hiển thị {from}–{to} / {total}",
         "all": "{count} mục"
+      },
+      "upcoming": {
+        "title": "Gói sắp tới",
+        "window": "{start} – {end}"
       }
     }
   }

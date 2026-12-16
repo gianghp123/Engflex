@@ -28,3 +28,10 @@ type ActionCostInput struct {
 type UpdateActionCosts struct {
 	Costs []ActionCostInput `json:"costs" binding:"required,len=4,dive"`
 }
+
+// GrantUserCredits adds AI credits to one user's current period.
+type GrantUserCredits struct {
+	Amount  int    `json:"amount" binding:"required,min=1,max=100000"`
+	Reason  string `json:"reason" binding:"required,min=1,max=2000"`
+	GrantID string `json:"grantId" binding:"required,min=1,max=100"`
+}

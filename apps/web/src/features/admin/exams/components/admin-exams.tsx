@@ -2,20 +2,38 @@ import { useAuth } from "@clerk/tanstack-react-start";
 import type {
 	CreateExamCategory,
 	ExamAuthoringTest,
+	ExamCategory,
 	ExamReviewContent,
+	ExamSkill,
+	ExamSubType,
 	ExamTestMetadata,
+	ExamType,
 	PublishStatus,
+	UpdateExamCategory,
 } from "@engflex/contracts";
-import { DefaultPageSize, PUBLISH_STATUS_VALUES } from "@engflex/contracts";
+import {
+	DefaultPageSize,
+	EXAM_SKILL_VALUES,
+	EXAM_SUB_TYPE_VALUES,
+	PUBLISH_STATUS_VALUES,
+} from "@engflex/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Eye, EyeOff, Loader2, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import {
+	BookOpen,
+	Eye,
+	EyeOff,
+	Loader2,
+	Pencil,
+	Plus,
+	Trash2,
+} from "lucide-react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { CardShell } from "#/components/common/card-shell";
 import { Pager } from "#/components/common/pager";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
-import { FieldError } from "#/components/ui/field";
+import { Field, FieldError, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import {
 	Select,
@@ -30,90 +48,149 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "#/features/admin/components/confirm-delete-dialog";
-import { DataTable } from "#/features/admin/components/data-table";
+import {
+	DataTable,
+	type DataTableColumn,
+} from "#/features/admin/components/data-table";
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { StatusBadge } from "#/features/admin/components/status-badge";
 import {
+	adminExamCategoriesQueryOptions,
+	adminExamTestsQueryOptions,
 	useAuthoringTest,
 	useCreateExamCategory,
 	useCreateExamTest,
+	useDeleteExamCategory,
 	useDeleteExamTest,
 	usePublishExamTest,
 	useUnpublishExamTest,
+	useUpdateExamCategory,
 	useUpdateExamTest,
 } from "#/features/admin/exams/queries";
-import {
-	examCategoriesQueryOptions,
-	examTestsQueryOptions,
-} from "#/features/exams/queries";
 import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
-import { type ExamDraft, newExamDraft } from "../store";
+import {
+	EXAM_SLUG_PATTERN,
+	type ExamDraft,
+	type IeltsExamDraft,
+	newExamDraft,
+	newIeltsDraft,
+} from "../store";
 import { AuthorField, ExamEditor } from "./exam-editor";
+import {
+	IELTS_SKILL_LABEL,
+	IELTS_SUBTYPE_LABEL,
+	IeltsExamEditor,
+	type SavedIeltsExam,
+} from "./ielts-exam-editor";
 
-// A learner's review payload is the same shape the authoring editor
-// mutates, so an `unknown` content hop from the server need not infect
-// every signature below.
-function draftFromAuthoring(row: ExamAuthoringTest): ExamDraft {
+const IELTS_FILTER_SKILLS = EXAM_SKILL_VALUES.filter((s) => s !== "full");
+
+function toeicDraftFromAuthoring(row: ExamAuthoringTest): ExamDraft {
 	return {
 		id: row.id,
 		slug: row.slug,
 		content: row.content as ExamReviewContent,
+		validationError: row.validationError || undefined,
 	};
 }
 
-interface CategoryForm {
+function ieltsDraftFromAuthoring(row: ExamAuthoringTest): IeltsExamDraft {
+	return {
+		id: row.id,
+		slug: row.slug,
+		title: row.title,
+		skill: row.skill ?? "reading",
+		subType: row.subType ?? "academic",
+		contentJson: JSON.stringify(row.content ?? {}, null, 2),
+		validationError: row.validationError || undefined,
+	};
+}
+
+interface CategoryFormState {
+	mode: "create" | "edit";
+	id?: string;
 	slug: string;
 	title: string;
+	subType: ExamSubType | "";
+	slugLocked: boolean;
 }
 
 export function AdminExams({
+	examType,
 	categoryId,
 	page,
 	onNavigate,
 }: {
+	examType: ExamType;
 	categoryId?: string;
 	page: number;
-	onNavigate: (categoryId: string, page: number) => void;
+	onNavigate: (next: {
+		type?: ExamType;
+		categoryId?: string;
+		page?: number;
+	}) => void;
 }) {
 	const { isLoaded } = useAuth();
+	const subTypeFieldId = useId();
 	const retry = (count: number, error: unknown) =>
 		!(error instanceof ApiError && [401, 403, 404].includes(error.status)) &&
 		count < 3;
+
 	const catalog = useQuery({
-		...examCategoriesQueryOptions({ type: "toeic" }),
+		...adminExamCategoriesQueryOptions({ type: examType }),
 		enabled: isLoaded,
 		retry,
 	});
+	const categories = catalog.data ?? [];
+	const selectedCategory =
+		categories.find((row) => row.id === categoryId) ?? categories[0];
+	const activeCategoryId = selectedCategory?.id;
+
 	const [search, setSearch] = useState("");
 	const [publishStatus, setPublishStatus] = useState<PublishStatus | "">("");
+	const [skillFilter, setSkillFilter] = useState<ExamSkill | "">("");
+	const [subTypeFilter, setSubTypeFilter] = useState<ExamSubType | "">("");
+
 	const tests = useQuery({
-		...examTestsQueryOptions(categoryId ?? "", {
+		...adminExamTestsQueryOptions(activeCategoryId ?? "", {
 			page,
 			pageSize: DefaultPageSize,
 			search,
 			publishStatus: publishStatus || undefined,
+			skill: examType === "ielts" && skillFilter ? skillFilter : undefined,
+			subType:
+				examType === "ielts" && subTypeFilter ? subTypeFilter : undefined,
 		}),
-		enabled: isLoaded && !!categoryId,
+		enabled: isLoaded && Boolean(activeCategoryId),
 		retry,
 	});
 
-	const [categoryForm, setCategoryForm] = useState<CategoryForm | null>(null);
-	const [categoryError, setCategoryError] = useState(false);
+	const [categoryForm, setCategoryForm] = useState<CategoryFormState | null>(
+		null,
+	);
+	const [categoryError, setCategoryError] = useState<string | null>(null);
+	const [deletingCategory, setDeletingCategory] = useState<ExamCategory | null>(
+		null,
+	);
 	const createCategory = useCreateExamCategory();
+	const updateCategory = useUpdateExamCategory();
+	const deleteCategory = useDeleteExamCategory();
 
-	// Three states around the editor: closed (null), opening (loading the
-	// full document from the server), and open (editing a draft). Keeping
-	// them separate means a save-in-flight does not force a reopen into a
-	// stale snapshot.
 	const [editingId, setEditingId] = useState<string | null>(null);
-	const [draft, setDraft] = useState<ExamDraft | null>(null);
+	const [toeicDraft, setToeicDraft] = useState<ExamDraft | null>(null);
+	const [ieltsDraft, setIeltsDraft] = useState<IeltsExamDraft | null>(null);
 	const loadingTest = useAuthoringTest(editingId);
-	// When the fetch settles, promote it into a buffer the editor owns —
-	// but only once per edit, so a refetch mid-type does not blow the
-	// buffer away.
-	if (loadingTest.data && editingId && (!draft || draft.id !== editingId)) {
-		setDraft(draftFromAuthoring(loadingTest.data));
+
+	if (loadingTest.data && editingId) {
+		if (examType === "toeic" && (!toeicDraft || toeicDraft.id !== editingId)) {
+			setToeicDraft(toeicDraftFromAuthoring(loadingTest.data));
+		} else if (
+			examType === "ielts" &&
+			(!ieltsDraft || ieltsDraft.id !== editingId)
+		) {
+			setIeltsDraft(ieltsDraftFromAuthoring(loadingTest.data));
+		}
 	}
 
 	const createTest = useCreateExamTest();
@@ -121,23 +198,147 @@ export function AdminExams({
 	const publishTest = usePublishExamTest();
 	const unpublishTest = useUnpublishExamTest();
 	const deleteTest = useDeleteExamTest();
-	const [deleting, setDeleting] = useState<ExamTestMetadata | null>(null);
+	const [deletingTest, setDeletingTest] = useState<ExamTestMetadata | null>(
+		null,
+	);
 
-	function openCreate() {
-		if (!categoryId) return;
-		setEditingId(null);
-		setDraft(newExamDraft());
-	}
-	function openEdit(row: ExamTestMetadata) {
-		setDraft(null);
-		setEditingId(row.id);
-	}
 	function closeEditor() {
 		setEditingId(null);
-		setDraft(null);
+		setToeicDraft(null);
+		setIeltsDraft(null);
 	}
 
-	function handleSave(saved: ExamDraft) {
+	function handleSwitchExamType(nextType: ExamType) {
+		if (nextType === examType) return;
+		closeEditor();
+		setSearch("");
+		setPublishStatus("");
+		setSkillFilter("");
+		setSubTypeFilter("");
+		onNavigate({ type: nextType, categoryId: undefined, page: 1 });
+	}
+
+	function openCreateTest() {
+		if (!selectedCategory) return;
+		setEditingId(null);
+		if (examType === "ielts") {
+			setToeicDraft(null);
+			setIeltsDraft(newIeltsDraft(selectedCategory.subType ?? undefined));
+		} else {
+			setIeltsDraft(null);
+			setToeicDraft(newExamDraft());
+		}
+	}
+
+	function openEditTest(row: ExamTestMetadata) {
+		setToeicDraft(null);
+		setIeltsDraft(null);
+		setEditingId(row.id);
+	}
+
+	function openCreateCategory() {
+		setCategoryError(null);
+		setCategoryForm({
+			mode: "create",
+			slug: "",
+			title: "",
+			subType: "",
+			slugLocked: false,
+		});
+	}
+
+	function openEditCategory(cat: ExamCategory) {
+		setCategoryError(null);
+		setCategoryForm({
+			mode: "edit",
+			id: cat.id,
+			slug: cat.slug,
+			title: cat.title,
+			subType: cat.subType ?? "",
+			slugLocked: cat.testsCount > 0,
+		});
+	}
+
+	function handleCategorySubmit() {
+		if (!categoryForm) return;
+		const title = categoryForm.title.trim();
+		const slug = categoryForm.slug.trim();
+		if (!title || !EXAM_SLUG_PATTERN.test(slug)) {
+			setCategoryError(m["admin.exams.page.invalidCategory"]());
+			return;
+		}
+		setCategoryError(null);
+		const subType =
+			examType === "ielts" && categoryForm.subType
+				? categoryForm.subType
+				: undefined;
+
+		if (categoryForm.mode === "edit" && categoryForm.id) {
+			const payload: UpdateExamCategory = { slug, title, subType };
+			updateCategory.mutate(
+				{ id: categoryForm.id, ...payload },
+				{
+					onSuccess: () => {
+						toast.success(m["admin.toast.updated"]());
+						setCategoryForm(null);
+					},
+					onError: (error) => {
+						if (error instanceof ApiError) {
+							setCategoryError(error.message);
+							return;
+						}
+						toast.error(m["admin.toast.error"]());
+					},
+				},
+			);
+			return;
+		}
+
+		const payload: CreateExamCategory = {
+			slug,
+			title,
+			type: examType,
+			subType,
+		};
+		createCategory.mutate(payload, {
+			onSuccess: (created) => {
+				toast.success(m["admin.toast.created"]());
+				setCategoryForm(null);
+				onNavigate({ type: examType, categoryId: created.id, page: 1 });
+			},
+			onError: (error) => {
+				if (error instanceof ApiError && error.status === 409) {
+					setCategoryError(m["admin.exams.page.invalidCategory"]());
+					return;
+				}
+				toast.error(
+					error instanceof ApiError ? error.message : m["admin.toast.error"](),
+				);
+			},
+		});
+	}
+
+	function handleDeleteCategory() {
+		if (!deletingCategory) return;
+		const targetId = deletingCategory.id;
+		deleteCategory.mutate(targetId, {
+			onSuccess: () => {
+				toast.success(m["admin.toast.deleted"]());
+				setDeletingCategory(null);
+				if (activeCategoryId === targetId) {
+					onNavigate({ type: examType, categoryId: undefined, page: 1 });
+				}
+			},
+			onError: (error) => {
+				toast.error(
+					error instanceof ApiError ? error.message : m["admin.toast.error"](),
+				);
+				setDeletingCategory(null);
+			},
+		});
+	}
+
+	function handleSaveToeic(saved: ExamDraft) {
 		if (editingId) {
 			updateTest.mutate(
 				{
@@ -149,8 +350,11 @@ export function AdminExams({
 					subType: undefined,
 				},
 				{
-					onSuccess: () => {
+					onSuccess: (res) => {
 						toast.success(m["admin.toast.updated"]());
+						if (res.validationError) {
+							toast.warning(res.validationError);
+						}
 						closeEditor();
 					},
 					onError: (error) =>
@@ -163,10 +367,10 @@ export function AdminExams({
 			);
 			return;
 		}
-		if (!categoryId) return;
+		if (!activeCategoryId) return;
 		createTest.mutate(
 			{
-				categoryId,
+				categoryId: activeCategoryId,
 				slug: saved.slug,
 				title: saved.content.title,
 				content: saved.content as unknown,
@@ -174,8 +378,68 @@ export function AdminExams({
 				subType: undefined,
 			},
 			{
-				onSuccess: () => {
+				onSuccess: (res) => {
 					toast.success(m["admin.toast.created"]());
+					if (res.validationError) {
+						toast.warning(res.validationError);
+					}
+					closeEditor();
+				},
+				onError: (error) =>
+					toast.error(
+						error instanceof ApiError
+							? error.message
+							: m["admin.toast.error"](),
+					),
+			},
+		);
+	}
+
+	function handleSaveIelts(saved: SavedIeltsExam) {
+		if (editingId) {
+			updateTest.mutate(
+				{
+					id: editingId,
+					slug: saved.slug,
+					title: saved.title,
+					skill: saved.skill,
+					subType: saved.subType,
+					content: saved.content as unknown,
+				},
+				{
+					onSuccess: (res) => {
+						toast.success(m["admin.toast.updated"]());
+						if (res.validationError) {
+							toast.warning(res.validationError);
+						}
+						closeEditor();
+					},
+					onError: (error) =>
+						toast.error(
+							error instanceof ApiError
+								? error.message
+								: m["admin.toast.error"](),
+						),
+				},
+			);
+			return;
+		}
+		if (!activeCategoryId) return;
+		createTest.mutate(
+			{
+				categoryId: activeCategoryId,
+				slug: saved.slug,
+				title: saved.title,
+				skill: saved.skill,
+				subType: saved.subType,
+				content: saved.content as unknown,
+			},
+			{
+				onSuccess: (res) => {
+					toast.success(m["admin.toast.created"]());
+					if (res.validationError) {
+						toast.warning(res.validationError);
+					}
 					closeEditor();
 				},
 				onError: (error) =>
@@ -192,9 +456,6 @@ export function AdminExams({
 		const mutation = row.status === "published" ? unpublishTest : publishTest;
 		mutation.mutate(row.id, {
 			onSuccess: () => toast.success(m["admin.toast.updated"]()),
-			// 422 from publish carries the validator's message verbatim, which
-			// is the one thing an admin needs to see when a draft refuses to
-			// go live.
 			onError: (error) =>
 				toast.error(
 					error instanceof ApiError ? error.message : m["admin.toast.error"](),
@@ -202,19 +463,18 @@ export function AdminExams({
 		});
 	}
 
-	function handleDelete() {
-		if (!deleting) return;
-		const id = deleting.id;
-		deleteTest.mutate(id, {
+	function handleDeleteTest() {
+		if (!deletingTest) return;
+		deleteTest.mutate(deletingTest.id, {
 			onSuccess: () => {
 				toast.success(m["admin.toast.deleted"]());
-				setDeleting(null);
+				setDeletingTest(null);
 			},
 			onError: (error) => {
 				toast.error(
 					error instanceof ApiError ? error.message : m["admin.toast.error"](),
 				);
-				setDeleting(null);
+				setDeletingTest(null);
 			},
 		});
 	}
@@ -226,25 +486,203 @@ export function AdminExams({
 		unpublishTest.isPending ||
 		deleteTest.isPending;
 
+	const actionsColumn: DataTableColumn<ExamTestMetadata> = {
+		id: "actions",
+		header: m["admin.table.actions"](),
+		className: "w-36",
+		cell: (row) => (
+			<div className="flex gap-1">
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="outline"
+							size="icon-sm"
+							aria-label={m["admin.actions.edit"]()}
+							onClick={() => openEditTest(row)}
+							disabled={mutationBusy}
+						>
+							<Pencil />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{m["admin.actions.edit"]()}</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="outline"
+							size="icon-sm"
+							aria-label={
+								row.status === "published"
+									? m["admin.actions.unpublish"]()
+									: m["admin.actions.publish"]()
+							}
+							onClick={() => handlePublishToggle(row)}
+							disabled={mutationBusy}
+						>
+							{row.status === "published" ? <EyeOff /> : <Eye />}
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>
+						{row.status === "published"
+							? m["admin.actions.unpublish"]()
+							: m["admin.actions.publish"]()}
+					</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label={m["admin.actions.delete"]()}
+							onClick={() => setDeletingTest(row)}
+							disabled={mutationBusy}
+						>
+							<Trash2 />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{m["admin.actions.delete"]()}</TooltipContent>
+				</Tooltip>
+			</div>
+		),
+	};
+
+	const columns: DataTableColumn<ExamTestMetadata>[] =
+		examType === "ielts"
+			? [
+					{
+						id: "title",
+						header: m["admin.exams.fields.title"](),
+						cell: (row) => (
+							<div className="flex flex-col">
+								<span className="font-medium">{row.title}</span>
+								<span className="font-mono text-xs text-muted-foreground">
+									{row.slug}
+								</span>
+							</div>
+						),
+					},
+					{
+						id: "skill",
+						header: m["admin.exams.ielts.skillLabel"](),
+						className: "w-28",
+						cell: (row) => (row.skill ? IELTS_SKILL_LABEL[row.skill]() : "—"),
+					},
+					{
+						id: "subType",
+						header: m["admin.exams.ielts.subTypeLabel"](),
+						className: "w-36",
+						cell: (row) =>
+							row.subType ? IELTS_SUBTYPE_LABEL[row.subType]() : "—",
+					},
+					{
+						id: "sections",
+						header: m["admin.exams.ielts.sectionsHeader"](),
+						className: "w-36",
+						cell: (row) => {
+							const sections = row.ieltsContent?.sections ?? [];
+							const questions = sections.reduce(
+								(total, section) => total + section.questionCount,
+								0,
+							);
+							return m["admin.exams.ielts.sectionsAndQuestions"]({
+								sections: sections.length,
+								questions,
+							});
+						},
+					},
+					{
+						id: "status",
+						header: m["admin.table.status"](),
+						className: "w-28",
+						cell: (row) => <StatusBadge status={row.status} />,
+					},
+					{
+						id: "attempts",
+						header: m["admin.exams.columns.attempts"](),
+						className: "w-24",
+						cell: (row) => row.attemptsCount,
+					},
+					actionsColumn,
+				]
+			: [
+					{
+						id: "title",
+						header: m["admin.exams.fields.title"](),
+						cell: (row) => (
+							<div className="flex flex-col">
+								<span className="font-medium">{row.title}</span>
+								<span className="font-mono text-xs text-muted-foreground">
+									{row.slug}
+								</span>
+							</div>
+						),
+					},
+					{
+						id: "status",
+						header: m["admin.table.status"](),
+						className: "w-28",
+						cell: (row) => <StatusBadge status={row.status} />,
+					},
+					{
+						id: "parts",
+						header: m["admin.exams.editor.parts"](),
+						className: "w-24",
+						cell: (row) => row.content?.parts.length ?? 0,
+					},
+					{
+						id: "attempts",
+						header: m["admin.exams.columns.attempts"](),
+						className: "w-24",
+						cell: (row) => row.attemptsCount,
+					},
+					actionsColumn,
+				];
+
 	return (
 		<div className="container-content flex flex-col gap-5 py-8">
-			<div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-				<h1 className="text-2xl font-bold">{m["admin.exams.page.title"]()}</h1>
-				<Button
-					className="w-full sm:w-auto"
-					onClick={() => {
-						setCategoryForm({ slug: "", title: "" });
-						setCategoryError(false);
-					}}
-				>
+			<div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+				<div className="flex flex-wrap items-center gap-4">
+					<h1 className="text-[28px] leading-[36px] font-bold text-foreground">
+						{m["admin.exams.page.title"]()}
+					</h1>
+					<Select
+						value={examType}
+						onValueChange={(value) => {
+							if (value === "toeic" || value === "ielts") {
+								handleSwitchExamType(value);
+							}
+						}}
+					>
+						<SelectTrigger
+							className="w-32"
+							aria-label={m["admin.exams.page.title"]()}
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="toeic">
+								{m["admin.exams.tabs.toeic"]()}
+							</SelectItem>
+							<SelectItem value="ielts">
+								{m["admin.exams.tabs.ielts"]()}
+							</SelectItem>
+						</SelectContent>
+					</Select>
+				</div>
+				<Button className="w-full sm:w-auto" onClick={openCreateCategory}>
+					<Plus data-icon="inline-start" />
 					{m["admin.actions.create"]()} — {m["admin.exams.page.categories"]()}
 				</Button>
 			</div>
 
 			<CardShell
 				pending={catalog.isPending}
-				className="flex flex-wrap gap-2 p-4"
+				className="flex flex-wrap items-center gap-3 p-4"
 			>
+				<span className="text-sm font-semibold text-muted-foreground">
+					{m["admin.exams.page.categories"]()}
+				</span>
+
 				{catalog.isError ? (
 					<div role="alert" className="flex items-center gap-2">
 						{m["admin.toast.error"]()}
@@ -255,23 +693,68 @@ export function AdminExams({
 							{m["admin.overview.metrics.retry"]()}
 						</SubmitButton>
 					</div>
-				) : catalog.data?.length === 0 ? (
-					<p>{m["admin.table.empty"]()}</p>
+				) : categories.length === 0 ? (
+					<p className="text-sm text-muted-foreground">
+						{m["admin.table.empty"]()}
+					</p>
 				) : (
-					catalog.data?.map((row) => (
-						<Button
-							key={row.id}
-							variant={categoryId === row.id ? "default" : "outline"}
-							onClick={() => onNavigate(row.id, 1)}
+					<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+						<Select
+							value={activeCategoryId ?? ""}
+							onValueChange={(value) => {
+								if (value) {
+									onNavigate({ type: examType, categoryId: value, page: 1 });
+								}
+							}}
 						>
-							{row.title} ({row.testsCount})
-						</Button>
-					))
+							<SelectTrigger
+								className="w-full sm:w-80"
+								aria-label={m["admin.exams.page.categories"]()}
+							>
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{categories.map((row) => (
+									<SelectItem key={row.id} value={row.id}>
+										{row.title}
+										{examType === "ielts" && row.subType
+											? ` · ${IELTS_SUBTYPE_LABEL[row.subType]()}`
+											: ""}{" "}
+										({row.testsCount})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						{selectedCategory ? (
+							<div className="ml-auto flex items-center gap-1.5">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => openEditCategory(selectedCategory)}
+								>
+									<Pencil data-icon="inline-start" />
+									{m["admin.exams.categories.edit"]()}
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setDeletingCategory(selectedCategory)}
+								>
+									<Trash2 data-icon="inline-start" />
+									{m["admin.exams.categories.delete"]()}
+								</Button>
+							</div>
+						) : null}
+					</div>
 				)}
 			</CardShell>
 
-			{!categoryId ? (
-				<p>{m["admin.exams.page.select"]()}</p>
+			{!selectedCategory ? (
+				<p className="text-sm text-muted-foreground">
+					{m["admin.exams.page.select"]()}
+				</p>
 			) : tests.isError ? (
 				<CardShell className="p-4">
 					<p role="alert">{m["admin.toast.error"]()}</p>
@@ -284,21 +767,32 @@ export function AdminExams({
 				</CardShell>
 			) : (
 				<>
-					<div className="flex items-center justify-between">
-						<h2 className="text-lg font-bold">
-							{m["admin.exams.page.tests"]()}
-						</h2>
-						<Button onClick={openCreate} disabled={mutationBusy}>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<div className="flex items-center gap-2">
+							<h2 className="text-lg font-bold">
+								{m["admin.exams.page.tests"]()}
+							</h2>
+							<span className="font-mono text-xs text-muted-foreground">
+								{selectedCategory.slug}
+							</span>
+						</div>
+						<Button onClick={openCreateTest} disabled={mutationBusy}>
+							<Plus data-icon="inline-start" />
 							{m["admin.actions.create"]()}
 						</Button>
 					</div>
+
 					<div className="flex flex-wrap items-center gap-3">
 						<Input
-							placeholder="Search by title"
+							placeholder={m["admin.exams.filters.search"]()}
 							value={search}
 							onChange={(event) => {
 								setSearch(event.target.value);
-								if (categoryId) onNavigate(categoryId, 1);
+								onNavigate({
+									type: examType,
+									categoryId: activeCategoryId,
+									page: 1,
+								});
 							}}
 							className="max-w-sm"
 						/>
@@ -308,14 +802,20 @@ export function AdminExams({
 								setPublishStatus(
 									value === "all" ? "" : (value as PublishStatus),
 								);
-								if (categoryId) onNavigate(categoryId, 1);
+								onNavigate({
+									type: examType,
+									categoryId: activeCategoryId,
+									page: 1,
+								});
 							}}
 						>
 							<SelectTrigger className="w-40">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="all">
+									{m["admin.exams.filters.allStatuses"]()}
+								</SelectItem>
 								{PUBLISH_STATUS_VALUES.map((value) => (
 									<SelectItem key={value} value={value}>
 										{value === "draft"
@@ -325,7 +825,65 @@ export function AdminExams({
 								))}
 							</SelectContent>
 						</Select>
+
+						{examType === "ielts" ? (
+							<>
+								<Select
+									value={skillFilter || "all"}
+									onValueChange={(value) => {
+										setSkillFilter(value === "all" ? "" : (value as ExamSkill));
+										onNavigate({
+											type: examType,
+											categoryId: activeCategoryId,
+											page: 1,
+										});
+									}}
+								>
+									<SelectTrigger className="w-40">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="all">
+											{m["admin.exams.filters.allSkills"]()}
+										</SelectItem>
+										{IELTS_FILTER_SKILLS.map((value) => (
+											<SelectItem key={value} value={value}>
+												{IELTS_SKILL_LABEL[value]()}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<Select
+									value={subTypeFilter || "all"}
+									onValueChange={(value) => {
+										setSubTypeFilter(
+											value === "all" ? "" : (value as ExamSubType),
+										);
+										onNavigate({
+											type: examType,
+											categoryId: activeCategoryId,
+											page: 1,
+										});
+									}}
+								>
+									<SelectTrigger className="w-44">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="all">
+											{m["admin.exams.filters.allSubTypes"]()}
+										</SelectItem>
+										{EXAM_SUB_TYPE_VALUES.map((value) => (
+											<SelectItem key={value} value={value}>
+												{IELTS_SUBTYPE_LABEL[value]()}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</>
+						) : null}
 					</div>
+
 					<DataTable
 						rows={tests.data?.items ?? []}
 						rowKey={(row) => row.id}
@@ -333,94 +891,19 @@ export function AdminExams({
 						isError={tests.isError}
 						isRetrying={tests.isFetching}
 						onRetry={() => void tests.refetch()}
-						columns={[
-							{
-								id: "title",
-								header: m["admin.exams.fields.title"](),
-								cell: (row) => row.title,
-							},
-							{
-								id: "status",
-								header: m["admin.table.status"](),
-								className: "w-24",
-								cell: (row) => <StatusBadge status={row.status} />,
-							},
-							{
-								id: "parts",
-								header: m["admin.exams.editor.parts"](),
-								className: "w-24",
-								cell: (row) => row.content?.parts.length ?? 0,
-							},
-							{
-								id: "actions",
-								header: m["admin.table.actions"](),
-								className: "w-40",
-								cell: (row) => (
-									<div className="flex gap-1">
-										<Tooltip>
-											<TooltipTrigger asChild>
-												<Button
-													variant="outline"
-													size="icon-sm"
-													aria-label={m["admin.actions.edit"]()}
-													onClick={() => openEdit(row)}
-													disabled={mutationBusy}
-												>
-													<Pencil />
-												</Button>
-											</TooltipTrigger>
-											<TooltipContent>
-												{m["admin.actions.edit"]()}
-											</TooltipContent>
-										</Tooltip>
-										<Tooltip>
-											<TooltipTrigger asChild>
-												<Button
-													variant="outline"
-													size="icon-sm"
-													aria-label={
-														row.status === "published"
-															? m["admin.actions.unpublish"]()
-															: m["admin.actions.publish"]()
-													}
-													onClick={() => handlePublishToggle(row)}
-													disabled={mutationBusy}
-												>
-													{row.status === "published" ? <EyeOff /> : <Eye />}
-												</Button>
-											</TooltipTrigger>
-											<TooltipContent>
-												{row.status === "published"
-													? m["admin.actions.unpublish"]()
-													: m["admin.actions.publish"]()}
-											</TooltipContent>
-										</Tooltip>
-										<Tooltip>
-											<TooltipTrigger asChild>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													aria-label={m["admin.actions.delete"]()}
-													onClick={() => setDeleting(row)}
-													disabled={mutationBusy}
-												>
-													<Trash2 />
-												</Button>
-											</TooltipTrigger>
-											<TooltipContent>
-												{m["admin.actions.delete"]()}
-											</TooltipContent>
-										</Tooltip>
-									</div>
-								),
-							},
-						]}
+						columns={columns}
 					/>
 					{!!tests.data?.items.length && (
 						<Pager
 							page={page}
 							totalPages={tests.data.pagination.totalPages}
-							onPageChange={(next) => onNavigate(categoryId, next)}
+							onPageChange={(next) =>
+								onNavigate({
+									type: examType,
+									categoryId: activeCategoryId,
+									page: next,
+								})
+							}
 						/>
 					)}
 					{tests.data?.items.length === 0 && (
@@ -435,45 +918,16 @@ export function AdminExams({
 			{categoryForm && (
 				<ResourceFormDialog
 					open
-					title={m["admin.exams.page.categories"]()}
+					title={
+						categoryForm.mode === "edit"
+							? m["admin.exams.categories.editTitle"]()
+							: m["admin.exams.categories.createTitle"]()
+					}
 					onOpenChange={(open) => {
 						if (!open) setCategoryForm(null);
 					}}
-					pending={createCategory.isPending}
-					onSubmit={() => {
-						if (!categoryForm.title.trim() || !categoryForm.slug.trim()) {
-							setCategoryError(true);
-							return;
-						}
-						const payload: CreateExamCategory = {
-							slug: categoryForm.slug.trim(),
-							title: categoryForm.title.trim(),
-							type: "toeic",
-						};
-						// useCreateExamCategory already invalidates both the admin
-						// and learner-facing exam caches, so there is nothing to
-						// chase down by hand.
-						createCategory.mutate(payload, {
-							onSuccess: () => {
-								toast.success(m["admin.toast.created"]());
-								setCategoryForm(null);
-							},
-							onError: (error) => {
-								// Shown inline rather than as a toast: the obvious cause
-								// is a duplicate slug, and the form field is the right
-								// place to point at.
-								if (error instanceof ApiError && error.status === 409) {
-									setCategoryError(true);
-									return;
-								}
-								toast.error(
-									error instanceof ApiError
-										? error.message
-										: m["admin.toast.error"](),
-								);
-							},
-						});
-					}}
+					pending={createCategory.isPending || updateCategory.isPending}
+					onSubmit={handleCategorySubmit}
 				>
 					<AuthorField
 						label={m["admin.exams.fields.title"]()}
@@ -483,18 +937,49 @@ export function AdminExams({
 					<AuthorField
 						label={m["admin.exams.fields.slug"]()}
 						value={categoryForm.slug}
+						readOnly={categoryForm.slugLocked}
 						onChange={(slug) => setCategoryForm({ ...categoryForm, slug })}
 					/>
-					{categoryError && (
-						<FieldError>{m["admin.exams.page.invalidCategory"]()}</FieldError>
-					)}
+					{categoryForm.slugLocked ? (
+						<p className="text-xs text-muted-foreground">
+							{m["admin.exams.categories.slugLockedHint"]()}
+						</p>
+					) : null}
+					{examType === "ielts" ? (
+						<Field>
+							<FieldLabel htmlFor={subTypeFieldId}>
+								{m["admin.exams.ielts.subTypeLabel"]()}
+							</FieldLabel>
+							<Select
+								value={categoryForm.subType || "none"}
+								onValueChange={(value) =>
+									setCategoryForm({
+										...categoryForm,
+										subType: value === "none" ? "" : (value as ExamSubType),
+									})
+								}
+							>
+								<SelectTrigger id={subTypeFieldId}>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="none">
+										{m["admin.exams.categories.noSubType"]()}
+									</SelectItem>
+									{EXAM_SUB_TYPE_VALUES.map((value) => (
+										<SelectItem key={value} value={value}>
+											{IELTS_SUBTYPE_LABEL[value]()}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</Field>
+					) : null}
+					{categoryError && <FieldError>{categoryError}</FieldError>}
 				</ResourceFormDialog>
 			)}
 
-			{/* Editing an existing test needs the full document; a listing row
-			    only carries metadata. Show a placeholder while that fetch is
-			    in flight so the editor dialog never flashes a blank buffer. */}
-			{editingId && loadingTest.isPending && !draft && (
+			{editingId && loadingTest.isPending && !toeicDraft && !ieltsDraft && (
 				<ResourceFormDialog
 					open
 					title={m["admin.exams.editor.title"]()}
@@ -510,21 +995,42 @@ export function AdminExams({
 				</ResourceFormDialog>
 			)}
 
-			{draft && (
+			{toeicDraft && (
 				<ExamEditor
-					key={draft.id}
-					initial={draft}
-					onSave={handleSave}
+					key={toeicDraft.id}
+					initial={toeicDraft}
+					categorySlug={selectedCategory?.slug ?? ""}
+					pending={createTest.isPending || updateTest.isPending}
+					onSave={handleSaveToeic}
+					onClose={closeEditor}
+				/>
+			)}
+
+			{ieltsDraft && (
+				<IeltsExamEditor
+					key={ieltsDraft.id}
+					initial={ieltsDraft}
+					categorySlug={selectedCategory?.slug ?? ""}
+					pending={createTest.isPending || updateTest.isPending}
+					onSave={handleSaveIelts}
 					onClose={closeEditor}
 				/>
 			)}
 
 			<ConfirmDeleteDialog
-				open={deleting !== null}
+				open={deletingTest !== null}
 				onOpenChange={(open) => {
-					if (!open) setDeleting(null);
+					if (!open) setDeletingTest(null);
 				}}
-				onConfirm={handleDelete}
+				onConfirm={handleDeleteTest}
+			/>
+
+			<ConfirmDeleteDialog
+				open={deletingCategory !== null}
+				onOpenChange={(open) => {
+					if (!open) setDeletingCategory(null);
+				}}
+				onConfirm={handleDeleteCategory}
 			/>
 		</div>
 	);

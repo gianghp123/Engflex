@@ -33,6 +33,7 @@ import {
 	useStartSepayCheckout,
 } from "#/features/payments/queries";
 import { m } from "#/paraglide/messages";
+import { getLocale } from "#/paraglide/runtime";
 
 export const Route = createFileRoute("/_app/payments/pricing")({
 	component: PricingPage,
@@ -89,6 +90,15 @@ function SepayQrDialog({
 							alt={m["payments.pricing.sepay.title"]()}
 							className="h-auto w-full max-w-64 rounded-lg border"
 						/>
+						{session.activeUntil ? (
+							<p className="text-sm text-muted-foreground">
+								{m["payments.pricing.renewalNote"]({
+									date: new Date(session.activeUntil).toLocaleDateString(
+										getLocale(),
+									),
+								})}
+							</p>
+						) : null}
 						<div className="flex w-full flex-col gap-1 text-sm">
 							<div className="flex items-start justify-between gap-3">
 								<span className="shrink-0 text-muted-foreground">

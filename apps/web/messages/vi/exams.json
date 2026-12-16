@@ -16,22 +16,13 @@
         "title": "Luyện thi TOEIC",
         "description": "Luyện thi TOEIC online miễn phí với các đề thi thử đầy đủ theo chuẩn TOEIC. Mỗi đề gồm đủ 7 phần Nghe và Đọc, tự động chấm điểm, kèm giải thích đáp án chi tiết và theo dõi tiến độ để giúp bạn nâng điểm nhanh hơn.",
         "historyButton": "Lịch sử làm bài",
-        "analyticsButton": "Phân tích kết quả",
         "startPractice": "Vào luyện",
         "testsCount": "{count} đề",
         "attemptsCount": "{count} lượt làm",
-        "analytics": {
-          "title": "Phân tích kết quả",
-          "viewAll": "Xem tất cả",
-          "completedTests": "SỐ BÀI ĐÃ LÀM",
-          "highestScore": "ĐIỂM CAO NHẤT",
-          "averageScore": "ĐIỂM TRUNG BÌNH",
-          "latestScore": "LẦN GẦN NHẤT",
-          "scoreDescription": "Kết quả hiển thị tỷ lệ trả lời đúng (%). Chỉ tính các lượt thi đã hoàn thành."
-        },
+        "emptyTitle": "Chưa có bộ đề thi nào",
+        "emptyDesc": "Hệ thống đang cập nhật các bộ đề thi TOEIC mới nhất. Vui lòng quay lại sau!",
         "history": {
           "title": "Lịch sử làm bài",
-          "viewAll": "Xem tất cả",
           "modeExam": "Luyện thi",
           "modePractice": "Luyện tập",
           "cancel": "HUỶ",
@@ -48,9 +39,7 @@
         },
         "load": {
           "categoriesFailed": "Không tải được các bộ đề. Vui lòng thử lại.",
-          "attemptsFailed": "Không tải được lịch sử làm bài. Vui lòng thử lại.",
-          "retry": "Thử lại",
-          "statisticsFailed": "Không thể tải thống kê luyện thi. Vui lòng thử lại."
+          "retry": "Thử lại"
         }
       },
       "category": {
@@ -222,7 +211,11 @@
         "durationMinutes": "{count} phút",
         "viewDetail": "XEM CHI TIẾT",
         "emptyTitle": "Chưa có đề thi",
-        "emptyDesc": "Bộ đề này hiện chưa có đề thi nào."
+        "emptyDesc": "Bộ đề này hiện chưa có đề thi nào.",
+        "pagination": {
+          "range": "Hiển thị {from}–{to} trong {total} đề",
+          "all": "{count} đề"
+        }
       },
       "test": {
         "back": "Quay lại danh sách đề",

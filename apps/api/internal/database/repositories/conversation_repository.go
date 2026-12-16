@@ -48,8 +48,8 @@ type ConversationRepository interface {
 	SumDurationSince(ctx context.Context, userID string, since time.Time) (int64, error)
 	// ListStaleLive returns conversations still marked live after their own
 	// max duration plus a five-minute grace, for admin review. The engine may
-	// have died before its finalize callback, so no automatic refund/status
-	// change happens here.
+	// have died before its finalize callback, so no automatic status change
+	// happens here.
 	ListStaleLive(ctx context.Context, limit int) ([]*models.Conversation, error)
 	WithTx(tx *gorm.DB) ConversationRepository
 }

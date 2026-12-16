@@ -22,6 +22,8 @@ import (
 // repository satisfies this structurally.
 type SubscriptionPlanSource interface {
 	GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error)
+	GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error)
+	ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error)
 }
 
 // PolicyService resolves principals, caches the limit catalog, and turns
@@ -217,10 +219,30 @@ func (s *PolicyService) PlanMonthlyLimits(ctx context.Context, plan enums.Subscr
 	return credits, err
 }
 
+// CurrentPeriodKey implements GrantService's PeriodResolver: the target
+// user's current plan period key — the period a grant lands in and expires
+// with. Paid principals resolve their subscription cycle key; free principals
+// use the calendar month.
+func (s *PolicyService) CurrentPeriodKey(ctx context.Context, userID string) (string, error) {
+	p, err := s.Principal(ctx, userID, false)
+	if err != nil {
+		return "", err
+	}
+	limits, err := s.LimitsForPlan(ctx, p.Plan)
+	if err != nil {
+		return "", err
+	}
+	limit := limits[enums.CounterKindAICredit]
+	if limit.Period == "" {
+		limit.Period = enums.UsagePeriodMonth
+	}
+	return s.PeriodKeyFor(p, limit.Period, time.Now().UTC()), nil
+}
+
 // Principal resolves the caller's plan: active paid subscription -> its plan;
 // otherwise free. Admin short-circuits before the subscription read. A
-// subscription lookup failure is logged and resolves to free; free content
-// must never be blocked by the billing store.
+// subscription lookup failure fails metering closed (503); only record-not-found
+// resolves to free, and free content never consults the principal.
 func (s *PolicyService) Principal(ctx context.Context, userID string, isAdmin bool) (Principal, error) {
 	p, _, err := s.PrincipalWithSubscription(ctx, userID, isAdmin)
 	return p, err
@@ -239,19 +261,76 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 	}
 	sub, err := s.subscriptions.GetActiveByUserID(ctx, userID)
 	if err == nil && sub != nil {
-		p.Plan = enums.PlanKey(sub.Plan)
-		return p, sub, nil
+		// GetActiveByUserID returns the newest-expiring row, which may be a
+		// future-started stacked renewal/upgrade (started_at = the previous
+		// row's expiry). The covering row owns both the active plan/limit
+		// and the quota cycle until its window ends; the stacked row takes
+		// over when its started_at arrives. That keeps a 1m -> 3m -> 12m
+		// grant chain sequential and never resets counters mid-cycle
+		// (spec §7.5).
+		effective := sub
+		now := time.Now().UTC()
+		if sub.StartedAt != nil && sub.StartedAt.After(now) {
+			cover, cerr := s.subscriptions.GetCoveringByUserID(ctx, userID, now)
+			if cerr == nil && cover != nil {
+				effective = cover
+			} else if cerr != nil && !errors.Is(cerr, gorm.ErrRecordNotFound) {
+				appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+				logger.Report(ctx, "covering subscription lookup failed", appErr, "userID", userID, "cause", cerr.Error())
+				return Principal{}, nil, appErr
+			}
+		}
+		p.Plan = enums.PlanKey(effective.Plan)
+		p.SubID = effective.ID
+		if effective.StartedAt != nil {
+			p.CycleAnchor = *effective.StartedAt
+		}
+		return p, effective, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		logger.Report(ctx, "subscription lookup failed", common.Internal(),
-			"userID", userID, "cause", err.Error())
+		// Billing-store failure must fail metering closed (503), never
+		// silently re-plan a paid user as free — a 429 paywall for a paying
+		// user, or a charge capped at the free limit, is worse than a retry
+		// (fault F3). Free content never consults the principal, so no read
+		// path regresses.
+		appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "subscription lookup failed", appErr, "userID", userID, "cause", err.Error())
+		return Principal{}, nil, appErr
 	}
 	return p, nil, nil
+}
+
+// ActiveSubscriptions returns the user's active subscription timeline
+// (covering row plus any future stacked rows) oldest-first. Store errors fail
+// closed with 503 policy_unavailable, matching the billing-read contract.
+func (s *PolicyService) ActiveSubscriptions(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	rows, err := s.subscriptions.ListActiveByUserID(ctx, userID)
+	if err != nil {
+		appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "active subscriptions lookup failed", appErr, "userID", userID, "cause", err.Error())
+		return nil, appErr
+	}
+	return rows, nil
 }
 
 // PeriodKey cuts the usage period key in the configured location.
 func (s *PolicyService) PeriodKey(period enums.UsagePeriod, now time.Time) string {
 	return periodKeyFor(period, now, s.cfg.Location())
+}
+
+// PeriodKeyFor cuts the period key for one principal (F2): paid plans
+// anchor to their subscription cycle; free/admin anchor to the calendar.
+func (s *PolicyService) PeriodKeyFor(p Principal, period enums.UsagePeriod, now time.Time) string {
+	return cycleKeyFor(p, period, now, s.cfg.Location())
+}
+
+// ResetAtFor is the first instant of the principal's next period.
+func (s *PolicyService) ResetAtFor(p Principal, period enums.UsagePeriod, now time.Time) time.Time {
+	if period == enums.UsagePeriodMonth && p.SubID != "" && !p.CycleAnchor.IsZero() {
+		_, _, reset := CycleBounds(p.CycleAnchor, now, s.cfg.Location())
+		return reset
+	}
+	return s.ResetAt(period, now)
 }
 
 // Location returns the configured quota-period location. Callers that
@@ -309,15 +388,15 @@ func (s *PolicyService) Decide(ctx context.Context, userID string, isAdmin bool,
 				// anyway, so they must not seed the usage snapshot.
 				continue
 			}
-			if r.PeriodKey == s.PeriodKey(lim.Period, now) {
-				usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved}
+			if r.PeriodKey == s.PeriodKeyFor(p, lim.Period, now) {
+				usage[r.CounterKey] = CounterUsage{Used: r.Used, Reserved: r.Reserved, Granted: r.Granted}
 			}
 		}
 	}
 	d := Evaluate(p, action, charges, limits, usage)
 	if d.LimitingCounter != "" {
 		if lim, ok := limits[d.LimitingCounter]; ok && lim.Period != enums.UsagePeriodTotal {
-			resetAt := s.ResetAt(lim.Period, now)
+			resetAt := s.ResetAtFor(p, lim.Period, now)
 			d.ResetAt = &resetAt
 		}
 	}

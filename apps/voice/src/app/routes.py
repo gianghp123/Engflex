@@ -2,36 +2,16 @@
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from loguru import logger
-from pydantic import ValidationError
 
 from app.schemas import TranscriptCommandBody
-from transcript.analyze import AnalysisRefused, AnalyzeRequest, analyze_turn
 
 router = APIRouter()
-
-
-@router.post("/analyze")
-async def analyze(req: AnalyzeRequest):
-    """Analyze one learner turn. Any failure surfaces as an HTTP error; Go
-    maps non-2xx to a per-turn error and never stores partial feedback."""
-    try:
-        feedback = await analyze_turn(req)
-    except AnalysisRefused as exc:
-        logger.warning("analysis refused", reason=str(exc)[:200])
-        raise HTTPException(status_code=422, detail="analysis refused") from exc
-    except (ValueError, ValidationError) as exc:
-        logger.warning("analysis reply unusable", error=str(exc)[:200])
-        raise HTTPException(status_code=422, detail="analysis reply unusable") from exc
-    except Exception as exc:
-        logger.exception("analysis failed")
-        raise HTTPException(status_code=500, detail="analysis failed") from exc
-    return {"feedback": feedback.model_dump()}
 
 
 # --- Transcript commands -----------------------------------------------------
 # All three are learner-initiated and session-scoped. Each refuses with its own
 # status (404 no live session, 409 nothing to act on, 422 unusable input) and
-# lets anything unexpected become a 500, mirroring /analyze above.
+# lets anything unexpected become a 500.
 
 
 @router.post("/transcribe")

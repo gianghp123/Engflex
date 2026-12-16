@@ -134,7 +134,7 @@ function VoiceHistoryPage() {
 	return (
 		<PageLayout
 			hero={{
-				icon: <MoMascot variant="thinking" size={84} />,
+				icon: <MoMascot variant="rest" size={84} />,
 				title: m["voice.history.title"](),
 				description: m["voice.history.subtitle"](),
 			}}

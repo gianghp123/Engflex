@@ -74,10 +74,11 @@ func TestVocabularyItemService_Lookup(t *testing.T) {
 			if tt.wantErr == http.StatusBadRequest {
 				// No DB access on a validation failure.
 				svc := services.NewVocabularyItemService(itemRepo, userRepo)
-				got, saved, err := svc.Lookup(context.Background(), user, tt.term)
+				got, saved, matched, err := svc.Lookup(context.Background(), user, tt.term)
 				requireAppError(t, err, http.StatusBadRequest)
 				assert.Nil(t, got)
 				assert.False(t, saved)
+				assert.Empty(t, matched)
 				return
 			}
 
@@ -91,7 +92,7 @@ func TestVocabularyItemService_Lookup(t *testing.T) {
 					Return(tt.state, tt.stateErr)
 			}
 			svc := services.NewVocabularyItemService(itemRepo, userRepo)
-			got, saved, err := svc.Lookup(context.Background(), user, tt.term)
+			got, saved, matched, err := svc.Lookup(context.Background(), user, tt.term)
 
 			if tt.wantErr != 0 {
 				requireAppError(t, err, tt.wantErr)
@@ -99,6 +100,7 @@ func TestVocabularyItemService_Lookup(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			assert.Empty(t, matched)
 			if !tt.wantItem {
 				assert.Nil(t, got)
 				assert.False(t, saved)
@@ -107,6 +109,83 @@ func TestVocabularyItemService_Lookup(t *testing.T) {
 			require.NotNil(t, got)
 			assert.Equal(t, tt.item.ID, got.ID)
 			assert.Equal(t, tt.wantSaved, saved)
+		})
+	}
+}
+
+// TestVocabularyItemService_LookupResolvesBaseForms pins the resolution order:
+// the exact term key always wins; only a miss walks BaseFormCandidates, and the
+// surface form that resolved is reported as matchedForm.
+func TestVocabularyItemService_LookupResolvesBaseForms(t *testing.T) {
+	const user = "user_1"
+
+	runItem := &models.VocabularyItem{ID: "33333333-3333-3333-3333-333333333333", Term: "run"}
+	childItem := &models.VocabularyItem{ID: "44444444-4444-4444-4444-444444444444", Term: "child"}
+	studyItem := &models.VocabularyItem{ID: "55555555-5555-5555-5555-555555555555", Term: "study"}
+	foundItem := &models.VocabularyItem{ID: "66666666-6666-6666-6666-666666666666", Term: "found"}
+
+	tests := []struct {
+		name        string
+		term        string
+		exact       *models.VocabularyItem
+		base        map[string]*models.VocabularyItem
+		wantTerm    string
+		wantMatched string
+	}{
+		{
+			name: "exact key wins over base candidates", term: "found", exact: foundItem,
+			base: map[string]*models.VocabularyItem{"find": {Term: "find"}}, wantTerm: "found",
+		},
+		{
+			name: "inflected resolves to base headword", term: "running",
+			base: map[string]*models.VocabularyItem{"run": runItem}, wantTerm: "run", wantMatched: "running",
+		},
+		{
+			name: "irregular resolves", term: "children",
+			base: map[string]*models.VocabularyItem{"child": childItem}, wantTerm: "child", wantMatched: "children",
+		},
+		{
+			name: "first candidate order wins", term: "studies",
+			base:     map[string]*models.VocabularyItem{"study": studyItem, "studie": {Term: "studie"}},
+			wantTerm: "study", wantMatched: "studies",
+		},
+		{name: "miss stays a silent miss", term: "zzzqqq"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			itemRepo := mocks.NewMockVocabularyItemRepository(t)
+			userRepo := mocks.NewMockUserVocabularyRepository(t)
+			key := utils.TermKey(tt.term)
+
+			if tt.exact != nil {
+				itemRepo.On("GetVisibleByTermKey", mock.Anything, user, key).Return(tt.exact, nil).Once()
+			} else {
+				itemRepo.On("GetVisibleByTermKey", mock.Anything, user, key).Return(nil, gorm.ErrRecordNotFound).Once()
+				for _, candidate := range utils.BaseFormCandidates(key) {
+					if hit, ok := tt.base[candidate]; ok {
+						itemRepo.On("GetVisibleByTermKey", mock.Anything, user, candidate).Return(hit, nil).Once()
+						break
+					}
+					itemRepo.On("GetVisibleByTermKey", mock.Anything, user, candidate).Return(nil, gorm.ErrRecordNotFound).Once()
+				}
+			}
+			if tt.wantTerm != "" {
+				userRepo.On("Get", mock.Anything, user, mock.Anything).Return(nil, gorm.ErrRecordNotFound).Once()
+			}
+
+			svc := services.NewVocabularyItemService(itemRepo, userRepo)
+			got, saved, matched, err := svc.Lookup(context.Background(), user, tt.term)
+			require.NoError(t, err)
+			assert.False(t, saved)
+			if tt.wantTerm == "" {
+				assert.Nil(t, got)
+				assert.Empty(t, matched)
+				return
+			}
+			require.NotNil(t, got)
+			assert.Equal(t, tt.wantTerm, got.Term)
+			assert.Equal(t, tt.wantMatched, matched)
 		})
 	}
 }

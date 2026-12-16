@@ -1,7 +1,7 @@
 import type { SubscriptionPlan, User } from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { Link } from "@tanstack/react-router";
-import { Crown, Receipt, ShieldMinus, ShieldPlus } from "lucide-react";
+import { Coins, Crown, Receipt, ShieldMinus, ShieldPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { APP_ROUTES } from "#/app/app-route";
@@ -40,9 +40,11 @@ import { ResourceFormDialog } from "#/features/admin/components/resource-form-di
 import {
 	useAdminUsers,
 	useGrantSubscription,
+	useGrantUserCredits,
 	useRevokeSubscription,
 	useUpdateUserRole,
 } from "#/features/admin/users/queries";
+import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
 type GrantPlanChoice = SubscriptionPlan | "none";
@@ -73,6 +75,7 @@ export function UsersPanel() {
 	const updateRoleMutation = useUpdateUserRole();
 	const grantMutation = useGrantSubscription();
 	const revokeMutation = useRevokeSubscription();
+	const creditGrantMutation = useGrantUserCredits();
 
 	const [roleTarget, setRoleTarget] = useState<{
 		user: User;
@@ -82,6 +85,16 @@ export function UsersPanel() {
 	const [grantTarget, setGrantTarget] = useState<User | null>(null);
 	const [grantPlan, setGrantPlan] = useState<GrantPlanChoice>("1m");
 	const [grantNote, setGrantNote] = useState("");
+
+	const [creditGrantTarget, setCreditGrantTarget] = useState<User | null>(null);
+	const [grantAmount, setGrantAmount] = useState("1");
+	const [grantReason, setGrantReason] = useState("");
+	const [creditGrantId, setCreditGrantId] = useState(() => crypto.randomUUID());
+	const parsedGrantAmount = Number(grantAmount);
+	const grantAmountValid =
+		Number.isInteger(parsedGrantAmount) &&
+		parsedGrantAmount >= 1 &&
+		parsedGrantAmount <= 100000;
 
 	function confirmRoleChange() {
 		if (!roleTarget) return;
@@ -130,6 +143,54 @@ export function UsersPanel() {
 				body: { plan: grantPlan, note: grantNote },
 			},
 			onSettled,
+		);
+	}
+
+	function openCreditsDialog(user: User) {
+		setCreditGrantTarget(user);
+		setGrantAmount("1");
+		setGrantReason("");
+		setCreditGrantId(crypto.randomUUID());
+	}
+
+	function confirmCreditGrant() {
+		if (
+			!creditGrantTarget ||
+			!grantAmountValid ||
+			grantReason.trim().length === 0
+		) {
+			return;
+		}
+		creditGrantMutation.mutate(
+			{
+				userId: creditGrantTarget.id,
+				body: {
+					amount: parsedGrantAmount,
+					reason: grantReason.trim(),
+					grantId: creditGrantId,
+				},
+			},
+			{
+				onSuccess: (result) => {
+					toast.success(
+						m["admin.users.grant.grantedCredits"]({
+							credits: result.grantedCredits,
+						}),
+					);
+					setCreditGrantTarget(null);
+				},
+				onError: (error) => {
+					// A 409 consumed the idempotency key without granting:
+					// rotate it so the dialog can be used for another attempt.
+					// Other errors keep the key for a safe retry.
+					if (error instanceof ApiError && error.status === 409) {
+						setCreditGrantId(crypto.randomUUID());
+					}
+					toast.error(
+						error instanceof Error ? error.message : m["admin.toast.error"](),
+					);
+				},
+			},
 		);
 	}
 
@@ -191,7 +252,7 @@ export function UsersPanel() {
 		{
 			id: "actions",
 			header: m["admin.table.actions"](),
-			className: "w-28",
+			className: "w-36",
 			cell: (row) => (
 				<div className="flex gap-1">
 					<Tooltip>
@@ -250,6 +311,20 @@ export function UsersPanel() {
 						<TooltipContent>
 							{m["admin.users.subscriptionDetail.action"]()}
 						</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								aria-label={m["admin.users.grant.action"]()}
+								onClick={() => openCreditsDialog(row)}
+							>
+								<Coins />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>{m["admin.users.grant.action"]()}</TooltipContent>
 					</Tooltip>
 				</div>
 			),
@@ -354,6 +429,43 @@ export function UsersPanel() {
 						/>
 					</Field>
 				)}
+			</ResourceFormDialog>
+			<ResourceFormDialog
+				open={Boolean(creditGrantTarget)}
+				onOpenChange={(open) => !open && setCreditGrantTarget(null)}
+				title={m["admin.users.grant.title"]({
+					email: creditGrantTarget?.email || creditGrantTarget?.id || "",
+				})}
+				description={m["admin.users.grant.description"]()}
+				onSubmit={confirmCreditGrant}
+				pending={creditGrantMutation.isPending}
+				submitDisabled={!grantAmountValid || grantReason.trim().length === 0}
+			>
+				<Field>
+					<FieldLabel htmlFor="add-credits-amount">
+						{m["admin.users.grant.credits"]()}
+					</FieldLabel>
+					<Input
+						id="add-credits-amount"
+						type="number"
+						min={1}
+						max={100000}
+						step={1}
+						value={grantAmount}
+						onChange={(event) => setGrantAmount(event.target.value)}
+					/>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="add-credits-reason">
+						{m["admin.users.grant.reason"]()}
+					</FieldLabel>
+					<Textarea
+						id="add-credits-reason"
+						value={grantReason}
+						onChange={(event) => setGrantReason(event.target.value)}
+						maxLength={2000}
+					/>
+				</Field>
 			</ResourceFormDialog>
 		</div>
 	);

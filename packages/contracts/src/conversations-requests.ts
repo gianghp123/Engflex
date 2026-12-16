@@ -107,8 +107,4 @@ export interface ListConversationReports {
 export interface ResolveConversationReport {
   status: ConversationReportStatus;
   adminNote: string;
-  refund: boolean;
-}
-export interface RefundConversation {
-  reason: string;
 }

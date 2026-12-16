@@ -70,7 +70,6 @@ export function ScenarioCard({
 				</span>
 				<Button
 					type="button"
-					size="sm"
 					className="btn btn-primary btn-wrap w-full sm:w-auto"
 					onClick={onStart}
 				>

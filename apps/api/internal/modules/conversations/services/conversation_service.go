@@ -61,6 +61,9 @@ type ConversationService struct {
 	voice         voice.VoiceClient
 	pronounce     voice.PronounceEngine
 	llm           llm.LLMClient
+	// analyzeLLM is the same client with the analyze session header; nil falls
+	// back to llm (tests that do not wire the split).
+	analyzeLLM    llm.LLMClient
 	maxDuration   int
 	feedbacks     repositories.FeedbackRepository
 	scenarios     repositories.ScenarioRepository
@@ -70,6 +73,10 @@ type ConversationService struct {
 	usageEvents   repositories.UsageEventRepository
 	access        *AccessDependencies
 }
+
+// SetAnalyzeLLM installs the analyze-specific client (session header only on
+// analyze, not on session summaries).
+func (s *ConversationService) SetAnalyzeLLM(client llm.LLMClient) { s.analyzeLLM = client }
 
 // NewConversationService builds the service over repository + engine interfaces.
 // access must be non-nil: Start and AnalyzeTurn fail closed (503
@@ -283,7 +290,7 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 		if !d.Allow {
 			return nil, nil, accessservices.AppError(d)
 		}
-		reservation, err = s.reserveVoice(ctx, userID, conv, p.Plan, action, d.Charges)
+		reservation, err = s.reserveVoice(ctx, p, conv, action, d.Charges)
 		if err != nil {
 			logger.Report(ctx, "voice start reserve failed", err, "conversationID", conv.ID, "userID", userID)
 			return nil, nil, err
@@ -393,8 +400,8 @@ func (s *ConversationService) Start(ctx context.Context, userID, id string, isAd
 // the hold is a committed replay — the caller re-reads and replays the
 // cached ICE instead of calling the engine. Denials and live-hold (409s)
 // come back as errors.
-func (s *ConversationService) reserveVoice(ctx context.Context, userID string, conv *models.Conversation, plan enums.PlanKey, action accessservices.Action, charges []accessservices.Charge) (*accessservices.Reservation, error) {
-	reservation, err := s.access.Usage.Reserve(ctx, userID, plan, action, charges,
+func (s *ConversationService) reserveVoice(ctx context.Context, p accessservices.Principal, conv *models.Conversation, action accessservices.Action, charges []accessservices.Charge) (*accessservices.Reservation, error) {
+	reservation, err := s.access.Usage.Reserve(ctx, p, action, charges,
 		"conversation:"+conv.ID, enums.UsageRefTypeConversation, conv.ID,
 		common.VoiceLeaseTTL, time.Now().UTC(), s.access.Loc)
 	if err != nil {
@@ -406,7 +413,7 @@ func (s *ConversationService) reserveVoice(ctx context.Context, userID string, c
 	}
 	if reservation == nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "voice reserve returned no reservation", appErr, "userID", userID, "conversationID", conv.ID)
+		logger.Report(ctx, "voice reserve returned no reservation", appErr, "userID", p.UserID, "conversationID", conv.ID)
 		return nil, appErr
 	}
 	switch reservation.Status {
@@ -462,8 +469,10 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 
 	// The engine forgot this session (dispatcher restart, pending TTL): the
 	// cached start reply is poison. A pending conversation still holds its
-	// charge (release it); a live one already committed (refund it). Both
-	// calls are idempotent and no-op in the wrong state.
+	// charge (release it); a live committed charge is left untouched — the
+	// user gets the error modal and may report, and an admin adds credits
+	// manually if warranted. Both cleanup calls are idempotent and no-op in
+	// the wrong state.
 	if status == http.StatusNotFound {
 		if _, err := s.conversations.ClearSpeechStart(ctx, conv.ID); err != nil {
 			appErr := common.FromDBError(err, "conversation")
@@ -473,9 +482,6 @@ func (s *ConversationService) Offer(ctx context.Context, userID, id, method stri
 		if s.access != nil && s.access.Usage != nil {
 			if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
 				logger.Report(ctx, "release pending voice charge failed", rerr, "conversationID", conv.ID)
-			}
-			if _, rerr := s.access.Usage.RefundCommitted(ctx, userID, voiceChargeBase(conv.ID)); rerr != nil {
-				logger.Report(ctx, "refund committed session failed", rerr, "conversationID", conv.ID)
 			}
 		}
 		appErr := common.Conflict("voice session expired")
@@ -588,6 +594,11 @@ func (s *ConversationService) confirmLive(ctx context.Context, userID string, co
 		return appErr
 	}
 	if txErr != nil {
+		if errors.Is(txErr, repositories.ErrCounterDrift) {
+			appErr := common.Internal()
+			logger.Report(ctx, "counter drift during voice offer settle", appErr, "conversationID", conv.ID, "cause", txErr.Error())
+			return appErr
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "voice offer settle failed", appErr, "conversationID", conv.ID, "cause", txErr.Error())
 		return appErr
@@ -638,6 +649,10 @@ func (s *ConversationService) failPending(ctx context.Context, userID string, co
 		return s.access.Usage.ReleaseByBaseTx(ctx, tx, userID, voiceChargeBase(conv.ID))
 	})
 	if txErr != nil {
+		if errors.Is(txErr, repositories.ErrCounterDrift) {
+			logger.Report(ctx, "counter drift during voice offer release", common.Internal(), "conversationID", conv.ID, "cause", txErr.Error())
+			return false
+		}
 		logger.Report(ctx, "voice offer release failed", common.ServiceUnavailable("policy unavailable"), "conversationID", conv.ID, "cause", txErr.Error())
 		return false
 	}
@@ -789,7 +804,7 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 	transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
 	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
 	var out schemas.SessionSummaryLLM
-	if err := s.llm.CompleteStructured(ctx, prompt, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
 		logger.Report(ctx, "session summary failed", err, "conversationID", id)
 		return nil, common.ServiceUnavailable("summary unavailable")
 	}

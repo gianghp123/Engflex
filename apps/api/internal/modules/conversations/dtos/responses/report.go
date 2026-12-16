@@ -15,14 +15,9 @@ type ConversationReport struct {
 	ClientErrorCode string                           `json:"clientErrorCode"`
 	Status          enums.ConversationReportStatus   `json:"status"`
 	AdminNote       string                           `json:"adminNote"`
-	RefundedCredits int                              `json:"refundedCredits"`
 	ResolvedBy      *string                          `json:"resolvedBy,omitempty"`
 	ResolvedAt      *time.Time                       `json:"resolvedAt,omitempty"`
 	CreatedAt       time.Time                        `json:"createdAt"`
-}
-
-type RefundResult struct {
-	RefundedCredits int `json:"refundedCredits"`
 }
 
 type SessionAttention struct {

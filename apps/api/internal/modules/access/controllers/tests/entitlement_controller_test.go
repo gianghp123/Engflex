@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,14 @@ type fakeSubs struct {
 
 func (f fakeSubs) GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error) {
 	return f.sub, f.err
+}
+
+func (f fakeSubs) GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error) {
+	return f.sub, f.err
+}
+
+func (f fakeSubs) ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	return nil, f.err
 }
 
 func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {

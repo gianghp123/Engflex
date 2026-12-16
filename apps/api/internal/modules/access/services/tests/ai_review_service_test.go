@@ -22,10 +22,14 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/llm"
 	llmmocks "engflex-api/internal/llm/mocks"
 	accessservices "engflex-api/internal/modules/access/services"
 	accessmocks "engflex-api/internal/modules/access/services/mocks"
 )
+
+// llmMessages avoids the local `llm` client variables shadowing the package name.
+type llmMessages = []llm.Message
 
 type fakeOutputs struct {
 	existing *models.AIOutput
@@ -82,7 +86,7 @@ func TestGetExamReviewCachedReadIsFree(t *testing.T) {
 	require.NotNil(t, got)
 	assert.Equal(t, cached, got)
 	policy.AssertNotCalled(t, "Decide", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestGetStudyPlanCachedReadIsFree(t *testing.T) {
@@ -94,7 +98,7 @@ func TestGetStudyPlanCachedReadIsFree(t *testing.T) {
 	require.NotNil(t, got)
 	assert.Equal(t, cached, got)
 	policy.AssertNotCalled(t, "Decide", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestExamReviewCachesPerLanguage(t *testing.T) {
@@ -129,7 +133,7 @@ func TestGenerateExamReviewChargesOnceAndCaches(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview, mock.Anything,
 		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-r1", Status: accessservices.ReservationStatusReserved}, nil).Once()
@@ -164,15 +168,15 @@ func TestGenerateExamReviewLocalizesAndStoresLanguage(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview, mock.Anything,
 		"exam_review:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	var prompt string
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-			prompt = got
+		Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+			prompt = messages[0].Content
 		}).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-vi").Return(nil).Once()
 
@@ -203,15 +207,15 @@ func TestGenerateStudyPlanLocalizesAndStoresLanguage(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionStudyPlan, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionStudyPlan, mock.Anything,
 		"study_plan:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-plan-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	var prompt string
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-			prompt = got
+		Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+			prompt = messages[0].Content
 		}).Return(nil).Once()
 	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-plan-vi").Return(nil).Once()
 
@@ -243,7 +247,7 @@ func TestGenerateStudyPlanChargesTwoCredits(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionStudyPlan,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionStudyPlan,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
 		"study_plan:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
@@ -278,11 +282,11 @@ func TestGenerateExamReviewLanguageSwitchChargesTwice(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Twice()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview, mock.Anything,
 		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-en", Status: accessservices.ReservationStatusReserved}, nil).Once()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview, mock.Anything,
 		"exam_review:00000000-0000-0000-0000-000000000201:Vietnamese", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-vi", Status: accessservices.ReservationStatusReserved}, nil).Once()
@@ -320,7 +324,7 @@ func TestGenerateExamReviewLLMFailureReleases(t *testing.T) {
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-r2", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -385,7 +389,7 @@ func TestGenerateExamReviewReturnsExistingCacheWithoutMetering(t *testing.T) {
 	assert.Equal(t, cached, got, "re-POST on a generated review replays free without metering or a second LLM call")
 	assert.Empty(t, outputs.created)
 	policy.AssertNotCalled(t, "Decide", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	llm.AssertNotCalled(t, "CompleteStructured", mock.Anything)
 }
 
@@ -407,7 +411,7 @@ func TestGenerateExamReviewCommittedReplayReturnsCache(t *testing.T) {
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, common.Conflict("already committed").WithCode("in_progress"))
 
 	svc := accessservices.NewAIReviewService(attempts, repomocks.NewMockExamTestRepository(t), outputs, llm, policy, usage, fakeTxManager{})
@@ -451,7 +455,7 @@ func TestGenerateDenied(t *testing.T) {
 			require.Equal(t, 429, appErr.Status)
 			require.Equal(t, common.CodeInsufficientCredits, appErr.Code)
 			policy.AssertNotCalled(t, "CreditCost", mock.Anything)
-			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
 }
@@ -535,7 +539,7 @@ func TestGenerateAdminBypassSkipsMetering(t *testing.T) {
 			require.Len(t, outputs.created, 1)
 			assert.Equal(t, tt.wantCredits, outputs.created[0].CreditsCharged, "unmetered output still stamps the decided charges")
 			policy.AssertNotCalled(t, "CreditCost", mock.Anything)
-			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 			usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
@@ -587,7 +591,7 @@ func TestGenerateFailsClosedOnStoreErrors(t *testing.T) {
 			require.Nil(t, out)
 			assert.Empty(t, outputs.created)
 			llm.AssertNotCalled(t, "CompleteStructured", mock.Anything)
-			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		})
 	}
 }
@@ -611,7 +615,7 @@ func TestGenerateSettleFailureRollsBackAndReleases(t *testing.T) {
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
 	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-fail", Status: accessservices.ReservationStatusReserved}, nil).Once()
 	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
 	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
@@ -645,7 +649,7 @@ func TestGenerateReviewRecordsConfiguredCost(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 3}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview, mock.Anything,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview, mock.Anything,
 		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
 		Return(&accessservices.Reservation{ID: "res-cost", Status: accessservices.ReservationStatusReserved}, nil).Once()
@@ -682,7 +686,7 @@ func TestGenerateReviewStampsDecidedChargesNotSeparateRead(t *testing.T) {
 		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
 			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}}}, nil).Once()
 	policy.EXPECT().Location().Return(time.UTC).Maybe()
-	usage.EXPECT().Reserve(mock.Anything, "user_1", enums.PlanKey1M, accessservices.ActionExamReview,
+	usage.EXPECT().Reserve(mock.Anything, accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 5}},
 		"exam_review:00000000-0000-0000-0000-000000000201:English", enums.UsageRefTypeExamAttempt,
 		"00000000-0000-0000-0000-000000000201", common.ReviewLeaseTTL, mock.Anything, mock.Anything).
@@ -726,6 +730,41 @@ func TestGenerateReviewSkipsReserveWhenZeroCost(t *testing.T) {
 	require.Len(t, outputs.created, 1)
 	assert.Equal(t, 0, outputs.created[0].CreditsCharged)
 	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
-	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+	usage.AssertNotCalled(t, "Reserve", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	usage.AssertNotCalled(t, "CommitTx", mock.Anything, mock.Anything, mock.Anything)
+}
+
+// A counter-drifted settle reports a 500 with the distinct drift key (fault
+// F6: the ledger moved but no counter did) and does NOT release the hold —
+// the reservation stays settled for a human to reconcile, never silently
+// unheld. Plain settle failures keep the 503 + release path.
+func TestGenerateSettleDriftMapsToInternal(t *testing.T) {
+	outputs := &fakeOutputs{}
+	llm := llmmocks.NewMockLLMClient(t)
+	attempts := repomocks.NewMockAttemptRepository(t)
+	testsRepo := repomocks.NewMockExamTestRepository(t)
+	policy := accessmocks.NewMockPolicyDecider(t)
+	usage := accessmocks.NewMockUsageMeter(t)
+
+	attempts.EXPECT().GetByID(mock.Anything, "00000000-0000-0000-0000-000000000201").Return(completedAttempt(), nil).Once()
+	policy.EXPECT().Principal(mock.Anything, "user_1", false).
+		Return(accessservices.Principal{UserID: "user_1", Plan: enums.PlanKey1M}, nil).Once()
+	policy.EXPECT().Decide(mock.Anything, "user_1", false, accessservices.ActionExamReview).
+		Return(accessservices.Decision{Allow: true, Plan: enums.PlanKey1M,
+			Charges: []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}}, nil).Once()
+	policy.EXPECT().Location().Return(time.UTC).Maybe()
+	usage.EXPECT().Reserve(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
+		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(&accessservices.Reservation{ID: "res-drift", Status: accessservices.ReservationStatusReserved}, nil).Once()
+	testsRepo.EXPECT().GetByID(mock.Anything, mock.Anything, mock.Anything).Return(&models.ExamTestCatalog{}, nil).Maybe()
+	llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
+	usage.EXPECT().CommitTx(mock.Anything, mock.Anything, "res-drift").Return(repositories.ErrCounterDrift).Once()
+
+	svc := accessservices.NewAIReviewService(attempts, testsRepo, outputs, llm, policy, usage, fakeTxManager{})
+	_, err := svc.GenerateExamReview(context.Background(), "user_1", "00000000-0000-0000-0000-000000000201", "", false)
+	appErr := &common.AppError{}
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, 500, appErr.Status)
+	usage.AssertNotCalled(t, "Release", mock.Anything, mock.Anything)
+	policy.AssertNotCalled(t, "CreditCost", mock.Anything)
 }

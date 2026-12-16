@@ -87,6 +87,54 @@ func TestVocabularyItemService_GetByID(t *testing.T) {
 
 // A published entry is visible to every caller — content gating is removed,
 // so there is no premium 403 on the detail path.
+func TestVocabularyItemService_GetByID_EnrichesWordForms(t *testing.T) {
+	verb := enums.VocabularyPartOfSpeechVerb
+	tests := []struct {
+		name  string
+		item  *models.VocabularyItem
+		check func(t *testing.T, got *models.VocabularyItem)
+	}{
+		{
+			name: "empty forms are generated from the headword",
+			item: &models.VocabularyItem{
+				ID: itemID, Term: "run", PartOfSpeech: &verb,
+				Status: enums.PublishStatusPublished,
+			},
+			check: func(t *testing.T, got *models.VocabularyItem) {
+				require.Len(t, got.Details.WordForms, 4)
+				assert.Equal(t, "past tense", got.Details.WordForms[2].FormType)
+				assert.Equal(t, []string{"ran"}, got.Details.WordForms[2].Forms)
+			},
+		},
+		{
+			name: "stored forms win",
+			item: &models.VocabularyItem{
+				ID: itemID, Term: "run", PartOfSpeech: &verb,
+				Status: enums.PublishStatusPublished,
+				Details: models.VocabularyDetails{
+					WordForms: []models.WordForm{{FormType: "custom", Forms: []string{"ran"}}},
+				},
+			},
+			check: func(t *testing.T, got *models.VocabularyItem) {
+				require.Len(t, got.Details.WordForms, 1)
+				assert.Equal(t, "custom", got.Details.WordForms[0].FormType)
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, mockRepo := setupItem(t)
+			mockRepo.On("GetByID", mock.Anything, itemID).Return(tt.item, nil)
+
+			got, err := svc.GetByID(context.Background(), itemID, "user_1", false)
+
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			tt.check(t, got)
+		})
+	}
+}
+
 func TestVocabularyItemService_GetByID_NoPremiumGating(t *testing.T) {
 	svc, mockRepo := setupItem(t)
 	mockRepo.On("GetByID", mock.Anything, itemID).Return(&models.VocabularyItem{ID: itemID, Status: enums.PublishStatusPublished}, nil)

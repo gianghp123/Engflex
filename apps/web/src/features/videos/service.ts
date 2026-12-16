@@ -53,12 +53,17 @@ export async function getOpenDictationAttempt(videoId: string) {
 	}
 }
 
-export function startDictationAttempt(videoId: string, level: string) {
+export function startDictationAttempt(
+	videoId: string,
+	level: string,
+	reset = false,
+) {
 	return api<VideoAttemptResponse>(API_ROUTES.VIDEOS.ATTEMPTS.START(videoId), {
 		method: "POST",
 		body: JSON.stringify({
 			type: "dictation",
 			level,
+			...(reset ? { reset: true } : {}),
 		} satisfies StartVideoAttempt),
 	});
 }

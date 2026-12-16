@@ -55,11 +55,25 @@ func NewExamController(catalog *services.CatalogService, attempts *services.Atte
 // @Success 200 {object} common.ApiResponse{data=[]responses.Category}
 // @Router /exam-categories [get]
 func (h *ExamController) ListCategories(c *gin.Context) {
-	// Visibility policy lives here: learners see published counts only,
-	// admins keep totals so draft-only categories stay reachable.
+	h.listCategories(c, true)
+}
+
+// AdminListCategories godoc
+// @Summary List exam categories for admin management (drafts included)
+// @Tags exams
+// @Security BearerAuth
+// @Produce json
+// @Param type query string false "exam type (toeic, ielts)"
+// @Success 200 {object} common.ApiResponse{data=[]responses.Category}
+// @Router /admin/exam-categories [get]
+func (h *ExamController) AdminListCategories(c *gin.Context) {
+	h.listCategories(c, false)
+}
+
+func (h *ExamController) listCategories(c *gin.Context, onlyPublished bool) {
 	f := repositories.ExamCategoryFilter{
 		Type:          enums.ExamType(c.Query("type")),
-		OnlyPublished: middleware.Role(c) != enums.UserRoleAdmin,
+		OnlyPublished: onlyPublished,
 	}
 	items, err := h.catalog.ListCategories(c.Request.Context(), f)
 	if err != nil {
@@ -81,7 +95,6 @@ func (h *ExamController) ListCategories(c *gin.Context) {
 // @Produce json
 // @Param categoryId path string true "category ID"
 // @Param search query string false "title search"
-// @Param publishStatus query string false "draft or published (admin only)"
 // @Param skill query string false "exam skill"
 // @Param subType query string false "academic or general_training"
 // @Param page query int false "page"
@@ -89,6 +102,28 @@ func (h *ExamController) ListCategories(c *gin.Context) {
 // @Success 200 {object} common.ApiResponse{data=[]responses.TestMetadata}
 // @Router /exam-categories/{categoryId}/tests [get]
 func (h *ExamController) ListTests(c *gin.Context) {
+	h.listTests(c, false)
+}
+
+// AdminListTests godoc
+// @Summary List tests in a category for admin management (drafts included)
+// @Tags exams
+// @Security BearerAuth
+// @Produce json
+// @Param categoryId path string true "category ID"
+// @Param search query string false "title search"
+// @Param publishStatus query string false "draft or published"
+// @Param skill query string false "exam skill"
+// @Param subType query string false "academic or general_training"
+// @Param page query int false "page"
+// @Param pageSize query int false "page size"
+// @Success 200 {object} common.ApiResponse{data=[]responses.TestMetadata}
+// @Router /admin/exam-categories/{categoryId}/tests [get]
+func (h *ExamController) AdminListTests(c *gin.Context) {
+	h.listTests(c, true)
+}
+
+func (h *ExamController) listTests(c *gin.Context, includeDrafts bool) {
 	var req requests.ListExamTests
 	if err := c.ShouldBindQuery(&req); err != nil {
 		common.Fail(c, common.BadRequest(err.Error()))
@@ -96,10 +131,7 @@ func (h *ExamController) ListTests(c *gin.Context) {
 	}
 	page, pageSize := utils.ParsePagination(c)
 	req.Page, req.PageSize = page, pageSize
-	// Learners see published tests only; admins get drafts too so they
-	// can preview what they are authoring.
-	isAdmin := middleware.Role(c) == enums.UserRoleAdmin
-	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), req, isAdmin)
+	items, total, err := h.catalog.ListTests(c.Request.Context(), c.Param("categoryId"), req, includeDrafts)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -125,8 +157,7 @@ func (h *ExamController) ListTests(c *gin.Context) {
 // @Failure 404 {object} common.ApiResponse
 // @Router /exam-tests/{id} [get]
 func (h *ExamController) GetTest(c *gin.Context) {
-	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
-	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"), onlyPublished)
+	test, err := h.catalog.GetTest(c.Request.Context(), c.Param("id"), true)
 	if err != nil {
 		common.Fail(c, err)
 		return
@@ -149,8 +180,7 @@ func (h *ExamController) GetTest(c *gin.Context) {
 // @Failure      404 {object} common.ApiResponse
 // @Router       /exam-tests/by-slug/{slug} [get]
 func (h *ExamController) GetTestBySlug(c *gin.Context) {
-	onlyPublished := middleware.Role(c) != enums.UserRoleAdmin
-	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"), onlyPublished)
+	test, err := h.catalog.GetTestBySlug(c.Request.Context(), c.Param("slug"), true)
 	if err != nil {
 		common.Fail(c, err)
 		return

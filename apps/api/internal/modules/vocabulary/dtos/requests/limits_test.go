@@ -32,17 +32,10 @@ func TestAddUserVocabularyWordBindingLimits(t *testing.T) {
 	require.Equal(t, common.MeaningMaxLength, tagRule(t, typ, "Definition", "max"))
 }
 
-func TestVocabularySourceBindingCoversEveryMember(t *testing.T) {
-	sf, ok := reflect.TypeOf(SaveUserVocabulary{}).FieldByName("SourceType")
-	require.True(t, ok)
-	tag := sf.Tag.Get("binding")
-	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
-		require.Contains(t, tag, member, "SaveUserVocabulary.SourceType must accept %s", member)
-	}
-	addSf, ok := reflect.TypeOf(AddUserVocabularyWord{}).FieldByName("SourceType")
-	require.True(t, ok)
-	addTag := addSf.Tag.Get("binding")
-	for _, member := range []string{"lesson", "conversation", "video", "manual", "story"} {
-		require.Contains(t, addTag, member, "AddUserVocabularyWord.SourceType must accept %s", member)
-	}
+// The relearn batch cap is the binding tag's max; it must stay the common
+// constant so the service-side guard and the HTTP guard cannot drift.
+func TestRelearnReviewsBindingLimits(t *testing.T) {
+	typ := reflect.TypeOf(RelearnReviews{})
+	require.Equal(t, common.MaxRelearnWords, tagRule(t, typ, "ItemIDs", "max"))
+	require.Equal(t, 1, tagRule(t, typ, "ItemIDs", "min"))
 }

@@ -43,3 +43,8 @@ type UserUsage struct {
 	Counters []AdminUsageCounter `json:"counters"`
 	Events   []AdminUsageEvent   `json:"events"`
 }
+
+// CreditGrantResult reports how many credits were added to the current period.
+type CreditGrantResult struct {
+	GrantedCredits int `json:"grantedCredits"`
+}

@@ -97,12 +97,6 @@ class Settings(BaseSettings):
     # Reported by GET /status.
     voice_version: str = "0.1.0"
 
-    # Analysis (a separate SDK client: the session's LLM service is streaming).
-    analyze_timeout_sec: int = 60
-    analyze_session_prefix: str = "engflex-analyze"
-    # Turn off to force the extraction path without a code change.
-    analysis_structured_output: bool = True
-
     # Observability (optional)
     sentry_dsn: str = ""
 

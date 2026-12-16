@@ -1,4 +1,5 @@
 import type { ExamReviewContent } from "@engflex/contracts";
+import { AlertTriangle } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field";
@@ -8,6 +9,7 @@ import { ConfirmDeleteDialog } from "#/features/admin/components/confirm-delete-
 import { ResourceFormDialog } from "#/features/admin/components/resource-form-dialog";
 import { m } from "#/paraglide/messages";
 import { type ExamDraft, validExamDraft } from "../store";
+import { ExamMediaUploader } from "./exam-media-uploader";
 
 type Part = ExamReviewContent["parts"][number];
 type Item = Part["items"][number];
@@ -87,10 +89,14 @@ function newQuestion(number: number): Question {
 
 export function ExamEditor({
 	initial,
+	categorySlug = "",
+	pending = false,
 	onSave,
 	onClose,
 }: {
 	initial: ExamDraft;
+	categorySlug?: string;
+	pending?: boolean;
 	onSave: (value: ExamDraft) => void;
 	onClose: () => void;
 }) {
@@ -105,6 +111,7 @@ export function ExamEditor({
 	return (
 		<ResourceFormDialog
 			open
+			pending={pending}
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}
@@ -117,6 +124,22 @@ export function ExamEditor({
 				onSave(draft);
 			}}
 		>
+			{initial.validationError ? (
+				<div
+					role="alert"
+					className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300"
+				>
+					<AlertTriangle className="mt-0.5 size-4 shrink-0" />
+					<div className="flex flex-col gap-0.5">
+						<span className="font-semibold">
+							{m["admin.exams.editor.validationWarning"]()}
+						</span>
+						<span className="break-all font-mono">
+							{initial.validationError}
+						</span>
+					</div>
+				</div>
+			) : null}
 			<AuthorField
 				label={m["admin.exams.fields.title"]()}
 				value={content.title}
@@ -147,6 +170,26 @@ export function ExamEditor({
 				onChange={(audioAssetId) => setContent({ audioAssetId })}
 			/>
 			<h3 className="font-semibold">{m["admin.exams.editor.assets"]()}</h3>
+			{categorySlug ? (
+				<ExamMediaUploader
+					examType="toeic"
+					categorySlug={categorySlug}
+					testSlug={draft.slug}
+					onUploaded={(media) => {
+						setAssetKeys((keys) => [...keys, crypto.randomUUID()]);
+						setContent({
+							audioAssetId:
+								media.type === "audio" && !content.audioAssetId
+									? media.sourceId
+									: content.audioAssetId,
+							assets: [
+								...content.assets,
+								{ sourceId: media.sourceId, sha256: media.sha256 },
+							],
+						});
+					}}
+				/>
+			) : null}
 			{content.assets.map((asset, index) => (
 				<div key={assetKeys[index]} className="rounded-lg border p-3">
 					<AuthorField

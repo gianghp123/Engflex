@@ -33,7 +33,9 @@
       "./messages/{locale}/comments.json",
       "./messages/{locale}/chat.json",
       "./messages/{locale}/selection.json",
-      "./messages/{locale}/contact.json"
+      "./messages/{locale}/lookup.json",
+      "./messages/{locale}/contact.json",
+      "./messages/{locale}/settings.json"
     ]
   }
 }

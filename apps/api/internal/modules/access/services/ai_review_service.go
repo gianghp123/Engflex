@@ -156,7 +156,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 			return nil, AppError(d)
 		}
 		if len(d.Charges) > 0 {
-			reservation, err = s.usage.Reserve(ctx, userID, p.Plan, action, d.Charges, idempotencyBase,
+			reservation, err = s.usage.Reserve(ctx, p, action, d.Charges, idempotencyBase,
 				refType, attemptID, common.ReviewLeaseTTL, time.Now().UTC(), s.policy.Location())
 			if err != nil {
 				appErr, ok := err.(*common.AppError)
@@ -190,7 +190,7 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 		}
 		return nil, err
 	}
-	if err := s.llm.CompleteStructured(ctx, prompt, output, schemaName, schema); err != nil {
+	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, output, schemaName, schema); err != nil {
 		if reservation != nil {
 			_ = s.usage.Release(ctx, reservation.ID)
 		}
@@ -234,6 +234,9 @@ func (s *AIReviewService) generate(ctx context.Context, userID, attemptID, langu
 			return s.usage.CommitTx(ctx, tx, reservation.ID)
 		})
 		if txErr != nil {
+			if errors.Is(txErr, repositories.ErrCounterDrift) {
+				return nil, mapSettleError(ctx, txErr, "ai output settle")
+			}
 			_ = s.usage.Release(ctx, reservation.ID)
 			var ose *outputStoreError
 			if errors.As(txErr, &ose) {

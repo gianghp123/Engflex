@@ -23,10 +23,10 @@ type ExamTestFilter struct {
 }
 
 type ExamTestRepository interface {
-	// onlyPublished is the learner view. Admins pass false to see drafts.
-	// It is a parameter rather than a separate method because every
-	// caller already knows the role, and a forgotten filter would leak
-	// half-authored tests into the public catalogue.
+	// onlyPublished is the learner view. The public catalogue handlers always
+	// pass true; only the admin listing passes false to include drafts. It is
+	// a parameter rather than a role check so drafts can never leak into the
+	// learner catalogue through an admin account.
 	GetByID(ctx context.Context, id string, onlyPublished bool) (*models.ExamTestCatalog, error)
 	GetBySlug(ctx context.Context, slug string, onlyPublished bool) (*models.ExamTestCatalog, error)
 	ListByCategory(ctx context.Context, categoryID string, f ExamTestFilter) ([]*models.ExamTestCatalog, error)

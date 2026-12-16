@@ -48,6 +48,12 @@ export const TermMaxLength = 255;
 export const MeaningMaxLength = 1000;
 export const TextMaxLength = 10000;
 /**
+ * TranslateTextMaxLength caps one selected passage sent to the LLM by
+ * POST /assist/translate. The binding tag on requests.Translate must equal
+ * it (guarded by assist/dtos/requests/limits_test.go).
+ */
+export const TranslateTextMaxLength = 280;
+/**
  * MaxTurnsPerBatch bounds one engine turn batch. A 45-minute session stays
  * well under 500 turns; the cap is a guard, not a limit.
  */
@@ -74,6 +80,38 @@ export const MaxUserWords = 100;
  * Other comment targets (lessons/videos/stories) are not capped.
  */
 export const MaxExamCommentReplies = 4;
+/**
+ * Review-loop caps. Defaults apply when the learner has no user_settings
+ * row; the bounds are the settings row's CHECK mirrored in the PUT
+ * /profiles/settings binding tags. MaxReviewQueue bounds one served
+ * session (guarded by common/tests/limits_test.go: must stay ≤
+ * MaxPageSize so the queue page logic stays honest).
+ */
+export const MaxReviewQueue = 20;
+/**
+ * MaxRelearnWords bounds one explicit relearn batch from the today list
+ * (the binding tag on requests.RelearnReviews mirrors it).
+ */
+export const MaxRelearnWords = 50;
+export const DefaultNewPerDay = 20;
+export const DefaultReviewsPerDay = 100;
+export const MinNewPerDay = 5;
+export const MaxNewPerDay = 100;
+export const MinReviewsPerDay = 10;
+export const MaxReviewsPerDay = 500;
+/**
+ * FSRS scheduling knobs, also per-user settings (user_settings columns
+ * added by migration 20261215130000). Bounds mirror the CHECK constraints
+ * and the PUT /profiles/settings binding tags; DefaultRequestRetention
+ * and DefaultMaximumInterval are go-fsrs's DefaultParam values, so an
+ * absent settings row schedules exactly as the library defaults do.
+ */
+export const DefaultRequestRetention = 0.90;
+export const MinRequestRetention = 0.70;
+export const MaxRequestRetention = 0.99;
+export const DefaultMaximumInterval = 36500;
+export const MinMaximumInterval = 1;
+export const MaxMaximumInterval = 36500;
 
 //////////
 // source: list.go

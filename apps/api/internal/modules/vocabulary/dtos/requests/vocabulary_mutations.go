@@ -68,17 +68,15 @@ type UpdateVocabularyItem struct {
 
 // SaveUserVocabulary saves per-user state over a shared item (idempotent).
 type SaveUserVocabulary struct {
-	ItemID     string  `json:"itemId" binding:"required,uuid"`
-	SourceType string  `json:"sourceType" binding:"required,oneof=lesson conversation video manual story"`
-	SourceID   *string `json:"sourceId" binding:"omitempty,uuid"`
-	Note       *string `json:"note"`
-	Mastered   *bool   `json:"mastered"`
+	ItemID          string  `json:"itemId" binding:"required,uuid"`
+	Note            *string `json:"note"`
+	EncounteredForm *string `json:"encounteredForm" binding:"omitempty,max=255"`
 }
 
 // AddUserVocabularyWord adds a word by content: find-or-create the visible
 // entry (the caller's own first, then the published curated one), then enrol
-// it. Idempotent — re-adding a saved word never rewrites note, source,
-// mastery, or the SRS schedule.
+// it. Idempotent — re-adding a saved word never rewrites note, mastery, or
+// the SRS schedule.
 type AddUserVocabularyWord struct {
 	Term         string             `json:"term" binding:"required,max=255"`
 	Definition   string             `json:"definition" binding:"max=1000"`
@@ -86,8 +84,6 @@ type AddUserVocabularyWord struct {
 	PartOfSpeech *string            `json:"partOfSpeech" binding:"omitempty,oneof=noun verb adjective adverb pronoun preposition conjunction interjection determiner phrase idiom phrasal_verb"`
 	Context      string             `json:"context" binding:"max=280"`
 	Details      *VocabularyDetails `json:"details"`
-	SourceType   string             `json:"sourceType" binding:"omitempty,oneof=lesson conversation video manual story"`
-	SourceID     *string            `json:"sourceId" binding:"omitempty,uuid"`
 }
 
 // VocabularyDetails is the request-side wire copy of the response shape — tygo
@@ -95,17 +91,22 @@ type AddUserVocabularyWord struct {
 // The barrel resolves the duplicate TS name in favour of the response copy;
 // structural typing keeps them assignable.
 type VocabularyDetails struct {
-	IPA            string              `json:"ipa"`
-	AudioUS        string              `json:"audioUs"`
-	AudioUK        string              `json:"audioUk"`
-	Syllables      string              `json:"syllables"`
-	StressTip      string              `json:"stressTip"`
-	CommonSlip     string              `json:"commonSlip"`
-	LongDefinition string              `json:"longDefinition"`
-	Etymology      string              `json:"etymology"`
-	Contexts       []VocabularyContext `json:"contexts"`
-	Collocations   []Collocation       `json:"collocations"`
-	WordForms      []WordForm          `json:"wordForms"`
+	IPA              string              `json:"ipa"`
+	AudioUS          string              `json:"audioUs"`
+	AudioUK          string              `json:"audioUk"`
+	Syllables        string              `json:"syllables"`
+	StressTip        string              `json:"stressTip"`
+	CommonSlip       string              `json:"commonSlip"`
+	LongDefinition   string              `json:"longDefinition"`
+	LongDefinitionVI string              `json:"longDefinitionVi,omitempty"`
+	Etymology        string              `json:"etymology"`
+	Contexts         []VocabularyContext `json:"contexts"`
+	Collocations     []Collocation       `json:"collocations"`
+	WordForms        []WordForm          `json:"wordForms"`
+	Pronunciations   []string            `json:"pronunciations,omitempty"`
+	Synonyms         []string            `json:"synonyms,omitempty"`
+	Antonyms         []string            `json:"antonyms,omitempty"`
+	Stub             bool                `json:"stub,omitempty"`
 }
 
 type VocabularyContext struct {

@@ -76,7 +76,7 @@ func TestReserveAtomicUnderConcurrency(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			<-start
-			_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+			_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 				[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 				fmt.Sprintf("exam_review:%d", i), enums.UsageRefTypeExamAttempt, fmt.Sprintf("%d", i),
 				2*time.Minute, time.Now().UTC(), time.UTC)
@@ -129,7 +129,7 @@ func TestReserveReuseAfterReleaseAndExpiry(t *testing.T) {
 	const base = "exam_review:reuse-test"
 
 	// Reserve then release: the counter hold must vanish.
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -138,7 +138,7 @@ func TestReserveReuseAfterReleaseAndExpiry(t *testing.T) {
 
 	// Same key again: the row is reused, a fresh hold applies, and a new
 	// reservation id is returned — no second event row is created.
-	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -147,7 +147,7 @@ func TestReserveReuseAfterReleaseAndExpiry(t *testing.T) {
 
 	require.NoError(t, svc.Commit(ctx, res2.ID))
 	// Committed replays are free.
-	res3, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+	res3, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -170,7 +170,7 @@ func TestSweeperReleasesExpiredReservations(t *testing.T) {
 	ctx := context.Background()
 
 	// Reserve with a lease already in the past: the sweeper must pick it up.
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 		"exam_review:sweep-test", enums.UsageRefTypeExamAttempt, "sweep", -time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -209,7 +209,7 @@ func TestReserveRejectsOverLimitOnFreshRow(t *testing.T) {
 
 	// Fresh user, amount 2 against a limit of 1: the guarded fresh-insert
 	// path must deny without creating a counter row (Task 6 fix).
-	_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionStudyPlan,
+	_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
 		"exam_review:fresh-over-limit", enums.UsageRefTypeExamAttempt, "fresh-over-limit",
 		2*time.Minute, time.Now().UTC(), time.UTC)
@@ -257,7 +257,7 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 			<-start
 			// A voice start reserves one ai_credit hold under the shared
 			// base; the unique key is the exactly-once guard.
-			_, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart,
+			_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
 				[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 				base, enums.UsageRefTypeConversation, "conv-same",
 				2*time.Minute, time.Now().UTC(), time.UTC)
@@ -299,58 +299,67 @@ func TestReserveSameBaseConcurrent(t *testing.T) {
 	}
 }
 
-// Engine-loss refund (spec §8.1): a committed group the engine forgot is
-// refunded, and a fresh Reserve with the same base reuses the released rows
-// (a new hold) without inserting new audit rows.
-func TestRefundCommittedThenReuse(t *testing.T) {
+// Grant ledger + effective limit: a grant creates the counter row with
+// granted > 0, Reserve accepts up to limit+granted through the real SQL
+// guard, a duplicate ledgerRef conflicts without double incrementing, and
+// the grant does not leak into the next period.
+func TestGrantExtendsLimitAndIsIdempotent(t *testing.T) {
 	db := newIntegrationDB(t)
-	svc := accessservices.NewUsageService(
-		repositories.NewUsageCounterRepository(db),
-		repositories.NewUsageEventRepository(db),
-		repositories.NewTransactionManager(db),
-		staticLimits{},
-	)
+	events := repositories.NewUsageEventRepository(db)
+	counters := repositories.NewUsageCounterRepository(db)
+	txManager := repositories.NewTransactionManager(db)
+	usageSvc := accessservices.NewUsageService(counters, events, txManager, staticLimits{})
+	grantSvc := accessservices.NewGrantService(
+		repositories.NewCreditGrantRepository(db), counters, txManager, monthResolver{})
 	user := uniqueUser(t)
 	ctx := context.Background()
-	base := fmt.Sprintf("conversation:refund-%d", time.Now().UnixNano())
-	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
+	ledgerRef := fmt.Sprintf("grant-%d", time.Now().UnixNano())
 
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
-		base, enums.UsageRefTypeConversation, "conv-refund",
-		2*time.Minute, time.Now().UTC(), time.UTC)
+	granted, err := grantSvc.Grant(ctx, accessservices.GrantInput{
+		Actor: "admin_1", UserID: user, LedgerRef: ledgerRef, Reason: "support", Amount: 1,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, granted)
+
+	now := time.Now().UTC()
+	base := fmt.Sprintf("exam_review:grant-%d", time.Now().UnixNano())
+	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}
+	res, err := usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan, charges,
+		base, enums.UsageRefTypeExamAttempt, "grant-ok", 2*time.Minute, now, time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
-	require.NoError(t, svc.Commit(ctx, res.ID))
+	require.NoError(t, usageSvc.Commit(ctx, res.ID))
 
-	// The engine forgot the session: refund the settled charge.
-	refunded, err := svc.RefundCommitted(ctx, user, base)
-	require.NoError(t, err)
-	require.Equal(t, 1, refunded)
+	_, err = grantSvc.Grant(ctx, accessservices.GrantInput{
+		Actor: "admin_1", UserID: user, LedgerRef: ledgerRef, Reason: "support", Amount: 1,
+	})
+	appErr := &common.AppError{}
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, 409, appErr.Status)
+	require.Equal(t, "already_granted", appErr.Code)
 
-	var released int64
-	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ? AND status = 'released'", user, base+":%").Scan(&released).Error)
-	assert.Equal(t, int64(1), released, "the committed row moves back to released")
-
-	// A fresh Reserve reuses the released rows under a new group id: a new
-	// hold, no new audit rows.
-	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionFreeTalkStart, charges,
-		base, enums.UsageRefTypeConversation, "conv-refund",
-		2*time.Minute, time.Now().UTC(), time.UTC)
-	require.NoError(t, err)
-	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
-	assert.NotEqual(t, res.ID, res2.ID, "reuse mints a new group id")
-
-	var events int64
-	require.NoError(t, db.Raw("SELECT count(*) FROM usage_events WHERE user_id = ? AND idempotency_key LIKE ?", user, base+":%").Scan(&events).Error)
-	assert.Equal(t, int64(1), events, "reuse never duplicates audit rows")
-
-	type hold struct{ Reserved int }
-	var holds []hold
-	require.NoError(t, db.Raw("SELECT reserved FROM usage_counters WHERE user_id = ?", user).Scan(&holds).Error)
-	require.Len(t, holds, 1)
-	for _, h := range holds {
-		assert.Equal(t, 1, h.Reserved, "the fresh hold is back on the counters")
+	type row struct {
+		Used    int
+		Granted int
 	}
+	var r row
+	require.NoError(t, db.Raw("SELECT used, granted FROM usage_counters WHERE user_id = ? AND counter_key = 'ai_credit'", user).Scan(&r).Error)
+	assert.Equal(t, 2, r.Used, "limit 1 + granted 1 allowed a 2-credit reserve")
+	assert.Equal(t, 1, r.Granted, "duplicate ledgerRef never increments granted twice")
+
+	// Next period has no counter row, so the grant does not carry over.
+	_, err = usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan, charges,
+		base+":next", enums.UsageRefTypeExamAttempt, "grant-next", 2*time.Minute, now.AddDate(0, 1, 0), time.UTC)
+	requireAppError(t, err, 429)
+}
+
+// monthResolver is the integration-suite PeriodResolver: the calendar
+// month the meter cuts Reserve period keys with, so a grant lands in the
+// same current period the tests charge.
+type monthResolver struct{}
+
+func (monthResolver) CurrentPeriodKey(context.Context, string) (string, error) {
+	return time.Now().UTC().Format("2006-01"), nil
 }
 
 // generousLimits allows multi-credit holds so the reuse test can change the
@@ -379,14 +388,14 @@ func TestReserveReuseAdoptsCurrentCharge(t *testing.T) {
 	ctx := context.Background()
 	const base = "exam_review:reuse-charge"
 
-	res, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
 		base, enums.UsageRefTypeExamAttempt, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 	require.NoError(t, svc.Release(ctx, res.ID))
 
-	res2, err := svc.Reserve(ctx, user, enums.PlanKeyFree, accessservices.ActionStudyPlan,
+	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 3}},
 		base, enums.UsageRefTypeExamAttempt, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
@@ -411,4 +420,62 @@ func TestReserveReuseAdoptsCurrentCharge(t *testing.T) {
 		"SELECT used, reserved FROM usage_counters WHERE user_id = ? AND counter_key = 'ai_credit'", user).Scan(&r).Error)
 	assert.Equal(t, 3, r.Used)
 	assert.Equal(t, 0, r.Reserved, "no difference strands in reserved")
+}
+
+// TestReserveReuseAcrossPeriodBoundary pins Critical 1 against real
+// Postgres: a released row from November reused under a December charge
+// then committed settles with no ErrCounterDrift. Before the period_key
+// rewrite, the row kept its stale key while the counter held the new one,
+// so Commit settled against reserved == 0 (permanent 500).
+func TestReserveReuseAcrossPeriodBoundary(t *testing.T) {
+	db := newIntegrationDB(t)
+	svc := accessservices.NewUsageService(
+		repositories.NewUsageCounterRepository(db),
+		repositories.NewUsageEventRepository(db),
+		repositories.NewTransactionManager(db),
+		generousLimits{},
+	)
+	user := uniqueUser(t)
+	ctx := context.Background()
+	base := fmt.Sprintf("exam_review:reuse-boundary-%d", time.Now().UnixNano())
+	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
+	p := accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}
+
+	nov := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
+	res, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
+		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, nov, time.UTC)
+	require.NoError(t, err)
+	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
+	require.NoError(t, svc.Release(ctx, res.ID))
+
+	// December: the same base reuses the November row under the new key.
+	dec := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	res2, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
+		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, dec, time.UTC)
+	require.NoError(t, err)
+	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
+
+	var periodKey string
+	require.NoError(t, db.Raw("SELECT period_key FROM usage_events WHERE user_id = ? AND idempotency_key = ?",
+		user, base+":ai_credit").Scan(&periodKey).Error)
+	require.Equal(t, "2026-12", periodKey, "the reused row is rewritten under the current key")
+
+	// Commit must settle without drift: the event key and the counter hold agree.
+	require.NoError(t, svc.Commit(ctx, res2.ID))
+
+	type row struct {
+		PeriodKey string
+		Used      int
+		Reserved  int
+	}
+	var rows []row
+	require.NoError(t, db.Raw(
+		"SELECT period_key, used, reserved FROM usage_counters WHERE user_id = ?", user).Scan(&rows).Error)
+	require.NotEmpty(t, rows)
+	for _, r := range rows {
+		if r.PeriodKey == "2026-12" {
+			require.Equal(t, 1, r.Used)
+			require.Equal(t, 0, r.Reserved)
+		}
+	}
 }

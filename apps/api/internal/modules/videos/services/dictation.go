@@ -61,6 +61,34 @@ func decodeDictationLine[T any](value any, target *T) error {
 	return json.Unmarshal(data, target)
 }
 
+func resolveHardAnswers(words, typed []string, revealed []int, revealAll bool) ([]string, error) {
+	answers := make([]string, len(words))
+	unrevealed := make([]int, 0, len(words))
+	for i := range words {
+		if !slices.Contains(revealed, i) {
+			unrevealed = append(unrevealed, i)
+		}
+	}
+	if len(typed) == len(words) || len(unrevealed) == len(words) {
+		if !revealAll && len(typed) != len(words) {
+			return nil, common.BadRequest("invalid dictation submission")
+		}
+		for i := 0; i < len(words) && i < len(typed); i++ {
+			answers[i] = typed[i]
+		}
+		return answers, nil
+	}
+	if !revealAll && len(typed) != len(unrevealed) {
+		return nil, common.BadRequest("invalid dictation submission")
+	}
+	for i, pos := range unrevealed {
+		if i < len(typed) {
+			answers[pos] = typed[i]
+		}
+	}
+	return answers, nil
+}
+
 func gradeDictationLine(content, level string, input requests.DictationLineInput, previous responses.DictationLineResult) (responses.DictationLineResult, error) {
 	words := dictationWords(content)
 	positions := dictationPositions(len(words), level)
@@ -81,29 +109,37 @@ func gradeDictationLine(content, level string, input requests.DictationLineInput
 	if !input.Completed {
 		return result, nil
 	}
-	typed := dictationWords(input.Draft)
-	if len(positions) == 0 || (!input.RevealAll && level == "hard" && len(typed) != len(words)) {
+	if len(positions) == 0 {
 		return result, common.BadRequest("invalid dictation submission")
+	}
+	var hardAnswers []string
+	if level == "hard" {
+		var err error
+		hardAnswers, err = resolveHardAnswers(words, dictationWords(input.Draft), result.Revealed, input.RevealAll)
+		if err != nil {
+			return result, err
+		}
 	}
 	earned := 0
 	for i, position := range positions {
+		hinted := slices.Contains(result.Revealed, position)
+		if hinted {
+			continue
+		}
 		var answer string
-		if level == "hard" && position < len(typed) {
-			answer = typed[position]
-		} else if level != "hard" && i < len(input.Answers) {
+		if level == "hard" {
+			answer = hardAnswers[position]
+		} else if i < len(input.Answers) {
 			if parts := dictationWords(input.Answers[i]); len(parts) == 1 {
 				answer = parts[0]
 			}
 		}
-		hinted := slices.Contains(result.Revealed, position)
 		if answer != words[position] {
 			if !input.RevealAll {
 				return result, common.BadRequest("dictation answer is incomplete")
 			}
-			if !hinted {
-				result.Revealed = append(result.Revealed, position)
-			}
-		} else if !hinted {
+			result.Revealed = append(result.Revealed, position)
+		} else {
 			earned++
 		}
 	}

@@ -20,6 +20,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminExamsRouteImport } from './routes/admin/exams'
 import { Route as AdminLessonsRouteImport } from './routes/admin/lessons'
@@ -40,6 +41,7 @@ import { Route as AppStoriesSlugRouteImport } from './routes/_app/stories/$slug'
 import { Route as AppVideosIndexRouteImport } from './routes/_app/videos/index'
 import { Route as AppVocabularyIndexRouteImport } from './routes/_app/vocabulary/index'
 import { Route as AppVocabularyItemIdRouteImport } from './routes/_app/vocabulary/$itemId'
+import { Route as AppVocabularyReviewRouteImport } from './routes/_app/vocabulary/review'
 import { Route as AppVoiceIndexRouteImport } from './routes/_app/voice/index'
 import { Route as AppVoicePreviewRouteImport } from './routes/_app/voice/preview'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
@@ -126,6 +128,11 @@ const AppChatRoute = AppChatRouteImport.update({
 const AppHomeRoute = AppHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -226,6 +233,11 @@ const AppVocabularyIndexRoute = AppVocabularyIndexRouteImport.update({
 const AppVocabularyItemIdRoute = AppVocabularyItemIdRouteImport.update({
   id: '/vocabulary/$itemId',
   path: '/vocabulary/$itemId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppVocabularyReviewRoute = AppVocabularyReviewRouteImport.update({
+  id: '/vocabulary/review',
+  path: '/vocabulary/review',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppVoiceIndexRoute = AppVoiceIndexRouteImport.update({
@@ -421,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -436,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
@@ -485,6 +499,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/chat': typeof AppChatRoute
   '/home': typeof AppHomeRoute
+  '/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -500,6 +515,7 @@ export interface FileRoutesByTo {
   '/payments/usage': typeof AppPaymentsUsageRoute
   '/stories/$slug': typeof AppStoriesSlugRoute
   '/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/vocabulary/review': typeof AppVocabularyReviewRoute
   '/voice/preview': typeof AppVoicePreviewRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
@@ -552,6 +568,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/_app/chat': typeof AppChatRoute
   '/_app/home': typeof AppHomeRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/admin/exams': typeof AdminExamsRoute
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/premium': typeof AdminPremiumRoute
@@ -567,6 +584,7 @@ export interface FileRoutesById {
   '/_app/payments/usage': typeof AppPaymentsUsageRoute
   '/_app/stories/$slug': typeof AppStoriesSlugRoute
   '/_app/vocabulary/$itemId': typeof AppVocabularyItemIdRoute
+  '/_app/vocabulary/review': typeof AppVocabularyReviewRoute
   '/_app/voice/preview': typeof AppVoicePreviewRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/chat/stream': typeof ApiChatStreamRoute
@@ -619,6 +637,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -634,6 +653,7 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/admin/users/$userId'
     | '/api/chat/stream'
@@ -683,6 +703,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/chat'
     | '/home'
+    | '/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -698,6 +719,7 @@ export interface FileRouteTypes {
     | '/payments/usage'
     | '/stories/$slug'
     | '/vocabulary/$itemId'
+    | '/vocabulary/review'
     | '/voice/preview'
     | '/admin/users/$userId'
     | '/api/chat/stream'
@@ -749,6 +771,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/_app/chat'
     | '/_app/home'
+    | '/_app/settings'
     | '/admin/exams'
     | '/admin/lessons'
     | '/admin/premium'
@@ -764,6 +787,7 @@ export interface FileRouteTypes {
     | '/_app/payments/usage'
     | '/_app/stories/$slug'
     | '/_app/vocabulary/$itemId'
+    | '/_app/vocabulary/review'
     | '/_app/voice/preview'
     | '/admin/users/$userId'
     | '/api/chat/stream'
@@ -900,6 +924,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AppHomeRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/admin/': {
@@ -1040,6 +1071,13 @@ declare module '@tanstack/react-router' {
       path: '/vocabulary/$itemId'
       fullPath: '/vocabulary/$itemId'
       preLoaderRoute: typeof AppVocabularyItemIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/vocabulary/review': {
+      id: '/_app/vocabulary/review'
+      path: '/vocabulary/review'
+      fullPath: '/vocabulary/review'
+      preLoaderRoute: typeof AppVocabularyReviewRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/voice/': {
@@ -1279,10 +1317,12 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppHomeRoute: typeof AppHomeRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppPaymentsPricingRoute: typeof AppPaymentsPricingRoute
   AppPaymentsUsageRoute: typeof AppPaymentsUsageRoute
   AppStoriesSlugRoute: typeof AppStoriesSlugRoute
   AppVocabularyItemIdRoute: typeof AppVocabularyItemIdRoute
+  AppVocabularyReviewRoute: typeof AppVocabularyReviewRoute
   AppVoicePreviewRoute: typeof AppVoicePreviewRoute
   AppLessonsIndexRoute: typeof AppLessonsIndexRoute
   AppNotesIndexRoute: typeof AppNotesIndexRoute
@@ -1319,10 +1359,12 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppHomeRoute: AppHomeRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppPaymentsPricingRoute: AppPaymentsPricingRoute,
   AppPaymentsUsageRoute: AppPaymentsUsageRoute,
   AppStoriesSlugRoute: AppStoriesSlugRoute,
   AppVocabularyItemIdRoute: AppVocabularyItemIdRoute,
+  AppVocabularyReviewRoute: AppVocabularyReviewRoute,
   AppVoicePreviewRoute: AppVoicePreviewRoute,
   AppLessonsIndexRoute: AppLessonsIndexRoute,
   AppNotesIndexRoute: AppNotesIndexRoute,

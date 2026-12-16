@@ -40,13 +40,13 @@ func TestConversationReportLifecycle(t *testing.T) {
 	assert.Equal(t, first.ID, got.ID)
 
 	admin := "admin_1"
-	resolved, err := repo.Resolve(ctx, first.ID, enums.ConversationReportStatusResolved, "refunded", admin, 5)
+	resolved, err := repo.Resolve(ctx, first.ID, enums.ConversationReportStatusResolved, "checked", admin)
 	require.NoError(t, err)
 	assert.Equal(t, enums.ConversationReportStatusResolved, resolved.Status)
-	assert.Equal(t, 5, resolved.RefundedCredits)
+	assert.Equal(t, "checked", resolved.AdminNote)
 
 	// A second resolve cannot move a non-open report.
-	_, err = repo.Resolve(ctx, first.ID, enums.ConversationReportStatusDismissed, "", admin, 0)
+	_, err = repo.Resolve(ctx, first.ID, enums.ConversationReportStatusDismissed, "", admin)
 	require.ErrorIs(t, err, repositories.ErrConversationReportNotOpen)
 
 	list, err := repo.List(ctx, repositories.ConversationReportFilter{

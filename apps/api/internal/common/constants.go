@@ -13,6 +13,11 @@ const (
 	MeaningMaxLength = 1000
 	TextMaxLength    = 10000
 
+	// TranslateTextMaxLength caps one selected passage sent to the LLM by
+	// POST /assist/translate. The binding tag on requests.Translate must equal
+	// it (guarded by assist/dtos/requests/limits_test.go).
+	TranslateTextMaxLength = 280
+
 	// MaxTurnsPerBatch bounds one engine turn batch. A 45-minute session stays
 	// well under 500 turns; the cap is a guard, not a limit.
 	MaxTurnsPerBatch = 500
@@ -35,4 +40,32 @@ const (
 	// reply count would make the panel unreadable before anyone scrolls.
 	// Other comment targets (lessons/videos/stories) are not capped.
 	MaxExamCommentReplies = 4
+
+	// Review-loop caps. Defaults apply when the learner has no user_settings
+	// row; the bounds are the settings row's CHECK mirrored in the PUT
+	// /profiles/settings binding tags. MaxReviewQueue bounds one served
+	// session (guarded by common/tests/limits_test.go: must stay ≤
+	// MaxPageSize so the queue page logic stays honest).
+	MaxReviewQueue = 20
+	// MaxRelearnWords bounds one explicit relearn batch from the today list
+	// (the binding tag on requests.RelearnReviews mirrors it).
+	MaxRelearnWords      = 50
+	DefaultNewPerDay     = 20
+	DefaultReviewsPerDay = 100
+	MinNewPerDay         = 5
+	MaxNewPerDay         = 100
+	MinReviewsPerDay     = 10
+	MaxReviewsPerDay     = 500
+
+	// FSRS scheduling knobs, also per-user settings (user_settings columns
+	// added by migration 20261215130000). Bounds mirror the CHECK constraints
+	// and the PUT /profiles/settings binding tags; DefaultRequestRetention
+	// and DefaultMaximumInterval are go-fsrs's DefaultParam values, so an
+	// absent settings row schedules exactly as the library defaults do.
+	DefaultRequestRetention = 0.90
+	MinRequestRetention     = 0.70
+	MaxRequestRetention     = 0.99
+	DefaultMaximumInterval  = 36500
+	MinMaximumInterval      = 1
+	MaxMaximumInterval      = 36500
 )

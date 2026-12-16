@@ -83,17 +83,12 @@
         "title": "Chi tiết subscription",
         "back": "Quay lại Users",
         "loadError": "Không tải được chi tiết subscription của user này.",
-        "roleLabel": "Vai trò",
         "createdLabel": "Ngày tạo tài khoản",
         "lastActiveLabel": "Hoạt động gần nhất",
         "subscriptionsHeading": "Lịch sử subscription",
-        "noSubscriptions": "Chưa có subscription nào",
         "transactionsHeading": "Lịch sử thanh toán",
-        "noTransactions": "Chưa có giao dịch nào",
         "usageHeading": "Mức sử dụng",
-        "noCounters": "Chưa có dữ liệu sử dụng",
         "eventsHeading": "Hoạt động gần đây",
-        "noEvents": "Chưa có hoạt động nào",
         "columns": {
           "plan": "Gói",
           "status": "Trạng thái",
@@ -113,6 +108,14 @@
           "credits": "Credits",
           "refType": "Nguồn"
         }
+      },
+      "grant": {
+        "action": "Thêm credit",
+        "title": "Thêm credit cho {email}",
+        "description": "Thêm credit AI vào kỳ hiện tại của người dùng. Credit sẽ reset theo kỳ của người dùng.",
+        "credits": "Số credit",
+        "reason": "Lý do",
+        "grantedCredits": "Đã thêm {credits} credit"
       }
     },
     "premium": {
@@ -215,15 +218,73 @@
     },
     "exams": {
       "page": {
-        "title": "Đề thi TOEIC",
+        "title": "Đề thi",
         "categories": "Bộ đề",
         "tests": "Đề thi",
         "select": "Chọn một bộ đề để xem các đề thi.",
-        "invalidCategory": "Cần có tiêu đề và slug; slug không được trùng.",
+        "invalidCategory": "Cần có tiêu đề và slug chữ thường hợp lệ; slug không được trùng.",
         "noTests": "Chưa có đề nào trong bộ này."
+      },
+      "tabs": {
+        "toeic": "TOEIC",
+        "ielts": "IELTS"
+      },
+      "categories": {
+        "edit": "Sửa bộ đề",
+        "delete": "Xóa bộ đề",
+        "createTitle": "Tạo bộ đề mới",
+        "editTitle": "Cập nhật bộ đề",
+        "slugLockedHint": "Không thể đổi slug khi bộ đề đã có đề thi.",
+        "noSubType": "Không chọn"
+      },
+      "filters": {
+        "search": "Tìm theo tiêu đề",
+        "allStatuses": "Tất cả trạng thái",
+        "allSkills": "Tất cả kỹ năng",
+        "allSubTypes": "Tất cả loại hình"
+      },
+      "columns": {
+        "attempts": "Lượt thi"
+      },
+      "media": {
+        "uploadAudio": "Tải lên audio (.mp3)",
+        "uploadImage": "Tải lên ảnh",
+        "uploaded": "Đã tải media lên MinIO",
+        "needSlug": "Nhập slug đề thi hợp lệ (chữ thường, số, dấu gạch nối) trước khi tải media.",
+        "copySourceId": "Sao chép sourceId",
+        "copied": "Đã sao chép sourceId",
+        "preview": "Mở media"
+      },
+      "ielts": {
+        "editorTitle": "Soạn đề thi IELTS",
+        "skillLabel": "Kỹ năng",
+        "subTypeLabel": "Loại hình",
+        "sectionsHeader": "Cấu trúc",
+        "sectionsAndQuestions": "{sections} phần · {questions} câu",
+        "jsonLabel": "Nội dung IELTS (JSON)",
+        "importJson": "Nhập file .json",
+        "importedJson": "Đã nhập file JSON",
+        "formatJson": "Định dạng JSON",
+        "invalidJson": "Nội dung phải là một JSON object hợp lệ.",
+        "invalidMeta": "Cần nhập tiêu đề và slug chữ thường cách nhau bằng dấu gạch nối.",
+        "summarySections": "{count} phần",
+        "summaryQuestions": "{count} câu hỏi",
+        "summaryAssets": "{count} tài nguyên",
+        "skill": {
+          "reading": "Reading",
+          "listening": "Listening",
+          "writing": "Writing",
+          "speaking": "Speaking",
+          "full": "Toàn bài"
+        },
+        "subType": {
+          "academic": "Academic",
+          "generalTraining": "General Training"
+        }
       },
       "editor": {
         "title": "Soạn đề thi",
+        "validationWarning": "Bản nháp chưa đủ điều kiện xuất bản",
         "assets": "Tài nguyên",
         "addAsset": "Thêm tham chiếu tài nguyên",
         "parts": "Các phần thi",
@@ -278,7 +339,7 @@
     },
     "reports": {
       "title": "Báo cáo phiên",
-      "description": "Xem báo cáo của người dùng và hoàn credit cho các phiên bị trừ.",
+      "description": "Xem và xử lý báo cáo của người dùng.",
       "tabs": {
         "all": "Tất cả"
       },
@@ -293,18 +354,10 @@
         "conversation": "Phiên",
         "category": "Loại",
         "message": "Nội dung",
-        "status": "Trạng thái",
-        "refunded": "Đã hoàn"
+        "status": "Trạng thái"
       },
       "resolve": "Xử lý",
-      "adminNote": "Ghi chú của admin",
-      "refundLabel": "Hoàn credit AI đã trừ",
-      "refundedCredits": "Đã hoàn {credits} credit",
-      "directTitle": "Hoàn credit theo mã phiên",
-      "directDescription": "Dùng cho trường hợp hỗ trợ không có báo cáo.",
-      "conversationId": "Mã phiên",
-      "reason": "Lý do",
-      "refundSubmit": "Hoàn credit phiên"
+      "adminNote": "Ghi chú của admin"
     }
   }
 }

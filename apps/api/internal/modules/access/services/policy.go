@@ -109,6 +109,7 @@ type Limit struct {
 type CounterUsage struct {
 	Used     int
 	Reserved int
+	Granted  int
 }
 
 // UsageSnapshot carries the counters a decision needs, already read.
@@ -120,6 +121,11 @@ type Principal struct {
 	UserID  string
 	Plan    enums.PlanKey
 	IsAdmin bool
+	// SubID/CycleAnchor carry the subscription cycle (F2): paid plans cut
+	// period keys from the cycle; free/admin leave them zero and stay
+	// calendar-anchored. Evaluate is untouched — it stays pure over plan.
+	SubID       string
+	CycleAnchor time.Time
 }
 
 // Decision is the PDP result. On deny, Code is one of the common.Code*
@@ -191,20 +197,21 @@ func Evaluate(p Principal, action Action, charges []Charge, limits map[enums.Cou
 		}
 		u := usage[ch.Counter]
 		used := u.Used + u.Reserved
-		if used+ch.Amount > lim.Value {
+		effective := lim.Value + u.Granted
+		if used+ch.Amount > effective {
 			d.Allow = false
 			d.Code = common.CodeInsufficientCredits
 			d.LimitingCounter = ch.Counter
-			d.Limit = lim.Value
+			d.Limit = effective
 			d.Used = used
-			d.Remaining = lim.Value - used
+			d.Remaining = max(effective-used, 0)
 			return d
 		}
-		remaining := lim.Value - used - ch.Amount
+		remaining := effective - used - ch.Amount
 		if tightest == -1 || remaining < tightest {
 			tightest = remaining
 			d.LimitingCounter = ch.Counter
-			d.Limit = lim.Value
+			d.Limit = effective
 			d.Used = used
 			d.Remaining = remaining
 		}

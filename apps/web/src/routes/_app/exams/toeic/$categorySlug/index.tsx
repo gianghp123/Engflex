@@ -1,19 +1,10 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
-import { BackButton } from "#/components/common/back-button";
-import { CardShell } from "#/components/common/card-shell";
-import { PageLayout } from "#/components/common/page-layout";
-import { Pager } from "#/components/common/pager";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "#/components/ui/empty";
-import { Skeleton } from "#/components/ui/skeleton";
-import { ToeicCategoryHero } from "#/features/exams/components/toeic-category-hero";
-import { ToeicTestCard } from "#/features/exams/components/toeic-test-card";
+	ExamTestList,
+	ExamTestListPending,
+} from "#/features/exams/components/list/exam-test-list";
 import {
 	examCategoriesQueryOptions,
 	examTestsQueryOptions,
@@ -56,37 +47,9 @@ export const Route = createFileRoute("/_app/exams/toeic/$categorySlug/")({
 		}
 		return { category, tests };
 	},
-	pendingComponent: CategoryPending,
+	pendingComponent: ExamTestListPending,
 	component: ToeicCategoryDetailPage,
 });
-
-function CategoryPending() {
-	return (
-		<PageLayout>
-			<CardShell
-				pending
-				skeleton={<Skeleton className="h-36 w-full rounded-xl" />}
-				className="p-6"
-			/>
-			<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-				{[0, 1, 2, 3].map((card) => (
-					<CardShell
-						key={card}
-						pending
-						skeleton={
-							<>
-								<Skeleton className="h-5 w-3/4" />
-								<Skeleton className="mt-4 h-4 w-1/2" />
-								<Skeleton className="mt-4 ml-auto h-8 w-28" />
-							</>
-						}
-						className="p-5"
-					/>
-				))}
-			</div>
-		</PageLayout>
-	);
-}
 
 function ToeicCategoryDetailPage() {
 	const { category, tests } = Route.useLoaderData();
@@ -96,78 +59,49 @@ function ToeicCategoryDetailPage() {
 		{ label: m["exams.toeic.hub.title"](), to: APP_ROUTES.EXAMS.TOEIC.LIST },
 		{ label: category.title },
 	]);
+
 	return (
-		<PageLayout
-			action={
-				<BackButton
-					to={APP_ROUTES.EXAMS.TOEIC.LIST}
-					label={m["exams.toeic.category.back"]()}
-				/>
+		<ExamTestList
+			examType="toeic"
+			backLabel={m["exams.toeic.category.back"]()}
+			title={category.title}
+			badge={category.type.toUpperCase()}
+			testsTitle={m["exams.toeic.category.testsListTitle"]()}
+			emptyTitle={m["exams.toeic.category.empty.title"]()}
+			emptyDesc={m["exams.toeic.category.empty.body"]()}
+			items={items.map((test) => ({
+				slug: test.slug,
+				categorySlug: category.slug,
+				title: test.title,
+				questionsCountLabel: m["exams.toeic.category.questionsCount"]({
+					count: (test.content?.parts ?? []).reduce(
+						(total, part) => total + part.questionCount,
+						0,
+					),
+				}),
+				attemptsCountLabel: m["exams.toeic.hub.attemptsCount"]({
+					count: test.attemptsCount,
+				}),
+				durationMinutesLabel: m["exams.toeic.category.durationMinutes"]({
+					count: test.durationMinutes,
+				}),
+				viewDetailLabel: m["exams.toeic.category.viewDetail"](),
+			}))}
+			pagination={pagination}
+			onPageChange={(page) => {
+				void navigate({ search: { page } });
+			}}
+			pagerSummary={
+				pagination.totalPages > 1
+					? m["exams.toeic.category.pagination.range"]({
+							from: (pagination.page - 1) * PAGE_SIZE + 1,
+							to: Math.min(pagination.page * PAGE_SIZE, pagination.total),
+							total: pagination.total,
+						})
+					: m["exams.toeic.category.pagination.all"]({
+							count: pagination.total,
+						})
 			}
-		>
-			<ToeicCategoryHero
-				title={category.title}
-				tags={[category.type.toUpperCase()]}
-				testsCount={category.testsCount}
-				attemptsCount={category.attemptsCount}
-			/>
-			<div className="flex flex-col gap-4">
-				<h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase md:text-sm">
-					{m["exams.toeic.category.testsListTitle"]()}
-				</h2>
-				{items.length === 0 ? (
-					<Empty className="surface-card">
-						<EmptyHeader>
-							<EmptyTitle>{m["exams.toeic.category.empty.title"]()}</EmptyTitle>
-							<EmptyDescription>
-								{m["exams.toeic.category.empty.body"]()}
-							</EmptyDescription>
-						</EmptyHeader>
-					</Empty>
-				) : (
-					<>
-						<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-							{items.map((test) => (
-								<ToeicTestCard
-									key={test.id}
-									item={{
-										slug: test.slug,
-										categorySlug: category.slug,
-										title: test.title,
-										questionsCount: (test.content?.parts ?? []).reduce(
-											(total, part) => total + part.questionCount,
-											0,
-										),
-										attemptsCount: test.attemptsCount,
-										durationMinutes: test.durationMinutes,
-									}}
-								/>
-							))}
-						</div>
-						<Pager
-							page={pagination.page}
-							totalPages={pagination.totalPages}
-							onPageChange={(page) => {
-								void navigate({ search: { page } });
-							}}
-							summary={
-								pagination.totalPages > 1
-									? m["exams.toeic.category.pagination.range"]({
-											from: (pagination.page - 1) * PAGE_SIZE + 1,
-											to: Math.min(
-												pagination.page * PAGE_SIZE,
-												pagination.total,
-											),
-											total: pagination.total,
-										})
-									: m["exams.toeic.category.pagination.all"]({
-											count: pagination.total,
-										})
-							}
-						/>
-					</>
-				)}
-			</div>
-		</PageLayout>
+		/>
 	);
 }

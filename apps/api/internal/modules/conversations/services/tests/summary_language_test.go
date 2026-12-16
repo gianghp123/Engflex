@@ -15,11 +15,15 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
+	"engflex-api/internal/llm"
 	llmmocks "engflex-api/internal/llm/mocks"
 	"engflex-api/internal/modules/conversations/schemas"
 	"engflex-api/internal/modules/conversations/services"
 	voicemocks "engflex-api/internal/voice/mocks"
 )
+
+// llmMessages avoids the local `llm` client variables shadowing the package name.
+type llmMessages = []llm.Message
 
 func newSummaryService(t *testing.T) (*services.ConversationService, *repomocks.MockConversationRepository, *repomocks.MockConversationTurnRepository, *llmmocks.MockLLMClient) {
 	t.Helper()
@@ -88,8 +92,8 @@ func TestSummarizeLanguage(t *testing.T) {
 				turns.EXPECT().ListTurnsWithFeedback(mock.Anything, convID).Return(summaryTurns(), nil).Once()
 				var prompt string
 				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-					Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
-						prompt = got
+					Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
+						prompt = messages[0].Content
 						*output.(*schemas.SessionSummaryLLM) = summaryLLMReply()
 					}).Return(nil).Once()
 				repo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
@@ -141,7 +145,7 @@ func TestSummarizeLanguage(t *testing.T) {
 				repo.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
 				turns.EXPECT().ListTurnsWithFeedback(mock.Anything, convID).Return(summaryTurns(), nil).Once()
 				llm.EXPECT().CompleteStructured(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-					Run(func(ctx context.Context, got string, output any, schemaName string, schema map[string]any) {
+					Run(func(ctx context.Context, messages llmMessages, output any, schemaName string, schema map[string]any) {
 						*output.(*schemas.SessionSummaryLLM) = summaryLLMReply()
 					}).Return(nil).Once()
 				var saved *models.Conversation

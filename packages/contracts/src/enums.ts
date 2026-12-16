@@ -366,6 +366,29 @@ export const RelevanceOffTopic: RelevanceStatus = "off_topic";
 export const RelevanceNotApplicable: RelevanceStatus = "not_applicable";
 
 //////////
+// source: review.go
+
+/**
+ * CardState is the FSRS card lifecycle (user_vocabulary.state). Closed set:
+ * the column carries a CHECK listing exactly these members, so the database
+ * rejects an unknown state instead of storing it.
+ */
+export const CardStateNew = "new";
+export const CardStateLearning = "learning";
+export const CardStateReview = "review";
+export const CardStateRelearning = "relearning";
+export type CardState = typeof CardStateNew | typeof CardStateLearning | typeof CardStateReview | typeof CardStateRelearning;
+/**
+ * ReviewGrade is the four-button grading answer (vocabulary_review_logs.grade).
+ * Closed set: the column carries a CHECK listing exactly these members.
+ */
+export const ReviewGradeAgain = "again";
+export const ReviewGradeHard = "hard";
+export const ReviewGradeGood = "good";
+export const ReviewGradeEasy = "easy";
+export type ReviewGrade = typeof ReviewGradeAgain | typeof ReviewGradeHard | typeof ReviewGradeGood | typeof ReviewGradeEasy;
+
+//////////
 // source: scenario_difficulty.go
 
 /**
@@ -496,23 +519,10 @@ export type VocabularyPartOfSpeech = typeof VocabularyPartOfSpeechNoun | typeof 
 
 /**
  * VocabularySort is the API-only list sort order for the vocabulary hub.
+ * Mastery was removed with the manual mastered flag — interval (soonest due
+ * first) is the schedule-aware replacement.
  */
 export const VocabularySortRecent = "recent";
-export const VocabularySortMastery = "mastery";
 export const VocabularySortAlpha = "alphabetical";
 export const VocabularySortInterval = "interval";
-export type VocabularySort = typeof VocabularySortRecent | typeof VocabularySortMastery | typeof VocabularySortAlpha | typeof VocabularySortInterval;
-
-//////////
-// source: vocabulary_source.go
-
-/**
- * VocabularySource is how a term entered the user's vocabulary set
- * (user_vocabulary.source_type).
- */
-export const VocabularySourceLesson = "lesson";
-export const VocabularySourceConversation = "conversation";
-export const VocabularySourceVideo = "video";
-export const VocabularySourceManual = "manual";
-export const VocabularySourceStory = "story";
-export type VocabularySource = typeof VocabularySourceLesson | typeof VocabularySourceConversation | typeof VocabularySourceVideo | typeof VocabularySourceManual | typeof VocabularySourceStory;
+export type VocabularySort = typeof VocabularySortRecent | typeof VocabularySortAlpha | typeof VocabularySortInterval;

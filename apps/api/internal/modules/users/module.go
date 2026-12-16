@@ -29,7 +29,7 @@ import (
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, admin *accessservices.AdminAccessService) {
 	subSvc := paymentservices.NewSubscriptionService(
 		repositories.NewSubscriptionRepository(db), repositories.NewPlanRepository(db),
-		repositories.NewPaymentTransactionRepository(db))
+		repositories.NewTransactionManager(db), repositories.NewPaymentTransactionRepository(db))
 	svc := services.NewUserService(subSvc)
 	ctl := controllers.NewUserController(svc, subSvc, admin)
 

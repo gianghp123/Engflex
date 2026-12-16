@@ -1,0 +1,41 @@
+{
+  "fitted": true,
+  "intercept": 5.884955752212389,
+  "weights": {
+    "phoneErrorRate": -0.5086490053541767,
+    "wordErrorRate": -0.5981473905375817,
+    "flaggedShare": 0.07924907446039978,
+    "editMean": -0.5998004963870236,
+    "meanWrongConfidence": -0.08940602385081937,
+    "acousticNorm": 0.2508723342244479,
+    "logLength": -0.7303380686058318
+  },
+  "means": {
+    "phoneErrorRate": 0.48458672566371686,
+    "wordErrorRate": 0.6852530973451327,
+    "flaggedShare": 0.3277286135693215,
+    "editMean": 0.28148827082455397,
+    "meanWrongConfidence": 0.5640049875395007,
+    "acousticNorm": 2.5915290560471975,
+    "logLength": 0.5681184617842655
+  },
+  "sds": {
+    "phoneErrorRate": 0.28681890512493474,
+    "wordErrorRate": 0.43520581603813074,
+    "flaggedShare": 0.30463972482966195,
+    "editMean": 0.26878751638995524,
+    "meanWrongConfidence": 0.40043353148050886,
+    "acousticNorm": 0.7368246269259304,
+    "logLength": 0.30737995072071495
+  },
+  "knots": [
+    {
+      "rating": 0,
+      "score": 0
+    },
+    {
+      "rating": 10,
+      "score": 100
+    }
+  ]
+}

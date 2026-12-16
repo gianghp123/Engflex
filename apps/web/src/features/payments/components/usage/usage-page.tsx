@@ -202,9 +202,16 @@ export function UsagePage({
 
 	const counters = query.data?.counters ?? [];
 	const credits = counters.find((counter) => counter.counter === "ai_credit");
+	const unlimited = query.data?.plan === "admin";
 	const subscription = query.data
 		? subscriptionWindow(query.data.startedAt, query.data.expiresAt)
 		: null;
+	const paidThroughDate = parseValidDate(query.data?.paidThrough);
+	const expiryDate = parseValidDate(query.data?.expiresAt);
+	const showPaidThrough = Boolean(
+		paidThroughDate &&
+			(!expiryDate || paidThroughDate.getTime() > expiryDate.getTime()),
+	);
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -319,20 +326,29 @@ export function UsagePage({
 							<span className="text-xs text-muted-foreground">
 								{subscription?.caption}
 								{subscription?.dateLabel ? ` · ${subscription.dateLabel}` : ""}
+								{showPaidThrough && paidThroughDate
+									? ` · ${m["payments.usage.plan.paidThrough"]({
+											date: paidThroughDate.toLocaleDateString(getLocale()),
+										})}`
+									: ""}
 							</span>
 						</StatCard>
 						<StatCard
 							title={m["payments.usage.balance.creditsTitle"]()}
 							value={
-								credits
-									? m["payments.usage.balance.creditsValue"]({
-											remaining: credits.remaining,
-											limit: credits.limit,
-										})
-									: "–"
+								unlimited
+									? m["payments.usage.balance.unlimited"]()
+									: credits
+										? m["payments.usage.balance.creditsValue"]({
+												remaining: credits.remaining,
+												limit: credits.limit,
+											})
+										: "–"
 							}
 							aside={
-								credits ? (
+								unlimited ? (
+									<ProgressRing value={100} />
+								) : credits ? (
 									<ProgressRing
 										value={
 											credits.limit > 0
@@ -343,11 +359,48 @@ export function UsagePage({
 								) : null
 							}
 						>
-							<span className="text-xs text-muted-foreground">
-								{resetLabel(credits?.resetAt)}
-							</span>
+							{unlimited ? null : (
+								<span className="text-xs text-muted-foreground">
+									{resetLabel(credits?.resetAt)}
+								</span>
+							)}
 						</StatCard>
 					</div>
+					{query.data.upcoming && query.data.upcoming.length > 0 ? (
+						<section className="flex flex-col gap-3">
+							<h2 className="text-base font-bold">
+								{m["payments.usage.upcoming.title"]()}
+							</h2>
+							<CardShell className="p-4 sm:p-6">
+								<ul className="flex flex-col gap-2">
+									{query.data.upcoming.map((window) => {
+										const start = parseValidDate(window.startedAt);
+										const end = parseValidDate(window.expiresAt);
+										return (
+											<li
+												key={`${window.plan}-${window.startedAt ?? ""}`}
+												className="flex flex-wrap items-center justify-between gap-2 text-sm"
+											>
+												<span className="font-medium">
+													{planLabel(window.plan)}
+												</span>
+												<span className="text-muted-foreground">
+													{m["payments.usage.upcoming.window"]({
+														start: start
+															? start.toLocaleDateString(getLocale())
+															: "–",
+														end: end
+															? end.toLocaleDateString(getLocale())
+															: "–",
+													})}
+												</span>
+											</li>
+										);
+									})}
+								</ul>
+							</CardShell>
+						</section>
+					) : null}
 					<section className="flex flex-col gap-3">
 						<h2 className="text-base font-bold">
 							{m["payments.usage.costs.title"]()}

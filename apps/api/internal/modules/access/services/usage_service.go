@@ -73,7 +73,8 @@ func periodKeyFor(period enums.UsagePeriod, now time.Time, loc *time.Location) s
 // The unique (user_id, idempotency_key) rows are the exactly-once guard;
 // committed rows replay as committed, unexpired holds report in_progress,
 // and released/expired rows are reused — never re-inserted.
-func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.PlanKey, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error) {
+func (s *UsageService) Reserve(ctx context.Context, p Principal, action enums.AccessAction, charges []Charge, idempotencyBase string, refType enums.UsageRefType, refID string, lease time.Duration, now time.Time, loc *time.Location) (*Reservation, error) {
+	userID, plan := p.UserID, p.Plan
 	limits, err := s.limits.LimitsForPlan(ctx, plan)
 	if err != nil {
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
@@ -139,15 +140,25 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 		}
 
 		expiresAt := now.Add(lease)
+		// Period keys are cut once per idempotency key and shared by the
+		// rewrite and the counter hold below: a reused row is rewritten
+		// under the CURRENT key (a month rollover or a new SubID since the
+		// release must not settle against the row's stale key — ErrCounterDrift).
+		periodKeys := make(map[string]string, len(keys))
+		for _, key := range keys {
+			ch := byKey[key]
+			lim := limits[ch.Counter]
+			periodKeys[key] = cycleKeyFor(p, lim.Period, now, loc)
+		}
 		for _, key := range keys {
 			ch := byKey[key]
 			if e, ok := found[key]; ok {
 				// Released or expired: reuse the row under the new group,
-				// rewriting the charge to the current action/amount so the
+				// rewriting the charge to the current action/amount/period so the
 				// later CommitTx settles exactly what the counters reserved.
 				// A row that did not move was settled concurrently — fail
 				// closed rather than inserting a duplicate idempotency key.
-				reused, err := events.ReuseAsReserved(ctx, e.ID, reservationID, action, ch.Amount, expiresAt)
+				reused, err := events.ReuseAsReserved(ctx, e.ID, reservationID, action, ch.Amount, periodKeys[key], expiresAt)
 				if err != nil {
 					return err
 				}
@@ -156,12 +167,11 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 				}
 				continue
 			}
-			lim := limits[ch.Counter]
 			if err := events.Insert(ctx, &models.UsageEvent{
 				ReservationID:  reservationID,
 				UserID:         userID,
 				CounterKey:     ch.Counter,
-				PeriodKey:      periodKeyFor(lim.Period, now, loc),
+				PeriodKey:      periodKeys[key],
 				Action:         action,
 				Amount:         ch.Amount,
 				Status:         enums.UsageEventStatusReserved,
@@ -183,15 +193,17 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 		for _, key := range keys {
 			ch := byKey[key]
 			lim := limits[ch.Counter]
-			ok, err := counters.Reserve(ctx, userID, ch.Counter, periodKeyFor(lim.Period, now, loc), ch.Amount, lim.Value)
+			ok, err := counters.Reserve(ctx, userID, ch.Counter, periodKeys[key], ch.Amount, lim.Value)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				used, remaining := currentUsage(ctx, counters, userID, ch.Counter, lim, now, loc)
+				used, remaining, granted := currentUsage(ctx, counters, p, ch.Counter, lim, now, loc)
+				effective := lim
+				effective.Value += granted
 				appErr := common.TooManyRequests(limitMessageFor(ch.Counter)).
 					WithCode(limitCodeFor(ch.Counter)).
-					WithDetails(quotaDetails(ch, lim, used, remaining, resetAtFor(lim.Period, now, loc)))
+					WithDetails(quotaDetails(ch, effective, used, remaining, resetAtForPrincipal(p, lim.Period, now, loc)))
 				return &denyError{appErr}
 			}
 		}
@@ -215,6 +227,19 @@ func (s *UsageService) Reserve(ctx context.Context, userID string, plan enums.Pl
 	return res, nil
 }
 
+// mapSettleError maps a counter-drift sentinel to a 500 with a distinct log
+// key (fault F6: the event ledger moved but no counter row did — a human
+// must reconcile). Every other store error passes through untouched so the
+// caller keeps its existing 503 mapping.
+func mapSettleError(ctx context.Context, err error, op string) error {
+	if errors.Is(err, repositories.ErrCounterDrift) {
+		appErr := common.Internal()
+		logger.Report(ctx, "counter drift during "+op, appErr, "cause", err.Error())
+		return appErr
+	}
+	return err
+}
+
 // Commit settles the whole group in one transaction: used += amount,
 // reserved -= amount per event row. Idempotent — a second commit settles
 // zero rows and touches nothing (spec §7.1).
@@ -223,6 +248,9 @@ func (s *UsageService) Commit(ctx context.Context, reservationID string) error {
 		return s.CommitTx(ctx, tx, reservationID)
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "commit")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "commit failed", appErr, "reservationID", reservationID, "cause", err.Error())
 		return appErr
@@ -267,6 +295,9 @@ func (s *UsageService) Release(ctx context.Context, reservationID string) error 
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "release")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "release failed", appErr, "reservationID", reservationID, "cause", err.Error())
 		return appErr
@@ -283,7 +314,7 @@ func voiceChargeKeys(idempotencyBase string) []string {
 
 // settleByBaseTx moves one base's still-reserved rows to status and adjusts
 // the counters in the caller's transaction. It returns the settled amount so
-// callers that need it (the engine-loss refund, admin refund) can report it.
+// callers that need it can report it.
 func (s *UsageService) settleByBaseTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string, status enums.UsageEventStatus) (int, error) {
 	events := s.events.WithTx(tx)
 	rows, err := events.SettleReservedByKeys(ctx, userID, voiceChargeKeys(idempotencyBase), status)
@@ -330,6 +361,9 @@ func (s *UsageService) ReleaseByBase(ctx context.Context, userID, idempotencyBas
 		return s.ReleaseByBaseTx(ctx, tx, userID, idempotencyBase)
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return mapSettleError(ctx, err, "release by base")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "release by base failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
 		return appErr
@@ -341,7 +375,12 @@ func (s *UsageService) ReleaseByBase(ctx context.Context, userID, idempotencyBas
 // SweepExpired releases every expired hold (spec §7.3): crash recovery for
 // reservations abandoned between Reserve and Commit/Release. The expiry
 // transition and every counter release run in ONE transaction — the count
-// is returned only when the whole batch settled.
+// is returned only when the whole batch settles, except that a per-row
+// counter drift (fault F6: the event ledger moved but no counter row did)
+// is logged and skipped so one drifted row cannot wedge the sweeper: the
+// event transition for that row still commits (it is already past lease)
+// and the sweep advances. Any other store error still rolls back the whole
+// batch (existing atomicity + 503 mapping for store outages).
 func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 	var rows []*models.UsageEvent
 	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
@@ -353,12 +392,27 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 		counters := s.counters.WithTx(tx)
 		for _, e := range rows {
 			if err := counters.Release(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
+				if errors.Is(err, repositories.ErrCounterDrift) {
+					// One drifted row must not wedge the batch (the next
+					// sweep selects the same oldest rows): log it with the
+					// distinct drift key and advance to the next row. The
+					// event transition for this row still commits — it is
+					// already past lease — while a human reconciles the
+					// counter.
+					logger.Report(ctx, "counter drift during sweep release", common.Internal(),
+						"userID", e.UserID, "counter", string(e.CounterKey), "periodKey", e.PeriodKey,
+						"cause", err.Error())
+					continue
+				}
 				return err
 			}
 		}
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, repositories.ErrCounterDrift) {
+			return 0, mapSettleError(ctx, err, "sweep")
+		}
 		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
 		logger.Report(ctx, "sweep failed", appErr, "cause", err.Error())
 		return 0, appErr
@@ -367,46 +421,6 @@ func (s *UsageService) SweepExpired(ctx context.Context) (int, error) {
 		slog.InfoContext(ctx, "swept expired reservations", "count", len(rows))
 	}
 	return len(rows), nil
-}
-
-// RefundCommitted returns settled charges for one idempotency base (spec
-// §8.1 engine-loss refund): the engine forgot a session the meter already
-// settled, so the committed events move back to released and each used
-// amount is returned, in one transaction. A base with nothing committed is
-// a silent no-op. Returns the total credits refunded.
-func (s *UsageService) RefundCommittedTx(ctx context.Context, tx *gorm.DB, userID, idempotencyBase string) (int, error) {
-	keys := voiceChargeKeys(idempotencyBase)
-	refunded, err := s.events.WithTx(tx).RefundCommitted(ctx, userID, keys)
-	if err != nil {
-		return 0, err
-	}
-	counters := s.counters.WithTx(tx)
-	total := 0
-	for _, e := range refunded {
-		if err := counters.Refund(ctx, e.UserID, e.CounterKey, e.PeriodKey, e.Amount); err != nil {
-			return 0, err
-		}
-		total += e.Amount
-	}
-	return total, nil
-}
-
-func (s *UsageService) RefundCommitted(ctx context.Context, userID, idempotencyBase string) (int, error) {
-	var total int
-	err := s.tx.Run(ctx, func(tx *gorm.DB) error {
-		var err error
-		total, err = s.RefundCommittedTx(ctx, tx, userID, idempotencyBase)
-		return err
-	})
-	if err != nil {
-		appErr := common.ServiceUnavailable("policy unavailable").WithCode(common.CodePolicyUnavailable)
-		logger.Report(ctx, "refund committed failed", appErr, "userID", userID, "base", idempotencyBase, "cause", err.Error())
-		return 0, appErr
-	}
-	if total > 0 {
-		slog.InfoContext(ctx, "committed usage refunded", "userID", userID, "base", idempotencyBase, "credits", total)
-	}
-	return total, nil
 }
 
 // StartSweeper runs SweepExpired on the house cadence until the context is
@@ -493,25 +507,39 @@ func resetAtFor(period enums.UsagePeriod, now time.Time, loc *time.Location) *ti
 	return &next
 }
 
-// currentUsage reads the live used+reserved total for one counter inside the
-// Reserve transaction so the denial can report used/remaining. A read
-// failure degrades to zeros — the denial itself (429) still stands.
-func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, userID string, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining int) {
-	rows, err := counters.ListByUser(ctx, userID)
-	if err != nil {
-		return 0, 0
+// resetAtForPrincipal is the first instant of the principal's next period —
+// the cycle boundary for cycled month principals, the calendar math
+// otherwise. Advisory (Decide) and authoritative (Reserve) denials report
+// the same instant. Total periods never reset: nil.
+func resetAtForPrincipal(p Principal, period enums.UsagePeriod, now time.Time, loc *time.Location) *time.Time {
+	if period == enums.UsagePeriodMonth && p.SubID != "" && !p.CycleAnchor.IsZero() {
+		_, _, reset := CycleBounds(p.CycleAnchor, now, loc)
+		return &reset
 	}
-	key := periodKeyFor(lim.Period, now, loc)
+	return resetAtFor(period, now, loc)
+}
+
+// currentUsage reads the live used+reserved total and current-period grant
+// for one counter inside the Reserve transaction so the denial can report
+// used/remaining. A read failure degrades to zeros — the denial itself (429)
+// still stands.
+func currentUsage(ctx context.Context, counters repositories.UsageCounterRepository, p Principal, counter enums.CounterKind, lim Limit, now time.Time, loc *time.Location) (used, remaining, granted int) {
+	rows, err := counters.ListByUser(ctx, p.UserID)
+	if err != nil {
+		return 0, 0, 0
+	}
+	key := cycleKeyFor(p, lim.Period, now, loc)
 	for _, r := range rows {
 		if r.CounterKey == counter && r.PeriodKey == key {
 			used = r.Used + r.Reserved
+			granted = r.Granted
 		}
 	}
-	remaining = lim.Value - used
+	remaining = lim.Value + granted - used
 	if remaining < 0 {
 		remaining = 0
 	}
-	return used, remaining
+	return used, remaining, granted
 }
 
 func firstReservationID(found map[string]*models.UsageEvent) string {

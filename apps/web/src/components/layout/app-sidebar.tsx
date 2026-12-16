@@ -13,6 +13,7 @@ import {
 	House,
 	Info,
 	NotebookPen,
+	Settings,
 	ShieldCheck,
 	Sparkles,
 } from "lucide-react";
@@ -41,7 +42,6 @@ import {
 	SidebarMenuSubItem,
 	useSidebar,
 } from "#/components/ui/sidebar";
-import { useEntitlements } from "#/features/payments/entitlements";
 import { useProfile } from "#/features/profiles/queries";
 import { AccountButton } from "#/integrations/clerk/account-button";
 import { isAdminClaims } from "#/lib/roles";
@@ -149,11 +149,6 @@ export function AppSidebar() {
 	});
 	const { sessionClaims } = useAuth();
 	const isAdmin = isAdminClaims(sessionClaims);
-	// The pricing entry is a quota upsell, not a content unlock: all content
-	// is free, so it retires once the caller is on a paid plan (or is an
-	// admin, who never needs it).
-	const { data: entitlements } = useEntitlements();
-	const isFree = entitlements?.plan === "free";
 
 	return (
 		<Sidebar collapsible="icon">
@@ -209,19 +204,22 @@ export function AppSidebar() {
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					) : null}
-					{!isAdmin && isFree ? (
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								asChild
-								tooltip={m["payments.pricing.crumb"]()}
-							>
-								<Link to={APP_ROUTES.PAYMENTS.PRICING} className="font-medium">
-									<Sparkles data-icon="inline-start" />
-									<span>{m["payments.pricing.crumb"]()}</span>
-								</Link>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-					) : null}
+					<SidebarMenuItem>
+						<SidebarMenuButton asChild tooltip={m["payments.pricing.crumb"]()}>
+							<Link to={APP_ROUTES.PAYMENTS.PRICING} className="font-medium">
+								<Sparkles data-icon="inline-start" />
+								<span>{m["payments.pricing.crumb"]()}</span>
+							</Link>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+					<SidebarMenuItem>
+						<SidebarMenuButton asChild tooltip={m["settings.nav.label"]()}>
+							<Link to={APP_ROUTES.SETTINGS} className="font-medium">
+								<Settings data-icon="inline-start" />
+								<span>{m["settings.nav.label"]()}</span>
+							</Link>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
 					<SidebarMenuItem>
 						<SidebarMenuButton asChild tooltip={m["about.crumb"]()}>
 							<Link to={APP_ROUTES.ABOUT} className="font-medium">

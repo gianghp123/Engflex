@@ -4,6 +4,7 @@ export const APP_ROUTES = {
 	LANDING: "/",
 	HOME: "/home",
 	ABOUT: "/about",
+	SETTINGS: "/settings",
 	PRICING: "/pricing",
 	CONTACT: "/contact",
 	ONBOARDING: "/onboarding",
@@ -26,6 +27,7 @@ export const APP_ROUTES = {
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		DETAIL: "/vocabulary/$itemId",
+		REVIEW: "/vocabulary/review",
 	},
 	VOICE: {
 		LIST: "/voice",

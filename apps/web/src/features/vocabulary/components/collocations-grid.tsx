@@ -5,15 +5,15 @@ import { m } from "#/paraglide/messages";
 export function CollocationsGrid({
 	collocations,
 }: {
-	collocations: Collocation[];
+	collocations: Collocation[] | null;
 }) {
-	if (collocations.length === 0) return null;
+	if (!collocations || collocations.length === 0) return null;
 	return (
 		<section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
 			<h2 className="text-sm font-bold tracking-tight text-foreground">
 				{m["vocabulary.detail.collocationsTitle"]()}
 			</h2>
-			<div className="grid gap-3 md:grid-cols-2">
+			<div className="grid gap-3">
 				{collocations.map((collocation) => (
 					<div
 						key={collocation.phrase}

@@ -13,3 +13,14 @@ export interface UpdateProfile {
   dailyCommitmentMin: number /* int */;
   topics: InterestTopic[];
 }
+/**
+ * UpdateUserSettings edits the central per-user app settings row. Bounds
+ * mirror the user_settings CHECK constraints, guarded by common constants
+ * (limits_test.go). Required fields: the settings are always sent whole.
+ */
+export interface UpdateUserSettings {
+  newPerDay: number /* int */;
+  reviewsPerDay: number /* int */;
+  requestRetention: number /* float64 */;
+  maximumInterval: number /* int */;
+}

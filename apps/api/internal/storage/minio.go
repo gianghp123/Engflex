@@ -45,6 +45,19 @@ func splitEndpoint(raw string) (host string, secure bool) {
 	}
 }
 
+// Exists reports whether an object is already in the bucket. A missing object
+// is a normal false, not an error; any other MinIO failure is returned.
+func (c *Client) Exists(ctx context.Context, bucket, key string) (bool, error) {
+	_, err := c.mc.StatObject(ctx, bucket, key, minio.StatObjectOptions{})
+	if err == nil {
+		return true, nil
+	}
+	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		return false, nil
+	}
+	return false, err
+}
+
 // Upload writes one object, overwriting any existing object at the same
 // key. Returns the key unchanged — callers map it to a public URL
 // themselves (see stories' /api/media/stories/{key} convention).

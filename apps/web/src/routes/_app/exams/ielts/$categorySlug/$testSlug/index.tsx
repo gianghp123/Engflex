@@ -315,7 +315,6 @@ function IeltsTestConfiguration({ test }: { test: ExamTestDetail }) {
 							</div>
 
 							<SubmitButton
-								size="lg"
 								onClick={handleStart}
 								pending={start.isPending}
 								disabled={!hydrated || selectedParts.length === 0}

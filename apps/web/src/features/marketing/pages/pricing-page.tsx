@@ -144,7 +144,7 @@ export function PricingPageMarkup({ catalog }: { catalog: PricingCatalog }) {
 						{/* Same shape as About: Mo in the right column, below the copy
 						    once the hero stacks. */}
 						<div className="l-hero-mo">
-							<MoMascot variant="surprised" size={240} />
+							<MoMascot variant="wave" size={240} />
 						</div>
 					</div>
 				</div>

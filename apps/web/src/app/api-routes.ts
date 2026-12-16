@@ -10,6 +10,7 @@ export const API_ROUTES = {
 	PROFILES: {
 		ME: "/profiles/me",
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
+		SETTINGS: "/profiles/settings",
 	},
 	PRONUNCIATION: {
 		RESPEAK: "/pronunciation/respeak",
@@ -23,7 +24,15 @@ export const API_ROUTES = {
 		LOOKUP: "/vocabulary-items/lookup",
 		IPA: "/vocabulary-items/ipa",
 		GENERATE: "/vocabulary-items/generate",
+		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
+		REVIEWS: (id: ApiId) => `/vocabulary-items/${id}/reviews`,
+	},
+	VOCABULARY_REVIEWS: {
+		QUEUE: "/vocabulary-reviews/queue",
+		SUBMIT: "/vocabulary-reviews",
+		RELEARN: "/vocabulary-reviews/relearn",
+		TODAY: "/vocabulary-reviews/today",
 	},
 	VOCABULARY_DECKS: {
 		LIST: "/vocabulary-decks",
@@ -78,11 +87,11 @@ export const API_ROUTES = {
 		PREMIUM_LIMIT: (plan: ApiId) => `/admin/premium/limits/${plan}`,
 		PREMIUM_ACTION_COSTS: "/admin/premium/action-costs",
 		USER_USAGE: (id: ApiId) => `/admin/users/${id}/usage`,
+		USER_CREDIT_GRANT: (id: ApiId) => `/admin/users/${id}/credits/grant`,
 		VOICE_SETTINGS: "/admin/voice-settings",
 		CONVERSATION_REPORTS: "/admin/conversation-reports",
 		CONVERSATION_REPORT_RESOLVE: (id: ApiId) =>
 			`/admin/conversation-reports/${id}/resolve`,
-		CONVERSATION_REFUND: (id: ApiId) => `/admin/conversations/${id}/refund`,
 		CONVERSATIONS_ATTENTION: "/admin/conversations/attention",
 	},
 	PAYMENTS: {
@@ -93,9 +102,6 @@ export const API_ROUTES = {
 	},
 	PRICING: {
 		CATALOG: "/pricing",
-	},
-	MARKETING: {
-		LANDING: "/marketing/landing",
 	},
 	PERSONAS: {
 		LIST: "/personas",
@@ -209,8 +215,13 @@ export const API_ROUTES = {
 	EXAMS: {
 		CATEGORIES: {
 			LIST: "/exam-categories",
+			ADMIN_LIST: "/admin/exam-categories",
 			CREATE: "/exam-categories",
+			UPDATE: (id: ApiId) => `/exam-categories/${id}`,
+			DELETE: (id: ApiId) => `/exam-categories/${id}`,
 			TESTS: (categoryId: ApiId) => `/exam-categories/${categoryId}/tests`,
+			ADMIN_TESTS: (categoryId: ApiId) =>
+				`/admin/exam-categories/${categoryId}/tests`,
 		},
 		TESTS: {
 			BY_ID: (id: ApiId) => `/exam-tests/${id}`,
@@ -221,6 +232,7 @@ export const API_ROUTES = {
 			DELETE: (id: ApiId) => `/exam-tests/${id}`,
 			PUBLISH: (id: ApiId) => `/exam-tests/${id}/publish`,
 			UNPUBLISH: (id: ApiId) => `/exam-tests/${id}/unpublish`,
+			UPLOAD: "/exam-tests/upload",
 			// Separate from BY_ID: that one strips answer keys for
 			// learners, authoring needs the whole document.
 			AUTHORING: (id: ApiId) => `/admin/exam-tests/${id}`,

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "lookup": {
+    "placeholder": "Tra một từ hoặc câu…",
+    "tab": {
+      "dictionary": "Từ điển",
+      "translate": "Dịch"
+    },
+    "translation": {
+      "title": "Bản dịch",
+      "action": "Dịch",
+      "hint": "Nhấn Enter hoặc Dịch.",
+      "translating": "Đang dịch…",
+      "failed": "Không dịch được. Vui lòng thử lại.",
+      "rateLimited": "Bạn đã dịch quá nhiều — vui lòng đợi một lát rồi thử lại.",
+      "empty": "Nhập một câu để dịch.",
+      "unavailable": "Chọn ngôn ngữ giải thích khác tiếng Anh để dịch.",
+      "tooLong": "Bản dịch giới hạn {max} ký tự.",
+      "fallback": "Không có trong từ điển — đã dịch thay."
+    },
+    "close": "Đóng"
+  }
+}
