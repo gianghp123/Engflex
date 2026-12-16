@@ -54,7 +54,18 @@
         "easy": "Dễ",
         "normal": "Vừa",
         "hard": "Khó",
-        "locked": "Bạn có thể chọn mức khác khi bắt đầu lượt mới."
+        "description": {
+          "easy": "Điền khoảng 1/3 số từ trong câu",
+          "normal": "Điền khoảng 1/2 số từ trong câu",
+          "hard": "Nghe và gõ lại toàn bộ câu"
+        },
+        "switchTitle": "Đổi chế độ luyện?",
+        "switchConfirm": "Đổi chế độ sẽ xóa tiến độ hiện tại và bắt đầu lượt mới.",
+        "switchAction": "Đổi và bắt đầu mới"
+      },
+      "check": {
+        "submit": "Kiểm tra",
+        "incomplete": "Một số từ còn thiếu hoặc chưa đúng. Hãy kiểm tra lại các ô được đánh dấu."
       },
       "hints": {
         "reveal": "Hiện từ {index}",
@@ -77,12 +88,8 @@
         "sound": "Âm thanh phản hồi"
       },
       "review": {
-        "hinted": "Đã nộp có gợi ý",
-        "submitted": "Đã nộp",
-        "pending": "Chưa nộp",
         "lineScore": "{earned}/{total} điểm",
         "noScore": "Chưa có điểm",
-        "details": "Chi tiết câu",
         "finalScore": "Điểm cả lượt: {score}%",
         "hintCount": "Đã dùng gợi ý cho {count} từ",
         "restart": "Luyện lượt mới"

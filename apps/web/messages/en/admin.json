@@ -186,15 +186,73 @@
     },
     "exams": {
       "page": {
-        "title": "TOEIC exams",
+        "title": "Exams",
         "categories": "Categories",
         "tests": "Tests",
         "select": "Select a category to view its tests.",
-        "invalidCategory": "Title and slug are required; slugs must be unique.",
+        "invalidCategory": "Title and valid lowercase slug are required; slugs must be unique.",
         "noTests": "No tests in this collection yet."
+      },
+      "tabs": {
+        "toeic": "TOEIC",
+        "ielts": "IELTS"
+      },
+      "categories": {
+        "edit": "Edit category",
+        "delete": "Delete category",
+        "createTitle": "Create exam category",
+        "editTitle": "Edit exam category",
+        "slugLockedHint": "Slug cannot be changed while this category has tests.",
+        "noSubType": "None"
+      },
+      "filters": {
+        "search": "Search by title",
+        "allStatuses": "All statuses",
+        "allSkills": "All skills",
+        "allSubTypes": "All formats"
+      },
+      "columns": {
+        "attempts": "Attempts"
+      },
+      "media": {
+        "uploadAudio": "Upload audio (.mp3)",
+        "uploadImage": "Upload image",
+        "uploaded": "Media uploaded to MinIO",
+        "needSlug": "Enter a valid test slug (lowercase letters, digits, hyphens) before uploading media.",
+        "copySourceId": "Copy sourceId",
+        "copied": "Copied sourceId",
+        "preview": "Open media"
+      },
+      "ielts": {
+        "editorTitle": "Edit IELTS test",
+        "skillLabel": "Skill",
+        "subTypeLabel": "Format",
+        "sectionsHeader": "Structure",
+        "sectionsAndQuestions": "{sections} sec · {questions} Q",
+        "jsonLabel": "IELTS Content JSON",
+        "importJson": "Import .json",
+        "importedJson": "JSON imported",
+        "formatJson": "Format JSON",
+        "invalidJson": "Content must be a valid JSON object.",
+        "invalidMeta": "Title and a valid lowercase hyphenated slug are required.",
+        "summarySections": "{count} sections",
+        "summaryQuestions": "{count} questions",
+        "summaryAssets": "{count} assets",
+        "skill": {
+          "reading": "Reading",
+          "listening": "Listening",
+          "writing": "Writing",
+          "speaking": "Speaking",
+          "full": "Full"
+        },
+        "subType": {
+          "academic": "Academic",
+          "generalTraining": "General Training"
+        }
       },
       "editor": {
         "title": "Edit test",
+        "validationWarning": "Draft is not publishable yet",
         "assets": "Assets",
         "addAsset": "Add asset reference",
         "parts": "Parts",

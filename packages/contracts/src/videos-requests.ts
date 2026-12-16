@@ -6,6 +6,7 @@
 export interface StartVideoAttempt {
   type: AttemptType;
   level?: string;
+  reset?: boolean;
 }
 export interface SaveVideoProgress {
   dictationVersion?: number /* int */;

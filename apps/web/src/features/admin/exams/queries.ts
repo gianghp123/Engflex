@@ -9,13 +9,16 @@ import { examKeys } from "#/features/exams/queries";
 import {
 	createExamCategory,
 	createExamTest,
+	deleteExamCategory,
 	deleteExamTest,
 	getAuthoringTest,
 	listAdminExamCategories,
 	listAdminExamTests,
 	publishExamTest,
 	unpublishExamTest,
+	updateExamCategory,
 	updateExamTest,
+	uploadExamMedia,
 } from "./service";
 
 export const adminExamKeys = {
@@ -94,6 +97,20 @@ export function useCreateExamCategory() {
 	return useAuthoringMutation(createExamCategory);
 }
 
+export function useUpdateExamCategory() {
+	return useAuthoringMutation(
+		({
+			id,
+			...payload
+		}: { id: string } & Parameters<typeof updateExamCategory>[1]) =>
+			updateExamCategory(id, payload),
+	);
+}
+
+export function useDeleteExamCategory() {
+	return useAuthoringMutation((id: string) => deleteExamCategory(id));
+}
+
 export function useCreateExamTest() {
 	return useAuthoringMutation(createExamTest);
 }
@@ -118,4 +135,8 @@ export function usePublishExamTest() {
 
 export function useUnpublishExamTest() {
 	return useAuthoringMutation((id: string) => unpublishExamTest(id));
+}
+
+export function useUploadExamMedia() {
+	return useMutation({ mutationFn: uploadExamMedia });
 }

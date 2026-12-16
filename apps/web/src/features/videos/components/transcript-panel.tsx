@@ -23,7 +23,6 @@ export function TranscriptPanel({
 	onSelect,
 	onEdit,
 	dictationStatus,
-	onDetails,
 }: {
 	transcripts: VideoTranscriptResponse[];
 	activeIndex: number;
@@ -36,11 +35,9 @@ export function TranscriptPanel({
 	onEdit?: (index: number) => void;
 	dictationStatus?: (id: string) => {
 		submitted: boolean;
-		hinted: boolean;
 		earned?: number;
 		total?: number;
 	};
-	onDetails?: (index: number) => void;
 }) {
 	const value = Math.round(progress);
 	return (
@@ -101,36 +98,16 @@ export function TranscriptPanel({
 										#{line.sequence}
 									</span>
 									{state ? (
-										<div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-											<span>
-												{state.submitted
-													? state.hinted
-														? m["videos.dictation.review.hinted"]()
-														: m["videos.dictation.review.submitted"]()
-													: m["videos.dictation.review.pending"]()}
+										state.submitted ? (
+											<span className="text-xs text-muted-foreground">
+												{state.earned !== undefined && state.total !== undefined
+													? m["videos.dictation.review.lineScore"]({
+															earned: state.earned,
+															total: state.total,
+														})
+													: m["videos.dictation.review.noScore"]()}
 											</span>
-											{state.submitted ? (
-												<>
-													<span>
-														{state.earned !== undefined &&
-														state.total !== undefined
-															? m["videos.dictation.review.lineScore"]({
-																	earned: state.earned,
-																	total: state.total,
-																})
-															: m["videos.dictation.review.noScore"]()}
-													</span>
-													<Button
-														type="button"
-														variant="ghost"
-														size="sm"
-														onClick={() => onDetails?.(index)}
-													>
-														{m["videos.dictation.review.details"]()}
-													</Button>
-												</>
-											) : null}
-										</div>
+										) : null
 									) : (
 										<div className="flex items-center">
 											<Button

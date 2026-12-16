@@ -59,6 +59,11 @@ export interface CreateCategory {
   type: ExamType;
   subType?: ExamSubType;
 }
+export interface UpdateCategory {
+  slug: string;
+  title: string;
+  subType?: ExamSubType;
+}
 
 //////////
 // source: history.go

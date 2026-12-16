@@ -11,11 +11,40 @@ from study4_content import has_class, nodes, question_number, text, walk
 
 
 def source_skill(data):
-    source = urlsplit(data.get("source", {}).get("url", ""))
+    source_meta = data.get("source", {})
+    source = urlsplit(source_meta.get("url", ""))
     if source.scheme != "https" or source.hostname not in {"study4.com", "www.study4.com"}:
         return None
-    match = re.match(r"^/tests/\d+/ielts-[^/]*-(listening|reading)-[^/]+/", source.path)
-    return match[1] if match else None
+    match = re.match(r"^/tests/\d+/[^/]*ielts[^/]*-(listening|reading)(?:-[^/]*)?/", source.path)
+    if match:
+        return match[1]
+    explicit_skill = str(source_meta.get("skill") or "").strip().lower()
+    if explicit_skill in {"listening", "reading"}:
+        return explicit_skill
+    tags = [str(tag).strip().lower() for tag in (source_meta.get("tags") or [])]
+    if any("ielts" in tag for tag in tags):
+        for candidate in ("listening", "reading"):
+            if candidate in tags:
+                return candidate
+    return None
+
+
+def source_sub_type(data):
+    source_meta = data.get("source", {})
+    explicit = str(source_meta.get("sub_type") or "").strip().lower()
+    if explicit in {"academic", "general_training"}:
+        return explicit
+    tags = [str(tag).strip().lower() for tag in (source_meta.get("tags") or [])]
+    if any("general" in tag for tag in tags):
+        return "general_training"
+    if any("academic" in tag for tag in tags):
+        return "academic"
+    path = urlsplit(source_meta.get("url", "")).path.lower()
+    if "/gt-ielts-" in path or "general" in path:
+        return "general_training"
+    if "/ielts-" in path:
+        return "academic"
+    return None
 
 
 def validate_ielts_export(data):

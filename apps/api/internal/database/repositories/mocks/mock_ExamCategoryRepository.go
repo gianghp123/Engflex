@@ -48,6 +48,72 @@ func (_m *MockExamCategoryRepository) EXPECT() *MockExamCategoryRepository_Expec
 	return &MockExamCategoryRepository_Expecter{mock: &_m.Mock}
 }
 
+// CountTests provides a mock function for the type MockExamCategoryRepository
+func (_mock *MockExamCategoryRepository) CountTests(ctx context.Context, id string) (int64, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountTests")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (int64, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) int64); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockExamCategoryRepository_CountTests_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountTests'
+type MockExamCategoryRepository_CountTests_Call struct {
+	*mock.Call
+}
+
+// CountTests is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockExamCategoryRepository_Expecter) CountTests(ctx any, id any) *MockExamCategoryRepository_CountTests_Call {
+	return &MockExamCategoryRepository_CountTests_Call{Call: _e.mock.On("CountTests", ctx, id)}
+}
+
+func (_c *MockExamCategoryRepository_CountTests_Call) Run(run func(ctx context.Context, id string)) *MockExamCategoryRepository_CountTests_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_CountTests_Call) Return(n int64, err error) *MockExamCategoryRepository_CountTests_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_CountTests_Call) RunAndReturn(run func(ctx context.Context, id string) (int64, error)) *MockExamCategoryRepository_CountTests_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Create provides a mock function for the type MockExamCategoryRepository
 func (_mock *MockExamCategoryRepository) Create(ctx context.Context, category *models.ExamCategory) error {
 	ret := _mock.Called(ctx, category)
@@ -101,6 +167,63 @@ func (_c *MockExamCategoryRepository_Create_Call) Return(err error) *MockExamCat
 }
 
 func (_c *MockExamCategoryRepository_Create_Call) RunAndReturn(run func(ctx context.Context, category *models.ExamCategory) error) *MockExamCategoryRepository_Create_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Delete provides a mock function for the type MockExamCategoryRepository
+func (_mock *MockExamCategoryRepository) Delete(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockExamCategoryRepository_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockExamCategoryRepository_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *MockExamCategoryRepository_Expecter) Delete(ctx any, id any) *MockExamCategoryRepository_Delete_Call {
+	return &MockExamCategoryRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, id)}
+}
+
+func (_c *MockExamCategoryRepository_Delete_Call) Run(run func(ctx context.Context, id string)) *MockExamCategoryRepository_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_Delete_Call) Return(err error) *MockExamCategoryRepository_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, id string) error) *MockExamCategoryRepository_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -237,6 +360,63 @@ func (_c *MockExamCategoryRepository_List_Call) Return(examCategoryCatalogs []*m
 }
 
 func (_c *MockExamCategoryRepository_List_Call) RunAndReturn(run func(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error)) *MockExamCategoryRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Update provides a mock function for the type MockExamCategoryRepository
+func (_mock *MockExamCategoryRepository) Update(ctx context.Context, category *models.ExamCategory) error {
+	ret := _mock.Called(ctx, category)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.ExamCategory) error); ok {
+		r0 = returnFunc(ctx, category)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockExamCategoryRepository_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MockExamCategoryRepository_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - category *models.ExamCategory
+func (_e *MockExamCategoryRepository_Expecter) Update(ctx any, category any) *MockExamCategoryRepository_Update_Call {
+	return &MockExamCategoryRepository_Update_Call{Call: _e.mock.On("Update", ctx, category)}
+}
+
+func (_c *MockExamCategoryRepository_Update_Call) Run(run func(ctx context.Context, category *models.ExamCategory)) *MockExamCategoryRepository_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *models.ExamCategory
+		if args[1] != nil {
+			arg1 = args[1].(*models.ExamCategory)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_Update_Call) Return(err error) *MockExamCategoryRepository_Update_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_Update_Call) RunAndReturn(run func(ctx context.Context, category *models.ExamCategory) error) *MockExamCategoryRepository_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }

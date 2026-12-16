@@ -151,6 +151,17 @@ export interface AuthoringTest {
   createdAt: string /* RFC3339 */;
   updatedAt: string /* RFC3339 */;
 }
+/**
+ * UploadedExamMedia is returned after uploading an audio or image asset for an
+ * exam test to MinIO. SourceID and SHA256 plug directly into the exam content's
+ * assets array; URL is the same-origin media forward path for previewing.
+ */
+export interface UploadedExamMedia {
+  sourceId: string;
+  sha256: string;
+  type: string;
+  url: string;
+}
 
 //////////
 // source: ielts.go

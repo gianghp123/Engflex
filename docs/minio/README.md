@@ -23,9 +23,7 @@ Phiên làm việc sau cần đọc file này trước khi thêm, đổi tên ho
 | `ielts` | Media đề (`<category>/<test>/{audio,images}/*`); `content.json` nằm ở seed bucket |
 | `engflex-seed` | Private, versioned, không anonymous policy. Chứa `bundles/<id>/` + `latest.json` và `published/` (JSON đã publish) |
 
-Số lượng object không ghi tay ở đây nữa vì đã lỗi thời (từng ghi 554/138/7,
-trong khi trạng thái local hiện tại là 20 story object, 65 TOEIC object,
-0 IELTS object). Nguồn đúng cho inventory là `manifest.json` của seed bundle;
+Số lượng object không ghi tay ở đây nữa vì đã lỗi thời (cập nhật ngày 16/12/2026: bucket `ielts` có 18 object gồm 7 object `ielts-academic` và 11 ảnh `ielts-general`; bucket `toeic` có 429 object; bucket `engflex-seed` có 88 `content.json` gồm 64 `published/ielts/ielts-general/` và 24 `published/toeic/toeic-lr-collection-{2,3,4}/`). Nguồn đúng cho inventory là `manifest.json` của seed bundle;
 bucket runtime chỉ phục vụ media. Quy trình seed đầy đủ nằm ở tài liệu local-only
 `docs/seed/README.md` (gitignored, không commit) và plan `docs/plans/2026-12-05-minio-seed-bundle-migration.md`.
 
@@ -153,6 +151,9 @@ Prefix đang có:
 
 - `toeic/ets-2024/ets-2024-test-02/` — 18 object.
 - `toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-1/` đến `...-test-9/` — tổng 120 object.
+- `toeic/toeic-lr-collection-2/toeic-lr-collection-2-test-2/` đến `...-test-10/` (9 đề) — tổng 107 object media + 9 `content.json` trong `engflex-seed/published/toeic/toeic-lr-collection-2/`.
+- `toeic/toeic-lr-collection-3/` (`...-test-3`, `...-test-4`, `...-test-6` đến `...-test-10`, 7 đề) — tổng 84 object media + 7 `content.json` trong `engflex-seed/published/toeic/toeic-lr-collection-3/`.
+- `toeic/toeic-lr-collection-4/` (`...-test-1` đến `...-test-6`, `...-test-8`, `...-test-9`, 8 đề) — tổng 100 object media + 8 `content.json` trong `engflex-seed/published/toeic/toeic-lr-collection-4/`.
 
 Ví dụ phân biệt identity với object key:
 
@@ -197,17 +198,15 @@ ielts/                           # bucket media-only
 - `content.json` private trong seed bucket (`engflex-seed/published/ielts/...`); policy chỉ cho anonymous đọc `*/*/audio/*` và `*/*/images/*`.
 - Publisher: `apps/api/scripts/publish_ielts.py`; adapter: `scripts/study4_ielts_content.py`.
   Chạy bằng uv environment của `scripts/toeic_pipeline` với `--group study4`.
-- Tổng 7 object (~45.1 MB). Đã đọc lại và xác minh hash cả 7 object; anonymous
-  đọc JSON trả 403, Range request tới media trả 206. Reading không có media nên
-  không tạo folder rỗng `audio/` hoặc `images/`.
-- Schema IELTS đã giữ audio theo section, transcript review, context dạng cây
-  có bảng/merged cells/ảnh theo nhóm câu hỏi và đáp án nguồn/biến thể tường minh.
+  - `ielts-academic/ielts-collection-1-listening-test-1`, `...-reading-test-1`: 7 object cũ từ 11/11/2026 (bao gồm 4 audio, 1 ảnh, 2 `content.json` trước khi chuyển `content.json` sang `engflex-seed`).
+  - `ielts-general/*`: 11 ảnh minh họa/sơ đồ/flow-chart (`.png`/`.jpg`) của các đề Reading có hình (`gt-ielts-collection-1-reading-test-1`, `...-1-reading-test-5`, `...-3-reading-test-7`, `...-4-reading-test-5`, `...-5-reading-test-1`, `ielts-general-sample-reading-test-15-2`, `...-16-2`, ...).
+  - `engflex-seed/published/ielts/ielts-general/`: 64 `content.json` (48 đề `gt-ielts-collection-1..5` + 16 đề `ielts-general-sample-reading-test-1..16`), mỗi đề 40 câu, đã validate qua `go run ./cmd/validate-ielts` và xác minh SHA-256. Các đề Reading không có ảnh không tạo folder rỗng `audio/` hoặc `images/` trong bucket `ielts`.
 - Route media web đã hỗ trợ IELTS qua `isIeltsMediaKey`; JSON bị chặn (404), media hỗ trợ Range (206).
-- DB `exam_tests`: Listening `59dae7d8-7c9f-42da-b237-d6c7db39e8cd`, Reading
-  `e5a01334-993f-4efc-ab17-335c83301014`; source keys `study4_6842`, `study4_6832`.
-  Cùng category Academic `af4f06b2-520d-47c9-83df-8b1555f25e25`.
-- Importer `apps/api/scripts/import_ielts.py` kiểm tra lại Go parser, đủ 40 câu,
-  category/subtype và hash media trước transaction. Mặc định dry-run; `--apply`
+- DB `exam_tests`:
+  - `ielts-academic` (`af4f06b2-520d-47c9-83df-8b1555f25e25`): Listening `59dae7d8-7c9f-42da-b237-d6c7db39e8cd` (`study4_6842`), Reading `e5a01334-993f-4efc-ab17-335c83301014` (`study4_6832`).
+  - `ielts-general` (`fdfe70c2-9f33-46c9-892a-3facb59bd6f8`): 64 đề Reading (`study4_6892`–`study4_6939` và `study4_4676`–`study4_4691`), đều ở trạng thái `published` (`origin = 'import'`).
+- Importer `apps/api/scripts/import_ielts.py` đọc `content.json` từ `engflex-seed/published/ielts/<category>/<test>/content.json`, kiểm tra lại Go parser, đủ 40 câu,
+  category/subtype và hash media trước transaction, rồi ghi với `status = 'published'`, `origin = 'import'`. Mặc định dry-run; `--apply`
   mới ghi DB. Chạy lại dữ liệu giống hệt là no-op, dữ liệu khác bị từ chối ghi đè.
 - Taking API không trả đáp án, giải thích hay transcript; review sau nộp mới có.
   FE render passage/context/bảng/ảnh, phát audio theo section; tiến độ autosave
