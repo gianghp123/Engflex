@@ -1,3 +1,4 @@
+import type { DictationLevel } from "#/features/videos/dictation";
 import { browserPreferences } from "#/lib/browser-preferences";
 
 export const VIDEO_SPEEDS = [0.75, 1, 1.25, 1.5];
@@ -12,6 +13,7 @@ const defaults = {
 	largeVideo: false,
 	showCorrect: true,
 	soundFeedback: true,
+	dictationLevel: "easy" as DictationLevel,
 };
 export type VideoPreferences = typeof defaults;
 function parse(raw: unknown, speeds = VIDEO_SPEEDS): VideoPreferences {
@@ -23,9 +25,15 @@ function parse(raw: unknown, speeds = VIDEO_SPEEDS): VideoPreferences {
 				? speeds.includes(value.speed ?? 0)
 					? value.speed
 					: 1
-				: typeof value[key as keyof VideoPreferences] === "boolean"
-					? value[key as keyof VideoPreferences]
-					: fallback,
+				: key === "dictationLevel"
+					? value.dictationLevel === "easy" ||
+						value.dictationLevel === "normal" ||
+						value.dictationLevel === "hard"
+						? value.dictationLevel
+						: fallback
+					: typeof value[key as keyof VideoPreferences] === "boolean"
+						? value[key as keyof VideoPreferences]
+						: fallback,
 		]),
 	) as VideoPreferences;
 }

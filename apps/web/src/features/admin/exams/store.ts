@@ -1,4 +1,10 @@
-import type { ExamReviewContent } from "@engflex/contracts";
+import type {
+	ExamReviewContent,
+	ExamSkill,
+	ExamSubType,
+	IeltsAsset,
+	IeltsReviewContent,
+} from "@engflex/contracts";
 
 /**
  * The editor's in-memory shape for one test.
@@ -18,7 +24,20 @@ export interface ExamDraft {
 	id: string;
 	slug: string;
 	content: ExamReviewContent;
+	validationError?: string;
 }
+
+export interface IeltsExamDraft {
+	id: string;
+	slug: string;
+	title: string;
+	skill: ExamSkill;
+	subType: ExamSubType;
+	contentJson: string;
+	validationError?: string;
+}
+
+export const EXAM_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function newExamDraft(): ExamDraft {
 	const id = crypto.randomUUID();
@@ -36,6 +55,126 @@ export function newExamDraft(): ExamDraft {
 			parts: [],
 		},
 	};
+}
+
+export function newIeltsDraft(defaultSubType?: ExamSubType): IeltsExamDraft {
+	const id = crypto.randomUUID();
+	const subType: ExamSubType = defaultSubType ?? "academic";
+	const starter: IeltsReviewContent = {
+		schemaVersion: "1.0.0",
+		testId: "",
+		title: "",
+		skill: "reading",
+		subType,
+		sections: [
+			{
+				sectionNumber: 1,
+				title: "Section 1",
+				passages: [
+					{
+						id: "passage-1",
+						title: "Passage 1",
+						label: null,
+						content: [{ id: "p-1", label: null, text: "" }],
+					},
+				],
+				questionGroups: [
+					{
+						id: "group-1",
+						type: "multiple_choice",
+						title: "Questions 1-1",
+						instructions: "Choose the correct letter, A, B, C or D.",
+						questions: [
+							{
+								id: "q-1",
+								questionNumber: 1,
+								stem: "",
+								options: [
+									{ key: "A", text: "" },
+									{ key: "B", text: "" },
+									{ key: "C", text: "" },
+									{ key: "D", text: "" },
+								],
+								correctKey: "A",
+								correctKeys: [],
+								correctAnswers: [],
+								explanation: null,
+								vietnameseExplanation: null,
+								sourceAnswer: null,
+							},
+						],
+						context: [],
+					},
+				],
+				audioAssetId: null,
+				transcript: [],
+			},
+		],
+		assets: [],
+	};
+	return {
+		id,
+		slug: "",
+		title: "",
+		skill: "reading",
+		subType,
+		contentJson: JSON.stringify(starter, null, 2),
+	};
+}
+
+export type IeltsJsonSummary =
+	| {
+			ok: true;
+			value: Record<string, unknown>;
+			sectionsCount: number;
+			questionsCount: number;
+			assets: IeltsAsset[];
+	  }
+	| {
+			ok: false;
+			error: string;
+	  };
+
+export function summarizeIeltsJson(raw: string): IeltsJsonSummary {
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return { ok: false, error: "JSON root must be an object" };
+		}
+		const obj = parsed as Record<string, unknown>;
+		const sections = Array.isArray(obj.sections) ? obj.sections : [];
+		let questionsCount = 0;
+		for (const section of sections) {
+			if (!section || typeof section !== "object") continue;
+			const groups = (section as Record<string, unknown>).questionGroups;
+			if (!Array.isArray(groups)) continue;
+			for (const group of groups) {
+				if (!group || typeof group !== "object") continue;
+				const questions = (group as Record<string, unknown>).questions;
+				if (Array.isArray(questions)) questionsCount += questions.length;
+			}
+		}
+		const assets: IeltsAsset[] = Array.isArray(obj.assets)
+			? obj.assets.filter(
+					(a): a is IeltsAsset =>
+						Boolean(a) &&
+						typeof a === "object" &&
+						typeof (a as Record<string, unknown>).sourceId === "string",
+				)
+			: [];
+		return {
+			ok: true,
+			value: obj,
+			sectionsCount: sections.length,
+			questionsCount,
+			assets,
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : "Invalid JSON",
+		};
+	}
 }
 
 // The legacy in-memory TanStack store and its CategoryDraft shape used to

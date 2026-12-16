@@ -1,5 +1,4 @@
 import type { VideoTranscriptResponse } from "@engflex/contracts";
-import type { checkDictation } from "#/features/videos/dictation";
 import { m } from "#/paraglide/messages";
 
 export function DictationNotes({
@@ -28,32 +27,5 @@ export function DictationNotes({
 				</p>
 			) : null}
 		</div>
-	);
-}
-
-export function DictationWordResults({
-	slots,
-	revealed,
-	scored,
-}: {
-	slots: ReturnType<typeof checkDictation>["slots"];
-	revealed: number[];
-	scored: boolean;
-}) {
-	return (
-		<ul className="flex flex-wrap gap-2">
-			{slots.map(({ word, blankIndex, position }) => (
-				<li key={position} className="chip px-2 py-1 text-sm">
-					<span lang="en">{word}</span>
-					{blankIndex !== undefined && scored ? (
-						<span className="ml-1 text-xs text-muted-foreground">
-							{revealed.includes(position)
-								? m["videos.dictation.feedback.revealed"]()
-								: m["videos.dictation.feedback.correct"]()}
-						</span>
-					) : null}
-				</li>
-			))}
-		</ul>
 	);
 }

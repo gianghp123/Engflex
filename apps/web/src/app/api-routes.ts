@@ -211,6 +211,8 @@ export const API_ROUTES = {
 		CATEGORIES: {
 			LIST: "/exam-categories",
 			CREATE: "/exam-categories",
+			UPDATE: (id: ApiId) => `/exam-categories/${id}`,
+			DELETE: (id: ApiId) => `/exam-categories/${id}`,
 			TESTS: (categoryId: ApiId) => `/exam-categories/${categoryId}/tests`,
 		},
 		TESTS: {
@@ -222,6 +224,7 @@ export const API_ROUTES = {
 			DELETE: (id: ApiId) => `/exam-tests/${id}`,
 			PUBLISH: (id: ApiId) => `/exam-tests/${id}/publish`,
 			UNPUBLISH: (id: ApiId) => `/exam-tests/${id}/unpublish`,
+			UPLOAD: "/exam-tests/upload",
 			// Separate from BY_ID: that one strips answer keys for
 			// learners, authoring needs the whole document.
 			AUTHORING: (id: ApiId) => `/admin/exam-tests/${id}`,

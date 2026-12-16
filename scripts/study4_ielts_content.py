@@ -14,6 +14,20 @@ def context_block(node, asset_ids):
     if "text" in node:
         return {"tag": "text", "text": node["text"]}
     tag = node.get("tag")
+    if tag == "table" and any(child.get("tag") == "caption" for child in node.get("children", [])):
+        captions = [
+            context_block(grandchild, asset_ids)
+            for child in node["children"]
+            if child.get("tag") == "caption"
+            for grandchild in child.get("children", [])
+        ]
+        rest = [context_block(child, asset_ids) for child in node["children"] if child.get("tag") != "caption"]
+        table_block = {"tag": "table"}
+        if rest:
+            table_block["children"] = rest
+        return {"tag": "div", "children": [*captions, table_block]}
+    if tag == "caption":
+        tag = "p"
     if tag not in SAFE_TAGS:
         raise ValueError(f"Unsupported source context tag: {tag}")
     block = {"tag": tag}
@@ -37,18 +51,37 @@ def answer_variants(source):
     alternatives = re.split(r"\s*\[OR\]\s*", source, flags=re.I)
     values = []
     for alternative in alternatives:
-        if "/" in alternative:
-            match = re.fullmatch(r"([^/\s]+)/([^/\s]+)(\s+.*)?", alternative)
-            if not match:
-                raise ValueError(f"Ambiguous answer alternative: {source}")
-            pending = [match[1] + (match[3] or ""), match[2] + (match[3] or "")]
+        alternative = re.sub(r"/{2,}", "/", alternative)
+        # Handle Study4 shorthand where '/' separates whole-phrase reductions
+        # (e.g. "more disposable incomes/disposable incomes/incomes").
+        slash_parts = [part.strip() for part in alternative.split("/")]
+        if len(slash_parts) > 1 and " " in slash_parts[0] and all(part and part in slash_parts[0] for part in slash_parts[1:]):
+            pending = list(slash_parts)
         else:
-            pending = [alternative]
+            # Keep whitespace inside (...) attached to its token so forms like
+            # "25 per( )cent/%" split slashes before expanding optional spaces.
+            tokens = re.findall(r"(?:\([^)]*\)|\S)+", alternative)
+            slash_tokens = [tok for tok in tokens if "/" in tok]
+            allow_multi = len(slash_tokens) > 1 and any(
+                any(re.fullmatch(r"\d+(?:\.\d+)?", part) for part in tok.split("/"))
+                for tok in slash_tokens
+            )
+            if len(slash_tokens) > 1 and not allow_multi:
+                raise ValueError(f"Ambiguous answer alternative: {source}")
+            pending = [""]
+            for token in tokens:
+                choices = token.split("/") if "/" in token else [token]
+                if any(not c for c in choices):
+                    raise ValueError(f"Ambiguous answer alternative: {source}")
+                pending = [f"{prev} {c}".strip() for prev in pending for c in choices]
         while pending:
             candidate = pending.pop(0)
-            optional = re.search(r"\(([^()]+)\)", candidate)
+            optional = re.search(r"\(([^()]*)\)", candidate)
             if optional:
-                pending.extend([candidate[:optional.start()] + suffix + candidate[optional.end():] for suffix in ("", optional[1])])
+                # Empty "()" in Study4 means optional space (e.g. "per()cent").
+                expansions = ("", " ") if optional[1] == "" else ("", optional[1])
+                # Prepend expansions in order so left-hand slash alternatives keep source order.
+                pending = [candidate[:optional.start()] + suffix + candidate[optional.end():] for suffix in expansions] + pending
                 continue
             value = " ".join(candidate.split())
             if not value or any(c in value for c in "()[]/"):
@@ -60,35 +93,82 @@ def answer_variants(source):
 
 def group_type(instruction):
     value = instruction.lower()
-    if "yes" in value and "not given" in value and "views" in value:
+    if "yes" in value and "no" in value and "not given" in value:
         return "yes_no_not_given"
     if "true" in value and "not given" in value:
         return "true_false_not_given"
-    for phrase, kind in (("label the diagram", "diagram_labeling"), ("correct heading", "matching_headings"),
+    if "label the diagram" in value:
+        if any(w in value for w in ("one word", "no more than", "from the text", "from the passage")):
+            return "diagram_completion"
+        return "diagram_labeling"
+    for phrase, kind in (("complete the diagram", "diagram_completion"),
+                         ("correct heading", "matching_headings"),
                          ("complete the table", "table_completion"), ("complete the notes", "note_completion"),
+                         ("complete the sentences", "sentence_completion"),
+                         ("complete the flow chart", "flow_chart_completion"),
+                         ("complete the flow-chart", "flow_chart_completion"),
+                         ("complete the flowchart", "flow_chart_completion"),
                          ("complete the summary", "summary_completion"), ("answer the questions", "short_answer"),
-                         ("choose the correct letter", "multiple_choice"), ("which paragraph", "matching_information")):
+                         ("choose the correct letter", "multiple_choice"), ("choose the appropriate letter", "multiple_choice"),
+                         ("write the correct letter, a, b, c", "multiple_choice"),
+                         ("which paragraph", "matching_information"),
+                         ("which section", "matching_information"), ("which advertisement", "matching_information"),
+                         ("which places", "matching_information"), ("in the following situations", "matching_information"),
+                         ("mentions each", "matching_information"), ("for which ", "matching_information"),
+                         ("belong to", "matching_information"), ("look at the ", "matching_information")):
         if phrase in value:
             return kind
-    if any(phrase in value for phrase in ("match each", "choose four answers", "choose six answers", "who will be responsible")):
+    if any(phrase in value for phrase in (
+        "match each", "matches each", "match the statements", "choose four answers", "choose six answers",
+        "choose two correct letters", "choose three correct letters", "choose two letters",
+        "which two of the following", "which three of the following",
+        "complete each sentence with the correct ending", "classify the following",
+        "most suitable", "who will be responsible",
+    )):
         return "matching"
+    if any(phrase in value for phrase in ("choose one word", "choose only one word", "choose no more than", "write no more than")):
+        return "note_completion"
     raise ValueError(f"Unrecognized IELTS question group: {instruction[:100]}")
+
+
+ROMAN_UPPER = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
+ROMAN_LOWER = [r.lower() for r in ROMAN_UPPER]
 
 
 def shared_options(contexts, kind):
     options = []
     for ctx in contexts:
         for node in walk(ctx):
-            if node.get("tag") not in {"p", "li"}:
-                continue
-            match = re.fullmatch(r"([A-Z]|[ivx]+)\.\s+(.+)", text(node), re.S)
-            if match:
-                options.append({"key": match[1], "text": match[2].strip()})
-    if not options and kind in {"diagram_labeling", "matching_information"}:
-        match = re.search(r"\b([A-Z])\s*[-–]\s*([A-Z])\b", "\n".join(text(c) for c in contexts))
-        if not match:
+            if node.get("tag") in {"p", "li"}:
+                match = re.fullmatch(r"([A-Z]|[ivx]+|[IVX]+)\.\s+(.+)", text(node), re.S)
+                if match:
+                    options.append({"key": match[1], "text": match[2].strip()})
+            elif node.get("tag") == "tr":
+                cells = [c for c in node.get("children", []) if c.get("tag") in {"td", "th"}]
+                if len(cells) == 2:
+                    key_match = re.fullmatch(r"([A-Z]|[ivx]+|[IVX]+)\.?", text(cells[0]).strip())
+                    label = text(cells[1]).strip()
+                    if key_match and label:
+                        options.append({"key": key_match[1], "text": label})
+    if not options and kind in {"diagram_labeling", "matching_information", "matching", "matching_headings"}:
+        joined = "\n".join(text(c) for c in contexts)
+        match = re.search(r"\b([A-Z])\s*[-–]\s*([A-Z])\b", joined)
+        roman_upper = re.search(r"\b([IVX]+)\s*[-–]\s*([IVX]+)\b", joined)
+        roman_lower = re.search(r"\b([ivx]+)\s*[-–]\s*([ivx]+)\b", joined)
+        letter_list = re.search(r"\b([A-Z](?:\s*,\s*[A-Z])*\s*(?:,?\s*(?:and|or)\s*[A-Z]))\b", joined)
+        if match and ord(match[1]) < ord(match[2]):
+            options = [{"key": chr(code), "text": chr(code)} for code in range(ord(match[1]), ord(match[2]) + 1)]
+        elif roman_upper and roman_upper[1] in ROMAN_UPPER and roman_upper[2] in ROMAN_UPPER:
+            start, end = ROMAN_UPPER.index(roman_upper[1]), ROMAN_UPPER.index(roman_upper[2])
+            options = [{"key": r, "text": r} for r in ROMAN_UPPER[start:end + 1]]
+        elif roman_lower and roman_lower[1] in ROMAN_LOWER and roman_lower[2] in ROMAN_LOWER:
+            start, end = ROMAN_LOWER.index(roman_lower[1]), ROMAN_LOWER.index(roman_lower[2])
+            options = [{"key": r, "text": r} for r in ROMAN_LOWER[start:end + 1]]
+        elif letter_list:
+            letters = re.findall(r"[A-Z]", letter_list[1])
+            options = [{"key": ch, "text": ch} for ch in letters]
+        else:
             raise ValueError("Missing explicit letter range in source instructions")
-        options = [{"key": chr(code), "text": chr(code)} for code in range(ord(match[1]), ord(match[2]) + 1)]
     if kind in {"yes_no_not_given", "true_false_not_given"}:
         values = ["YES", "NO", "NOT GIVEN"] if kind.startswith("yes") else ["TRUE", "FALSE", "NOT GIVEN"]
         options = [{"key": value, "text": value} for value in values]
@@ -103,7 +183,8 @@ def make_question(wrapper, prefix, kind, options):
     answer = one([text(n).split(":", 1)[1].strip() for n in walk(source)
                   if has_class(n, "text-success") and text(n).startswith("Đáp án đúng:")], "explicit IELTS answer")
     choices = []
-    for choice in nodes(source, "form-check"):
+    form_checks = nodes(source, "form-check")
+    for choice in form_checks:
         control = one([n for n in walk(choice) if n.get("tag") == "input"], "option input")
         label = text(one([n for n in walk(choice) if n.get("tag") == "label"], "option label"))
         key = control["value"]
@@ -118,8 +199,16 @@ def make_question(wrapper, prefix, kind, options):
     stems = nodes(source, "question-text")
     if stems:
         question["stem"] = text(one(stems, "question stem"))
-    if kind in {"short_answer", "note_completion", "table_completion", "summary_completion"}:
+    if kind in {"short_answer", "note_completion", "table_completion", "summary_completion", "sentence_completion", "flow_chart_completion", "diagram_completion"}:
         question["correctAnswers"] = answer_variants(answer)
+    elif not form_checks and ("/" in answer or "+" in answer):
+        if "+" in answer and "/" not in answer:
+            parts = [part.strip() for part in answer.split("+") if part.strip()]
+            if not parts:
+                raise ValueError(f"Unresolved source answer notation: {answer}")
+            question["correctAnswers"] = parts
+        else:
+            question["correctAnswers"] = answer_variants(answer)
     else:
         if answer not in {option["key"] for option in choices}:
             raise ValueError(f"Question {number}: correct key missing from options")
@@ -184,7 +273,10 @@ def build_content(data, test_root, *, category_slug, test_slug, sub_type):
                 section["audioAssetId"] = one(list(ids), "section audio")
             elif not has_class(ctx, "context-transcript"):
                 paragraphs = [n for n in walk(ctx) if n.get("tag") in {"p", "li"}]
-                section["passages"].append({"id": f"{test_slug}_s{index}_passage",
+                pid = f"{test_slug}_s{index}_passage"
+                if section["passages"]:
+                    pid = f"{pid}_{len(section['passages']) + 1}"
+                section["passages"].append({"id": pid,
                     "content": [{"id": f"s{index}_p{j}", "text": text(n)} for j, n in enumerate(paragraphs, 1)]})
         if content["skill"] == "listening":
             english, vietnamese = transcript_lines(part)

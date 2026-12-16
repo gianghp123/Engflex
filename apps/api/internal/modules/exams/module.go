@@ -1,6 +1,8 @@
 package exams
 
 import (
+	"log/slog"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -12,21 +14,30 @@ import (
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
 	"engflex-api/internal/server/middleware"
+	"engflex-api/internal/storage"
 )
 
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, accessSvc *access.Services) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, minioCfg config.MinioConfig, accessSvc *access.Services) {
 	categories := repositories.NewExamCategoryRepository(db)
 	tests := repositories.NewExamTestRepository(db)
 	attempts := repositories.NewAttemptRepository(db)
 	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
-	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests))
+	storageClient, err := storage.NewClient(minioCfg)
+	if err != nil {
+		slog.Warn("exams: minio client unavailable, uploads disabled", "error", err)
+		storageClient = nil
+	}
+	authoringCtl := controllers.NewAuthoringController(services.NewAuthoringService(categories, tests), storageClient)
 	admin := []gin.HandlerFunc{middleware.RequireAuth(), middleware.RequireAdmin()}
 	rg.GET("/exam-categories", middleware.RequireAuth(), ctl.ListCategories)
 	// Admin-gated: creating a category shapes the public catalogue, and
 	// this route shipped with RequireAuth alone, so any signed-in learner
 	// could add one.
-	rg.POST("/exam-categories", middleware.RequireAuth(), middleware.RequireAdmin(), ctl.CreateCategory)
+	rg.POST("/exam-categories", append(admin, ctl.CreateCategory)...)
+	rg.PUT("/exam-categories/:id", append(admin, ctl.UpdateCategory)...)
+	rg.DELETE("/exam-categories/:id", append(admin, ctl.DeleteCategory)...)
 	rg.GET("/exam-categories/:categoryId/tests", middleware.RequireAuth(), ctl.ListTests)
+	rg.POST("/exam-tests/upload", append(admin, authoringCtl.UploadMedia)...)
 	rg.GET("/exam-tests/:id", middleware.RequireAuth(), ctl.GetTest)
 	rg.GET("/exam-tests/by-slug/:slug", middleware.RequireAuth(), ctl.GetTestBySlug)
 	rg.POST("/exam-tests/:id/attempts", middleware.RequireAuth(), ctl.Start)

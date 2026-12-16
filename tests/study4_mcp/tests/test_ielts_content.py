@@ -25,6 +25,18 @@ class IeltsContentTests(unittest.TestCase):
             "(the) royal antelope": ["royal antelope", "the royal antelope"],
             "66/sixty-six Lake": ["66 Lake", "sixty-six Lake"],
             "splayed hooves [OR] long, splayed hooves": ["splayed hooves", "long, splayed hooves"],
+            "29/twenty-nine centimeters/cm/centimetres": [
+                "29 centimeters", "29 cm", "29 centimetres",
+                "twenty-nine centimeters", "twenty-nine cm", "twenty-nine centimetres",
+            ],
+            "25 per( )cent/% [OR] 25%": ["25 percent", "25 per cent", "25 %", "25%"],
+            "17 %/per()cent": ["17 %", "17 percent", "17 per cent"],
+            "more disposable incomes/disposable incomes/incomes": [
+                "more disposable incomes", "disposable incomes", "incomes",
+            ],
+            "cancel/rearrange (it) [OR] cancel//rearrange (it)": [
+                "cancel", "cancel it", "rearrange", "rearrange it",
+            ],
         }.items():
             self.assertEqual(answer_variants(source), expected)
         with self.assertRaises(ValueError):
@@ -79,8 +91,14 @@ class IeltsContentTests(unittest.TestCase):
             source = Path(directory) / "diagram.png"
             source.write_bytes(image)
             media = [{"path": source, "key": "academic/test/images/diagram.png", "sha256": hashlib.sha256(image).hexdigest(), "contentType": "image/png"}]
-            self.assertEqual(publisher.publish(client, content, media, "academic", "test"), "academic/test/content.json")
-        self.assertEqual([call.args[1] for call in client.put_object.call_args_list], ["academic/test/images/diagram.png", "academic/test/content.json"])
+            self.assertEqual(
+                publisher.publish(client, content, media, "academic", "test"),
+                "published/ielts/academic/test/content.json",
+            )
+        self.assertEqual(
+            [call.args[1] for call in client.put_object.call_args_list],
+            ["academic/test/images/diagram.png", "published/ielts/academic/test/content.json"],
+        )
         policy = json.loads(client.set_bucket_policy.call_args.args[1])
         resources = policy["Statement"][0]["Resource"]
         self.assertTrue(all("/audio/" in r or "/images/" in r for r in resources))

@@ -37,3 +37,13 @@ type AuthoringTest struct {
 	CreatedAt       time.Time `json:"createdAt"`
 	UpdatedAt       time.Time `json:"updatedAt"`
 }
+
+// UploadedExamMedia is returned after uploading an audio or image asset for an
+// exam test to MinIO. SourceID and SHA256 plug directly into the exam content's
+// assets array; URL is the same-origin media forward path for previewing.
+type UploadedExamMedia struct {
+	SourceID string `json:"sourceId"`
+	SHA256   string `json:"sha256"`
+	Type     string `json:"type"`
+	URL      string `json:"url"`
+}

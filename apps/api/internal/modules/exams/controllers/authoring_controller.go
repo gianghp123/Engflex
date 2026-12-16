@@ -1,16 +1,28 @@
 package controllers
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"path"
+	"regexp"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
+	"engflex-api/internal/logger"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/dtos/responses"
 	"engflex-api/internal/modules/exams/services"
+	"engflex-api/internal/storage"
 )
 
 // maxContentBytes caps one uploaded question document. A full TOEIC test
@@ -18,12 +30,18 @@ import (
 // a runaway client from streaming a gigabyte into memory.
 const maxContentBytes = 16 << 20
 
+// maxMediaUploadBytes caps one admin-uploaded exam audio/image asset.
+const maxMediaUploadBytes = 50 * 1024 * 1024
+
+var mediaSlugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
 type AuthoringController struct {
 	authoring *services.AuthoringService
+	storage   *storage.Client
 }
 
-func NewAuthoringController(authoring *services.AuthoringService) *AuthoringController {
-	return &AuthoringController{authoring: authoring}
+func NewAuthoringController(authoring *services.AuthoringService, storageClient *storage.Client) *AuthoringController {
+	return &AuthoringController{authoring: authoring, storage: storageClient}
 }
 
 func toAuthoringDTO(d *services.Draft) responses.AuthoringTest {
@@ -171,4 +189,113 @@ func (h *AuthoringController) DeleteTest(c *gin.Context) {
 		return
 	}
 	common.OK(c, "exam test deleted", nil)
+}
+
+// UploadMedia godoc
+// @Summary      Upload an exam audio or image asset to MinIO
+// @Description  Stores media under bucket toeic|ielts at <categorySlug>/<testSlug>/(audio|images)/<testSlug>-<id>.<ext> and returns sourceId + sha256.
+// @Tags         exams
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        examType     formData string true  "Exam type (toeic or ielts)"
+// @Param        categorySlug formData string true  "Category slug"
+// @Param        testSlug     formData string true  "Test slug"
+// @Param        kind         formData string false "Expected asset kind (audio or image)"
+// @Param        file         formData file   true  "Audio (.mp3) or image (.jpg, .png, .webp, .gif)"
+// @Success      200 {object} common.ApiResponse{data=responses.UploadedExamMedia}
+// @Router       /exam-tests/upload [post]
+func (h *AuthoringController) UploadMedia(c *gin.Context) {
+	if h.storage == nil {
+		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
+		return
+	}
+	examType := enums.ExamType(strings.TrimSpace(c.PostForm("examType")))
+	if examType != enums.ExamTypeTOEIC && examType != enums.ExamTypeIELTS {
+		common.Fail(c, common.BadRequest("examType must be toeic or ielts"))
+		return
+	}
+	categorySlug := strings.TrimSpace(c.PostForm("categorySlug"))
+	testSlug := strings.TrimSpace(c.PostForm("testSlug"))
+	if !mediaSlugPattern.MatchString(categorySlug) || !mediaSlugPattern.MatchString(testSlug) {
+		common.Fail(c, common.BadRequest("categorySlug and testSlug must be lowercase words separated by single hyphens"))
+		return
+	}
+	file, err := c.FormFile("file")
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	if file.Size > maxMediaUploadBytes {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "file too large"))
+		return
+	}
+	ext := strings.ToLower(path.Ext(file.Filename))
+	if ext == ".jpeg" {
+		ext = ".jpg"
+	}
+	var folder, mediaType, fallbackMIME string
+	switch ext {
+	case ".mp3":
+		folder, mediaType, fallbackMIME = "audio", "audio", "audio/mpeg"
+	case ".jpg":
+		folder, mediaType, fallbackMIME = "images", "image", "image/jpeg"
+	case ".png":
+		folder, mediaType, fallbackMIME = "images", "image", "image/png"
+	case ".webp":
+		folder, mediaType, fallbackMIME = "images", "image", "image/webp"
+	case ".gif":
+		folder, mediaType, fallbackMIME = "images", "image", "image/gif"
+	default:
+		common.Fail(c, common.BadRequest("unsupported media format; expected mp3, jpg, png, webp, or gif"))
+		return
+	}
+	if requestedKind := strings.TrimSpace(c.PostForm("kind")); requestedKind != "" && requestedKind != mediaType {
+		common.Fail(c, common.BadRequest("uploaded file type does not match requested kind"))
+		return
+	}
+
+	f, err := file.Open()
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, maxMediaUploadBytes+1))
+	if err != nil {
+		common.Fail(c, common.BadRequest("failed to read uploaded file"))
+		return
+	}
+	if len(data) == 0 {
+		common.Fail(c, common.BadRequest("uploaded file is empty"))
+		return
+	}
+	if len(data) > maxMediaUploadBytes {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "file too large"))
+		return
+	}
+
+	sum := sha256.Sum256(data)
+	hash := hex.EncodeToString(sum[:])
+	suffix := strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
+	filename := fmt.Sprintf("%s-%s%s", testSlug, suffix, ext)
+	bucket := string(examType)
+	objectKey := fmt.Sprintf("%s/%s/%s/%s", categorySlug, testSlug, folder, filename)
+	contentType := file.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = fallbackMIME
+	}
+	if err := h.storage.Upload(c.Request.Context(), bucket, objectKey, bytes.NewReader(data), int64(len(data)), contentType); err != nil {
+		logger.Report(c.Request.Context(), "exam media upload failed", common.Internal(), "bucket", bucket, "key", objectKey, "error", err)
+		common.Fail(c, common.Internal())
+		return
+	}
+	sourceID := fmt.Sprintf("%s/%s", bucket, objectKey)
+	common.OK(c, "exam media uploaded", responses.UploadedExamMedia{
+		SourceID: sourceID,
+		SHA256:   hash,
+		Type:     mediaType,
+		URL:      "/api/media/" + sourceID,
+	})
 }

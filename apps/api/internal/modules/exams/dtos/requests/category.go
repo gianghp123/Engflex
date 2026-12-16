@@ -8,3 +8,9 @@ type CreateCategory struct {
 	Type    enums.ExamType     `json:"type" binding:"required,oneof=toeic ielts"`
 	SubType *enums.ExamSubType `json:"subType,omitempty" binding:"omitempty,oneof=academic general_training"`
 }
+
+type UpdateCategory struct {
+	Slug    string             `json:"slug" binding:"required"`
+	Title   string             `json:"title" binding:"required"`
+	SubType *enums.ExamSubType `json:"subType,omitempty" binding:"omitempty,oneof=academic general_training"`
+}

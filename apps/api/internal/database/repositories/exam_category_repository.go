@@ -11,6 +11,9 @@ import (
 
 type ExamCategoryRepository interface {
 	Create(ctx context.Context, category *models.ExamCategory) error
+	Update(ctx context.Context, category *models.ExamCategory) error
+	Delete(ctx context.Context, id string) error
+	CountTests(ctx context.Context, id string) (int64, error)
 	List(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error)
 	GetByID(ctx context.Context, id string) (*models.ExamCategory, error)
 }
@@ -23,6 +26,54 @@ func NewExamCategoryRepository(db *gorm.DB) ExamCategoryRepository {
 
 func (r *examCategoryRepository) Create(ctx context.Context, category *models.ExamCategory) error {
 	return r.db.WithContext(ctx).Create(category).Error
+}
+
+func (r *examCategoryRepository) Update(ctx context.Context, category *models.ExamCategory) error {
+	parsed, err := parseID(category.ID, "categoryId")
+	if err != nil {
+		return err
+	}
+	res := r.db.WithContext(ctx).Model(&models.ExamCategory{}).
+		Where("id = ?", parsed).
+		Updates(map[string]any{
+			"slug":     category.Slug,
+			"title":    category.Title,
+			"sub_type": category.SubType,
+		})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *examCategoryRepository) Delete(ctx context.Context, id string) error {
+	parsed, err := parseID(id, "categoryId")
+	if err != nil {
+		return err
+	}
+	res := r.db.WithContext(ctx).Delete(&models.ExamCategory{}, "id = ?", parsed)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *examCategoryRepository) CountTests(ctx context.Context, id string) (int64, error) {
+	parsed, err := parseID(id, "categoryId")
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	if err := r.db.WithContext(ctx).Model(&models.ExamTest{}).Where("category_id = ?", parsed).Count(&count).Error; err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func (r *examCategoryRepository) List(ctx context.Context, examType enums.ExamType) ([]*models.ExamCategoryCatalog, error) {

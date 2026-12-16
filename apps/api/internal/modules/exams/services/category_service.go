@@ -44,3 +44,80 @@ func (s *CatalogService) CreateCategory(ctx context.Context, req requests.Create
 	slog.InfoContext(ctx, "exam category created", "categoryID", category.ID)
 	return category, nil
 }
+
+func (s *CatalogService) UpdateCategory(ctx context.Context, id string, req requests.UpdateCategory) (*models.ExamCategory, error) {
+	slug := strings.TrimSpace(req.Slug)
+	title := strings.TrimSpace(req.Title)
+	if slug == "" || title == "" {
+		return nil, common.BadRequest("slug and title are required")
+	}
+	if slug == "history" {
+		return nil, common.BadRequest(`slug "history" is reserved by the exam history route`)
+	}
+	if !slugPattern.MatchString(slug) {
+		return nil, common.BadRequest("slug must be lowercase words separated by single hyphens")
+	}
+	existing, err := s.categories.GetByID(ctx, id)
+	if err != nil {
+		appErr := common.FromDBError(err, "exam category")
+		logger.Report(ctx, "load exam category for update failed", appErr, "categoryID", id)
+		return nil, appErr
+	}
+	if req.SubType != nil {
+		if *req.SubType != enums.ExamSubTypeAcademic && *req.SubType != enums.ExamSubTypeGeneralTraining {
+			return nil, common.BadRequest("invalid exam subtype")
+		}
+		if existing.Type != enums.ExamTypeIELTS {
+			return nil, common.BadRequest("subType is only supported for IELTS")
+		}
+	}
+	if slug != existing.Slug {
+		count, err := s.categories.CountTests(ctx, id)
+		if err != nil {
+			appErr := common.FromDBError(err, "exam category")
+			logger.Report(ctx, "count exam tests for category update failed", appErr, "categoryID", id)
+			return nil, appErr
+		}
+		if count > 0 {
+			return nil, common.Conflict("cannot change category slug while exam tests exist")
+		}
+	}
+	existing.Slug = slug
+	existing.Title = title
+	if existing.Type == enums.ExamTypeIELTS {
+		existing.SubType = req.SubType
+	} else {
+		existing.SubType = nil
+	}
+	if err := s.categories.Update(ctx, existing); err != nil {
+		appErr := common.FromDBError(err, "exam category")
+		logger.Report(ctx, "update exam category failed", appErr, "categoryID", id)
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "exam category updated", "categoryID", existing.ID)
+	return existing, nil
+}
+
+func (s *CatalogService) DeleteCategory(ctx context.Context, id string) error {
+	if _, err := s.categories.GetByID(ctx, id); err != nil {
+		appErr := common.FromDBError(err, "exam category")
+		logger.Report(ctx, "load exam category for delete failed", appErr, "categoryID", id)
+		return appErr
+	}
+	count, err := s.categories.CountTests(ctx, id)
+	if err != nil {
+		appErr := common.FromDBError(err, "exam category")
+		logger.Report(ctx, "count exam tests for category delete failed", appErr, "categoryID", id)
+		return appErr
+	}
+	if count > 0 {
+		return common.Conflict("cannot delete category while exam tests exist")
+	}
+	if err := s.categories.Delete(ctx, id); err != nil {
+		appErr := common.FromDBError(err, "exam category")
+		logger.Report(ctx, "delete exam category failed", appErr, "categoryID", id)
+		return appErr
+	}
+	slog.InfoContext(ctx, "exam category deleted", "categoryID", id)
+	return nil
+}

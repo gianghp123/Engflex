@@ -80,6 +80,7 @@ export * from './assist-requests.ts';
 export * from './assist-responses.ts';
 export type {
   CreateCategory as CreateExamCategory,
+  UpdateCategory as UpdateExamCategory,
   CreateExamTest,
   UpdateExamTest,
   PatchAttempt as PatchExamAttempt,
@@ -92,6 +93,7 @@ export type {
   TestMetadata as ExamTestMetadata,
   TestDetail as ExamTestDetail,
   AuthoringTest as ExamAuthoringTest,
+  UploadedExamMedia,
   ExamAttempt,
   ExamAttemptSummary,
   ExamStatistics,

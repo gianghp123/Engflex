@@ -1,3 +1,4 @@
+import type { ExamType } from "@engflex/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import { APP_ROUTES } from "#/app/app-route";
 import { useBreadcrumbs } from "#/app/breadcrumbs";
@@ -8,25 +9,35 @@ import { m } from "#/paraglide/messages";
 export const Route = createFileRoute("/admin/exams")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { categoryId?: string; page?: number } => ({
+	): { type: ExamType; categoryId?: string; page?: number } => ({
+		type: search.type === "ielts" ? "ielts" : "toeic",
 		categoryId:
 			typeof search.categoryId === "string" ? search.categoryId : undefined,
 		page: parsePage(search.page),
 	}),
 	component: AdminExamsPage,
 });
+
 function AdminExamsPage() {
 	useBreadcrumbs([
-		{ label: m["admin.nav.exams"](), to: APP_ROUTES.ADMIN.EXAMS },
+		{ label: m["admin.nav.overview"](), to: APP_ROUTES.ADMIN.OVERVIEW },
+		{ label: m["admin.nav.exams"]() },
 	]);
-	const { categoryId, page } = Route.useSearch();
+	const { type, categoryId, page } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	return (
 		<AdminExams
+			examType={type}
 			categoryId={categoryId}
 			page={page ?? 1}
-			onNavigate={(id, nextPage) => {
-				void navigate({ search: { categoryId: id, page: nextPage } });
+			onNavigate={(next) => {
+				void navigate({
+					search: {
+						type: next.type ?? type,
+						categoryId: next.categoryId,
+						page: next.page ?? 1,
+					},
+				});
 			}}
 		/>
 	);

@@ -19,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[3]
 def read_package(client, source_id, key):
     if not re.fullmatch(r"\d+", source_id):
         raise ValueError("Expected numeric Study4 source ID")
-    match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/content\.json", key)
+    normalized = key.removeprefix("published/ielts/")
+    match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/content\.json", normalized)
     if not match:
         raise ValueError("Invalid IELTS content key")
-    response = client.get_object("ielts", key)
+    category, slug = match.groups()
+    seed_key = f"published/ielts/{category}/{slug}/content.json"
+    response = client.get_object("engflex-seed", seed_key)
     try:
         raw = response.read()
     finally:
@@ -30,7 +33,6 @@ def read_package(client, source_id, key):
         response.release_conn()
     subprocess.run(["go", "run", "./cmd/validate-ielts"], cwd=ROOT / "apps/api", input=raw, check=True)
     content = json.loads(raw)
-    category, slug = match.groups()
     if content["testId"] != slug or content["skill"] not in {"reading", "listening"}:
         raise ValueError("IELTS package identity/skill mismatch")
     if [q["questionNumber"] for section in content["sections"] for group in section["questionGroups"] for q in group["questions"]] != list(range(1, 41)):
@@ -65,7 +67,11 @@ def main():
                         raise ValueError("Existing exam differs; refusing to overwrite")
                     results.append({"id": str(existing[0][0]), "slug": package["slug"], "status": "already-imported"})
                 elif args.apply:
-                    row = connection.execute("INSERT INTO exam_tests (category_id, source_key, slug, title, content, skill, sub_type) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id", (category[0], package["sourceKey"], package["slug"], content["title"], Jsonb(content), content["skill"], content["subType"])).fetchone()
+                    row = connection.execute(
+                        "INSERT INTO exam_tests (category_id, source_key, slug, title, content, skill, sub_type, status, origin) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,'published','import') RETURNING id",
+                        (category[0], package["sourceKey"], package["slug"], content["title"], Jsonb(content), content["skill"], content["subType"]),
+                    ).fetchone()
                     results.append({"id": str(row[0]), "slug": package["slug"], "status": "imported"})
                 else:
                     results.append({"slug": package["slug"], "status": "validated-dry-run"})

@@ -10,7 +10,7 @@ export function maskSentence(sentence: string): string {
 	return splitWords(sentence).map(maskWord).join(" ");
 }
 
-function normalizeWord(word: string): string {
+export function normalizeWord(word: string): string {
 	return word.normalize("NFC").toLowerCase().replace(/\p{P}/gu, "");
 }
 
@@ -20,11 +20,26 @@ export function dictationInputWords(draft: string) {
 	return splitWords(draft).filter((word) => normalizeWord(word));
 }
 
+export function splitWordAffixes(word: string): {
+	leading: string;
+	core: string;
+	trailing: string;
+} {
+	const leadingMatch = word.match(/^\p{P}+/u);
+	const leading = leadingMatch ? leadingMatch[0] : "";
+	const rest = word.slice(leading.length);
+	const trailingMatch = rest.match(/\p{P}+$/u);
+	const trailing = trailingMatch ? trailingMatch[0] : "";
+	const core = trailing ? rest.slice(0, -trailing.length) : rest;
+	return { leading, core: core || word, trailing };
+}
+
 export function checkDictation(
 	sentence: string,
 	draft: string,
 	level: DictationLevel = "hard",
 	answers: string[] = [],
+	revealed: number[] = [],
 ) {
 	const expected = splitWords(sentence).filter((word) => normalizeWord(word));
 	const typed = splitWords(draft).map(normalizeWord).filter(Boolean);
@@ -37,27 +52,60 @@ export function checkDictation(
 	const blankIndices = new Map(
 		positions.map((position, index) => [position, index]),
 	);
+	const validRevealed = new Set(
+		revealed.filter((position) => blankIndices.has(position)),
+	);
+	const hardAnswers = new Array<string | undefined>(expected.length);
+	if (level === "hard") {
+		const unrevealed = positions.filter((pos) => !validRevealed.has(pos));
+		if (typed.length === expected.length || validRevealed.size === 0) {
+			for (let i = 0; i < expected.length && i < typed.length; i++) {
+				hardAnswers[i] = typed[i];
+			}
+		} else {
+			unrevealed.forEach((pos, idx) => {
+				hardAnswers[pos] = typed[idx];
+			});
+		}
+	}
 	const slots = expected.map((word, index) => {
 		const blankIndex = blankIndices.get(index);
 		const parts = splitWords(answers[blankIndex ?? -1] ?? "")
 			.map(normalizeWord)
 			.filter(Boolean);
-		const answer = level === "hard" ? typed[index] : parts[0];
+		const answer = level === "hard" ? hardAnswers[index] : parts[0];
 		const status = !answer
 			? ("empty" as const)
 			: (level === "hard" || parts.length === 1) &&
 					answer === normalizeWord(word)
 				? ("correct" as const)
 				: ("incorrect" as const);
-		return { word, status, blankIndex, position: index };
+		const { leading, core, trailing } = splitWordAffixes(word);
+		return {
+			word,
+			leading,
+			core,
+			trailing,
+			status,
+			blankIndex,
+			position: index,
+		};
 	});
+	const hardLengthValid =
+		level !== "hard" ||
+		typed.length === expected.length ||
+		(validRevealed.size > 0 &&
+			typed.length === expected.length - validRevealed.size);
 	return {
 		slots,
 		complete:
 			count > 0 &&
-			(level !== "hard" || slots.length === typed.length) &&
+			hardLengthValid &&
 			slots.every(
-				(slot) => slot.blankIndex === undefined || slot.status === "correct",
+				(slot) =>
+					slot.blankIndex === undefined ||
+					validRevealed.has(slot.position) ||
+					slot.status === "correct",
 			),
 	};
 }

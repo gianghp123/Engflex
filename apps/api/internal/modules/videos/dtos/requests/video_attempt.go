@@ -5,6 +5,7 @@ import "engflex-api/internal/common/enums"
 type StartVideoAttempt struct {
 	Type  enums.AttemptType `json:"type" form:"type" binding:"required,oneof=dictation shadowing"`
 	Level *string           `json:"level,omitempty" binding:"omitempty,oneof=easy normal hard"`
+	Reset bool              `json:"reset,omitempty"`
 }
 
 type SaveVideoProgress struct {
