@@ -76,6 +76,18 @@ class ImportTests(unittest.TestCase):
                         self.assertEqual(urls["audio.wav"], result["parts"][0]["items"][0]["itemAudio"]["assetId"])
                         self.assertEqual(urls["photo.png"], result["parts"][0]["items"][0]["media"][0]["assetId"])
 
+    def test_insert_released_test_is_published(self):
+        calls = []
+        cursor = SimpleNamespace(execute=lambda query, params: calls.append((query, params)) or SimpleNamespace(fetchone=lambda: ("test-uuid",)))
+        content = {"testId": "study4_6854", "title": "TOEIC Test 3"}
+        inserted = module.insert_test(cursor, "category-id", content, "toeic-lr-collection-1-test-3", content)
+        self.assertEqual("test-uuid", inserted)
+        query, params = calls[0]
+        self.assertIn("INSERT INTO exam_tests", query)
+        self.assertIn("'published'", query)
+        self.assertEqual(("category-id", "study4_6854", "toeic-lr-collection-1-test-3", "TOEIC Test 3"), params[:4])
+        self.assertEqual(content, params[4].obj)
+
     def test_import_aborts_before_database_write_when_media_not_ready(self):
         for fault in ("release", "publish"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
