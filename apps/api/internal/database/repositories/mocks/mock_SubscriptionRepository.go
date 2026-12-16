@@ -454,6 +454,148 @@ func (_c *MockSubscriptionRepository_GetByID_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// GetCoveringByUserID provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error) {
+	ret := _mock.Called(ctx, userID, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCoveringByUserID")
+	}
+
+	var r0 *models.Subscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) (*models.Subscription, error)); ok {
+		return returnFunc(ctx, userID, at)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) *models.Subscription); ok {
+		r0 = returnFunc(ctx, userID, at)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Subscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time) error); ok {
+		r1 = returnFunc(ctx, userID, at)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionRepository_GetCoveringByUserID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCoveringByUserID'
+type MockSubscriptionRepository_GetCoveringByUserID_Call struct {
+	*mock.Call
+}
+
+// GetCoveringByUserID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+//   - at time.Time
+func (_e *MockSubscriptionRepository_Expecter) GetCoveringByUserID(ctx any, userID any, at any) *MockSubscriptionRepository_GetCoveringByUserID_Call {
+	return &MockSubscriptionRepository_GetCoveringByUserID_Call{Call: _e.mock.On("GetCoveringByUserID", ctx, userID, at)}
+}
+
+func (_c *MockSubscriptionRepository_GetCoveringByUserID_Call) Run(run func(ctx context.Context, userID string, at time.Time)) *MockSubscriptionRepository_GetCoveringByUserID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_GetCoveringByUserID_Call) Return(subscription *models.Subscription, err error) *MockSubscriptionRepository_GetCoveringByUserID_Call {
+	_c.Call.Return(subscription, err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_GetCoveringByUserID_Call) RunAndReturn(run func(ctx context.Context, userID string, at time.Time) (*models.Subscription, error)) *MockSubscriptionRepository_GetCoveringByUserID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListActiveByUserID provides a mock function for the type MockSubscriptionRepository
+func (_mock *MockSubscriptionRepository) ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListActiveByUserID")
+	}
+
+	var r0 []*models.Subscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]*models.Subscription, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []*models.Subscription); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Subscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSubscriptionRepository_ListActiveByUserID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListActiveByUserID'
+type MockSubscriptionRepository_ListActiveByUserID_Call struct {
+	*mock.Call
+}
+
+// ListActiveByUserID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+func (_e *MockSubscriptionRepository_Expecter) ListActiveByUserID(ctx any, userID any) *MockSubscriptionRepository_ListActiveByUserID_Call {
+	return &MockSubscriptionRepository_ListActiveByUserID_Call{Call: _e.mock.On("ListActiveByUserID", ctx, userID)}
+}
+
+func (_c *MockSubscriptionRepository_ListActiveByUserID_Call) Run(run func(ctx context.Context, userID string)) *MockSubscriptionRepository_ListActiveByUserID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListActiveByUserID_Call) Return(subscriptions []*models.Subscription, err error) *MockSubscriptionRepository_ListActiveByUserID_Call {
+	_c.Call.Return(subscriptions, err)
+	return _c
+}
+
+func (_c *MockSubscriptionRepository_ListActiveByUserID_Call) RunAndReturn(run func(ctx context.Context, userID string) ([]*models.Subscription, error)) *MockSubscriptionRepository_ListActiveByUserID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListAll provides a mock function for the type MockSubscriptionRepository
 func (_mock *MockSubscriptionRepository) ListAll(ctx context.Context, status enums.SubscriptionStatus, plan enums.SubscriptionPlan, search string, limit int, offset int) ([]*models.Subscription, error) {
 	ret := _mock.Called(ctx, status, plan, search, limit, offset)

@@ -88,7 +88,8 @@
       "plan": {
         "title": "Gói hiện tại",
         "free": "Miễn phí",
-        "admin": "Quản trị"
+        "admin": "Quản trị",
+        "paidThrough": "Đã thanh toán đến {date}"
       },
       "subscription": {
         "expiresOn": "Hết hạn {date}",
@@ -137,6 +138,10 @@
         "emptyBody": "Các buổi luyện nói và lượt chấm AI sẽ hiển thị ở đây sau khi bạn sử dụng.",
         "range": "Hiển thị {from}–{to} / {total}",
         "all": "{count} mục"
+      },
+      "upcoming": {
+        "title": "Gói sắp tới",
+        "window": "{start} – {end}"
       }
     }
   }

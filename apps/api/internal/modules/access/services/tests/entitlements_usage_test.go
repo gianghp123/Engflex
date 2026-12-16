@@ -63,6 +63,50 @@ func freeUsageMocks(t *testing.T) (*repomocks.MockUsageCounterRepository, *repom
 	return counters, limits, events
 }
 
+func TestMyEntitlementsPendingStackUsesCoveringPlanAndCycle(t *testing.T) {
+	now := time.Now().UTC()
+	oldStart := now.AddDate(0, 0, -10)
+	oldEnd := now.AddDate(0, 0, 20)
+	futureStart := oldEnd
+	planEnd := futureStart.AddDate(0, 3, 0)
+	planSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000b", UserID: "user_1", Plan: "3m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &futureStart, ExpiresAt: &planEnd,
+	}
+	coverSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000a", UserID: "user_1", Plan: "1m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &oldStart, ExpiresAt: &oldEnd,
+	}
+
+	subs := repomocks.NewMockSubscriptionRepository(t)
+	subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(planSub, nil).Once()
+	subs.EXPECT().GetCoveringByUserID(mock.Anything, "user_1", mock.Anything).Return(coverSub, nil).Once()
+	counters := repomocks.NewMockUsageCounterRepository(t)
+	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{{
+		UserID: "user_1", CounterKey: enums.CounterKindAICredit,
+		PeriodKey: "sub:" + coverSub.ID + ":0", Used: 99,
+	}}, nil).Once()
+	limits := repomocks.NewMockPlanFeatureLimitRepository(t)
+	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
+	costs := repomocks.NewMockActionCreditCostRepository(t)
+	costs.EXPECT().List(mock.Anything).Return(defaultCostRows(), nil).Maybe()
+	events := repomocks.NewMockUsageEventRepository(t)
+
+	svc := accessservices.NewEntitlementsService(
+		accessservices.NewPolicyService(subs, counters, limits, costs, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"}),
+		events)
+	out, err := svc.MyEntitlements(context.Background(), "user_1", false)
+	require.NoError(t, err)
+	assert.Equal(t, enums.PlanKey1M, out.Plan, "the covering plan remains active until its window ends")
+	require.NotNil(t, out.ExpiresAt)
+	assert.True(t, out.ExpiresAt.Equal(oldEnd), "expiry is the covering plan window end")
+	assert.Equal(t, 100, out.Credits.Limit, "the covering plan limit applies until its window ends")
+	assert.Equal(t, 99, out.Credits.Used, "usage is preserved")
+	assert.Equal(t, 1, out.Credits.Remaining)
+	require.NotNil(t, out.Credits.ResetAt)
+	assert.True(t, out.Credits.ResetAt.After(time.Now()), "reset stays the covering cycle boundary")
+}
+
 func TestMyUsageHistoryForwardsFilters(t *testing.T) {
 	counters, limits, events := freeUsageMocks(t)
 	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -359,6 +403,55 @@ func TestMyUsageIncludesSubscriptionWindow(t *testing.T) {
 		assert.Nil(t, got.StartedAt)
 		assert.Nil(t, got.ExpiresAt)
 	})
+}
+
+func TestMyUsageIncludesUpcomingSubscriptions(t *testing.T) {
+	now := time.Now().UTC()
+	startA := now.AddDate(0, 0, -10)
+	endA := now.AddDate(0, 0, 20)
+	startB := endA
+	endB := startB.AddDate(0, 3, 0)
+	startC := endB
+	endC := startC.AddDate(0, 12, 0)
+	subA := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000a", UserID: "user_1",
+		Plan: enums.SubscriptionPlanOneMonth, Status: enums.SubscriptionStatusActive,
+		StartedAt: &startA, ExpiresAt: &endA,
+	}
+	subB := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000b", UserID: "user_1",
+		Plan: enums.SubscriptionPlanThreeMonth, Status: enums.SubscriptionStatusActive,
+		StartedAt: &startB, ExpiresAt: &endB,
+	}
+	subC := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000c", UserID: "user_1",
+		Plan: enums.SubscriptionPlanTwelveMonth, Status: enums.SubscriptionStatusActive,
+		StartedAt: &startC, ExpiresAt: &endC,
+	}
+	counters, limits, events := freeUsageMocks(t)
+	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
+		Return([]*models.UsageEvent{}, nil).Once()
+	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(0), nil).Once()
+
+	svc := newUsageSvc(t,
+		fakeSubscriptions{sub: subC, covering: subA, active: []*models.Subscription{subA, subB, subC}},
+		counters, limits, events)
+	got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
+	require.NoError(t, err)
+	assert.Equal(t, enums.PlanKey1M, got.Plan, "the covering plan is current")
+	require.NotNil(t, got.StartedAt)
+	require.NotNil(t, got.ExpiresAt)
+	assert.True(t, got.StartedAt.Equal(startA))
+	assert.True(t, got.ExpiresAt.Equal(endA))
+	require.NotNil(t, got.PaidThrough)
+	assert.True(t, got.PaidThrough.Equal(endC), "paid through is the latest stacked expiry")
+	require.Len(t, got.Upcoming, 2, "future stacked windows are listed, current is not")
+	assert.Equal(t, enums.SubscriptionPlanThreeMonth, got.Upcoming[0].Plan)
+	require.NotNil(t, got.Upcoming[0].StartedAt)
+	assert.True(t, got.Upcoming[0].StartedAt.Equal(startB))
+	assert.Equal(t, enums.SubscriptionPlanTwelveMonth, got.Upcoming[1].Plan)
+	require.NotNil(t, got.Upcoming[1].ExpiresAt)
+	assert.True(t, got.Upcoming[1].ExpiresAt.Equal(endC))
 }
 
 // TestMyUsageCountersUseSubscriptionCycle pins the F2 view filter: a paid

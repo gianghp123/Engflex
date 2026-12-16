@@ -28,12 +28,23 @@ import (
 )
 
 type fakeSubscriptions struct {
-	sub *models.Subscription
-	err error
+	sub        *models.Subscription
+	err        error
+	covering   *models.Subscription
+	coveringEr error
+	active     []*models.Subscription
 }
 
 func (f fakeSubscriptions) GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error) {
 	return f.sub, f.err
+}
+
+func (f fakeSubscriptions) GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error) {
+	return f.covering, f.coveringEr
+}
+
+func (f fakeSubscriptions) ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	return f.active, nil
 }
 
 func paidSub(plan enums.SubscriptionPlan) *models.Subscription {
@@ -81,6 +92,92 @@ func TestPrincipalBillingStoreFailureIs503(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, tt.wantPl, p.Plan)
+		})
+	}
+}
+
+func TestPrincipalWithSubscriptionMidCycleUpgrade(t *testing.T) {
+	now := time.Now().UTC()
+	oldStart := now.AddDate(0, 0, -10)
+	futureStart := now.AddDate(0, 0, 20)
+	planEnd := futureStart.AddDate(0, 3, 0)
+	oldEnd := futureStart
+	planSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000b", UserID: "user_1", Plan: "3m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &futureStart, ExpiresAt: &planEnd,
+	}
+	coverSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000a", UserID: "user_1", Plan: "1m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &oldStart, ExpiresAt: &oldEnd,
+	}
+	normalSub := &models.Subscription{
+		ID: "00000000-0000-0000-0000-00000000000c", UserID: "user_1", Plan: "3m",
+		Status: enums.SubscriptionStatusActive, StartedAt: &oldStart, ExpiresAt: &planEnd,
+	}
+	tests := []struct {
+		name       string
+		planSub    *models.Subscription
+		coverSub   *models.Subscription
+		coverErr   error
+		wantErr    int
+		wantPlan   enums.PlanKey
+		wantSubID  string
+		wantAnchor time.Time
+		wantKey    string
+	}{
+		{
+			name:       "future-starting stacked plan keeps the covering plan and cycle",
+			planSub:    planSub,
+			coverSub:   coverSub,
+			wantPlan:   enums.PlanKey1M,
+			wantSubID:  coverSub.ID,
+			wantAnchor: oldStart,
+			wantKey:    "sub:" + coverSub.ID + ":0",
+		},
+		{
+			name:       "active plan sub owns its cycle",
+			planSub:    normalSub,
+			wantPlan:   enums.PlanKey3M,
+			wantSubID:  normalSub.ID,
+			wantAnchor: oldStart,
+			wantKey:    "sub:" + normalSub.ID + ":0",
+		},
+		{
+			name:       "no covering row falls back to the plan sub",
+			planSub:    planSub,
+			coverErr:   gorm.ErrRecordNotFound,
+			wantPlan:   enums.PlanKey3M,
+			wantSubID:  planSub.ID,
+			wantAnchor: futureStart,
+			wantKey:    "sub:" + planSub.ID + ":0",
+		},
+		{
+			name:     "covering lookup failure fails closed",
+			planSub:  planSub,
+			coverErr: errors.New("db down"),
+			wantErr:  http.StatusServiceUnavailable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			subs := repomocks.NewMockSubscriptionRepository(t)
+			subs.EXPECT().GetActiveByUserID(mock.Anything, "user_1").Return(tt.planSub, nil).Once()
+			if tt.planSub.StartedAt != nil && tt.planSub.StartedAt.After(time.Now().UTC()) {
+				subs.EXPECT().GetCoveringByUserID(mock.Anything, "user_1", mock.Anything).
+					Return(tt.coverSub, tt.coverErr).Once()
+			}
+			svc := accessservices.NewPolicyService(subs, nil, nil, nil, config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
+			p, sub, err := svc.PrincipalWithSubscription(context.Background(), "user_1", false)
+			if tt.wantErr != 0 {
+				requireAppError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantSubID, sub.ID, "the covering subscription is returned for plan-window views")
+			assert.Equal(t, tt.wantPlan, p.Plan)
+			assert.Equal(t, tt.wantSubID, p.SubID)
+			assert.True(t, p.CycleAnchor.Equal(tt.wantAnchor), "anchor %v want %v", p.CycleAnchor, tt.wantAnchor)
+			assert.Equal(t, tt.wantKey, svc.PeriodKeyFor(p, enums.UsagePeriodMonth, now))
 		})
 	}
 }

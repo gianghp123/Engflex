@@ -88,7 +88,8 @@
       "plan": {
         "title": "Current plan",
         "free": "Free",
-        "admin": "Admin"
+        "admin": "Admin",
+        "paidThrough": "Paid through {date}"
       },
       "subscription": {
         "expiresOn": "Expires {date}",
@@ -137,6 +138,10 @@
         "emptyBody": "Voice sessions and AI reviews will show up here once you use them.",
         "range": "Showing {from}–{to} of {total}",
         "all": "{count} items"
+      },
+      "upcoming": {
+        "title": "Upcoming plans",
+        "window": "{start} – {end}"
       }
     }
   }

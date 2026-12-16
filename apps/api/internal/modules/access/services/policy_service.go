@@ -22,6 +22,8 @@ import (
 // repository satisfies this structurally.
 type SubscriptionPlanSource interface {
 	GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error)
+	GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error)
+	ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error)
 }
 
 // PolicyService resolves principals, caches the limit catalog, and turns
@@ -259,12 +261,31 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 	}
 	sub, err := s.subscriptions.GetActiveByUserID(ctx, userID)
 	if err == nil && sub != nil {
-		p.Plan = enums.PlanKey(sub.Plan)
-		p.SubID = sub.ID
-		if sub.StartedAt != nil {
-			p.CycleAnchor = *sub.StartedAt
+		// GetActiveByUserID returns the newest-expiring row, which may be a
+		// future-started stacked renewal/upgrade (started_at = the previous
+		// row's expiry). The covering row owns both the active plan/limit
+		// and the quota cycle until its window ends; the stacked row takes
+		// over when its started_at arrives. That keeps a 1m -> 3m -> 12m
+		// grant chain sequential and never resets counters mid-cycle
+		// (spec §7.5).
+		effective := sub
+		now := time.Now().UTC()
+		if sub.StartedAt != nil && sub.StartedAt.After(now) {
+			cover, cerr := s.subscriptions.GetCoveringByUserID(ctx, userID, now)
+			if cerr == nil && cover != nil {
+				effective = cover
+			} else if cerr != nil && !errors.Is(cerr, gorm.ErrRecordNotFound) {
+				appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+				logger.Report(ctx, "covering subscription lookup failed", appErr, "userID", userID, "cause", cerr.Error())
+				return Principal{}, nil, appErr
+			}
 		}
-		return p, sub, nil
+		p.Plan = enums.PlanKey(effective.Plan)
+		p.SubID = effective.ID
+		if effective.StartedAt != nil {
+			p.CycleAnchor = *effective.StartedAt
+		}
+		return p, effective, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		// Billing-store failure must fail metering closed (503), never
@@ -277,6 +298,19 @@ func (s *PolicyService) PrincipalWithSubscription(ctx context.Context, userID st
 		return Principal{}, nil, appErr
 	}
 	return p, nil, nil
+}
+
+// ActiveSubscriptions returns the user's active subscription timeline
+// (covering row plus any future stacked rows) oldest-first. Store errors fail
+// closed with 503 policy_unavailable, matching the billing-read contract.
+func (s *PolicyService) ActiveSubscriptions(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	rows, err := s.subscriptions.ListActiveByUserID(ctx, userID)
+	if err != nil {
+		appErr := common.ServiceUnavailable("billing unavailable").WithCode(common.CodePolicyUnavailable)
+		logger.Report(ctx, "active subscriptions lookup failed", appErr, "userID", userID, "cause", err.Error())
+		return nil, appErr
+	}
+	return rows, nil
 }
 
 // PeriodKey cuts the usage period key in the configured location.

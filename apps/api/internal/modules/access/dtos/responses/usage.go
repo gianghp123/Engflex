@@ -41,17 +41,28 @@ type UsageHistory struct {
 	Total    int64              `json:"total"`
 }
 
+// SubscriptionWindow is one future stacked subscription window on
+// GET /premium/usage (started_at > now): a plan the learner has already
+// paid for that begins when the current window ends.
+type SubscriptionWindow struct {
+	Plan      enums.SubscriptionPlan `json:"plan"`
+	StartedAt *time.Time             `json:"startedAt,omitempty"`
+	ExpiresAt *time.Time             `json:"expiresAt,omitempty"`
+}
+
 // MyUsage is the GET /premium/usage body (spec §10): the caller's plan, both
 // counter views, the per-action costs table, and the paginated history of
 // settled charges (committed + reserved, newest first). StartedAt/ExpiresAt
-// are read from the same billing row MyEntitlements.ExpiresAt comes from
-// (MyEntitlements itself only ever sets ExpiresAt) — nil for free/admin
-// callers who have no subscription row.
+// are read from the current covering subscription; PaidThrough is the latest
+// expiry across all active stacked rows and Upcoming lists the rows that
+// start after now.
 type MyUsage struct {
-	Plan      enums.PlanKey      `json:"plan"`
-	StartedAt *time.Time         `json:"startedAt,omitempty"`
-	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
-	Counters  []UsageCounterView `json:"counters"`
-	Costs     []ActionCost       `json:"costs"`
-	History   UsageHistory       `json:"history"`
+	Plan        enums.PlanKey        `json:"plan"`
+	StartedAt   *time.Time           `json:"startedAt,omitempty"`
+	ExpiresAt   *time.Time           `json:"expiresAt,omitempty"`
+	PaidThrough *time.Time           `json:"paidThrough,omitempty"`
+	Upcoming    []SubscriptionWindow `json:"upcoming,omitempty"`
+	Counters    []UsageCounterView   `json:"counters"`
+	Costs       []ActionCost         `json:"costs"`
+	History     UsageHistory         `json:"history"`
 }

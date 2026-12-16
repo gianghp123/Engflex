@@ -149,6 +149,31 @@ func (s *EntitlementsService) MyUsage(ctx context.Context, userID string, isAdmi
 	if sub != nil {
 		out.StartedAt = sub.StartedAt
 		out.ExpiresAt = sub.ExpiresAt
+		actives, aerr := s.policy.ActiveSubscriptions(ctx, userID)
+		if aerr != nil {
+			return nil, aerr
+		}
+		var paidThrough *time.Time
+		upcoming := make([]responses.SubscriptionWindow, 0)
+		for _, a := range actives {
+			if a.ExpiresAt != nil && (paidThrough == nil || a.ExpiresAt.After(*paidThrough)) {
+				paidThrough = a.ExpiresAt
+			}
+			if a.StartedAt != nil && a.StartedAt.After(now) {
+				upcoming = append(upcoming, responses.SubscriptionWindow{
+					Plan:      a.Plan,
+					StartedAt: a.StartedAt,
+					ExpiresAt: a.ExpiresAt,
+				})
+			}
+		}
+		if paidThrough == nil {
+			paidThrough = sub.ExpiresAt
+		}
+		out.PaidThrough = paidThrough
+		if len(upcoming) > 0 {
+			out.Upcoming = upcoming
+		}
 	}
 	for _, e := range events {
 		out.History.Items = append(out.History.Items, responses.UsageHistoryItem{

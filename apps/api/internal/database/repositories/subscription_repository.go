@@ -18,6 +18,18 @@ type SubscriptionRepository interface {
 	Create(ctx context.Context, s *models.Subscription) error
 	GetByID(ctx context.Context, id string) (*models.Subscription, error)
 	GetActiveByUserID(ctx context.Context, userID string) (*models.Subscription, error)
+	// GetCoveringByUserID returns the active subscription whose
+	// [started_at, expires_at) window contains `at`. For a stacked renewal
+	// or mid-cycle upgrade this is the older subscription until it expires,
+	// while GetActiveByUserID returns the newest-expiring (plan-winning)
+	// row; the quota cycle must stay on the covering row so a plan change
+	// does not reset counters mid-cycle. Returns gorm.ErrRecordNotFound
+	// when no active row covers `at`.
+	GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error)
+	// ListActiveByUserID returns every active, unexpired subscription ordered
+	// by start time (the covering row first, future stacked rows after) —
+	// the user-facing subscription timeline.
+	ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error)
 	ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*models.Subscription, error)
 	CountByUserID(ctx context.Context, userID string) (int64, error)
 	// ListAll/CountAll back the admin-wide subscriptions view (all users).
@@ -86,6 +98,36 @@ func (r *subscriptionRepository) GetActiveByUserID(ctx context.Context, userID s
 		return nil, err
 	}
 	return &m, nil
+}
+
+// GetCoveringByUserID returns the active subscription whose
+// [started_at, expires_at) window contains `at`. For a stacked renewal or
+// mid-cycle upgrade this is the older subscription until it expires, while
+// GetActiveByUserID returns the newest-expiring (plan-winning) row; the
+// quota cycle must stay on the covering row so a plan change does not
+// reset counters mid-cycle (spec §7.5).
+func (r *subscriptionRepository) GetCoveringByUserID(ctx context.Context, userID string, at time.Time) (*models.Subscription, error) {
+	var m models.Subscription
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND status = ? AND started_at IS NOT NULL AND started_at <= ? AND expires_at > ?",
+			userID, enums.SubscriptionStatusActive, at, at).
+		Order("expires_at DESC").Order("id DESC").
+		First(&m).Error
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func (r *subscriptionRepository) ListActiveByUserID(ctx context.Context, userID string) ([]*models.Subscription, error) {
+	out := make([]*models.Subscription, 0)
+	if err := r.db.WithContext(ctx).
+		Where("user_id = ? AND status = ? AND expires_at > now()", userID, enums.SubscriptionStatusActive).
+		Order("started_at ASC").Order("expires_at ASC").Order("id ASC").
+		Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *subscriptionRepository) ListByUserID(ctx context.Context, userID string, limit, offset int) ([]*models.Subscription, error) {
