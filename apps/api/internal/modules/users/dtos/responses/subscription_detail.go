@@ -9,9 +9,12 @@ import (
 // attempts — nested (not embedded: tygo can't resolve an embedded
 // cross-package field) so the detail page never has to correlate two lists
 // by id client-side.
+//
+// swaggertype is required: swag cannot resolve cross-package selector types
+// in struct fields, so it fails `swag init` without these overrides.
 type SubscriptionWithTransactions struct {
-	Subscription paymentresponses.Subscription           `json:"subscription"`
-	Transactions []*paymentresponses.PaymentTransaction `json:"transactions"`
+	Subscription paymentresponses.Subscription          `json:"subscription" swaggertype:"object"`
+	Transactions []*paymentresponses.PaymentTransaction `json:"transactions" swaggertype:"array,object"`
 }
 
 // SubscriptionDetail is the admin "user subscription detail" page body: the
@@ -20,5 +23,5 @@ type SubscriptionWithTransactions struct {
 type SubscriptionDetail struct {
 	User          *User                           `json:"user"`
 	Subscriptions []*SubscriptionWithTransactions `json:"subscriptions"`
-	Usage         *accessresponses.UserUsage      `json:"usage"`
+	Usage         *accessresponses.UserUsage      `json:"usage" swaggertype:"object"`
 }
