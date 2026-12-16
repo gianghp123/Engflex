@@ -87,6 +87,8 @@ def test_roleplay_carries_boundary_rules():
     assert "complete deliverables" in prompt
     assert "steer back with a scenario question" in prompt
     assert "always allowed" in prompt
+    assert "never refuse or deflect an in-scene question" in prompt
+    assert "never invent excuses like being too busy" in prompt
 
 
 def test_roleplay_allows_in_scenario_technical_talk():
@@ -151,6 +153,8 @@ def test_scenario_without_persona_uses_opening_and_skips_generic_greeting():
     assert "Your very first reply must begin with exactly this line" in prompt
     assert "Welcome! How can I help?" in prompt
     assert "Your very first reply is the greeting, not an answer" not in prompt
+    assert "Scenario: Welcome desk." in prompt
+    assert "- ." not in prompt
 
 
 def test_empty_details_add_no_noise():
@@ -159,3 +163,16 @@ def test_empty_details_add_no_noise():
     prompt = build_system_prompt("A2", scenario=ScenarioBody(title="T", details=ScenarioDetailsBody()))
     assert "Scene:" not in prompt
     assert "Useful terms:" not in prompt
+
+
+def test_scene_context_items_are_sentence_separated():
+    from app.schemas import ScenarioBody, ScenarioDetailsBody
+
+    scenario = ScenarioBody(
+        title="Ordering coffee",
+        details=ScenarioDetailsBody(
+            context=["You are at Maya's cafe.", "Order one drink to go."],
+        ),
+    )
+    prompt = build_system_prompt("A2", scenario=scenario)
+    assert "Scene: You are at Maya's cafe. Order one drink to go." in prompt

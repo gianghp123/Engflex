@@ -54,6 +54,9 @@ func TestNormalizeWritingFeedback(t *testing.T) {
 		{name: "verdict unknown status errors", mutate: func(o *schemas.WritingFeedback) {
 			o.Task.Verdicts[0].Status = "done"
 		}, checklistLen: 2, wantErr: "unknown status"},
+		{name: "evidence case and punctuation drift still passes", mutate: func(o *schemas.WritingFeedback) {
+			o.Task.Verdicts[0].Evidence = "Hello, Everyone!"
+		}, checklistLen: 2},
 		{name: "evidence absent errors", mutate: func(o *schemas.WritingFeedback) {
 			o.Task.Verdicts[0].Evidence = "absent quote"
 		}, checklistLen: 2, wantErr: "evidence is not a substring"},
@@ -118,4 +121,20 @@ func assertStrictNode(t *testing.T, node map[string]any) {
 
 func TestWritingFeedbackSchemaIsStrictCompliant(t *testing.T) {
 	assertStrictNode(t, schemas.WritingFeedbackSchema)
+}
+
+func TestWritingFeedbackSchemaEnumConstraints(t *testing.T) {
+	defs, _ := schemas.WritingFeedbackSchema["$defs"].(map[string]any)
+	span, _ := defs["Span"].(map[string]any)
+	require.NotNil(t, span, "Span definition")
+	props, _ := span["properties"].(map[string]any)
+	errorType, _ := props["errorType"].(map[string]any)
+	require.NotNil(t, errorType, "Span.errorType")
+	values, _ := errorType["enum"].([]any)
+	require.NotNil(t, values, "Span.errorType enum")
+	assert.ElementsMatch(t, []any{
+		"verb_tense", "subject_verb_agreement", "article", "preposition",
+		"plural", "word_order", "spelling", "punctuation",
+		"lexical_choice", "collocation", "other",
+	}, values)
 }

@@ -47,6 +47,24 @@ func TestNormalizeTurnFeedback(t *testing.T) {
 			source: "I go yesterday.", wantSpans: 1, wantCorrected: "I went yesterday.",
 		},
 		{
+			name: "drops a deletion span with empty correction",
+			fb: feedback("just i would like medium iced", []models.AnalysisSpan{
+				span("and ", 1, enums.SpanStatusIncorrect, ""),
+				span("ice", 1, enums.SpanStatusIncorrect, "iced"),
+			}),
+			source: "just and i would like medium ice", wantSpans: 1,
+			wantCorrected: "just i would like medium iced",
+		},
+		{
+			name: "drops an insertion span with empty text",
+			fb: feedback("i would like a medium iced", []models.AnalysisSpan{
+				span("", 1, enums.SpanStatusIncorrect, "a "),
+				span("ice", 1, enums.SpanStatusIncorrect, "iced"),
+			}),
+			source: "i would like medium ice", wantSpans: 1,
+			wantCorrected: "i would like a medium iced",
+		},
+		{
 			name: "nil spans normalize to an empty slice",
 			fb:   feedback("I went yesterday.", nil), wantSpans: 0,
 		},

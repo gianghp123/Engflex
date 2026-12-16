@@ -32,3 +32,25 @@ func TestTidyTermAndTermKey(t *testing.T) {
 		})
 	}
 }
+
+func TestQuoteInText(t *testing.T) {
+	tests := []struct {
+		name  string
+		text  string
+		quote string
+		want  bool
+	}{
+		{"exact substring", "I would like coffee", "like coffee", true},
+		{"case and punctuation drift", "hello i'm lan", "Hello, I’m Lan.", true},
+		{"whitespace drift", "i  would like\ncoffee", "I would like coffee", true},
+		{"apostrophe dropped", "dont worry", "don't worry", true},
+		{"paraphrase rejected", "hello i'm lan", "my name is lan", false},
+		{"empty quote rejected", "anything", "", false},
+		{"punctuation-only quote rejected", "anything", "...", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, utils.QuoteInText(tt.text, tt.quote))
+		})
+	}
+}

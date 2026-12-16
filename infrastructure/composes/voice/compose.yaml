@@ -21,6 +21,9 @@ services:
       - LLM_API_KEY=${LLM_API_KEY}
       - LLM_BASE_URL=${LLM_BASE_URL}
       - LLM_MODEL=${LLM_MODEL}
+      # gpt-oss on Groq defaults to medium; low keeps voice replies fast and
+      # stops reasoning from consuming the max_tokens budget.
+      - LLM_REASONING_EFFORT=${LLM_REASONING_EFFORT:-low}
       - TTS_API_KEY=${TTS_API_KEY}
       - VOICE_MODEL=${VOICE_MODEL}
       - MALE_VOICE_ID=${MALE_VOICE_ID}
