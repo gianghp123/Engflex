@@ -57,9 +57,12 @@ This idempotently seeds:
 
 - the complete Study4 TOEIC packages under `docs/crawl/study4/tests` (restored
   from `origin/feat/exam/ielts` when absent),
-- the bundled IELTS General Training reading seed,
+- the full IELTS archive (Academic + General Training) carried by the seed
+  bundle, with media,
 - the four bundled stories, with Vietnamese translations, edge-tts narration,
-  and MinIO media.
+  and MinIO media,
+- the preinstalled lexicon and the full video dictation catalog/transcripts
+  carried by the seed bundle.
 
 Existing rows are skipped, so the command is safe to run again. Use
 `make seed-local-dry` to validate and print the plan without writing.

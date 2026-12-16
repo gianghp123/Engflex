@@ -1,7 +1,9 @@
+import hashlib
 import sys
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -126,6 +128,116 @@ class BuildSeedBundleTests(unittest.TestCase):
             self.assertEqual(1, count)
             self.assertTrue((output / "lesson-audio/listening/a.mp3").is_file())
 
+
+    def test_copy_video_seed_copies_sql_and_returns_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "seed_videos_parroto.sql"
+            source.write_text("BEGIN;\nDELETE FROM video_transcripts;\nCOMMIT;\n", encoding="utf-8")
+            output = root / "bundle"
+            record = build_seed_bundle.copy_video_seed(output, source)
+            self.assertEqual("videos", record.kind)
+            self.assertEqual("db/videos/seed_videos_parroto.sql", record.path)
+            self.assertTrue((output / record.path).is_file())
+            self.assertEqual(source.read_bytes(), (output / record.path).read_bytes())
+
+    def test_copy_video_seed_skips_missing_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            record = build_seed_bundle.copy_video_seed(root / "bundle", root / "missing.sql")
+            self.assertIsNone(record)
+            self.assertFalse((root / "bundle/db/videos/seed_videos_parroto.sql").exists())
+
+    def test_copy_ielts_archive_copies_packages_media_and_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "ielts.zip"
+            media = b"image-bytes"
+            digest = hashlib.sha256(media).hexdigest()
+            content = {
+                "schemaVersion": "1.0.0",
+                "testId": "gt-sample-1",
+                "title": "GT Sample 1",
+                "skill": "reading",
+                "subType": "general_training",
+                "sections": [],
+                "assets": [
+                    {
+                        "sourceId": "ielts/ielts-general/gt-sample-1/images/gt-sample-1-image-01.png",
+                        "type": "image",
+                        "sha256": digest,
+                    }
+                ],
+            }
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(
+                    "ielts/ielts-general/gt-sample-1/content.json",
+                    json.dumps(content),
+                )
+                zf.writestr(
+                    "ielts/ielts-general/gt-sample-1/images/gt-sample-1-image-01.png",
+                    media,
+                )
+            output = root / "bundle"
+            imports = build_seed_bundle.copy_ielts_archive(output, archive)
+            self.assertEqual(1, len(imports))
+            self.assertEqual("ielts", imports[0].kind)
+            self.assertEqual(
+                "db/ielts/ielts-general/gt-sample-1/content.json", imports[0].path
+            )
+            self.assertEqual("gt-sample-1", imports[0].slug)
+            self.assertEqual("seed_ielts_gt-sample-1", imports[0].source_key)
+            self.assertTrue((output / imports[0].path).is_file())
+            self.assertEqual(
+                media,
+                (
+                    output
+                    / "ielts/ielts-general/gt-sample-1/images/gt-sample-1-image-01.png"
+                ).read_bytes(),
+            )
+
+    def test_copy_ielts_archive_rejects_asset_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "ielts.zip"
+            content = {
+                "testId": "gt-sample-1",
+                "subType": "general_training",
+                "assets": [
+                    {
+                        "sourceId": "ielts/ielts-general/gt-sample-1/images/x.png",
+                        "type": "image",
+                        "sha256": "0" * 64,
+                    }
+                ],
+            }
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(
+                    "ielts/ielts-general/gt-sample-1/content.json",
+                    json.dumps(content),
+                )
+                zf.writestr(
+                    "ielts/ielts-general/gt-sample-1/images/x.png", b"image-bytes"
+                )
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_ielts_archive(root / "bundle", archive)
+
+    def test_copy_ielts_archive_rejects_category_subtype_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "ielts.zip"
+            content = {
+                "testId": "test-1",
+                "subType": "academic",
+                "assets": [],
+            }
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(
+                    "ielts/ielts-general/test-1/content.json",
+                    json.dumps(content),
+                )
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_ielts_archive(root / "bundle", archive)
 
     def test_copy_lexicon_bakes_rows_and_returns_import(self):
         rows = [{"term": "run", "definition": "move fast on foot", "details": {"ipa": "ɹʌn"}}]

@@ -12,7 +12,7 @@ ifneq (,$(wildcard .env))
 endif
 
 SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with requests --with pillow --with mutagen
-BUNDLE_ID ?= $(shell date -u +%Y-%m-%d)-$(shell git rev-parse --short=12 HEAD)
+BUNDLE_ID ?= $(shell date -u +%Y-%m-%d-%H%M%S)-$(shell git rev-parse --short=12 HEAD)
 BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
 .PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio run

@@ -4,12 +4,133 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import seed_local
 
 
 class SeedLocalTests(unittest.TestCase):
+    def test_ielts_category_maps_subtypes(self):
+        self.assertEqual(
+            "ielts-academic", seed_local.ielts_category("academic")["slug"]
+        )
+        general = seed_local.ielts_category("general_training")
+        self.assertEqual("ielts-general", general["slug"])
+        self.assertEqual("IELTS General Training", general["title"])
+        self.assertEqual("general_training", general["sub_type"])
+
+    def test_ielts_category_rejects_unknown_subtype(self):
+        with self.assertRaises(ValueError):
+            seed_local.ielts_category("unknown")
+
+    def _ielts_seed(self, root: Path) -> tuple[Path, dict]:
+        content = json.loads(seed_local.IELTS_SEED.read_text(encoding="utf-8"))
+        path = root / "db/ielts/ielts-general/gt-ielts-collection-1-reading-test-1/content.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(content), encoding="utf-8")
+        return path, content
+
+    def _fake_conn(self, existing):
+        conn = mock.MagicMock()
+        conn.execute.return_value.fetchall.return_value = existing
+        return conn
+
+    def test_seed_ielts_inserts_published_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._ielts_seed(Path(directory))
+            conn = self._fake_conn([])
+            with mock.patch.object(
+                seed_local, "ensure_category", return_value="cat-id"
+            ), mock.patch.object(seed_local.subprocess, "run"):
+                seed_local.seed_ielts(
+                    conn, True, seed_path=path, source_key="seed_ielts_gt-x"
+                )
+            insert = conn.execute.call_args_list[1].args
+            self.assertIn("status", insert[0])
+            self.assertIn("'published'", insert[0])
+            self.assertEqual("cat-id", insert[1][0])
+            self.assertEqual("seed_ielts_gt-x", insert[1][1])
+            self.assertEqual(content["testId"], insert[1][2])
+
+    def test_seed_ielts_updates_seed_owned_draft_to_new_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._ielts_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    content["testId"],
+                    "seed_gt-reading-1",
+                    {"old": True},
+                    "draft",
+                    "import",
+                    "ielts-general",
+                    content["title"],
+                    "reading",
+                    "general_training",
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with mock.patch.object(
+                seed_local, "ensure_category", return_value="cat-id"
+            ), mock.patch.object(seed_local.subprocess, "run"):
+                seed_local.seed_ielts(
+                    conn, True, seed_path=path, source_key="seed_ielts_gt-x"
+                )
+            update = conn.execute.call_args_list[1].args
+            self.assertIn("UPDATE exam_tests", update[0])
+            self.assertIn("status = 'published'", update[0])
+            self.assertEqual("exam-id", update[1][-1])
+            self.assertEqual("seed_ielts_gt-x", update[1][1])
+
+    def test_seed_ielts_skips_published_identical_seed_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._ielts_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    content["testId"],
+                    "seed_ielts_gt-x",
+                    content,
+                    "published",
+                    "import",
+                    "ielts-general",
+                    content["title"],
+                    "reading",
+                    "general_training",
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with mock.patch.object(seed_local.subprocess, "run") as run:
+                seed_local.seed_ielts(
+                    conn, True, seed_path=path, source_key="seed_ielts_gt-x"
+                )
+            self.assertEqual(1, conn.execute.call_count)
+            run.assert_not_called()
+
+    def test_seed_ielts_refuses_overwriting_non_seed_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._ielts_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    content["testId"],
+                    "admin:abc",
+                    {"different": True},
+                    "draft",
+                    "admin",
+                    "ielts-general",
+                    content["title"],
+                    "reading",
+                    "general_training",
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with self.assertRaises(SystemExit):
+                seed_local.seed_ielts(
+                    conn, True, seed_path=path, source_key="seed_ielts_gt-x"
+                )
+
     def test_translations_match_bundled_stories(self):
         sources = json.loads(seed_local.STORY_SOURCE.read_text(encoding="utf-8"))
         translations = json.loads(

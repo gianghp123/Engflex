@@ -58,6 +58,52 @@ class SeedBundleTests(unittest.TestCase):
                 [i for i in manifest.imports if i.kind == "lexicon"],
             )
 
+    def test_manifest_derives_video_seed_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(root / "db/videos/seed_videos_parroto.sql", b"BEGIN;\nCOMMIT;\n")
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            self.assertEqual(
+                [
+                    seed_bundle.SeedImport(
+                        kind="videos", path="db/videos/seed_videos_parroto.sql"
+                    )
+                ],
+                [i for i in manifest.imports if i.kind == "videos"],
+            )
+            self.assertEqual(
+                seed_bundle.SeedTarget(kind="seed", bucket=None, key=None),
+                seed_bundle.target_for("db/videos/seed_videos_parroto.sql"),
+            )
+
+    def test_target_for_ielts_media_maps_to_runtime_bucket(self):
+        self.assertEqual(
+            seed_bundle.SeedTarget(
+                kind="runtime", bucket="ielts", key="ielts-academic/t1/audio/a.mp3"
+            ),
+            seed_bundle.target_for("ielts/ielts-academic/t1/audio/a.mp3"),
+        )
+
+    def test_manifest_derives_ielts_archive_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(
+                root / "db/ielts/ielts-general/gt-x/content.json",
+                json.dumps({"testId": "gt-x"}).encode(),
+            )
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            self.assertEqual(
+                [
+                    seed_bundle.SeedImport(
+                        kind="ielts",
+                        path="db/ielts/ielts-general/gt-x/content.json",
+                        slug="gt-x",
+                        source_key="seed_ielts_gt-x",
+                    )
+                ],
+                [i for i in manifest.imports if i.kind == "ielts"],
+            )
+
     def test_verify_rejects_tampered_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

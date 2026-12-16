@@ -96,3 +96,4 @@ apps/voice/models/
 *.tfvars
 !*.tfvars.example
 docs/*
+seed_videos_parroto.sql

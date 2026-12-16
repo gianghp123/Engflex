@@ -410,6 +410,130 @@ class RunLexiconTests(unittest.TestCase):
         apply_rows.assert_not_called()
 
 
+def video_manifest():
+    return seed_bundle.SeedManifest(
+        schema_version=seed_bundle.SCHEMA_VERSION,
+        bundle_id="b1",
+        created_at="2026-12-05T00:00:00+00:00",
+        git_commit="abc",
+        objects=[
+            seed_bundle.SeedObject(
+                path="db/videos/seed_videos_parroto.sql",
+                sha256="x",
+                size=4,
+                content_type="application/sql",
+                target=seed_bundle.SeedTarget(kind="seed"),
+            )
+        ],
+        imports=[
+            seed_bundle.SeedImport(
+                kind="videos", path="db/videos/seed_videos_parroto.sql"
+            )
+        ],
+    )
+
+
+class VideoSeedTests(unittest.TestCase):
+    SQL = """BEGIN;
+-- comment with ; inside
+INSERT INTO video_categories (id, slug) VALUES
+  ('c1', 'cats; and more'),
+  ('c2', 'other');
+INSERT INTO video_exercises (id, title) VALUES
+  ('e1', 'Hello, (world) ''quoted''; here');
+INSERT INTO video_transcripts (id, content) VALUES
+  ('t1', 'line one'), ('t2', 'line ); two');
+COMMIT;
+"""
+
+    def test_default_only_covers_videos(self):
+        self.assertIn("videos", seed_from_bundle.DEFAULT_ONLY.split(","))
+
+    def test_plan_includes_videos_when_only(self):
+        planned = seed_from_bundle.plan(
+            FakeConn(), video_manifest(), {"videos"}, False
+        )
+        self.assertEqual(
+            ["db/videos/seed_videos_parroto.sql"],
+            [i.path for i in planned["videos"]],
+        )
+
+    def test_plan_excludes_videos_when_not_only(self):
+        planned = seed_from_bundle.plan(
+            FakeConn(), video_manifest(), {"toeic", "stories"}, False
+        )
+        self.assertEqual([], planned["videos"])
+
+    def test_run_videos_executes_sql_when_apply_and_not_present(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root / "db/videos/seed_videos_parroto.sql"
+            payload.parent.mkdir(parents=True)
+            payload.write_text(self.SQL, encoding="utf-8")
+            item = seed_bundle.SeedImport(
+                kind="videos", path="db/videos/seed_videos_parroto.sql"
+            )
+            conn = mock.Mock()
+            cursor = mock.Mock()
+            cursor.fetchone.return_value = (0, 0, 0)
+            conn.execute.return_value = cursor
+            seed_from_bundle.run_videos(conn, root, [item], apply=True)
+            self.assertEqual(2, conn.execute.call_count)
+            self.assertEqual(self.SQL, conn.execute.call_args_list[1].args[0])
+
+    def test_run_videos_skips_when_catalog_matches_bundle_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root / "db/videos/seed_videos_parroto.sql"
+            payload.parent.mkdir(parents=True)
+            payload.write_text(self.SQL, encoding="utf-8")
+            item = seed_bundle.SeedImport(
+                kind="videos", path="db/videos/seed_videos_parroto.sql"
+            )
+            conn = mock.Mock()
+            cursor = mock.Mock()
+            cursor.fetchone.return_value = (2, 1, 2)
+            conn.execute.return_value = cursor
+            seed_from_bundle.run_videos(conn, root, [item], apply=True)
+            self.assertEqual(1, conn.execute.call_count)
+
+    def test_run_videos_dry_run_never_executes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root / "db/videos/seed_videos_parroto.sql"
+            payload.parent.mkdir(parents=True)
+            payload.write_text(self.SQL, encoding="utf-8")
+            item = seed_bundle.SeedImport(
+                kind="videos", path="db/videos/seed_videos_parroto.sql"
+            )
+            conn = mock.Mock()
+            seed_from_bundle.run_videos(conn, root, [item], apply=False)
+            conn.execute.assert_not_called()
+
+
+class RunIeltsTests(unittest.TestCase):
+    def test_run_ielts_forwards_bundle_path_and_source_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root / "db/ielts/ielts-general/gt-x/content.json"
+            payload.parent.mkdir(parents=True)
+            payload.write_text("{}", encoding="utf-8")
+            item = seed_bundle.SeedImport(
+                kind="ielts",
+                path="db/ielts/ielts-general/gt-x/content.json",
+                slug="gt-x",
+                source_key="seed_ielts_gt-x",
+            )
+            conn = mock.Mock()
+            with mock.patch.object(
+                seed_from_bundle.seed_local, "seed_ielts"
+            ) as seed_ielts:
+                seed_from_bundle.run_ielts(conn, root, [item], apply=True)
+            seed_ielts.assert_called_once_with(
+                conn, True, seed_path=payload, source_key="seed_ielts_gt-x"
+            )
+
+
 class RunToeicTests(unittest.TestCase):
     def test_run_toeic_ensures_category_before_import(self):
         item = seed_bundle.SeedImport(
