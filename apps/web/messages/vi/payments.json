@@ -41,7 +41,7 @@
       "unlimited": "Không giới hạn",
       "modal": {
         "title": "Bạn đã hết credit AI",
-        "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói và chấm bài thi. Credit của bạn sẽ được cộng lại vào {reset}.",
+        "body": "Các gói trả phí gồm credit AI hằng tháng cho luyện nói. Credit của bạn sẽ được cộng lại vào {reset}.",
         "upgrade": "Xem Premium",
         "later": "Để sau",
         "noReset": "đầu tháng sau"
@@ -64,12 +64,6 @@
         "body": "Bắt đầu %icon%; luyện tự do dùng {freeTalk} credit; tình huống dùng {scenario}. Tải lại hoặc thử lại cùng một lượt bắt đầu không bị trừ thêm.",
         "action": "phòng luyện nói",
         "footer": "Mỗi lượt bắt đầu chỉ bị trừ một lần."
-      },
-      "step3": {
-        "title": "AI bài thi · chấm {review} · lộ trình {plan} credit",
-        "body": "Một %icon% có chi phí {review} credit; lộ trình học có chi phí {plan} credit. Mở lại kết quả đã tạo luôn miễn phí.",
-        "action": "lượt chấm AI",
-        "footer": "Mở lại luôn miễn phí."
       },
       "step4": {
         "title": "Đặt lại, không cộng dồn",
@@ -113,8 +107,6 @@
       "actions": {
         "free_talk_start": "Luyện nói tự do",
         "scenario_start": "Tình huống",
-        "exam_ai_review": "Chấm bài thi AI",
-        "study_plan": "Lộ trình học",
         "writing_score": "Chấm bài viết",
         "other": "Khác"
       },
@@ -135,7 +127,7 @@
         "date": "Ngày",
         "inProgress": "Đang giữ",
         "emptyTitle": "Chưa có hoạt động nào",
-        "emptyBody": "Các buổi luyện nói và lượt chấm AI sẽ hiển thị ở đây sau khi bạn sử dụng.",
+        "emptyBody": "Các buổi luyện nói sẽ hiển thị ở đây sau khi bạn sử dụng.",
         "range": "Hiển thị {from}–{to} / {total}",
         "all": "{count} mục"
       },

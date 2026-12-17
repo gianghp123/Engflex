@@ -56,8 +56,6 @@ func defaultCostRows() []*models.ActionCreditCost {
 	return []*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}
 }
 
@@ -201,7 +199,7 @@ func TestDecideBillingStoreFailureIs503(t *testing.T) {
 			limits := repomocks.NewMockPlanFeatureLimitRepository(t)
 			limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Maybe()
 			svc := newPolicy(t, subs, counters, limits)
-			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 			if tt.wantErr != 0 {
 				appErr := requireAppError(t, err, tt.wantErr)
 				assert.Equal(t, common.CodePolicyUnavailable, appErr.Code, "a billing-store outage never degrades to a 429 under the free cap")
@@ -248,7 +246,7 @@ func TestDecideServesSnapshotAndFailsClosed(t *testing.T) {
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
 		counters, limits)
 
-	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 	require.NoError(t, err)
 	require.True(t, d.Allow)
 	assert.Equal(t, enums.PlanKey1M, d.Plan)
@@ -264,7 +262,7 @@ func TestDecidePolicyStoreUnavailable(t *testing.T) {
 	svc := newPolicy(t, fakeSubscriptions{sub: paidSub(enums.SubscriptionPlanOneMonth)},
 		counters, limits)
 
-	_, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+	_, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, 503, appErr.Status, "paid AI fails closed when usage is unreadable (spec §12)")
@@ -287,8 +285,6 @@ func TestCatalogSnapshotDrivesCharges(t *testing.T) {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 3},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 0},
-		{Action: enums.AccessActionStudyPlan, Credits: 5},
 	}, nil).Once()
 
 	svc := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
@@ -301,13 +297,9 @@ func TestCatalogSnapshotDrivesCharges(t *testing.T) {
 	assert.Equal(t, []accessservices.Charge{
 		{Counter: enums.CounterKindAICredit, Amount: 1},
 	}, svc.Charges(accessservices.ActionScenarioStart), "scenario start charges the configured credits")
-	assert.Empty(t, svc.Charges(accessservices.ActionExamReview), "zero credits = free for an exam review")
-	assert.Equal(t, 5, svc.CreditCost(accessservices.ActionStudyPlan))
 	assert.Equal(t, []accessservices.CostEntry{
 		{Action: accessservices.ActionFreeTalkStart, Credits: 3},
 		{Action: accessservices.ActionScenarioStart, Credits: 1},
-		{Action: accessservices.ActionExamReview, Credits: 0},
-		{Action: accessservices.ActionStudyPlan, Credits: 5},
 	}, svc.ActionCosts())
 }
 
@@ -320,16 +312,14 @@ func TestDecideZeroCostSkipsUsageReads(t *testing.T) {
 
 	limits.EXPECT().ListAll(mock.Anything).Return(usageCatalog(), nil).Once()
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
-		{Action: enums.AccessActionExamReview, Credits: 0},
+		{Action: enums.AccessActionScenarioStart, Credits: 0},
 		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
-		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 
 	svc := accessservices.NewPolicyService(subs, counters, limits, costs,
 		config.AccessConfig{Timezone: "Asia/Ho_Chi_Minh"})
 	require.NoError(t, svc.SnapshotCatalog(ctx))
-	d, err := svc.Decide(ctx, "user_1", false, accessservices.ActionExamReview)
+	d, err := svc.Decide(ctx, "user_1", false, accessservices.ActionScenarioStart)
 	require.NoError(t, err)
 	assert.True(t, d.Allow)
 	assert.Empty(t, d.Charges)
@@ -371,13 +361,11 @@ func TestSnapshotWarnsOnMissingRowsAndFallsSoft(t *testing.T) {
 		checkAction accessservices.Action
 		wantCost    int
 	}{
-		{name: "missing study plan cost warns", costs: []*models.ActionCreditCost{
+		{name: "missing scenario cost warns", costs: []*models.ActionCreditCost{
 			{Action: enums.AccessActionFreeTalkStart, Credits: 3},
-			{Action: enums.AccessActionExamReview, Credits: 0},
-		}, wantMissing: "study_plan", checkAction: accessservices.ActionStudyPlan, wantCost: 2},
+		}, wantMissing: "scenario_start", checkAction: accessservices.ActionScenarioStart, wantCost: 4},
 		{name: "missing voice start cost warns", costs: []*models.ActionCreditCost{
-			{Action: enums.AccessActionExamReview, Credits: 0},
-			{Action: enums.AccessActionStudyPlan, Credits: 5},
+			{Action: enums.AccessActionScenarioStart, Credits: 5},
 		}, wantMissing: "free_talk_start", checkAction: accessservices.ActionFreeTalkStart, wantCost: 5},
 	}
 	for _, tt := range tests {
@@ -440,7 +428,7 @@ func TestDecideDayPeriodFiltering(t *testing.T) {
 		{UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: dayKey, Used: 1, Reserved: 0},
 	}, nil).Once()
 
-	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 	require.NoError(t, err)
 	require.False(t, d.Allow, "a day-keyed row at the day limit must deny")
 	assert.Equal(t, common.CodeInsufficientCredits, d.Code)
@@ -459,7 +447,7 @@ func TestDecideIgnoresUsageForCountersAbsentFromLimits(t *testing.T) {
 		{UserID: "user_1", CounterKey: enums.CounterKind("legacy_voice"), PeriodKey: monthKey, Used: 9999, Reserved: 0},
 	}, nil).Once()
 
-	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+	d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 	require.NoError(t, err)
 	assert.True(t, d.Allow, "a usage row for a counter absent from the plan snapshot must not influence the decision")
 }
@@ -562,7 +550,7 @@ func TestDecideResetAtFollowsLimitingPeriod(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := newSvc(t, tt.limits, tt.counters)
-			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 			require.NoError(t, err)
 			require.False(t, d.Allow)
 			if tt.wantReset {
@@ -603,7 +591,7 @@ func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
 		{PlanKey: enums.PlanKey1M, CounterKey: enums.CounterKindAICredit, IsEnabled: true, LimitValue: 100, Period: enums.UsagePeriodMonth},
 	}
 	costs := []*models.ActionCreditCost{
-		{Action: enums.AccessActionExamReview, Credits: 5},
+		{Action: enums.AccessActionScenarioStart, Credits: 5},
 	}
 	newSvc := func(t *testing.T, rows []*models.UsageCounter) *accessservices.PolicyService {
 		t.Helper()
@@ -651,7 +639,7 @@ func TestDecideFiltersSubscriptionCycleKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := newSvc(t, tt.rows)
-			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionExamReview)
+			d, err := svc.Decide(context.Background(), "user_1", false, accessservices.ActionScenarioStart)
 			require.NoError(t, err)
 			if tt.wantAllow {
 				require.True(t, d.Allow, "a calendar row must not count against a cycled principal")

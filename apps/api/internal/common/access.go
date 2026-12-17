@@ -15,8 +15,7 @@ const (
 const (
 	// Reservation leases: a hold older than its lease is expired by the
 	// sweeper; a crash can never block a user permanently.
-	VoiceLeaseTTL  = 2 * time.Minute
-	ReviewLeaseTTL = 5 * time.Minute
+	VoiceLeaseTTL = 2 * time.Minute
 
 	// Sweeper cadence and batch.
 	SweeperInterval = time.Minute

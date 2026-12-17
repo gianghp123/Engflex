@@ -28,7 +28,7 @@
       "label": "Ngôn ngữ giải thích",
       "aiTrigger": "Ngôn ngữ AI",
       "changed": "Phản hồi AI mới sẽ dùng ngôn ngữ này.",
-      "hint": "Mẹo, lý do, tổng kết và lộ trình học AI dùng ngôn ngữ này. Phần sửa tiếng Anh, câu gợi ý và ví dụ vẫn giữ tiếng Anh."
+      "hint": "Mẹo, lý do, tổng kết và phản hồi AI dùng ngôn ngữ này. Phần sửa tiếng Anh, câu gợi ý và ví dụ vẫn giữ tiếng Anh."
     },
     "pager": {
       "previous": "Trước",

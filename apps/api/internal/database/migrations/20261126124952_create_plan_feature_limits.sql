@@ -3,7 +3,7 @@
 -- plan. The single-currency cutover removed the voice_session sub-cap; the
 -- voice allowance is now the credit price plus the session-duration cap.
 INSERT INTO premium_features (key, label, description) VALUES
-    ('ai_credit', 'AI credits', 'One unit of metered AI usage: a voice session, an exam review, or a study plan.')
+    ('ai_credit', 'AI credits', 'One unit of metered AI usage: a voice session or roleplay scenario.')
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE plan_feature_limits (

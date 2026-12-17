@@ -60,9 +60,6 @@ function PlanBenefits({
 }) {
 	const voice = estimateCount(credits, actionCost(costs, "free_talk_start"));
 	const roleplay = estimateCount(credits, actionCost(costs, "scenario_start"));
-	// Study plans are the costliest AI learning request, so this count is a
-	// deliberately conservative floor (exam reviews cost less).
-	const requests = estimateCount(credits, actionCost(costs, "study_plan"));
 
 	return (
 		<>
@@ -84,13 +81,6 @@ function PlanBenefits({
 					{roleplay === 1
 						? m["pricing.plans.entitlements.roleplayOne"]()
 						: m["pricing.plans.entitlements.roleplay"]({ count: roleplay })}
-				</li>
-			) : null}
-			{requests > 0 ? (
-				<li>
-					{requests === 1
-						? m["pricing.plans.entitlements.requestsOne"]()
-						: m["pricing.plans.entitlements.requests"]({ count: requests })}
 				</li>
 			) : null}
 		</>

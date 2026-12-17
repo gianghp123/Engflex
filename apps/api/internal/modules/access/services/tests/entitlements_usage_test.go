@@ -136,8 +136,8 @@ func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 	counters, limits, events := freeUsageMocks(t)
 	created := time.Now().UTC().Truncate(time.Second)
 	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).Return([]*models.UsageEvent{
-		{ID: "evt-1", UserID: "user_1", Action: enums.AccessActionExamReview, Amount: 2,
-			Status: enums.UsageEventStatusCommitted, RefType: enums.UsageRefTypeExamAttempt, RefID: "ref-1", CreatedAt: created},
+		{ID: "evt-1", UserID: "user_1", Action: enums.AccessActionScenarioStart, Amount: 2,
+			Status: enums.UsageEventStatusCommitted, RefType: enums.UsageRefTypeConversation, RefID: "ref-1", CreatedAt: created},
 		{ID: "evt-2", UserID: "user_1", Action: enums.AccessActionFreeTalkStart, Amount: 1,
 			Status: enums.UsageEventStatusReserved, RefType: enums.UsageRefTypeConversation, RefID: "ref-2", CreatedAt: created},
 	}, nil).Once()
@@ -147,8 +147,8 @@ func TestMyUsageHistoryRendersEventAction(t *testing.T) {
 	got, err := svc.MyUsage(context.Background(), "user_1", false, requests.ListUsage{Page: 1, PageSize: 20})
 	require.NoError(t, err)
 	require.Len(t, got.History.Items, 2)
-	assert.Equal(t, string(enums.AccessActionExamReview), got.History.Items[0].Action, "history renders the ledger action, never a re-derived name")
-	assert.Equal(t, 2, got.History.Items[0].Credits, "the row is amount-misleading on purpose: old amount-sniffing would render study_plan")
+	assert.Equal(t, string(enums.AccessActionScenarioStart), got.History.Items[0].Action, "history renders the ledger action, never a re-derived name")
+	assert.Equal(t, 2, got.History.Items[0].Credits, "the row is amount-misleading on purpose: amount alone must not derive the action")
 	assert.Equal(t, string(enums.AccessActionFreeTalkStart), got.History.Items[1].Action)
 	assert.Equal(t, enums.UsageEventStatusReserved, got.History.Items[1].Status)
 }
@@ -337,8 +337,6 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 0},
-		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, nil).Maybe()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Maybe()
 	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).
@@ -354,8 +352,6 @@ func TestUsageCostsComeFromPolicy(t *testing.T) {
 	assert.Equal(t, []responses.ActionCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 0},
-		{Action: enums.AccessActionStudyPlan, Credits: 6},
 	}, got.Costs)
 
 	me, err := svc.MyEntitlements(context.Background(), "user_1", false)

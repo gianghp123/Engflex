@@ -53,7 +53,6 @@ declare global {
   type CounterKind = Enums.CounterKind;
   type UsagePeriod = Enums.UsagePeriod;
   type UsageEventStatus = Enums.UsageEventStatus;
-  type AIOutputKind = Enums.AIOutputKind;
   type UsageRefType = Enums.UsageRefType;
   type AccessAction = Enums.AccessAction;
   type VocabularyPartOfSpeech = Enums.VocabularyPartOfSpeech;

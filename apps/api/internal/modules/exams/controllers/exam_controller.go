@@ -8,7 +8,6 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/repositories"
-	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/dtos/responses"
 	"engflex-api/internal/modules/exams/services"
@@ -19,7 +18,6 @@ import (
 type ExamController struct {
 	catalog  *services.CatalogService
 	attempts *services.AttemptService
-	costs    accessservices.CreditCostReader
 }
 
 // Statistics godoc
@@ -42,8 +40,8 @@ func (h *ExamController) Statistics(c *gin.Context) {
 	common.OK(c, "exam statistics", dto)
 }
 
-func NewExamController(catalog *services.CatalogService, attempts *services.AttemptService, costs accessservices.CreditCostReader) *ExamController {
-	return &ExamController{catalog: catalog, attempts: attempts, costs: costs}
+func NewExamController(catalog *services.CatalogService, attempts *services.AttemptService) *ExamController {
+	return &ExamController{catalog: catalog, attempts: attempts}
 }
 
 // ListCategories godoc
@@ -221,7 +219,6 @@ func (h *ExamController) Start(c *gin.Context) {
 		common.Fail(c, common.Internal())
 		return
 	}
-	h.decorateAttempt(&dto)
 	common.Created(c, "exam attempt started", dto)
 }
 
@@ -311,7 +308,6 @@ func (h *ExamController) GetAttempt(c *gin.Context) {
 			common.Fail(c, common.Internal())
 			return
 		}
-		h.decorateReview(&dto)
 		common.OK(c, "exam attempt", dto)
 		return
 	}
@@ -320,7 +316,6 @@ func (h *ExamController) GetAttempt(c *gin.Context) {
 		common.Fail(c, common.Internal())
 		return
 	}
-	h.decorateAttempt(&dto)
 	common.OK(c, "exam attempt", dto)
 }
 
@@ -360,33 +355,10 @@ func (h *ExamController) PatchAttempt(c *gin.Context) {
 	if m.Status == enums.AttemptStatusCompleted {
 		var dto responses.ReviewAttempt
 		_ = utils.Map(&dto, m)
-		h.decorateReview(&dto)
 		common.OK(c, "exam attempt", dto)
 		return
 	}
 	var dto responses.ExamAttempt
 	_ = utils.Map(&dto, m)
-	h.decorateAttempt(&dto)
 	common.OK(c, "exam attempt", dto)
-}
-
-// decorateAttempt stamps the paid-AI badge costs on an in-progress attempt
-// view; decorateReview does the same for a completed review view. Both read
-// the injected reader (the access snapshot in production), set after the
-// blanket Map.
-func (h *ExamController) decorateAttempt(dto *responses.ExamAttempt) {
-	if dto == nil {
-		return
-	}
-	dto.AIReviewCreditCost = h.costs.CreditCost(accessservices.ActionExamReview)
-	dto.StudyPlanCreditCost = h.costs.CreditCost(accessservices.ActionStudyPlan)
-}
-
-// decorateReview stamps the paid-AI badge costs on a completed review view.
-func (h *ExamController) decorateReview(dto *responses.ReviewAttempt) {
-	if dto == nil {
-		return
-	}
-	dto.AIReviewCreditCost = h.costs.CreditCost(accessservices.ActionExamReview)
-	dto.StudyPlanCreditCost = h.costs.CreditCost(accessservices.ActionStudyPlan)
 }

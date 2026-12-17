@@ -242,8 +242,6 @@ export const API_ROUTES = {
 			STATISTICS: "/exam-attempts/statistics",
 			CANCEL: (id: ApiId) => `/exam-attempts/${id}/cancel`,
 			BY_ID: (id: ApiId) => `/exam-attempts/${id}`,
-			AI_REVIEW: (id: ApiId) => `/exam-attempts/${id}/ai-review`,
-			STUDY_PLAN: (id: ApiId) => `/exam-attempts/${id}/study-plan`,
 		},
 	},
 } as const;

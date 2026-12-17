@@ -8,20 +8,17 @@ import (
 
 	"engflex-api/config"
 	"engflex-api/internal/database/repositories"
-	"engflex-api/internal/llm"
-	"engflex-api/internal/modules/access"
-	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
 	"engflex-api/internal/server/middleware"
 	"engflex-api/internal/storage"
 )
 
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, minioCfg config.MinioConfig, accessSvc *access.Services) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, minioCfg config.MinioConfig) {
 	categories := repositories.NewExamCategoryRepository(db)
 	tests := repositories.NewExamTestRepository(db)
 	attempts := repositories.NewAttemptRepository(db)
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(db)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)), accessCosts(accessSvc))
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(db)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(db)))
 	storageClient, err := storage.NewClient(minioCfg)
 	if err != nil {
 		slog.Warn("exams: minio client unavailable, uploads disabled", "error", err)
@@ -60,41 +57,4 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, m
 	rg.DELETE("/exam-tests/:id", append(admin, authoringCtl.DeleteTest)...)
 	rg.POST("/exam-tests/:id/publish", append(admin, authoringCtl.PublishTest)...)
 	rg.POST("/exam-tests/:id/unpublish", append(admin, authoringCtl.UnpublishTest)...)
-
-	aiReviews := accessservices.NewAIReviewService(
-		attempts, tests, repositories.NewAIOutputRepository(db),
-		llm.NewHTTPLLMClient(llmCfg), accessPolicy(accessSvc), accessUsage(accessSvc),
-		repositories.NewTransactionManager(db),
-	)
-	aiCtl := controllers.NewAIReviewController(aiReviews)
-	rg.POST("/exam-attempts/:id/ai-review", middleware.RequireAuth(), aiCtl.GenerateExamReview)
-	rg.GET("/exam-attempts/:id/ai-review", middleware.RequireAuth(), aiCtl.GetExamReview)
-	rg.POST("/exam-attempts/:id/study-plan", middleware.RequireAuth(), aiCtl.GenerateStudyPlan)
-	rg.GET("/exam-attempts/:id/study-plan", middleware.RequireAuth(), aiCtl.GetStudyPlan)
-}
-
-// accessCosts returns the snapshot-backed cost reader, defaulting to the
-// code fallback when the access bundle is nil (route-table tests).
-func accessCosts(accessSvc *access.Services) accessservices.CreditCostReader {
-	if accessSvc == nil {
-		return accessservices.DefaultCreditCostReader{}
-	}
-	return accessSvc.Policy
-}
-
-// accessPolicy returns the policy decider, tolerating a nil bundle in
-// route-table tests that never serve traffic through the AI routes.
-func accessPolicy(accessSvc *access.Services) accessservices.PolicyDecider {
-	if accessSvc == nil {
-		return nil
-	}
-	return accessSvc.Policy
-}
-
-// accessUsage returns the usage meter, tolerating a nil bundle as above.
-func accessUsage(accessSvc *access.Services) accessservices.UsageMeter {
-	if accessSvc == nil {
-		return nil
-	}
-	return accessSvc.Usage
 }

@@ -28,9 +28,7 @@
 				"voice": "~{count} voice sessions · 15 min each",
 				"voiceOne": "~1 voice session · 15 min",
 				"roleplay": "~{count} roleplay sessions · 10 min each",
-				"roleplayOne": "~1 roleplay session · 10 min",
-				"requests": "~{count} AI-supported learning requests",
-				"requestsOne": "~1 AI-supported learning request"
+				"roleplayOne": "~1 roleplay session · 10 min"
 			},
 			"perMonth": "{amount} / month"
 		},

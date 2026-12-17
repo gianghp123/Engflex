@@ -184,8 +184,6 @@ func (s *AdminAccessService) ListActionCosts(ctx context.Context) ([]*models.Act
 	order := map[enums.AccessAction]int{
 		enums.AccessActionFreeTalkStart: 0,
 		enums.AccessActionScenarioStart: 1,
-		enums.AccessActionExamReview:    2,
-		enums.AccessActionStudyPlan:     3,
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return order[rows[i].Action] < order[rows[j].Action] })
 	slog.InfoContext(ctx, "admin action costs listed", "rows", len(rows))
