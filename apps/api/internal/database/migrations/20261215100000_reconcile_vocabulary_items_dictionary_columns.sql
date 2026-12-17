@@ -11,9 +11,8 @@ ALTER TABLE vocabulary_items
     ALTER COLUMN cefr DROP NOT NULL;
 
 -- +goose Down
--- Restoring NOT NULL fails while any row has a NULL cefr; a genuine rollback
--- must settle those rows first. definition_vi drops cleanly.
-ALTER TABLE vocabulary_items
-    ALTER COLUMN cefr SET NOT NULL;
+-- cefr stays nullable on rollback: dictionary rows legitimately have NULL
+-- cefr, and restoring NOT NULL would fabricate levels. definition_vi drops
+-- cleanly either way.
 ALTER TABLE vocabulary_items
     DROP COLUMN IF EXISTS definition_vi;

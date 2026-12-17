@@ -41,6 +41,7 @@ ALTER TABLE exam_tests DROP COLUMN IF EXISTS sub_type;
 ALTER TABLE exam_tests DROP COLUMN IF EXISTS skill;
 
 ALTER TABLE exam_categories DROP COLUMN IF EXISTS sub_type;
-ALTER TABLE exam_categories DROP CONSTRAINT IF EXISTS chk_exam_categories_type;
-ALTER TABLE exam_categories ADD CONSTRAINT chk_exam_categories_type
-    CHECK (type = 'toeic');
+-- Keep chk_exam_categories_type permissive on rollback: existing IELTS rows
+-- would violate the old TOEIC-only check on a populated reset. The base
+-- create_exam_categories migration owns the type column, matching the
+-- selected_parts approach above.

@@ -30,8 +30,11 @@ migration-down:
 migration-status:
 	@goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status
 
+# Wipe the schema instead of replaying every down migration: seed/content rows
+# legitimately violate the old down-migration constraints, while reset only
+# needs an empty database for the next migration-up.
 migration-reset:
-	@goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" reset
+	@psql "$(DATABASE_URL)" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;'
 
 # regenerate repository mocks (see .mockery.yaml)
 mocks:
