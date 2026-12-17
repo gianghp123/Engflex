@@ -29,7 +29,8 @@ import (
 	"engflex-api/internal/voice"
 )
 
-// maxSummaryTranscriptChars bounds the LLM input: user turns only, truncated.
+// maxSummaryTranscriptChars bounds the LLM input: the labelled dialogue,
+// truncated.
 const maxSummaryTranscriptChars = 4000
 
 var errEmptyAnswer = errors.New("voice engine returned an empty offer answer")
@@ -801,14 +802,14 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 	}
 	var objs []models.ScenarioObjective
 	_ = json.Unmarshal(conv.Objectives, &objs)
-	transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
-	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
+	dialogue, learnerTranscript := joinSummaryDialogue(turns, maxSummaryTranscriptChars)
+	prompt := prompts.BuildSessionSummaryPrompt(objs, dialogue, languageName)
 	var out schemas.SessionSummaryLLM
 	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
 		logger.Report(ctx, "session summary failed", err, "conversationID", id)
 		return nil, common.ServiceUnavailable("summary unavailable")
 	}
-	summary, err := schemas.NormalizeSessionSummary(out, objs, transcript)
+	summary, err := schemas.NormalizeSessionSummary(out, objs, learnerTranscript)
 	if err != nil {
 		logger.Report(ctx, "session summary rejected", err, "conversationID", id)
 		return nil, common.ServiceUnavailable("summary unavailable")
@@ -841,21 +842,44 @@ func filterUserTurns(turns []*models.ConversationTurn) []*models.ConversationTur
 	return out
 }
 
-// joinUserTurns concatenates learner turns, truncated at maxChars.
-func joinUserTurns(turns []*models.ConversationTurn, maxChars int) string {
-	var b strings.Builder
+// joinSummaryDialogue formats the conversation as labelled Partner/Learner
+// lines for the summary judge and returns the learner-only text (same
+// included turns) used to verify evidence quotes. Both strings stop at
+// maxChars so validation only accepts quotes from turns the judge saw.
+func joinSummaryDialogue(turns []*models.ConversationTurn, maxChars int) (dialogue, learner string) {
+	var d, l strings.Builder
 	for _, t := range turns {
 		text := strings.TrimSpace(t.Text)
 		if text == "" {
 			continue
 		}
-		if b.Len()+len(text)+1 > maxChars {
+		speaker := summarySpeaker(t.Role)
+		if speaker == "" {
+			continue
+		}
+		line := speaker + ": " + text + "\n"
+		if d.Len()+len(line) > maxChars {
 			break
 		}
-		b.WriteString(text)
-		b.WriteString("\n")
+		d.WriteString(line)
+		if t.Role == enums.TurnRoleUser {
+			l.WriteString(text)
+			l.WriteString("\n")
+		}
 	}
-	return b.String()
+	return d.String(), l.String()
+}
+
+// summarySpeaker maps stored turn roles to the labels the summary prompt uses.
+func summarySpeaker(role enums.TurnRole) string {
+	switch role {
+	case enums.TurnRoleUser:
+		return "Learner"
+	case enums.TurnRoleAI:
+		return "Partner"
+	default:
+		return ""
+	}
 }
 
 // learner resolves the onboarding profile into the engine's learner body. A

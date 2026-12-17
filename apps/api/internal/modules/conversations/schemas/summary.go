@@ -14,7 +14,7 @@ import (
 type ObjectiveVerdict struct {
 	ID       int    `json:"id" jsonschema_description:"Objective id (1-based position)"`
 	Status   string `json:"status" jsonschema:"enum=done,enum=partial,enum=missed" jsonschema_description:"Verdict"`
-	Evidence string `json:"evidence" jsonschema_description:"Exact learner quote, or empty when missed"`
+	Evidence string `json:"evidence" jsonschema_description:"One exact verbatim quote from a single learner turn, or empty when missed"`
 }
 
 // SessionSummaryLLM is the full LLM reply: takeaways, per-objective
