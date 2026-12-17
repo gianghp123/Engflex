@@ -208,8 +208,6 @@ func validCostReq() requests.UpdateActionCosts {
 	return requests.UpdateActionCosts{Costs: []requests.ActionCostInput{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 1},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}}
 }
 
@@ -227,7 +225,7 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 			r.Costs[1].Action = r.Costs[0].Action
 		}},
 		{name: "missing action rejected", wantErr: 400, mutate: func(r *requests.UpdateActionCosts) {
-			r.Costs = r.Costs[:2]
+			r.Costs = r.Costs[:1]
 		}},
 		{name: "negative credits rejected", wantErr: 400, mutate: func(r *requests.UpdateActionCosts) {
 			r.Costs[0].Credits = -1
@@ -247,7 +245,7 @@ func TestUpdateActionCostsValidation(t *testing.T) {
 			if tt.wantErr == 0 {
 				costs.EXPECT().UpsertBatch(mock.Anything, mock.Anything).RunAndReturn(
 					func(ctx context.Context, rows []*models.ActionCreditCost) error {
-						require.Len(t, rows, 4)
+						require.Len(t, rows, 2)
 						assert.Equal(t, "admin_1", rows[0].UpdatedBy)
 						return nil
 					}).Once()

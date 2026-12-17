@@ -44,16 +44,6 @@ export interface GrantUserCredits {
 }
 
 //////////
-// source: ai_review.go
-
-/**
- * GenerateAIReview is the optional POST body for the paid exam review/plan.
- * An omitted body keeps the default English brief.
- */
-export interface GenerateAIReview extends LanguageParam {
-}
-
-//////////
 // source: usage_list.go
 
 /**

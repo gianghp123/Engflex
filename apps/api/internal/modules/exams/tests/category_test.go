@@ -17,7 +17,6 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	repomocks "engflex-api/internal/database/repositories/mocks"
-	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
 	"engflex-api/internal/server/middleware"
@@ -64,7 +63,7 @@ func TestCreateCategoryHTTP(t *testing.T) {
 					category.ID = uuid.NewString()
 				}).Return(tc.dbErr).Once()
 			}
-			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, nil), services.NewAttemptService(attempts, tests, txm), accessservices.DefaultCreditCostReader{})
+			ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, nil), services.NewAttemptService(attempts, tests, txm))
 			r := gin.New()
 			// Mount the real gate, not just the handler, so the admin rule
 			// is under test. RequireAdmin reads the role off the gin

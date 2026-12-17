@@ -71,29 +71,6 @@ export interface AdminActionCost {
 export type AdminActionCosts = AdminActionCost[];
 
 //////////
-// source: ai_review.go
-/*
-Package responses holds the access module's wire DTOs (tygo inputs).
-*/
-
-/**
- * AIReviewOutput is the cached paid AI result wire shape (spec §6.4). It
- * mirrors models.AIOutput minus the owner column: userId never crosses the
- * wire (owner-only reads), so one utils.Map call copies the rest whole and
- * the payload crosses as the stored JSON document.
- */
-export interface AIReviewOutput {
-  id: string;
-  attemptId: string;
-  kind: AIOutputKind;
-  language: string;
-  schemaVersion: number /* int */;
-  payload: unknown /* datatypes.JSON */;
-  creditsCharged: number /* int */;
-  createdAt: string /* RFC3339 */;
-}
-
-//////////
 // source: entitlement.go
 /*
 Package responses holds the access module's wire DTOs (tygo inputs).

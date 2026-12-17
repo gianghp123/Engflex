@@ -28,7 +28,7 @@
       "label": "Explanation language",
       "aiTrigger": "AI language",
       "changed": "AI feedback will use the new language for new responses.",
-      "hint": "AI tips, reasons, recaps and study plans use this language. English corrections, rewrites and examples stay English."
+      "hint": "AI tips, reasons, recaps and feedback use this language. English corrections, rewrites and examples stay English."
     },
     "pager": {
       "previous": "Previous",

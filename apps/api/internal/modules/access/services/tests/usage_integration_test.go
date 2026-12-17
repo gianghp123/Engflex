@@ -76,9 +76,9 @@ func TestReserveAtomicUnderConcurrency(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			<-start
-			_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+			_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 				[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-				fmt.Sprintf("exam_review:%d", i), enums.UsageRefTypeExamAttempt, fmt.Sprintf("%d", i),
+				fmt.Sprintf("scenario_start:%d", i), enums.UsageRefTypeConversation, fmt.Sprintf("%d", i),
 				2*time.Minute, time.Now().UTC(), time.UTC)
 			mu.Lock()
 			defer mu.Unlock()
@@ -126,30 +126,30 @@ func TestReserveReuseAfterReleaseAndExpiry(t *testing.T) {
 	)
 	user := uniqueUser(t)
 	ctx := context.Background()
-	const base = "exam_review:reuse-test"
+	const base = "scenario_start:reuse-test"
 
 	// Reserve then release: the counter hold must vanish.
-	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
+		base, enums.UsageRefTypeConversation, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 	require.NoError(t, svc.Release(ctx, res.ID))
 
 	// Same key again: the row is reused, a fresh hold applies, and a new
 	// reservation id is returned — no second event row is created.
-	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
+		base, enums.UsageRefTypeConversation, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
 	assert.NotEqual(t, res.ID, res2.ID, "reuse mints a new group id")
 
 	require.NoError(t, svc.Commit(ctx, res2.ID))
 	// Committed replays are free.
-	res3, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+	res3, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-		base, enums.UsageRefTypeExamAttempt, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
+		base, enums.UsageRefTypeConversation, "reuse", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	assert.Equal(t, accessservices.ReservationStatusCommitted, res3.Status)
 
@@ -170,9 +170,9 @@ func TestSweeperReleasesExpiredReservations(t *testing.T) {
 	ctx := context.Background()
 
 	// Reserve with a lease already in the past: the sweeper must pick it up.
-	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-		"exam_review:sweep-test", enums.UsageRefTypeExamAttempt, "sweep", -time.Minute, time.Now().UTC(), time.UTC)
+		"scenario_start:sweep-test", enums.UsageRefTypeConversation, "sweep", -time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 
@@ -209,9 +209,9 @@ func TestReserveRejectsOverLimitOnFreshRow(t *testing.T) {
 
 	// Fresh user, amount 2 against a limit of 1: the guarded fresh-insert
 	// path must deny without creating a counter row (Task 6 fix).
-	_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan,
+	_, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}},
-		"exam_review:fresh-over-limit", enums.UsageRefTypeExamAttempt, "fresh-over-limit",
+		"scenario_start:fresh-over-limit", enums.UsageRefTypeConversation, "fresh-over-limit",
 		2*time.Minute, time.Now().UTC(), time.UTC)
 	appErr := &common.AppError{}
 	require.ErrorAs(t, err, &appErr)
@@ -322,10 +322,10 @@ func TestGrantExtendsLimitAndIsIdempotent(t *testing.T) {
 	require.Equal(t, 1, granted)
 
 	now := time.Now().UTC()
-	base := fmt.Sprintf("exam_review:grant-%d", time.Now().UnixNano())
+	base := fmt.Sprintf("scenario_start:grant-%d", time.Now().UnixNano())
 	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 2}}
-	res, err := usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan, charges,
-		base, enums.UsageRefTypeExamAttempt, "grant-ok", 2*time.Minute, now, time.UTC)
+	res, err := usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, charges,
+		base, enums.UsageRefTypeConversation, "grant-ok", 2*time.Minute, now, time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 	require.NoError(t, usageSvc.Commit(ctx, res.ID))
@@ -348,8 +348,8 @@ func TestGrantExtendsLimitAndIsIdempotent(t *testing.T) {
 	assert.Equal(t, 1, r.Granted, "duplicate ledgerRef never increments granted twice")
 
 	// Next period has no counter row, so the grant does not carry over.
-	_, err = usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan, charges,
-		base+":next", enums.UsageRefTypeExamAttempt, "grant-next", 2*time.Minute, now.AddDate(0, 1, 0), time.UTC)
+	_, err = usageSvc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart, charges,
+		base+":next", enums.UsageRefTypeConversation, "grant-next", 2*time.Minute, now.AddDate(0, 1, 0), time.UTC)
 	requireAppError(t, err, 429)
 }
 
@@ -386,18 +386,18 @@ func TestReserveReuseAdoptsCurrentCharge(t *testing.T) {
 	)
 	user := uniqueUser(t)
 	ctx := context.Background()
-	const base = "exam_review:reuse-charge"
+	const base = "scenario_start:reuse-charge"
 
-	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionExamReview,
+	res, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionScenarioStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}},
-		base, enums.UsageRefTypeExamAttempt, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
+		base, enums.UsageRefTypeConversation, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 	require.NoError(t, svc.Release(ctx, res.ID))
 
-	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionStudyPlan,
+	res2, err := svc.Reserve(ctx, accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}, accessservices.ActionFreeTalkStart,
 		[]accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 3}},
-		base, enums.UsageRefTypeExamAttempt, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
+		base, enums.UsageRefTypeConversation, "reuse-charge", 2*time.Minute, time.Now().UTC(), time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
 	require.NoError(t, svc.Commit(ctx, res2.ID))
@@ -409,7 +409,7 @@ func TestReserveReuseAdoptsCurrentCharge(t *testing.T) {
 	var action string
 	require.NoError(t, db.Raw("SELECT action FROM usage_events WHERE user_id = ? AND idempotency_key = ?",
 		user, base+":ai_credit").Scan(&action).Error)
-	assert.Equal(t, string(enums.AccessActionStudyPlan), action, "the reused row carries the current action")
+	assert.Equal(t, string(enums.AccessActionFreeTalkStart), action, "the reused row carries the current action")
 
 	type row struct {
 		Used     int
@@ -437,21 +437,21 @@ func TestReserveReuseAcrossPeriodBoundary(t *testing.T) {
 	)
 	user := uniqueUser(t)
 	ctx := context.Background()
-	base := fmt.Sprintf("exam_review:reuse-boundary-%d", time.Now().UnixNano())
+	base := fmt.Sprintf("scenario_start:reuse-boundary-%d", time.Now().UnixNano())
 	charges := []accessservices.Charge{{Counter: enums.CounterKindAICredit, Amount: 1}}
 	p := accessservices.Principal{UserID: user, Plan: enums.PlanKeyFree}
 
 	nov := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
-	res, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
-		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, nov, time.UTC)
+	res, err := svc.Reserve(ctx, p, accessservices.ActionScenarioStart, charges,
+		base, enums.UsageRefTypeConversation, "reuse-boundary", 2*time.Minute, nov, time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res.Status)
 	require.NoError(t, svc.Release(ctx, res.ID))
 
 	// December: the same base reuses the November row under the new key.
 	dec := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
-	res2, err := svc.Reserve(ctx, p, accessservices.ActionExamReview, charges,
-		base, enums.UsageRefTypeExamAttempt, "reuse-boundary", 2*time.Minute, dec, time.UTC)
+	res2, err := svc.Reserve(ctx, p, accessservices.ActionScenarioStart, charges,
+		base, enums.UsageRefTypeConversation, "reuse-boundary", 2*time.Minute, dec, time.UTC)
 	require.NoError(t, err)
 	require.Equal(t, accessservices.ReservationStatusReserved, res2.Status)
 

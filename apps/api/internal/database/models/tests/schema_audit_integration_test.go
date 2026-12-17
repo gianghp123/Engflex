@@ -23,7 +23,6 @@ type schemaFixture struct {
 	transcript *models.VideoTranscript
 	story      *models.Story
 	exam       *models.ExamTest
-	attempt    *models.Attempt
 	scenario   *models.Scenario
 	deck       *models.VocabularyDeck
 }
@@ -95,7 +94,7 @@ func newSchemaFixture(t *testing.T) *schemaFixture {
 
 	return &schemaFixture{
 		db: tx, lesson: lesson, video: video, transcript: transcript,
-		story: story, exam: exam, attempt: attempt, scenario: scenario, deck: deck,
+		story: story, exam: exam, scenario: scenario, deck: deck,
 	}
 }
 
@@ -218,30 +217,9 @@ func TestHistoryDeleteActions(t *testing.T) {
 	})
 }
 
-func TestAIOutputAndVocabularyConstraints(t *testing.T) {
+func TestVocabularyDeckItemConstraints(t *testing.T) {
 	f := newSchemaFixture(t)
 	ctx := context.Background()
-
-	t.Run("ai output requires a real attempt", func(t *testing.T) {
-		expectStatementError(t, f.db, "23503",
-			`INSERT INTO ai_outputs (user_id, attempt_id, kind, payload)
-			 VALUES (?, ?, 'exam_review', '{}')`,
-			uuid.NewString(), uuid.NewString())
-		require.NoError(t, f.db.WithContext(ctx).Exec(
-			`INSERT INTO ai_outputs (user_id, attempt_id, kind, payload)
-			 VALUES (?, ?, 'exam_review', '{}')`,
-			uuid.NewString(), f.attempt.ID).Error)
-		expectStatementError(t, f.db, "23505",
-			`INSERT INTO ai_outputs (user_id, attempt_id, kind, payload)
-			 VALUES (?, ?, 'exam_review', '{}')`,
-			uuid.NewString(), f.attempt.ID)
-
-		require.NoError(t, f.db.WithContext(ctx).Exec(
-			`DELETE FROM attempts WHERE id = ?`, f.attempt.ID).Error)
-		var remaining int64
-		require.NoError(t, f.db.Table("ai_outputs").Where("attempt_id = ?", f.attempt.ID).Count(&remaining).Error)
-		require.Zero(t, remaining)
-	})
 
 	t.Run("vocabulary item has at most one source", func(t *testing.T) {
 		expectStatementError(t, f.db, "23514",
@@ -259,5 +237,37 @@ func TestAIOutputAndVocabularyConstraints(t *testing.T) {
 			 (deck_id, video_exercise_id, phrase, normalized_phrase, meaning)
 			 VALUES (?, ?, 'hi', 'hi', 'chao')`,
 			f.deck.ID, f.video.ID).Error)
+	})
+}
+
+func TestExamAIRemovedFromSchema(t *testing.T) {
+	f := newSchemaFixture(t)
+
+	t.Run("ai_outputs table is absent", func(t *testing.T) {
+		var reg *string
+		require.NoError(t, f.db.Raw(`SELECT to_regclass('public.ai_outputs')`).Scan(&reg).Error)
+		require.Nil(t, reg)
+	})
+	t.Run("action credit costs reject exam actions", func(t *testing.T) {
+		expectStatementError(t, f.db, "23514",
+			`INSERT INTO action_credit_costs (action, credits) VALUES ('exam_ai_review', 1)`)
+		expectStatementError(t, f.db, "23514",
+			`INSERT INTO action_credit_costs (action, credits) VALUES ('study_plan', 1)`)
+	})
+	t.Run("usage events reject exam actions", func(t *testing.T) {
+		expectStatementError(t, f.db, "23514",
+			`INSERT INTO usage_events (reservation_id, user_id, counter_key, period_key, action, amount, status, idempotency_key, ref_type)
+			 VALUES (gen_random_uuid(), 'u', 'ai_credit', '2026-12', 'exam_ai_review', 1, 'reserved', ?, 'conversation')`,
+			uuid.NewString())
+		expectStatementError(t, f.db, "23514",
+			`INSERT INTO usage_events (reservation_id, user_id, counter_key, period_key, action, amount, status, idempotency_key, ref_type)
+			 VALUES (gen_random_uuid(), 'u', 'ai_credit', '2026-12', 'study_plan', 1, 'reserved', ?, 'conversation')`,
+			uuid.NewString())
+	})
+	t.Run("usage events reject exam_attempt ref type", func(t *testing.T) {
+		expectStatementError(t, f.db, "23514",
+			`INSERT INTO usage_events (reservation_id, user_id, counter_key, period_key, action, amount, status, idempotency_key, ref_type)
+			 VALUES (gen_random_uuid(), 'u', 'ai_credit', '2026-12', 'scenario_start', 1, 'reserved', ?, 'exam_attempt')`,
+			uuid.NewString())
 	})
 }

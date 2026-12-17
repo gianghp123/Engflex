@@ -16,7 +16,6 @@ import (
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
 	repomocks "engflex-api/internal/database/repositories/mocks"
-	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
 	"engflex-api/internal/server/middleware"
@@ -35,7 +34,6 @@ func newExamController(
 			tests,
 			repomocks.NewMockTransactionManager(t),
 		),
-		accessservices.DefaultCreditCostReader{},
 	)
 }
 

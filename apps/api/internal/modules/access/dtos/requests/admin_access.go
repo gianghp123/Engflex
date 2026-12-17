@@ -20,13 +20,13 @@ type UpdatePlanLimits struct {
 
 // ActionCostInput is one paid action's credit price.
 type ActionCostInput struct {
-	Action  enums.AccessAction `json:"action" binding:"required,oneof=free_talk_start scenario_start exam_ai_review study_plan"`
+	Action  enums.AccessAction `json:"action" binding:"required,oneof=free_talk_start scenario_start"`
 	Credits int                `json:"credits" binding:"min=0,max=100000"`
 }
 
 // UpdateActionCosts batch-upserts all paid action costs.
 type UpdateActionCosts struct {
-	Costs []ActionCostInput `json:"costs" binding:"required,len=4,dive"`
+	Costs []ActionCostInput `json:"costs" binding:"required,len=2,dive"`
 }
 
 // GrantUserCredits adds AI credits to one user's current period.

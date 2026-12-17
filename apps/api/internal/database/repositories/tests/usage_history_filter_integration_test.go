@@ -40,7 +40,7 @@ func TestUsageHistoryFilterIntegration(t *testing.T) {
 	}
 	mk(enums.AccessActionFreeTalkStart, enums.UsageEventStatusCommitted, time.Now().Add(-24*time.Hour))
 	mk(enums.AccessActionScenarioStart, enums.UsageEventStatusReserved, time.Now().Add(-48*time.Hour))
-	mk(enums.AccessActionStudyPlan, enums.UsageEventStatusReleased, time.Now().Add(-12*time.Hour))
+	mk(enums.AccessActionScenarioStart, enums.UsageEventStatusReleased, time.Now().Add(-12*time.Hour))
 
 	repo := repositories.NewUsageEventRepository(tx)
 	defaultStatuses := []enums.UsageEventStatus{enums.UsageEventStatusCommitted, enums.UsageEventStatusReserved}

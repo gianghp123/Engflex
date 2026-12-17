@@ -15,8 +15,7 @@ const (
 const (
 	// Reservation leases: a hold older than its lease is expired by the
 	// sweeper; a crash can never block a user permanently.
-	VoiceLeaseTTL  = 2 * time.Minute
-	ReviewLeaseTTL = 5 * time.Minute
+	VoiceLeaseTTL = 2 * time.Minute
 	// VoiceLiveStaleGrace extends a live conversation's max_duration_sec
 	// before its conversation lease is stale. It exceeds the engine's 60s
 	// WebRTC connecting timeout (the engine's max-duration timer starts at

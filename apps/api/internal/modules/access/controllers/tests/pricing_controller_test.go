@@ -35,8 +35,6 @@ func pricingControllerSvc(t *testing.T) *accessservices.PricingService {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
 		{Action: enums.AccessActionScenarioStart, Credits: 4},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Maybe()
 	counters := repomocks.NewMockUsageCounterRepository(t)
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,

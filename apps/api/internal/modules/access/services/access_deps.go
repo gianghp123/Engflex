@@ -11,9 +11,9 @@ import (
 	"engflex-api/internal/common/enums"
 )
 
-// PolicyDecider is the narrow policy surface consuming modules (Task 11
-// voice, Task 12 AI review) program against: resolve the caller, evaluate an
-// action, and report the quota location. *PolicyService satisfies it
+// PolicyDecider is the narrow policy surface consuming modules program
+// against: resolve the caller, evaluate an action, and report the quota
+// location. *PolicyService satisfies it
 // structurally. Defined here — not in each consumer — so there is one
 // definition and one mocks dir.
 type PolicyDecider interface {

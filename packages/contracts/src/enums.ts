@@ -6,15 +6,13 @@
 /**
  * AccessAction is a user-facing metered or free capability. The closed set
  * is shared by the policy evaluator, the usage ledger, and the admin pricing
- * API; only the four paid members have an action_credit_costs row.
+ * API; only the two paid members have an action_credit_costs row.
  */
 export const AccessActionFreeTalkStart = "free_talk_start";
 export const AccessActionScenarioStart = "scenario_start";
-export const AccessActionExamReview = "exam_ai_review";
-export const AccessActionStudyPlan = "study_plan";
 export const AccessActionWritingScore = "writing_score";
 export const AccessActionPronunciation = "pronunciation";
-export type AccessAction = typeof AccessActionFreeTalkStart | typeof AccessActionScenarioStart | typeof AccessActionExamReview | typeof AccessActionStudyPlan | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
+export type AccessAction = typeof AccessActionFreeTalkStart | typeof AccessActionScenarioStart | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
 
 //////////
 // source: activity_type.go
@@ -28,21 +26,6 @@ export const ActivityTypeListening = "listening";
 export const ActivityTypeWriting = "writing";
 export const ActivityTypeSpeaking = "speaking";
 export type ActivityType = typeof ActivityTypeReading | typeof ActivityTypeListening | typeof ActivityTypeWriting | typeof ActivityTypeSpeaking;
-
-//////////
-// source: ai_output_kind.go
-
-/**
- * AIOutputKind names one cached paid AI output. The (subject, kind) pair is
- * the caching boundary: generate once, read free forever.
- */
-export const AIOutputKindExamReview = "exam_review";
-/**
- * WritingReview is a future Phase 2b output; allowed value only.
- */
-export const AIOutputKindWritingReview = "writing_review";
-export const AIOutputKindStudyPlan = "study_plan";
-export type AIOutputKind = typeof AIOutputKindExamReview | typeof AIOutputKindWritingReview | typeof AIOutputKindStudyPlan;
 
 //////////
 // source: attempt_status.go
@@ -489,9 +472,8 @@ export type UsagePeriod = typeof UsagePeriodDay | typeof UsagePeriodMonth | type
  * idempotency base key is derived from it.
  */
 export const UsageRefTypeConversation = "conversation";
-export const UsageRefTypeExamAttempt = "exam_attempt";
 export const UsageRefTypeWritingActivity = "writing_activity";
-export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeExamAttempt | typeof UsageRefTypeWritingActivity;
+export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeWritingActivity;
 
 //////////
 // source: vocabulary_part_of_speech.go

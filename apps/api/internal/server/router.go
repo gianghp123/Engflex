@@ -220,7 +220,7 @@ func New(db *gorm.DB, cfg config.Config, appMetrics *metrics.Metrics) (*gin.Engi
 	}, appMetrics)
 	lessons.RegisterRoutes(v1, db, cfg.Voice, cfg.LLM, cfg.Media, cfg.Minio, sessionLimiter)
 	attempts.RegisterRoutes(v1, db)
-	exams.RegisterRoutes(v1, db, cfg.LLM, cfg.Minio, accessSvc)
+	exams.RegisterRoutes(v1, db, cfg.Minio)
 	scenarios.RegisterRoutes(v1, db, accessSvc.Policy)
 	videos.RegisterRoutes(v1, db, cfg.Voice, sessionLimiter)
 	vocabulary.RegisterRoutes(v1, db, cfg.LLM, cfg.Voice, cfg.Minio, generateLimiter, dictionary.NewFreeClient(cfg.Dictionary), ipaLimiter)
