@@ -246,36 +246,55 @@ func (_c *MockConversationRepository_Create_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// CreateClosingActive provides a mock function for the type MockConversationRepository
-func (_mock *MockConversationRepository) CreateClosingActive(ctx context.Context, m *models.Conversation) error {
+// CreateGuardingActive provides a mock function for the type MockConversationRepository
+func (_mock *MockConversationRepository) CreateGuardingActive(ctx context.Context, m *models.Conversation) ([]*models.Conversation, *models.Conversation, error) {
 	ret := _mock.Called(ctx, m)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CreateClosingActive")
+		panic("no return value specified for CreateGuardingActive")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Conversation) error); ok {
+	var r0 []*models.Conversation
+	var r1 *models.Conversation
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Conversation) ([]*models.Conversation, *models.Conversation, error)); ok {
+		return returnFunc(ctx, m)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *models.Conversation) []*models.Conversation); ok {
 		r0 = returnFunc(ctx, m)
 	} else {
-		r0 = ret.Error(0)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.Conversation)
+		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *models.Conversation) *models.Conversation); ok {
+		r1 = returnFunc(ctx, m)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*models.Conversation)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, *models.Conversation) error); ok {
+		r2 = returnFunc(ctx, m)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
-// MockConversationRepository_CreateClosingActive_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateClosingActive'
-type MockConversationRepository_CreateClosingActive_Call struct {
+// MockConversationRepository_CreateGuardingActive_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateGuardingActive'
+type MockConversationRepository_CreateGuardingActive_Call struct {
 	*mock.Call
 }
 
-// CreateClosingActive is a helper method to define mock.On call
+// CreateGuardingActive is a helper method to define mock.On call
 //   - ctx context.Context
 //   - m *models.Conversation
-func (_e *MockConversationRepository_Expecter) CreateClosingActive(ctx any, m any) *MockConversationRepository_CreateClosingActive_Call {
-	return &MockConversationRepository_CreateClosingActive_Call{Call: _e.mock.On("CreateClosingActive", ctx, m)}
+func (_e *MockConversationRepository_Expecter) CreateGuardingActive(ctx any, m any) *MockConversationRepository_CreateGuardingActive_Call {
+	return &MockConversationRepository_CreateGuardingActive_Call{Call: _e.mock.On("CreateGuardingActive", ctx, m)}
 }
 
-func (_c *MockConversationRepository_CreateClosingActive_Call) Run(run func(ctx context.Context, m *models.Conversation)) *MockConversationRepository_CreateClosingActive_Call {
+func (_c *MockConversationRepository_CreateGuardingActive_Call) Run(run func(ctx context.Context, m *models.Conversation)) *MockConversationRepository_CreateGuardingActive_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -293,12 +312,12 @@ func (_c *MockConversationRepository_CreateClosingActive_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *MockConversationRepository_CreateClosingActive_Call) Return(err error) *MockConversationRepository_CreateClosingActive_Call {
-	_c.Call.Return(err)
+func (_c *MockConversationRepository_CreateGuardingActive_Call) Return(stale []*models.Conversation, active *models.Conversation, err error) *MockConversationRepository_CreateGuardingActive_Call {
+	_c.Call.Return(stale, active, err)
 	return _c
 }
 
-func (_c *MockConversationRepository_CreateClosingActive_Call) RunAndReturn(run func(ctx context.Context, m *models.Conversation) error) *MockConversationRepository_CreateClosingActive_Call {
+func (_c *MockConversationRepository_CreateGuardingActive_Call) RunAndReturn(run func(ctx context.Context, m *models.Conversation) ([]*models.Conversation, *models.Conversation, error)) *MockConversationRepository_CreateGuardingActive_Call {
 	_c.Call.Return(run)
 	return _c
 }

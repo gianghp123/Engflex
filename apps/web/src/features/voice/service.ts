@@ -15,10 +15,17 @@ import type {
 	TranscriptResult,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
-import { api, apiPage } from "#/lib/api/api";
+import { ApiError, api, apiPage } from "#/lib/api/api";
 import { explanationLanguage } from "#/lib/language/explanation-language";
 
 export type { ConversationObjective, ConversationSummaryDTO };
+
+/** A 409 from POST /conversations when this account already has a fresh
+ *  pending/live conversation. Render ActiveCallDialog; never derive this
+ *  from cached conversation data. */
+export function isActiveConversation(error: unknown): error is ApiError {
+	return error instanceof ApiError && error.code === "active_conversation";
+}
 
 /**
  * Generate (or return the stored) post-session summary. The first view

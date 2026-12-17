@@ -86,15 +86,15 @@ func TestCreatePreflight(t *testing.T) {
 				Policy: policy, Tx: &trackingTx{},
 			})
 			if tt.wantCreated {
-				repo.EXPECT().CreateClosingActive(mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+				repo.EXPECT().CreateGuardingActive(mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.UserID == userID && m.Status == enums.ConversationStatusPending
-				})).Return(nil).Once()
+				})).Return(nil, nil, nil).Once()
 			}
 
 			_, err := svc.Create(context.Background(), userID, tt.isAdmin, tt.req)
 			if tt.wantStatus != 0 {
 				requireAppError(t, err, tt.wantStatus)
-				repo.AssertNotCalled(t, "CreateClosingActive", mock.Anything, mock.Anything)
+				repo.AssertNotCalled(t, "CreateGuardingActive", mock.Anything, mock.Anything)
 				return
 			}
 			require.NoError(t, err)

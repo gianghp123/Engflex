@@ -174,7 +174,12 @@
       "failed": "Kết nối thất bại. Vui lòng thử lại."
     },
     "create": {
-      "failed": "Không thể bắt đầu cuộc hội thoại. Vui lòng thử lại."
+      "failed": "Không thể bắt đầu cuộc hội thoại. Vui lòng thử lại.",
+      "active": {
+        "title": "Bạn đang có một cuộc gọi khác",
+        "body": "Hãy hoàn tất phiên luyện nói hiện tại trên thiết bị kia rồi bắt đầu phiên mới tại đây.",
+        "close": "Đã hiểu"
+      }
     },
     "modes": {
       "title": "Chọn chế độ nói",

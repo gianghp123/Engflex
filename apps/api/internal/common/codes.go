@@ -21,4 +21,8 @@ const (
 	// CodeAIUnavailable marks a 503 retryable: the LLM/voice engine failed.
 	// Completion-critical AI still attaches its fallback part.
 	CodeAIUnavailable = "ai_unavailable"
+	// CodeActiveConversation marks a 409: the caller already has a fresh
+	// pending or live voice conversation; finish it (or let its lease expire)
+	// before creating another.
+	CodeActiveConversation = "active_conversation"
 )

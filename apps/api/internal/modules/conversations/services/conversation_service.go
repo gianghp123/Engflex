@@ -93,10 +93,11 @@ func NewConversationServiceForTest(conversations repositories.ConversationReposi
 	return &ConversationService{conversations: conversations, usageEvents: usageEvents, voice: voice, access: access, maxDuration: common.MaxVoiceDurationSec, profiles: profiles, voiceSettings: voiceSettings}
 }
 
-// Create provisions a pending conversation. The close of the caller's other
-// non-terminal conversations and the insert run atomically inside the
-// repository (CreateClosingActive), so concurrent creates cannot both slip
-// through — the row lock serializes them.
+// Create provisions a pending conversation. A caller with a fresh active
+// conversation is rejected (409 active_conversation); stale active rows are
+// reaped atomically and their engine sessions / pending holds are cleaned up
+// best-effort after commit. Serialization and the insert live in the
+// repository (CreateGuardingActive).
 func (s *ConversationService) Create(ctx context.Context, userID string, isAdmin bool, req requests.StartConversation) (*models.Conversation, error) {
 	if req.Mode == enums.ConversationModeRoleplay && (req.ScenarioID == nil || *req.ScenarioID == "") {
 		return nil, common.BadRequest("scenarioId is required for roleplay")
@@ -137,13 +138,40 @@ func (s *ConversationService) Create(ctx context.Context, userID string, isAdmin
 			m.RoleplaySnapshot = datatypes.JSON(snap)
 		}
 	}
-	if err := s.conversations.CreateClosingActive(ctx, m); err != nil {
+	stale, active, err := s.conversations.CreateGuardingActive(ctx, m)
+	if err != nil {
+		if errors.Is(err, repositories.ErrConversationActive) {
+			return nil, activeConversationError()
+		}
 		appErr := common.FromDBError(err, "conversation")
 		logger.Report(ctx, "create conversation failed", appErr, "userID", userID)
 		return nil, appErr
 	}
+	if active != nil {
+		return nil, activeConversationError()
+	}
+	for _, closed := range stale {
+		s.endEngineSession(ctx, closed.ID, closed.SpeechSessionID)
+		if closed.Status == enums.ConversationStatusPending && s.access != nil && s.access.Usage != nil {
+			if rerr := s.access.Usage.ReleaseByBase(ctx, userID, voiceChargeBase(closed.ID)); rerr != nil {
+				logger.Report(ctx, "release stale pending voice hold failed", rerr, "conversationID", closed.ID)
+			}
+		}
+	}
+	if len(stale) > 0 {
+		slog.InfoContext(ctx, "stale conversations reaped", "userID", userID, "count", len(stale))
+	}
 	slog.InfoContext(ctx, "conversation created", "conversationID", m.ID, "mode", m.Mode)
 	return m, nil
+}
+
+// activeConversationError is the wire error for a fresh active session. The
+// code is duplicated into Details because the envelope's data field is what
+// the web parses into ApiError.code.
+func activeConversationError() *common.AppError {
+	return common.Conflict("an active voice session is already in progress").
+		WithCode(common.CodeActiveConversation).
+		WithDetails(map[string]any{"code": common.CodeActiveConversation})
 }
 
 // objectivesSnapshot copies the scenario's objectives at Create time, so a
