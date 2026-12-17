@@ -796,7 +796,8 @@ func (s *ConversationService) IngestTurns(ctx context.Context, id string, req ca
 // Summarize generates the post-session summary on first view and stores it.
 // A stored summary is returned without an LLM call unless regenerate is true,
 // which explicitly replaces it. Live sessions are rejected (409); sessions
-// with no learner turns get 422. language steers the language of the recap
+// with no learner turns store a deterministic default summary (all objectives
+// missed) without calling the LLM. language steers the language of the recap
 // prose; the stored summary records both that language and the prompt version
 // that produced it so the UI can label and refresh stale content.
 func (s *ConversationService) Summarize(ctx context.Context, userID, id, language string, regenerate bool) (*models.ConversationSummary, error) {
@@ -823,23 +824,25 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 		logger.Report(ctx, "summarize turns load failed", appErr, "conversationID", id)
 		return nil, appErr
 	}
-	userTurns := filterUserTurns(turns)
-	if len(userTurns) == 0 {
-		return nil, common.UnprocessableEntity("no learner turns to summarize")
-	}
 	var objs []models.ScenarioObjective
 	_ = json.Unmarshal(conv.Objectives, &objs)
-	transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
-	prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
-	var out schemas.SessionSummaryLLM
-	if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
-		logger.Report(ctx, "session summary failed", err, "conversationID", id)
-		return nil, common.ServiceUnavailable("summary unavailable")
-	}
-	summary, err := schemas.NormalizeSessionSummary(out, objs, transcript)
-	if err != nil {
-		logger.Report(ctx, "session summary rejected", err, "conversationID", id)
-		return nil, common.ServiceUnavailable("summary unavailable")
+	userTurns := filterUserTurns(turns)
+	var summary *models.ConversationSummary
+	if len(userTurns) == 0 {
+		summary = defaultSummary(objs, languageName)
+	} else {
+		transcript := joinUserTurns(userTurns, maxSummaryTranscriptChars)
+		prompt := prompts.BuildSessionSummaryPrompt(objs, transcript, languageName)
+		var out schemas.SessionSummaryLLM
+		if err := s.llm.CompleteStructured(ctx, []llm.Message{{Role: "user", Content: prompt}}, &out, schemas.SessionSummaryName, schemas.SessionSummarySchema); err != nil {
+			logger.Report(ctx, "session summary failed", err, "conversationID", id)
+			return nil, common.ServiceUnavailable("summary unavailable")
+		}
+		summary, err = schemas.NormalizeSessionSummary(out, objs, transcript)
+		if err != nil {
+			logger.Report(ctx, "session summary rejected", err, "conversationID", id)
+			return nil, common.ServiceUnavailable("summary unavailable")
+		}
 	}
 	summary.Language = llm.LanguageKey(languageName)
 	summary.PromptVersion = prompts.SessionSummaryPromptVersion
@@ -854,8 +857,31 @@ func (s *ConversationService) Summarize(ctx context.Context, userID, id, languag
 		logger.Report(ctx, "store summary failed", appErr, "conversationID", id)
 		return nil, appErr
 	}
-	slog.InfoContext(ctx, "session summarized", "conversationID", id, "turns", len(userTurns))
+	slog.InfoContext(ctx, "session summarized", "conversationID", id, "turns", len(userTurns), "default", len(userTurns) == 0)
 	return summary, nil
+}
+
+// defaultSummary builds the stored recap for a finished session with no
+// learner turns (for example the learner left before answering the opener).
+// It never calls the LLM: every objective is missed with no evidence, and
+// the prose is fixed copy in the requested explanation language (Vietnamese
+// or the English fallback).
+func defaultSummary(objs []models.ScenarioObjective, languageName string) *models.ConversationSummary {
+	takeaway := "You didn't speak in this session. Try greeting your partner and answering out loud to start the conversation."
+	levelNote := "Not enough spoken data to estimate a level yet."
+	if strings.EqualFold(languageName, "Vietnamese") {
+		takeaway = "Bạn chưa nói trong buổi luyện này. Hãy thử chào đối tác và trả lời thành tiếng để bắt đầu cuộc trò chuyện nhé."
+		levelNote = "Chưa đủ dữ liệu để đánh giá trình độ."
+	}
+	out := &models.ConversationSummary{
+		Takeaways:  []string{takeaway},
+		Objectives: make([]models.ObjectiveResult, 0, len(objs)),
+		LevelNote:  levelNote,
+	}
+	for _, o := range objs {
+		out.Objectives = append(out.Objectives, models.ObjectiveResult{ID: o.ID, Status: "missed"})
+	}
+	return out
 }
 
 // filterUserTurns keeps learner turns with text, in position order.
