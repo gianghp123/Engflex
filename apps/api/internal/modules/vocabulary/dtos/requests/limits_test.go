@@ -39,3 +39,8 @@ func TestRelearnReviewsBindingLimits(t *testing.T) {
 	require.Equal(t, common.MaxRelearnWords, tagRule(t, typ, "ItemIDs", "max"))
 	require.Equal(t, 1, tagRule(t, typ, "ItemIDs", "min"))
 }
+
+func TestWordAudioBindingLimits(t *testing.T) {
+	typ := reflect.TypeOf(WordAudio{})
+	require.Equal(t, common.TermMaxLength, tagRule(t, typ, "Term", "max"))
+}

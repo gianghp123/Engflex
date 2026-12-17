@@ -21,10 +21,12 @@ import { CheckQuestionPanel } from "#/features/lessons/components/check-question
 import { ListeningBriefCard } from "#/features/lessons/components/listening/listening-brief-card";
 import { PartShell } from "#/features/lessons/components/part-shell";
 import { PassagePanel } from "#/features/lessons/components/reading/passage-panel";
-import { MinimalPairsCard } from "#/features/lessons/components/speaking/minimal-pairs-card";
 import { SpeakingActivity } from "#/features/lessons/components/speaking/read-aloud-card";
 import { ModelAnswerCard } from "#/features/lessons/components/writing/model-answer-card";
-import { ScoreCard } from "#/features/lessons/components/writing/score-card";
+import {
+	ScoreCard,
+	ScoreEmptyCard,
+} from "#/features/lessons/components/writing/score-card";
 import { WritingEditorCard } from "#/features/lessons/components/writing/writing-editor-card";
 import { WritingPromptBanner } from "#/features/lessons/components/writing/writing-prompt-banner";
 import { WritingTryHistory } from "#/features/lessons/components/writing/writing-try-history";
@@ -744,62 +746,63 @@ function WritingActivity({
 	if (!payload) throw new Error("practice: writing payload missing");
 
 	return (
-		<PageSplit
-			main={
-				<div className="flex flex-col gap-4">
-					<WritingPromptBanner
-						partNumber={activity.partNumber}
-						partCount={partCount}
-						task={payload.task}
-						instructions={payload.instructions}
-						stimulus={payload.stimulus}
-						minWords={payload.minWords}
-						maxWords={payload.maxWords}
-					/>
-					{result ? (
-						<ModelAnswerCard
-							modelAnswer={payload.modelAnswer}
-							checklist={payload.checklist}
+		<div className="flex flex-col gap-4">
+			<WritingPromptBanner
+				partNumber={activity.partNumber}
+				partCount={partCount}
+				task={payload.task}
+				instructions={payload.instructions}
+				stimulus={payload.stimulus}
+				checklist={payload.checklist}
+				completion={result?.task}
+			/>
+			<PageSplit
+				main={
+					<div className="flex flex-col gap-4">
+						<WritingEditorCard
+							value={text}
+							onChange={(next) => {
+								setDraft(next);
+								if (result !== null) setSessionResult(null);
+							}}
+							maxWords={payload.maxWords}
+							onClear={() => {
+								setDraft("");
+								setSessionResult(null);
+							}}
+							onDelete={handleDelete}
+							hasStoredText={hasStoredText}
+							deletePending={redact.isPending}
+							onSubmit={handleSubmit}
+							onRevise={() => setSessionResult(null)}
+							submitted={result !== null || score.isPending}
+							pending={score.isPending}
 						/>
-					) : null}
-				</div>
-			}
-			aside={
-				<div className="flex flex-col gap-4">
-					<WritingEditorCard
-						value={text}
-						onChange={(next) => {
-							setDraft(next);
-							if (result !== null) setSessionResult(null);
-						}}
-						maxWords={payload.maxWords}
-						onClear={() => {
-							setDraft("");
-							setSessionResult(null);
-						}}
-						onDelete={handleDelete}
-						hasStoredText={hasStoredText}
-						deletePending={redact.isPending}
-						onSubmit={handleSubmit}
-						onRevise={() => setSessionResult(null)}
-						submitted={result !== null || score.isPending}
-						pending={score.isPending}
-					/>
-					{result ? (
-						<ScoreCard
-							score={result}
-							continueLabel={continueLabel}
-							onContinue={handleContinue}
-							currentLanguage={currentLanguage}
-							currentLanguageName={currentLanguageName}
-							onRegenerate={handleSubmit}
-							regenerating={score.isPending}
-						/>
-					) : null}
-					<WritingTryHistory tries={tries} />
-				</div>
-			}
-		/>
+						{result ? (
+							<ModelAnswerCard modelAnswer={payload.modelAnswer} />
+						) : null}
+					</div>
+				}
+				aside={
+					<div className="flex flex-col gap-4">
+						{result ? (
+							<ScoreCard
+								score={result}
+								continueLabel={continueLabel}
+								onContinue={handleContinue}
+								currentLanguage={currentLanguage}
+								currentLanguageName={currentLanguageName}
+								onRegenerate={handleSubmit}
+								regenerating={score.isPending}
+							/>
+						) : (
+							<ScoreEmptyCard />
+						)}
+						<WritingTryHistory tries={tries} />
+					</div>
+				}
+			/>
+		</div>
 	);
 }
 
@@ -836,16 +839,13 @@ function SpeakingBranch({
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<SpeakingActivity
-				lessonId={lessonId}
-				activity={activity}
-				attemptId={attemptId}
-				activityState={activityState}
-				speakingState={speakingState}
-				onComplete={handleComplete}
-			/>
-			<MinimalPairsCard />
-		</div>
+		<SpeakingActivity
+			lessonId={lessonId}
+			activity={activity}
+			attemptId={attemptId}
+			activityState={activityState}
+			speakingState={speakingState}
+			onComplete={handleComplete}
+		/>
 	);
 }

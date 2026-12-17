@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { m } from "#/paraglide/messages";
 
-const BARS = 28;
+const BARS = 40;
 
 function formatSeconds(totalSeconds: number | null): string {
 	if (totalSeconds === null || !Number.isFinite(totalSeconds)) return "–:––";
@@ -69,7 +69,36 @@ export function AudioPlayer({
 					setPlaying(false);
 				}}
 			/>
-			<div className="flex items-center gap-2">
+			<div className="rounded-[16px] bg-card px-3 pt-3 pb-2">
+				<div
+					className="flex h-8 w-full items-center justify-between"
+					aria-hidden="true"
+				>
+					{BARS
+						? Array.from({ length: BARS }, (_, index) => {
+								const height = 8 + ((index * 7) % 20);
+								return (
+									<span
+										// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative waveform — the bars never reorder and each bar's height derives from its own index, so index IS the identity here.
+										key={index}
+										className={cn(
+											"w-0.5 shrink-0 rounded-full sm:w-1",
+											index < filledBars ? "bg-secondary" : "bg-primary",
+										)}
+										style={{ height, opacity: index < filledBars ? 1 : 0.45 }}
+									/>
+								);
+							})
+						: null}
+				</div>
+				<div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+					<span>{formatSeconds(current)}</span>
+					<span>
+						{m["common.audio.total"]()} {formatSeconds(fallbackTotal)}
+					</span>
+				</div>
+			</div>
+			<div className="flex flex-wrap items-center gap-2">
 				<Button
 					type="button"
 					aria-label={
@@ -143,33 +172,6 @@ export function AudioPlayer({
 					>
 						0.8x
 					</button>
-				</span>
-			</div>
-			<div
-				className="flex h-12 items-center gap-1 rounded-[16px] bg-card px-3"
-				aria-hidden="true"
-			>
-				{BARS
-					? Array.from({ length: BARS }, (_, index) => {
-							const height = 8 + ((index * 7) % 20);
-							return (
-								<span
-									// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative waveform — the bars never reorder and each bar's height derives from its own index, so index IS the identity here.
-									key={index}
-									className={cn(
-										"w-1 shrink-0 rounded-full",
-										index < filledBars ? "bg-secondary" : "bg-primary",
-									)}
-									style={{ height, opacity: index < filledBars ? 1 : 0.45 }}
-								/>
-							);
-						})
-					: null}
-			</div>
-			<div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-				<span>{formatSeconds(current)}</span>
-				<span>
-					{m["common.audio.total"]()} {formatSeconds(fallbackTotal)}
 				</span>
 			</div>
 		</div>

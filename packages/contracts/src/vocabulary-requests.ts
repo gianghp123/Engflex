@@ -43,6 +43,13 @@ export interface ListVocabulary extends ListParams {
   cefr: CEFR;
   publishStatus: PublishStatus;
 }
+/**
+ * WordAudio asks for lazy TTS pronunciation of any term from lesson feedback
+ * (not necessarily a dictionary item).
+ */
+export interface WordAudio {
+  term: string;
+}
 
 //////////
 // source: vocabulary_category.go

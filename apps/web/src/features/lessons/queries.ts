@@ -13,7 +13,6 @@ import {
 	listSections,
 	pronounceAttempt,
 	redactWriting,
-	respeak,
 	saveLessonActivityState,
 	saveLessonCurrentActivity,
 	scoreWriting,
@@ -154,13 +153,6 @@ export function usePronounceAttempt(lessonId?: string) {
 				},
 			);
 		},
-	});
-}
-
-export function useRespeak() {
-	return useMutation({
-		mutationFn: (input: { expectedText: string; audio: Blob; mime: string }) =>
-			respeak(input.expectedText, input.audio, input.mime),
 	});
 }
 

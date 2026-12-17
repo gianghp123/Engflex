@@ -92,6 +92,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
 	v.GET("/ipa", ipaHandlers...)
 	v.GET("/:id/audio", middleware.RequireAuth(), dictCtl.Audio)
+	v.POST("/word-audio", middleware.RequireAuth(), dictCtl.WordAudio)
 	// The inspector's review history for one word (the caller's own grades).
 	v.GET("/:id/reviews", middleware.RequireAuth(), reviewCtl.ItemReviews)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)

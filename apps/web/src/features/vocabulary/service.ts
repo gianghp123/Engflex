@@ -28,6 +28,15 @@ export function ensureVocabularyAudio(id: string): Promise<string> {
 	);
 }
 
+/** Lazy TTS for any term from lesson feedback (not necessarily a dictionary
+ *  item) and returns its cached media key. */
+export function ensureWordAudio(term: string): Promise<string> {
+	return api<VocabularyItemAudio>(API_ROUTES.VOCABULARY_ITEMS.WORD_AUDIO, {
+		method: "POST",
+		body: JSON.stringify({ term }),
+	}).then((data) => data.audioUs);
+}
+
 /** Published catalog search used by the fast dictionary panel's suggestions. */
 export function listVocabulary(
 	page: number,

@@ -15,7 +15,7 @@ SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with r
 BUNDLE_ID ?= $(shell date -u +%Y-%m-%d-%H%M%S)-$(shell git rev-parse --short=12 HEAD)
 BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -77,10 +77,6 @@ benchmark-pronounce:
 # rows with details.audioUs are skipped. Review with `ARGS=--dry-run` first.
 vocab-audio:
 	@uv run --with kokoro-onnx --with soundfile --with minio --with "psycopg[binary]" --with python-dotenv scripts/generate_vocab_audio.py $(ARGS)
-
-# Generate the one-word MP3s for the minimal-pairs card and upload to MinIO lesson-audio/minimal-pairs/.
-minimal-pair-audio:
-	@uv run --with edge-tts --with minio --with python-dotenv scripts/generate_minimal_pair_audio.py
 
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:

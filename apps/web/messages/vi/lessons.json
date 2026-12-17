@@ -79,21 +79,21 @@
     },
     "writing": {
       "prompt": "Đề bài viết: {title}",
-      "target": "Mục tiêu: {min}–{max} từ",
+      "objectivesTitle": "Mục tiêu bài viết",
       "hint": "Trong bài viết, hãy trả lời các câu hỏi gợi ý sau:",
       "placeholder": "Viết câu trả lời của bạn…",
       "wordsCount": "{count} / {max} từ",
       "submit": "Gửi để nhận phản hồi",
       "revise": "Sửa và chấm lại",
       "model": {
-        "title": "Bài viết mẫu",
-        "checklist": "Danh sách tự kiểm tra"
+        "title": "Bài viết mẫu"
       },
       "score": {
         "title": "Nhận xét bài viết của bạn",
         "points": "{covered}/{total} điểm",
         "words": "{count} từ ({min}–{max})",
         "taskTitle": "Danh sách yêu cầu",
+        "empty": "Gửi bài viết để nhận nhận xét — ngữ pháp, cách diễn đạt và bài viết gợi ý sẽ hiện tại đây.",
         "grammarTitle": "Ngữ pháp",
         "grammarEmpty": "Không có lỗi ngữ pháp đáng kể.",
         "phrasingTitle": "Cách diễn đạt",
@@ -111,6 +111,7 @@
       },
       "history": {
         "title": "Các lần thử trước",
+        "empty": "Chưa có lần thử nào — gửi bài để lưu lại lần thử đầu tiên.",
         "label": "Lần {number}",
         "draft": "Bài viết lần này"
       },
@@ -132,6 +133,11 @@
       "coachCorrect": "Làm tốt lắm — không có gì cần sửa.",
       "coachNone": "Chưa đủ chắc chắn để gắn cờ từ nào — điểm tổng vẫn thấp hơn bản mẫu. Hãy thử đọc chậm hơn một chút.",
       "heardShort": "nghe được:",
+      "yourSentence": "Câu của bạn",
+      "wordMouthHint": "Bấm từ lỗi để xem khẩu hình",
+      "needsWork": "Cần sửa · {count} từ",
+      "mouthShape": "Khẩu hình",
+      "nextWord": "Từ tiếp theo →",
       "bandNearModel": "Gần chuẩn",
       "bandGettingThere": "Đang tiến bộ",
       "bandKeepPracticing": "Tiếp tục luyện tập",
@@ -157,6 +163,8 @@
       "context": "Bối cảnh hội thoại",
       "audioFailed": "Không tải được âm thanh. Hãy thử lại sau.",
       "transcript": "Bản ghi",
+      "transcriptHint": "Nhấn để mở",
+      "transcriptLocked": "Mở sau khi kiểm tra",
       "restart": "Nghe lại từ đầu"
     },
     "check": {
@@ -201,26 +209,6 @@
       "partsHint": "Mọi phần đã chấm đều được lưu trong lượt học này",
       "breakdown": "Chi tiết từng phần",
       "unavailable": "Phần này chưa có phản hồi AI — hãy làm lại để chấm điểm."
-    },
-    "minimalPairs": {
-      "title": "Cặp âm tối thiểu",
-      "instruction": "Nghe phân biệt hai từ, sau đó đọc lại một từ để được chấm điểm.",
-      "contrast": "Cặp âm",
-      "pair": "Cặp từ",
-      "listen": "Nghe",
-      "audioError": "Không phát được từ đó. Hãy thử lại.",
-      "play": "Phát một từ",
-      "playPrompt": "Phát một từ rồi chọn từ bạn nghe được.",
-      "quizPrompt": "Bạn nghe được từ nào?",
-      "correct": "Chính xác!",
-      "incorrect": "Chưa đúng — nghe lại nhé.",
-      "repeatPrompt": "Chọn từ để đọc lại:",
-      "say": "Đọc “{word}”",
-      "record": "Ghi âm",
-      "stop": "Dừng",
-      "retry": "Thử lại",
-      "scoreEmpty": "Ghi âm từ bạn chọn — điểm và nhận xét sẽ hiện tại đây.",
-      "error": "Không chấm được bản ghi. Hãy thử lại."
     }
   }
 }

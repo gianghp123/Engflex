@@ -12,9 +12,6 @@ export const API_ROUTES = {
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
 		SETTINGS: "/profiles/settings",
 	},
-	PRONUNCIATION: {
-		RESPEAK: "/pronunciation/respeak",
-	},
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		BY_ID: (id: ApiId) => `/vocabulary/${id}`,
@@ -25,6 +22,7 @@ export const API_ROUTES = {
 		IPA: "/vocabulary-items/ipa",
 		GENERATE: "/vocabulary-items/generate",
 		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
+		WORD_AUDIO: "/vocabulary-items/word-audio",
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
 		REVIEWS: (id: ApiId) => `/vocabulary-items/${id}/reviews`,
 	},

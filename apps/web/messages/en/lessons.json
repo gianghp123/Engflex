@@ -79,21 +79,21 @@
     },
     "writing": {
       "prompt": "Writing Prompt: {title}",
-      "target": "Target: {min}–{max} words",
+      "objectivesTitle": "Writing objectives",
       "hint": "In your response, try to answer the following context questions:",
       "placeholder": "Write your response…",
       "wordsCount": "{count} / {max} words",
       "submit": "Submit for feedback",
       "revise": "Revise and resubmit",
       "model": {
-        "title": "Model answer",
-        "checklist": "Self-check checklist"
+        "title": "Model answer"
       },
       "score": {
         "title": "Feedback on your writing",
         "points": "{covered}/{total} points",
         "words": "{count} words ({min}–{max})",
         "taskTitle": "Task checklist",
+        "empty": "Submit your writing for feedback — grammar, phrasing and a suggested rewrite will appear here.",
         "grammarTitle": "Grammar",
         "grammarEmpty": "No significant grammar errors.",
         "phrasingTitle": "Phrasing",
@@ -111,6 +111,7 @@
       },
       "history": {
         "title": "Previous tries",
+        "empty": "No tries yet — submit to save your first try.",
         "label": "Try {number}",
         "draft": "This try's text"
       },
@@ -132,6 +133,11 @@
       "coachCorrect": "Nice work — nothing to fix.",
       "coachNone": "No word was flagged confidently — the overall score is still below the model. Try again a little slower.",
       "heardShort": "heard:",
+      "yourSentence": "Your sentence",
+      "wordMouthHint": "Tap a flagged word to see its mouth shape",
+      "needsWork": "Needs work · {count} words",
+      "mouthShape": "Mouth shape",
+      "nextWord": "Next word →",
       "bandNearModel": "Near model",
       "bandGettingThere": "Getting there",
       "bandKeepPracticing": "Keep practicing",
@@ -157,6 +163,8 @@
       "context": "Dialogue context",
       "audioFailed": "Audio failed to load. Please try again later.",
       "transcript": "Transcript",
+      "transcriptHint": "Tap to open",
+      "transcriptLocked": "Unlocks after you check",
       "restart": "Restart from the beginning"
     },
     "check": {
@@ -201,26 +209,6 @@
       "partsHint": "Every graded part is saved to this run",
       "breakdown": "Part breakdown",
       "unavailable": "AI feedback was unavailable for this part — retry the part to score it."
-    },
-    "minimalPairs": {
-      "title": "Minimal pairs",
-      "instruction": "Hear the difference, then repeat one word for a targeted score.",
-      "contrast": "Sound contrast",
-      "pair": "Word pair",
-      "listen": "Listen",
-      "audioError": "Could not play that word. Try again.",
-      "play": "Play a word",
-      "playPrompt": "Play one word, then choose what you heard.",
-      "quizPrompt": "Which word did you hear?",
-      "correct": "Correct!",
-      "incorrect": "Not quite — listen again.",
-      "repeatPrompt": "Choose the word to repeat:",
-      "say": "Say “{word}”",
-      "record": "Record",
-      "stop": "Stop",
-      "retry": "Try again",
-      "scoreEmpty": "Record the word you chose — the score and feedback will appear here.",
-      "error": "Could not score that recording. Try again."
     }
   }
 }

@@ -40,7 +40,6 @@ type LessonActivityService interface {
 	GetByID(ctx context.Context, id string) (*models.LessonActivity, error)
 	CheckAnswer(ctx context.Context, userID, id, attemptID string, questionIndex int, key string) (*responses.CheckResult, error)
 	Pronounce(ctx context.Context, userID, id, attemptID string, itemIndex int, audio []byte, mime string) (*responses.PronunciationResult, error)
-	Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error)
 	StartAttempt(ctx context.Context, userID, lessonID string) (*models.Attempt, error)
 	GetOpenProgress(ctx context.Context, userID, lessonID string) (*responses.AttemptProgress, error)
 	ListProgress(ctx context.Context, userID string) ([]*responses.LessonProgressSummary, error)
@@ -861,35 +860,6 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 		return nil, err
 	}
 	slog.InfoContext(ctx, "pronunciation scored", "activityID", id, "score", dto.Score, "errors", len(dto.Errors), "totalErrors", total)
-	return &dto, nil
-}
-
-// Respeak scores one targeted repeat against a caller-supplied reference.
-// Practice only: nothing is persisted and no attempt row is created.
-func (s *lessonActivityService) Respeak(ctx context.Context, expectedText string, audio []byte, mime string) (*responses.RespeakResponse, error) {
-	trimmed := strings.TrimSpace(expectedText)
-	if trimmed == "" {
-		return nil, common.BadRequest("expectedText is required")
-	}
-	if len([]rune(trimmed)) > 120 {
-		return nil, common.BadRequest("expectedText is too long")
-	}
-	out, err := s.scorer.Score(ctx, trimmed, audio, mime)
-	if err != nil {
-		return nil, err
-	}
-	total := len(out.Errors)
-	out.Errors = pronunciation.GateErrors(out.Errors)
-	var dto responses.RespeakResponse
-	if utils.Map(&dto, out) != nil {
-		logger.Report(ctx, "respeak map failed", common.Internal())
-		return nil, common.Internal()
-	}
-	dto.TotalErrors = total
-	if len(out.Errors) > 0 {
-		dto.Tip = pronunciation.CoachingTip(out.Errors[0].Expected, out.Errors[0].Heard)
-	}
-	slog.InfoContext(ctx, "respeak scored", "score", dto.Score, "errors", len(dto.Errors), "totalErrors", total)
 	return &dto, nil
 }
 
