@@ -58,6 +58,51 @@ func TestCalibrationScore(t *testing.T) {
 	}
 }
 
+func TestCalibrationAffineModel(t *testing.T) {
+	c := calibration.Calibration{
+		Fitted:    true,
+		Model:     "affine",
+		Slope:     0.5,
+		Intercept: 20,
+		Knots:     []calibration.RatingKnot{{Rating: 0, Score: 0}, {Rating: 10, Score: 100}},
+	}
+	tests := []struct {
+		name string
+		f    calibration.Features
+		want float64
+	}{
+		{
+			name: "linear upstream score",
+			// 0.5*80 + 20 = 60
+			f:    calibration.Features{UpstreamScore: 80},
+			want: 60,
+		},
+		{
+			name: "clamps high score",
+			// 0.5*200 + 20 = 120 -> 100
+			f:    calibration.Features{UpstreamScore: 200},
+			want: 100,
+		},
+		{
+			name: "clamps low score",
+			// 0.5*(-100) + 20 = -30 -> 0
+			f:    calibration.Features{UpstreamScore: -100},
+			want: 0,
+		},
+		{
+			name: "rounds to two decimals",
+			// 0.5*1.234 + 20 = 20.617 -> 20.62
+			f:    calibration.Features{UpstreamScore: 1.234},
+			want: 20.62,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.InDelta(t, tt.want, c.Score(tt.f), 0.0001)
+		})
+	}
+}
+
 func TestCalibrationNotFittedIsZero(t *testing.T) {
 	assert.Zero(t, (calibration.Calibration{}).Score(calibration.Features{PhoneErrorRate: 1}))
 	assert.True(t, calibration.Default.Fitted, "the checked-in model is the benchmark-generated fit")

@@ -58,6 +58,14 @@ func TestExtractFeatures(t *testing.T) {
 	}
 }
 
+func TestExtractUpstreamScore(t *testing.T) {
+	body := []byte(`{"acoustic_distance":9,"differences":{"phoneme_error_rate":0.2,"word_error_rate":0.4,"expected_phones":[["a"]],"errors":[]}}`)
+	f, err := voice.ExtractFeaturesFromJSON(body)
+	require.NoError(t, err)
+	// acoustic=100*(1-(9-6)/9)=66.6667; 0.3*66.6667 + 0.4*80 + 0.3*60 = 70
+	assert.InDelta(t, 70.0, f.UpstreamScore, 1e-9)
+}
+
 func TestExtractFeaturesPartialErrors(t *testing.T) {
 	body := []byte(`{"acoustic_distance":1,"differences":{"phoneme_error_rate":0.2,"word_error_rate":0.2,"expected_phones":[["a"],["b"],["c"]],"errors":[{"position":1,"phone_distance":1,"phones":[]}]}}`)
 	f, err := voice.ExtractFeaturesFromJSON(body)

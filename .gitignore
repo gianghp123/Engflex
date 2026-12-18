@@ -43,6 +43,19 @@ client_secret*.json
 # --- TOEIC source documents and audio (local only) ---
 /Topic Test/
 
+# --- Research-only pronunciation experiments (not for production commit) ---
+/apps/api/scripts/benchmark_confirmation.py
+/apps/api/scripts/benchmark_gating.py
+/apps/api/scripts/benchmark_phone_features.py
+/apps/api/scripts/extract_phone_features.py
+/apps/api/scripts/phone_feature_extractor.py
+/apps/api/scripts/speechocean762_confirmation_manifest.json
+/apps/api/scripts/tests/test_benchmark_confirmation.py
+/apps/api/scripts/tests/test_benchmark_gating.py
+/apps/api/scripts/tests/test_benchmark_phone_features.py
+/infrastructure/composes/pronounce/pronunciation-phone-features.patch
+/infrastructure/composes/pronounce/test_phone_features.py
+
 # --- Frontend (Vite/React) ---
 node_modules/
 dist/

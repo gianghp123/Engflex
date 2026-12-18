@@ -69,9 +69,14 @@ seed-lexicon:
 seed-lexicon-apply:
 	@uv run --with "psycopg[binary]" --with python-dotenv scripts/seed_lexicon.py --apply
 
-# Reproduce the D11 score benchmark (downloads speechocean762 parquet once).
+# SpeechOcean762 benchmark: 500 train / 200 validation / 500 locked test, with
+# speaker-disjoint manifest and engine-locked cache (see ENGINE_LOCK).
+# Archives: ARGS="--report ../../docs/benchmark/pronounce.json"
+# Fill missing responses once: ARGS="--fill-cache --workers 2"
+BENCHMARK_MANIFEST ?= scripts/speechocean762_benchmark_manifest.json
+BENCHMARK_CACHE ?= scripts/data/speechocean762/benchmark_cache_engine_locked_1200.json
 benchmark-pronounce:
-	@uv run --with requests --with pyarrow --with numpy --with scipy --with huggingface_hub scripts/benchmark_pronounce.py $(ARGS)
+	@uv run --with requests --with pyarrow --with numpy --with huggingface_hub scripts/benchmark_pronounce.py --manifest $(BENCHMARK_MANIFEST) --cache $(BENCHMARK_CACHE) $(ARGS)
 
 # Generate Kokoro word audio and upload to MinIO lesson-audio/vocab/. Idempotent:
 # rows with details.audioUs are skipped. Review with `ARGS=--dry-run` first.

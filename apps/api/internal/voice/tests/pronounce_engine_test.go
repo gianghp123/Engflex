@@ -100,9 +100,9 @@ func TestHTTPPronounceEngineRecordedClean(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	// Calibrated regression over the recorded features; a camelCase tag would
+	// Calibrated Ridge score over the recorded features; a camelCase tag would
 	// parse PER/WER as 0 and change this score, so it pins the snake_case tags.
-	assert.Equal(t, 72.02, got.Score)
+	assert.Equal(t, 78.12, got.Score)
 	assert.Equal(t, "GOOD MORNING MY NAME IS KENJI SOTTO", got.Transcription)
 	assert.Equal(t, 0.0417, got.PhonemeErrorRate)
 	assert.Equal(t, 0.1429, got.WordErrorRate)
@@ -128,7 +128,7 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 		{
 			name: "blended rates",
 			body: `{"acoustic_distance":8.434,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":0.125,"word_error_rate":0.2857,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
-			want: 100.0,
+			want: 99.72,
 		},
 		{
 			name: "rates above one lower the calibrated score",
@@ -138,7 +138,7 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 		{
 			name: "perfect rates with expected words and duration evidence",
 			body: `{"acoustic_distance":0.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":0.0,"word_error_rate":0.0,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
-			want: 88.22,
+			want: 91.37,
 		},
 	}
 

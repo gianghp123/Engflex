@@ -266,9 +266,9 @@ func TestPronounceAttach(t *testing.T) {
 	}
 }
 
-// One read-aloud score persists the gated list plus the honest pre-gate
-// total, so the panel can say "showing 1 of 2" after a reload.
-func TestPronouncePersistsGatedDetail(t *testing.T) {
+// One read-aloud score persists the engine error list as returned; no
+// unvalidated confidence/cap/function-word filter removes findings.
+func TestPronouncePersistsEngineErrorsWithoutGating(t *testing.T) {
 	const audioMime = "audio/webm"
 	audio := []byte("fake-webm")
 	activity := attachSpeakingFixture()
@@ -297,8 +297,10 @@ func TestPronouncePersistsGatedDetail(t *testing.T) {
 	got, err := svc.Pronounce(context.Background(), attachUserID, activity.ID, attachOpenID, 0, audio, audioMime)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	require.Len(t, got.Errors, 1)
+	require.Len(t, got.Errors, 2)
 	assert.Equal(t, 2, got.TotalErrors)
+	assert.Equal(t, "please", got.Errors[0].Word)
+	assert.Equal(t, "call", got.Errors[1].Word)
 
 	require.NotNil(t, saved)
 	var parts map[string]struct {
@@ -307,8 +309,9 @@ func TestPronouncePersistsGatedDetail(t *testing.T) {
 	require.NoError(t, json.Unmarshal(saved.Result, &parts))
 	item := parts[activity.ID].Detail.Items["0"]
 	assert.Equal(t, 2, item.TotalErrors)
-	require.Len(t, item.Errors, 1)
+	require.Len(t, item.Errors, 2)
 	assert.Equal(t, "please", item.Errors[0].Word)
+	assert.Equal(t, "call", item.Errors[1].Word)
 	assert.NotEmpty(t, item.ReferenceHash)
 	assert.Equal(t, "openpronounce-v0.3.1-kokoro", item.EngineVersion)
 }

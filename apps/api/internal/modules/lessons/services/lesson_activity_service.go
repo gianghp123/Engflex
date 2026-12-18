@@ -806,8 +806,9 @@ func (s *lessonActivityService) mergePronounceUnavailable(ctx context.Context, m
 }
 
 // Pronounce scores one read-aloud attempt. It resolves the reference text
-// from the speaking config and delegates scoring to the shared scorer. Errors
-// are gated once here, before both the response and the persisted detail.
+// from the speaking config and delegates scoring to the shared scorer. Engine
+// errors are returned as-is: no pre-registered detector/product policy passed
+// the validation+locked-test gate (see scripts/benchmark_gating.py).
 func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attemptID string, itemIndex int, audio []byte, mime string) (*responses.PronunciationResult, error) {
 	m, err := s.loadActivity(ctx, id)
 	if err != nil {
@@ -847,7 +848,6 @@ func (s *lessonActivityService) Pronounce(ctx context.Context, userID, id, attem
 		return nil, common.ServiceUnavailable("pronunciation unavailable").WithCode(common.CodeAIUnavailable)
 	}
 	total := len(out.Errors)
-	out.Errors = pronunciation.GateErrors(out.Errors)
 	var dto responses.PronunciationResult
 	if utils.Map(&dto, out) != nil {
 		logger.Report(ctx, "pronounce map failed", common.Internal(), "id", id)

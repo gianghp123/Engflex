@@ -51,7 +51,7 @@ type QuestionOutcome struct {
 }
 
 // PronounceItemDetail is one scored read-aloud item: the score plus the
-// gated error list and enough provenance to explain it later.
+// engine error list and enough provenance to explain it later.
 type PronounceItemDetail struct {
 	Score         float64                       `json:"score"`
 	PER           float64                       `json:"per"`
@@ -70,9 +70,9 @@ type PronouncePartDetail struct {
 	Items map[string]PronounceItemDetail `json:"items"`
 }
 
-// newPronounceItemDetail maps one scorer result into the stored shape. The
-// scorer's Errors are already gated by the caller; totalErrors is the
-// pre-gate count so the UI can say "showing 3 of 7".
+// newPronounceItemDetail maps one scorer result into the stored shape.
+// TotalErrors is kept equal to the returned engine error count; no unvalidated
+// confidence/cap/function-word filter removes findings.
 func newPronounceItemDetail(res *pronunciation.Result, referenceText string, totalErrors int) PronounceItemDetail {
 	h := sha256.Sum256([]byte(referenceText))
 	var errs []responses.MispronouncedWord

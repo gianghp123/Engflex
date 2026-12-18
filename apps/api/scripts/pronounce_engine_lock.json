@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "openpronounce": {
+    "version": "0.3.0",
+    "commit": "8b1e8a3e49eae92756cf7c8335f00f3917f431b8",
+    "source_tree_sha256": "dd6c2f521a64b7ee818aa317f44c70a548bbf97290b9d1443f661536c3bef6ea",
+    "speech_py_sha256": "4d29cf758ce1755fd0d047660e032124a3963ecdab7ace542f8d55b1f64bded7",
+    "phones_py_sha256": "5d8371bb854f25e11699465ecc1fd6aaf467f1dcc7b47eae590377866bb2bb9f",
+    "server_py_sha256": "b42fd13ef29a09095e2153276614b177a5969161f4cc34670901da22e430673e",
+    "durations_patch_sha256": "5138aca36b565537f28ec11514d94db2025a4c64362a3fa28d71b3ee2aff6ec9"
+  },
+  "container": {
+    "image": "openpronounce:v0.3.1-kokoro",
+    "image_id": "sha256:3e564dbd65b0ce0f282606a440f824b95fa45c7a3154e0e40145b6b35caeb4c1",
+    "recipe_hash": "fb8ed2f2f76c9428484b53cd4327df5948b5fc6244e78b1b86955f7bc2eb49f4",
+    "boot_py_sha256": "b0abcab36d5fdaceb222a44de9c10b7b51b2c1553f9303b7b3ffb365a50a723b"
+  },
+  "models": {
+    "asr_word": {
+      "repo": "facebook/wav2vec2-large-960h",
+      "revision": "bdeaacdf88f7a155f50a2704bc967aa81fbbb2ab",
+      "weights_file": "pytorch_model.bin",
+      "weights_sha256": "7aef99395c7b7ab5b78b6d00bdf71aebd93a7340b72d614303d598de8f94a10f"
+    },
+    "phone": {
+      "repo": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+      "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4",
+      "weights_file": "pytorch_model.bin",
+      "weights_sha256": "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e"
+    },
+    "tts_kokoro": {
+      "repo": "hexgrad/Kokoro-82M",
+      "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+      "model_file": "kokoro-v1_0.pth",
+      "model_sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+      "config_sha256": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+      "voice": "af_heart",
+      "voice_sha256": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff"
+    }
+  },
+  "config": {
+    "device": "cpu",
+    "openpronounce_tts": "kokoro",
+    "openpronounce_tts_voice": "af_heart",
+    "sample_rate": 16000,
+    "hf_hub_offline": true,
+    "transformers_offline": true,
+    "lang": "en"
+  }
+}
