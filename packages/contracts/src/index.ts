@@ -21,6 +21,7 @@ declare global {
   type ActivityType = Enums.ActivityType;
   type AttemptType = Enums.AttemptType;
   type AttemptStatus = Enums.AttemptStatus;
+  type CoachingTip = Enums.CoachingTip;
   type ExamMode = Enums.ExamMode;
   type ExamType = Enums.ExamType;
   type ExamSkill = Enums.ExamSkill;

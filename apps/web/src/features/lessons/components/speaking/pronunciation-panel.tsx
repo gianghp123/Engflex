@@ -1,4 +1,8 @@
-import type { MispronouncedWord, ReferencePhone } from "@engflex/contracts";
+import type {
+	CoachingTip,
+	MispronouncedWord,
+	ReferencePhone,
+} from "@engflex/contracts";
 import { cn } from "cn";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -37,17 +41,52 @@ function errorEntries(result: PronunciationView): MispronouncedWord[] {
 }
 
 /**
- * Coaching bubble: the server's per-contrast tip wins; a clean attempt gets
- * the positive default (same `>= 70` boundary as the "Near model" band); a
- * flagged attempt with no matching rule falls back to the generic prompt.
- * Ranking and word-highlighting live in the chips below, not in this string.
+ * Coaching tips arrive as closed codes (enums.CoachingTip) so the prose
+ * follows the current UI locale, including results rehydrated after a reload.
+ * Unknown values (legacy rows persisted as English prose) fall through to the
+ * generic coach line instead of leaking English into a localized panel.
+ */
+const TIP_MESSAGES: Record<CoachingTip, () => string> = {
+	final_consonant: () => m["lessons.speaking.tips.finalConsonant"](),
+	theta_to_t: () => m["lessons.speaking.tips.thetaToT"](),
+	eth_to_d: () => m["lessons.speaking.tips.ethToD"](),
+	esh_to_s: () => m["lessons.speaking.tips.eshToS"](),
+	ch_to_tr: () => m["lessons.speaking.tips.chToTr"](),
+	l_to_n: () => m["lessons.speaking.tips.lToN"](),
+	ng_to_n: () => m["lessons.speaking.tips.ngToN"](),
+	v_to_w: () => m["lessons.speaking.tips.vToW"](),
+	z_to_s: () => m["lessons.speaking.tips.zToS"](),
+	b_to_p: () => m["lessons.speaking.tips.bToP"](),
+	f_to_p: () => m["lessons.speaking.tips.fToP"](),
+	long_i_to_short_i: () => m["lessons.speaking.tips.longIToShortI"](),
+	ae_to_e: () => m["lessons.speaking.tips.aeToE"](),
+	t_to_k: () => m["lessons.speaking.tips.tToK"](),
+	t_to_p: () => m["lessons.speaking.tips.tToP"](),
+	d_to_w: () => m["lessons.speaking.tips.dToW"](),
+	ng_to_l: () => m["lessons.speaking.tips.ngToL"](),
+};
+
+function localizedTip(code: string | null | undefined): string | null {
+	if (!code) return null;
+	const resolve = TIP_MESSAGES[code as CoachingTip] as
+		| (() => string)
+		| undefined;
+	return resolve ? resolve() : null;
+}
+
+/**
+ * Coaching bubble: the localized server tip wins; a clean attempt gets the
+ * positive default (same `>= 70` boundary as the "Near model" band); a flagged
+ * attempt with no matching rule falls back to the generic prompt. Ranking and
+ * word-highlighting live in the chips below, not in this string.
  */
 function coachingMessage(
 	score: number,
 	errors: MispronouncedWord[],
-	tip: string | null | undefined,
+	tipCode: string | null | undefined,
 ): string {
-	if (tip && tip.trim().length > 0) return tip;
+	const tip = localizedTip(tipCode);
+	if (tip) return tip;
 	if (errors.length === 0) {
 		return score >= 70
 			? m["lessons.speaking.coachCorrect"]()
@@ -92,8 +131,6 @@ interface WordChip {
 	status: ChipStatus;
 	/** Target IPA (`/…/`) — same source as Mo's message — or null when unknown. */
 	subline: string | null;
-	/** Flagged chips: the IPA the engine actually heard, or null. */
-	heard: string | null;
 	/** Target IPA without slashes, for the articulation widget. */
 	expectedIpa: string | null;
 }
@@ -106,10 +143,8 @@ function stripWord(token: string): string {
 /**
  * One chip per reference word (transcript order): joined to errors and to
  * `referencePhones` by lowercased word. Every chip carries the word's target
- * IPA (same source as Mo's message); a flagged chip additionally shows the
- * heard decode, labeled, so the learner sees what to fix at a glance. Pill
- * tint carries the status: red = error entry, gray = not heard at all,
- * blue = good.
+ * IPA (same source as Mo's message). Pill tint carries the status: red = error
+ * entry, gray = not heard at all, blue = good.
  */
 function buildChips(
 	referenceText: string,
@@ -139,7 +174,6 @@ function buildChips(
 					display: token,
 					status: "good" as ChipStatus,
 					subline: null,
-					heard: null,
 					expectedIpa: null,
 				};
 			}
@@ -152,7 +186,6 @@ function buildChips(
 					display: token,
 					status: "good" as ChipStatus,
 					subline,
-					heard: null,
 					expectedIpa: expected || null,
 				};
 			}
@@ -162,7 +195,6 @@ function buildChips(
 					display: token,
 					status: "missing" as ChipStatus,
 					subline,
-					heard: null,
 					expectedIpa: expected || null,
 				};
 			}
@@ -171,7 +203,6 @@ function buildChips(
 				display: token,
 				status: "error" as ChipStatus,
 				subline,
-				heard: `/${error.heard}/`,
 				expectedIpa: expected || null,
 			};
 		});
@@ -226,8 +257,8 @@ function SelfPlayback({ url }: { url: string }) {
 
 /**
  * Mo coach panel: coaching bubble, score + band, recipe bars, sentence ribbon
- * with every reference word, one focused correction card (word + IPA + heard
- * | articulation mouth/tongue), curves section, and playback/next actions.
+ * with every reference word, one focused correction card (word + IPA +
+ * articulation mouth/tongue), curves section, and playback/next actions.
  * Never shows acousticDistance, raw error rates, confidence numbers, or the
  * ASR transcript. Flagged words carry the actionable detail; good words stay
  * in the ribbon and the correction card shows the selected flagged word.
@@ -271,9 +302,9 @@ export function PronunciationPanel({
 		: 0;
 	const totalErrors = result.totalErrors ?? errors.length;
 	const showTotal = totalErrors > errors.length;
-	// Re-speak carries one top-level tip; a read-aloud result carries one per
-	// gated word, so the first (highest-confidence) error is the tip source.
-	const tip = result.tip ?? errors[0]?.tip;
+	// Re-speak carries one top-level tip; a read-aloud result carries per-error
+	// tips, with the first engine-ordered error used as fallback.
+	const tipCode = result.tip ?? errors[0]?.tip;
 
 	function selectChip(chip: WordChip) {
 		setSelectedKey(chip.key);
@@ -290,7 +321,7 @@ export function PronunciationPanel({
 			<div className="flex items-start gap-2.5">
 				<MoMascot variant={moVariant(score, errors)} size={44} />
 				<p className="bubble bubble-partner min-w-0 flex-1 text-[15px]">
-					{coachingMessage(score, errors, tip)}
+					{coachingMessage(score, errors, tipCode)}
 				</p>
 			</div>
 			<div>
@@ -431,11 +462,6 @@ export function PronunciationPanel({
 									</span>
 								) : null}
 							</div>
-							{active.heard ? (
-								<span className="text-[11px] font-bold text-ai-coral">
-									{m["lessons.speaking.heardShort"]()} {active.heard}
-								</span>
-							) : null}
 						</div>
 						{activeArticulation.length > 0 ? (
 							<div className="pron-art flex flex-col items-center gap-1">

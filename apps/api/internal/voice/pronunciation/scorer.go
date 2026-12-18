@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"engflex-api/internal/common"
+	"engflex-api/internal/common/enums"
 	"engflex-api/internal/logger"
 	"engflex-api/internal/utils"
 	"engflex-api/internal/voice"
@@ -33,15 +34,15 @@ type ReferencePhone struct {
 }
 
 // MispronouncedWord mirrors the engine's per-word finding. Go field names match
-// the wire DTOs so utils.Map copies whole. Tip is Go-side coaching prose, set
-// after the engine map; the engine never sends it.
+// the wire DTOs so utils.Map copies whole. Tip is a closed coaching-tip code
+// (enums.CoachingTip), set after the engine map; the engine never sends it.
 type MispronouncedWord struct {
 	Word       string
 	Expected   string
 	Heard      string
 	Confidence float64
 	Phones     []PhoneDetail
-	Tip        string
+	Tip        enums.CoachingTip
 }
 
 // Prosody mirrors the engine's pitch and energy contours.
@@ -97,9 +98,9 @@ func (s *scorer) Score(ctx context.Context, expectedText string, audio []byte, m
 
 // worstPhoneTip picks the highest-confidence mismatching phone that has a
 // rule; the whole-word coaching line is the fallback (final-drop etc.).
-func worstPhoneTip(e MispronouncedWord) string {
+func worstPhoneTip(e MispronouncedWord) enums.CoachingTip {
 	worstConfidence := -1.0
-	worst := ""
+	worst := enums.CoachingTip("")
 	for _, phone := range e.Phones {
 		if phone.Expected == phone.Heard {
 			continue

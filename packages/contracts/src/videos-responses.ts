@@ -106,6 +106,7 @@ export interface ReferencePhone {
 }
 /**
  * MispronouncedWord is one engine-flagged word: expected vs heard IPA.
+ * Tip is a coaching-tip code the web localizes (see enums.CoachingTip).
  */
 export interface MispronouncedWord {
   word: string;
@@ -113,7 +114,7 @@ export interface MispronouncedWord {
   heard: string;
   confidence: number /* float64 */;
   phones: PhoneDetail[];
-  tip: string;
+  tip: CoachingTip;
 }
 /**
  * Prosody carries the learner's pitch and energy contours, downsampled by

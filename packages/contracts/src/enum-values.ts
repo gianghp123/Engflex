@@ -6,6 +6,7 @@ export const ACTIVITY_TYPE_VALUES = ["reading", "listening", "writing", "speakin
 export const ATTEMPT_STATUS_VALUES = ["in_progress", "completed", "abandoned"] as const satisfies readonly Enums.AttemptStatus[];
 export const ATTEMPT_TYPE_VALUES = ["reading", "listening", "writing", "speaking", "shadowing", "flashcard", "benchmark", "dictation", "lesson", "exam"] as const satisfies readonly Enums.AttemptType[];
 export const CEFR_VALUES = ["A1", "A2", "B1", "B2", "C1", "C2"] as const satisfies readonly Enums.CEFR[];
+export const COACHING_TIP_VALUES = ["final_consonant", "theta_to_t", "eth_to_d", "esh_to_s", "ch_to_tr", "l_to_n", "ng_to_n", "v_to_w", "z_to_s", "b_to_p", "f_to_p", "long_i_to_short_i", "ae_to_e", "t_to_k", "t_to_p", "d_to_w", "ng_to_l"] as const satisfies readonly Enums.CoachingTip[];
 export const CONTENT_TYPE_VALUES = ["lesson", "video", "story", "exam"] as const satisfies readonly Enums.ContentType[];
 export const CONVERSATION_MODE_VALUES = ["free_talk", "roleplay"] as const satisfies readonly Enums.ConversationMode[];
 export const CONVERSATION_REPORT_CATEGORY_VALUES = ["session_error", "audio_problem", "billing", "other"] as const satisfies readonly Enums.ConversationReportCategory[];

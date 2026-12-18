@@ -13,6 +13,7 @@ type_mappings:
   "enums.ActivityType": "ActivityType"
   "enums.AttemptType": "AttemptType"
   "enums.AttemptStatus": "AttemptStatus"
+  "enums.CoachingTip": "CoachingTip"
   "enums.ExamMode": "ExamMode"
   "enums.ExamType": "ExamType"
   "enums.ExamSkill": "ExamSkill"
