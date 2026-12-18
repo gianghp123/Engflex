@@ -41,7 +41,7 @@ const (
 	// MaxScenarioDurationMin is the admin/UI ceiling for a scenario.
 	MaxScenarioDurationMin = 10
 	// MaxVoiceDurationMin is the engine/admin hard ceiling.
-	MaxVoiceDurationMin = 60
+	MaxVoiceDurationMin = 20
 	// MaxVoiceDurationSec is the engine/API hard cap.
-	MaxVoiceDurationSec = 3600
+	MaxVoiceDurationSec = 1200
 )

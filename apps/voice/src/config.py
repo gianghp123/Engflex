@@ -72,8 +72,8 @@ class Settings(BaseSettings):
 
     # Session
     # Hard cap, not the per-session default: Go sends the scenario/free-talk
-    # value and this only bounds it (the RunnerBody allows up to 3600).
-    max_duration_sec: int = 3600
+    # value and this only bounds it (the RunnerBody allows up to 1200).
+    max_duration_sec: int = 1200
     idle_timeout_sec: int = 300
     # Turn batch callback to Go (at-most-once; a failed batch is dropped).
     turns_post_timeout_sec: int = 30
