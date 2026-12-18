@@ -923,7 +923,7 @@ func (s *lessonActivityService) ScoreWriting(ctx context.Context, userID, id, at
 			return nil, aerr
 		}
 		logger.Report(ctx, "writing score engine call failed",
-			common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable), "activityID", id)
+			common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable), "activityID", id, "reason", err.Error())
 		return nil, common.ServiceUnavailable("scoring unavailable").WithCode(common.CodeAIUnavailable)
 	}
 	scored, verr := schemas.NormalizeWritingFeedback(out, trimmed, len(cfg.Checklist))

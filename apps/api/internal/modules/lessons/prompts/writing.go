@@ -36,8 +36,8 @@ func BuildWritingScorePrompt(cfg activityconfig.WritingConfig, text string, word
 		"Reference answer (what good looks like; do NOT copy it into suggested):\n" + cfg.ModelAnswer + "\n\n" +
 		"Learner response to review:\n" + text + "\n\n" +
 		"Rules:\n" +
-		"1. task.verdicts has exactly one entry per checklist item, in order; evidence must be an EXACT " +
-		"substring of the learner response, or \"\" when missing. task.answersPrompt is whether the response " +
+		"1. task.verdicts has exactly one entry per checklist item, in order; status is covered, partial, or missing; " +
+		"evidence must be an EXACT substring of the learner response, or \"\" when missing. task.answersPrompt is whether the response " +
 		"actually answers the prompt; task.answersNote says why in one short sentence.\n" +
 		"2. grammar holds REAL grammar or spelling errors only; text must be an EXACT substring of the learner " +
 		"response; occurrence is 1-based; correction fixes only that span; reason briefly says why. Empty array " +
@@ -86,7 +86,7 @@ Hello everyone,
 My name is Kenji Sato and I is a sales assistant. I joined the company this month. I handle customer orders. Happy to meet you all.
 
 Output:
-{"task": {"verdicts": [{"item": "You greeted the team", "status": "covered", "evidence": "Hello everyone"}, {"item": "You gave your name and role", "status": "covered", "evidence": "My name is Kenji Sato"}, {"item": "You said where you are based", "status": "missing", "evidence": ""}, {"item": "You stayed within 40-60 words", "status": "missing", "evidence": ""}], "answersPrompt": true, "answersNote": "Asks to introduce but omits the base location."}, "grammar": [{"text": "I is", "occurrence": 1, "correction": "I am", "reason": "Be verb agrees with I as am"}], "phrasing": [{"text": "Happy to meet you all", "occurrence": 1, "correction": "I am happy to meet you all", "reason": "More complete and natural closing"}], "expressions": ["My name is ... and I am a ... in ...", "I joined ... this month", "I look forward to working with ..."], "suggested": "Hello everyone,\n\nMy name is Kenji Sato and I am a sales assistant in the Osaka office. I joined the company this month. I handle customer orders and shipping schedules. I am happy to meet you all and look forward to working together.\n\nBest regards,\nKenji", "tip": "Remember the be verb: I am, not I is."}
+{"task": {"verdicts": [{"item": "You greeted the team", "status": "covered", "evidence": "Hello everyone"}, {"item": "You gave your name and role", "status": "covered", "evidence": "My name is Kenji Sato"}, {"item": "You said where you are based", "status": "missing", "evidence": ""}, {"item": "You stayed within 40-60 words", "status": "missing", "evidence": ""}], "answersPrompt": true, "answersNote": "Asks to introduce but omits the base location."}, "grammar": [{"text": "I is", "occurrence": 1, "errorType": "subject_verb_agreement", "correction": "I am", "reason": "Be verb agrees with I as am"}], "phrasing": [{"text": "Happy to meet you all", "occurrence": 1, "errorType": "other", "correction": "I am happy to meet you all", "reason": "More complete and natural closing"}], "expressions": ["My name is ... and I am a ... in ...", "I joined ... this month", "I look forward to working with ..."], "suggested": "Hello everyone,\n\nMy name is Kenji Sato and I am a sales assistant in the Osaka office. I joined the company this month. I handle customer orders and shipping schedules. I am happy to meet you all and look forward to working together.\n\nBest regards,\nKenji", "tip": "Remember the be verb: I am, not I is."}
 
 ---
 

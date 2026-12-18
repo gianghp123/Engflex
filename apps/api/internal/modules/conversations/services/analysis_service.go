@@ -273,7 +273,7 @@ func (s *ConversationService) analyzeGenerated(ctx context.Context, userID, conv
 	}
 	if err != nil {
 		logger.Report(ctx, "analyze turn engine call failed", common.ServiceUnavailable("analysis unavailable"),
-			"conversationID", conversationID, "position", position)
+			"conversationID", conversationID, "position", position, "reason", err.Error())
 		return nil, common.ServiceUnavailable("analysis unavailable")
 	}
 	payload, err := NormalizeTurnFeedback(out, turn.Text)
