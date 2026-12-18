@@ -46,7 +46,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	ipaSvc := services.NewVocabularyIPAService(itemRepo, dictClient)
 	ipaCtl := controllers.NewVocabularyIPAController(ipaSvc)
 
-	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg))
+	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg), dictSvc)
 	draftCtl := controllers.NewVocabularyWordDraftController(draftSvc)
 
 	stateSvc := services.NewUserVocabularyService(userRepo, itemRepo)

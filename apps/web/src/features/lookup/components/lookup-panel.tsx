@@ -3,7 +3,11 @@ import type {
 	VocabularyItem,
 	WordDraft,
 } from "@engflex/contracts";
-import { MaxUserWords, TranslateTextMaxLength } from "@engflex/contracts";
+import {
+	MaxUserWords,
+	TranslateTextMaxLength,
+	WordDraftSourceDictionary,
+} from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Search } from "lucide-react";
@@ -335,6 +339,29 @@ export function LookupPanel({
 			return;
 		}
 		setError(null);
+		if (draft?.source === WordDraftSourceDictionary && draft.itemId) {
+			save.mutate(
+				{
+					itemId: draft.itemId,
+					note: initialContext || undefined,
+					encounteredForm: draft.matchedForm || undefined,
+				},
+				{
+					onSuccess: () => {
+						toast.success(m["vocabulary.lookup.savedToast"]());
+						onSettled?.();
+					},
+					onError: (err) => {
+						if (err instanceof ApiError && err.status === 422) {
+							setError(limitError());
+							return;
+						}
+						toast.error(m["common.toast.error"]());
+					},
+				},
+			);
+			return;
+		}
 		const details =
 			draft?.details ?? (ipa ? { ...EMPTY_DETAILS, ipa } : undefined);
 		addWord.mutate(

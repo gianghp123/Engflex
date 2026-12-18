@@ -240,13 +240,36 @@ export interface VocabularyDeckItemResponse {
 // source: vocabulary_word_draft.go
 
 /**
+ * WordDraft sources reported to the dialog: a usable dictionary entry wins
+ * without an engine call; "llm" is the generated fallback.
+ */
+export const WordDraftSourceDictionary = "dictionary";
+/**
+ * WordDraft sources reported to the dialog: a usable dictionary entry wins
+ * without an engine call; "llm" is the generated fallback.
+ */
+export const WordDraftSourceLLM = "llm";
+/**
  * WordDraft is the generated draft the add-word dialog fills itself with.
  * Details is the same wire shape as a saved item's details, minus audio — an
- * LLM cannot produce audio, so those fields stay empty.
+ * LLM cannot produce audio, so those fields stay empty. Source tells the
+ * dialog whether the fields came from the shared dictionary (read-only,
+ * enroll the existing item) or the model (editable custom word).
  */
 export interface WordDraft {
   definition: string;
   cefr: string;
   partOfSpeech: string;
   details: VocabularyDetails;
+  source: string;
+  /**
+   * ItemID is the visible dictionary entry a dictionary draft came from;
+   * empty for an LLM draft. The dialog enrolls this item on save.
+   */
+  itemId?: string;
+  /**
+   * MatchedForm is the inflected surface that resolved to the base entry
+   * (e.g. "running" → run), passed through as the saved card's encountered form.
+   */
+  matchedForm?: string;
 }

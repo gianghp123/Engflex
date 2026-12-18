@@ -84,7 +84,9 @@
       "detailsTitle": "Word details",
       "limitReached": "Your word list is full ({max} words) — delete a word to save another.",
       "failed": "Couldn’t save that word. Please try again.",
-      "existsInDictionary": "This word is already in the dictionary — use the dictionary panel to save it."
+      "fromDictionary": "From the shared dictionary — details are read-only. Add a personal note if you like.",
+      "noteLabel": "Personal note (optional)",
+      "notePlaceholder": "Add a memory hook, translation, or example"
     },
     "pos": {
       "noun": "Noun",

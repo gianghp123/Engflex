@@ -6,6 +6,7 @@ import (
 	"engflex-api/internal/common"
 	"engflex-api/internal/modules/vocabulary/dtos/requests"
 	"engflex-api/internal/modules/vocabulary/services"
+	"engflex-api/internal/server/middleware"
 )
 
 // VocabularyWordDraftController serves the add-word dialog's LLM draft.
@@ -34,7 +35,7 @@ func (h *VocabularyWordDraftController) GenerateWordDraft(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	draft, err := h.drafts.Generate(c.Request.Context(), req)
+	draft, err := h.drafts.Generate(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
 		common.Fail(c, err)
 		return
