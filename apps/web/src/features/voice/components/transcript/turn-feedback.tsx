@@ -35,7 +35,7 @@ export function AnalyzeTrigger({
 	onAnalyze: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-start gap-1">
+		<div className="flex flex-col items-end gap-1">
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<SubmitButton
@@ -56,7 +56,7 @@ export function AnalyzeTrigger({
 				</TooltipContent>
 			</Tooltip>
 			{failed ? (
-				<p className="text-xs text-destructive">
+				<p className="text-right text-xs text-destructive">
 					{m["voice.room.transcript.analyzeFailed"]()}
 				</p>
 			) : null}

@@ -18,15 +18,11 @@ import { m } from "#/paraglide/messages";
 const PAID_ACTIONS = [
 	"free_talk_start",
 	"scenario_start",
-	"exam_ai_review",
-	"study_plan",
 ] as const satisfies readonly AccessAction[];
 
 const ACTION_LABELS: Record<(typeof PAID_ACTIONS)[number], () => string> = {
 	free_talk_start: () => m["admin.premium.costs.freeTalk"](),
 	scenario_start: () => m["admin.premium.costs.scenario"](),
-	exam_ai_review: () => m["admin.premium.costs.examReview"](),
-	study_plan: () => m["admin.premium.costs.studyPlan"](),
 };
 
 function formatUpdated(iso: string | undefined): string {

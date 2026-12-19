@@ -46,7 +46,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	ipaSvc := services.NewVocabularyIPAService(itemRepo, dictClient)
 	ipaCtl := controllers.NewVocabularyIPAController(ipaSvc)
 
-	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg))
+	draftSvc := services.NewVocabularyWordDraftService(llm.NewHTTPLLMClient(llmCfg), dictSvc)
 	draftCtl := controllers.NewVocabularyWordDraftController(draftSvc)
 
 	stateSvc := services.NewUserVocabularyService(userRepo, itemRepo)
@@ -92,6 +92,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, v
 	ipaHandlers = append(ipaHandlers, ipaCtl.Get)
 	v.GET("/ipa", ipaHandlers...)
 	v.GET("/:id/audio", middleware.RequireAuth(), dictCtl.Audio)
+	v.POST("/word-audio", middleware.RequireAuth(), dictCtl.WordAudio)
 	// The inspector's review history for one word (the caller's own grades).
 	v.GET("/:id/reviews", middleware.RequireAuth(), reviewCtl.ItemReviews)
 	v.GET("/:id", middleware.RequireAuth(), dictCtl.GetByID)

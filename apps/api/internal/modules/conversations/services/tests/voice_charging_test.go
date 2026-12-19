@@ -989,7 +989,7 @@ func TestStartClampsToHardCap(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 3600, mock.Anything).Return(int64(1), nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", common.MaxVoiceDurationSec, mock.Anything).Return(int64(1), nil).Once()
 	var got *voice.StartRequest
 	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
 	svc := services.NewConversationService(
@@ -1001,8 +1001,8 @@ func TestStartClampsToHardCap(t *testing.T) {
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Equal(t, 3600, got.Body.MaxDuration)
-	assert.Equal(t, 3600, conv.MaxDurationSec)
+	assert.Equal(t, common.MaxVoiceDurationSec, got.Body.MaxDuration)
+	assert.Equal(t, common.MaxVoiceDurationSec, conv.MaxDurationSec)
 }
 
 // TestStartClampsToAbsoluteCapWhenMisconfigured pins the engine hard cap:
@@ -1025,7 +1025,7 @@ func TestStartClampsToAbsoluteCapWhenMisconfigured(t *testing.T) {
 	conversations := repomocks.NewMockConversationRepository(t)
 	conversations.EXPECT().GetByID(mock.Anything, convID).Return(conv, nil).Once()
 	conversations.EXPECT().WithTx(mock.Anything).Return(conversations).Once()
-	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", 3600, mock.Anything).Return(int64(1), nil).Once()
+	conversations.EXPECT().SetSpeechStart(mock.Anything, convID, "engine-1", common.MaxVoiceDurationSec, mock.Anything).Return(int64(1), nil).Once()
 	var got *voice.StartRequest
 	engine := fakeVoice{start: engineStartResponse("engine-1"), startReq: &got}
 	svc := services.NewConversationService(
@@ -1037,8 +1037,8 @@ func TestStartClampsToAbsoluteCapWhenMisconfigured(t *testing.T) {
 	_, _, err := svc.Start(context.Background(), "user_1", convID, false)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Equal(t, 3600, got.Body.MaxDuration)
-	assert.Equal(t, 3600, conv.MaxDurationSec)
+	assert.Equal(t, common.MaxVoiceDurationSec, got.Body.MaxDuration)
+	assert.Equal(t, common.MaxVoiceDurationSec, conv.MaxDurationSec)
 }
 
 func TestStartScenarioChargesScenarioStart(t *testing.T) {

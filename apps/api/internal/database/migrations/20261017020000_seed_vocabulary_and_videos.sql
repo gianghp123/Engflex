@@ -1,8 +1,8 @@
 -- +goose Up
--- Seed sample content for the admin console's vocabulary and videos tabs,
--- which otherwise start completely empty (unlike lessons/scenarios, which
--- already had seed data from earlier migrations). A few rows are left as
--- draft on purpose so the publish/unpublish action has something to do.
+-- Seed sample vocabulary content for the admin console's vocabulary tab,
+-- which otherwise starts completely empty. A few rows are left as draft on
+-- purpose so the publish/unpublish action has something to do. Video seeds
+-- live in the seed bundle (apps/api/scripts/seed_from_bundle.py).
 
 -- Vocabulary categories -------------------------------------------------------
 INSERT INTO vocabulary_categories (id, name, description) VALUES
@@ -45,31 +45,7 @@ INSERT INTO vocabulary_deck_items (id, deck_id, phrase, normalized_phrase, meani
  ('88888888-0000-4000-8000-000000000005','77777777-0000-4000-8000-000000000003','gradient descent','gradient descent','optimization algorithm minimizing loss step by step','Gradient descent converged after 200 epochs.','')
 ON CONFLICT (id) DO NOTHING;
 
--- Video categories --------------------------------------------------------------
-INSERT INTO video_categories (id, slug, name) VALUES
- ('99999999-0000-4000-8000-000000000001','trailer','Trailer'),
- ('99999999-0000-4000-8000-000000000002','podcast-clip','Podcast Clip'),
- ('99999999-0000-4000-8000-000000000003','interview','Interview'),
- ('99999999-0000-4000-8000-000000000004','tutorial','Tutorial')
-ON CONFLICT (slug) DO NOTHING;
-
--- Video exercises ----------------------------------------------------------------
-INSERT INTO video_exercises (id, slug, category_id, title, description, video_url, thumbnail_url, cefr_level, duration, status) VALUES
- ('aaaaaaaa-0000-4000-8000-000000000001','startup-pitch-trailer','99999999-0000-4000-8000-000000000001','Startup Pitch Trailer','A 90-second teaser for a product demo day.','https://example.com/videos/startup-pitch-trailer.mp4','','B1',95,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000002','tech-podcast-microservices','99999999-0000-4000-8000-000000000002','Tech Podcast: Microservices','A clip from a podcast discussing microservice migration.','https://example.com/videos/podcast-microservices.mp4','','B2',420,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000003','engineering-interview-walkthrough','99999999-0000-4000-8000-000000000003','Engineering Interview Walkthrough','A mock system-design interview walkthrough.','https://example.com/videos/interview-walkthrough.mp4','','B2',300,'draft'),
- ('aaaaaaaa-0000-4000-8000-000000000004','docker-basics-tutorial','99999999-0000-4000-8000-000000000004','Docker Basics Tutorial','An introduction to containers and images.','https://example.com/videos/docker-basics.mp4','','A2',180,'published'),
- ('aaaaaaaa-0000-4000-8000-000000000005','kubernetes-deep-dive','99999999-0000-4000-8000-000000000004','Kubernetes Deep Dive','An advanced tour of pods, services and deployments.','https://example.com/videos/kubernetes-deep-dive.mp4','','C1',600,'draft')
-ON CONFLICT (id) DO NOTHING;
-
 -- +goose Down
-DELETE FROM video_exercises WHERE id IN (
-  'aaaaaaaa-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000002',
-  'aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000004',
-  'aaaaaaaa-0000-4000-8000-000000000005');
-DELETE FROM video_categories WHERE id IN (
-  '99999999-0000-4000-8000-000000000001','99999999-0000-4000-8000-000000000002',
-  '99999999-0000-4000-8000-000000000003','99999999-0000-4000-8000-000000000004');
 DELETE FROM vocabulary_deck_items WHERE id IN (
   '88888888-0000-4000-8000-000000000001','88888888-0000-4000-8000-000000000002',
   '88888888-0000-4000-8000-000000000003','88888888-0000-4000-8000-000000000004',

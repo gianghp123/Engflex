@@ -1,8 +1,6 @@
 import type { VideoTranscriptResponse } from "@engflex/contracts";
 import { cn } from "cn";
-import { SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "#/components/ui/button";
 import { ScrollArea } from "#/components/ui/scroll-area";
 import { maskSentence } from "#/features/videos/dictation";
 import { m } from "#/paraglide/messages";
@@ -21,8 +19,8 @@ export function TranscriptPanel({
 	showTranslation = false,
 	actions,
 	onSelect,
-	onEdit,
 	dictationStatus,
+	shadowingScore,
 }: {
 	transcripts: VideoTranscriptResponse[];
 	activeIndex: number;
@@ -32,12 +30,12 @@ export function TranscriptPanel({
 	showTranslation?: boolean;
 	actions?: ReactNode;
 	onSelect?: (index: number) => void;
-	onEdit?: (index: number) => void;
 	dictationStatus?: (id: string) => {
 		submitted: boolean;
 		earned?: number;
 		total?: number;
 	};
+	shadowingScore?: (id: string) => number | undefined;
 }) {
 	const value = Math.round(progress);
 	return (
@@ -97,32 +95,22 @@ export function TranscriptPanel({
 									>
 										#{line.sequence}
 									</span>
-									{state ? (
-										state.submitted ? (
-											<span className="text-xs text-muted-foreground">
-												{state.earned !== undefined && state.total !== undefined
-													? m["videos.dictation.review.lineScore"]({
-															earned: state.earned,
-															total: state.total,
-														})
-													: m["videos.dictation.review.noScore"]()}
-											</span>
-										) : null
-									) : (
-										<div className="flex items-center">
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon"
-												className="size-8"
-												aria-label={`${m["videos.practice.transcript.edit"]()} — ${itemLabel}`}
-												title={m["videos.practice.transcript.edit"]()}
-												onClick={() => onEdit?.(index)}
-											>
-												<SquarePen />
-											</Button>
-										</div>
-									)}
+									{state?.submitted ? (
+										<span className="text-xs text-muted-foreground">
+											{state.earned !== undefined && state.total !== undefined
+												? m["videos.dictation.review.lineScore"]({
+														earned: state.earned,
+														total: state.total,
+													})
+												: m["videos.dictation.review.noScore"]()}
+										</span>
+									) : shadowingScore?.(line.id) !== undefined ? (
+										<span className="chip rounded-lg px-2 py-0.5 text-xs font-semibold text-primary">
+											{m["videos.shadowing.transcript.score"]({
+												score: Math.round(shadowingScore(line.id) ?? 0),
+											})}
+										</span>
+									) : null}
 								</div>
 								<button
 									type="button"

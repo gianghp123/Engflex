@@ -36,8 +36,6 @@ func TestPricingCatalogComposition(t *testing.T) {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 4},
 		{Action: enums.AccessActionScenarioStart, Credits: 1},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,
@@ -50,7 +48,7 @@ func TestPricingCatalogComposition(t *testing.T) {
 	require.Len(t, out.Plans, 1)
 	assert.Equal(t, 100, out.Plans[0].Credits)
 	assert.Equal(t, enums.UsagePeriodMonth, out.Plans[0].CreditsPeriod)
-	require.Len(t, out.Costs, 4)
+	require.Len(t, out.Costs, 2)
 	assert.Equal(t, enums.AccessActionFreeTalkStart, out.Costs[0].Action)
 	assert.Equal(t, 4, out.Costs[0].Credits)
 	assert.Equal(t, enums.AccessActionScenarioStart, out.Costs[1].Action)
@@ -73,8 +71,6 @@ func TestPricingCatalogExposesPlanCreditsPeriod(t *testing.T) {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
 		{Action: enums.AccessActionScenarioStart, Credits: 4},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 
 	policy := accessservices.NewPolicyService(fakeSubscriptions{}, counters, limits, costs,

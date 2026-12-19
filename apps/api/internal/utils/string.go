@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"strings"
+	"unicode"
 )
 
 // Slugify derives a URL-safe slug from free text: lowercase alphanumerics,
@@ -42,4 +43,40 @@ func TidyTerm(term string) string {
 // check pin the same table.
 func TermKey(term string) string {
 	return strings.ToLower(TidyTerm(term))
+}
+
+// QuoteInText reports whether quote appears in text, tolerating the case,
+// punctuation, and whitespace drift an LLM introduces when quoting learner
+// text. An exact match wins; otherwise both sides are compared with letters
+// and digits lowercased, apostrophes dropped, and every other separator
+// collapsed to a single space.
+func QuoteInText(text, quote string) bool {
+	if quote == "" {
+		return false
+	}
+	if strings.Contains(text, quote) {
+		return true
+	}
+	key := quoteKey(quote)
+	return key != "" && strings.Contains(quoteKey(text), key)
+}
+
+func quoteKey(text string) string {
+	var b strings.Builder
+	pendingSpace := false
+	for _, r := range text {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			if pendingSpace && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			pendingSpace = false
+			b.WriteRune(unicode.ToLower(r))
+		case r == '\'' || r == '’':
+			// Intra-word apostrophes disappear: i'm == im.
+		default:
+			pendingSpace = true
+		}
+	}
+	return b.String()
 }

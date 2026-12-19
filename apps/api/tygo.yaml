@@ -13,6 +13,7 @@ type_mappings:
   "enums.ActivityType": "ActivityType"
   "enums.AttemptType": "AttemptType"
   "enums.AttemptStatus": "AttemptStatus"
+  "enums.CoachingTip": "CoachingTip"
   "enums.ExamMode": "ExamMode"
   "enums.ExamType": "ExamType"
   "enums.ExamSkill": "ExamSkill"
@@ -46,7 +47,6 @@ type_mappings:
   "enums.CounterKind": "CounterKind"
   "enums.UsagePeriod": "UsagePeriod"
   "enums.UsageEventStatus": "UsageEventStatus"
-  "enums.AIOutputKind": "AIOutputKind"
   "enums.UsageRefType": "UsageRefType"
   "enums.AccessAction": "AccessAction"
   # embedded by list request DTOs tagged `tstype:",extends"`

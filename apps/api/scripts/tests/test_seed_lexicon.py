@@ -178,6 +178,12 @@ class UpsertSqlTests(unittest.TestCase):
         self.assertIn("cefr           = COALESCE(EXCLUDED.cefr, vocabulary_items.cefr)", sql)
         self.assertIn("vocabulary_items.details || EXCLUDED.details", sql)
 
+    def test_upserts_match_live_curated_partial_index(self):
+        predicate = "WHERE created_by_user_id IS NULL AND deleted_at IS NULL DO UPDATE"
+        for sql in (seed_lexicon.UPSERT_SQL, seed_lexicon.REFRESH_SQL):
+            with self.subTest(sql=sql[:20]):
+                self.assertIn(f"ON CONFLICT (term_key) {predicate}", sql)
+
 
 class ParseCmudictTests(unittest.TestCase):
     def test_variants_comments_and_case(self):

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 
 	"engflex-api/internal/modules/lessons/activityconfig"
 	"engflex-api/internal/modules/lessons/prompts"
+	lessonschemas "engflex-api/internal/modules/lessons/schemas"
 )
 
 func seededWritingConfig() activityconfig.WritingConfig {
@@ -45,6 +47,7 @@ func TestBuildWritingScorePrompt(t *testing.T) {
 		{name: "contains learner text", substr: "Hello everyone, my name is Kenji Sato and I is a sales assistant."},
 		// Six rule markers, one per section.
 		{name: "rule task verdicts", substr: "task.verdicts"},
+		{name: "rule verdict status enum", substr: "status is covered, partial, or missing"},
 		{name: "rule grammar no invention", substr: "never invent errors"},
 		{name: "rule phrasing preference", substr: "Never label a stylistic preference"},
 		{name: "rule expression slots", substr: "... slots"},
@@ -68,6 +71,38 @@ func TestBuildWritingScorePrompt(t *testing.T) {
 	}
 	require.Contains(t, got, text)
 	assert.NotContains(t, got, `"corrected"`)
+}
+
+// TestWritingScoreExamplesMatchSchema pins the few-shot outputs to the strict
+// json_schema the model is graded against: a required span field missing from
+// the examples teaches the model to omit it, and Groq rejects the whole reply
+// with json_validate_failed before this package can normalize it.
+func TestWritingScoreExamplesMatchSchema(t *testing.T) {
+	cfg := seededWritingConfig()
+	got := prompts.BuildWritingScorePrompt(cfg, "Hello everyone, my name is Kenji Sato and I is a sales assistant.", 55, "")
+
+	var examples []lessonschemas.WritingFeedback
+	for _, line := range strings.Split(got, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, `{"task":`) {
+			continue
+		}
+		var out lessonschemas.WritingFeedback
+		require.NoError(t, json.Unmarshal([]byte(line), &out))
+		examples = append(examples, out)
+	}
+	require.Len(t, examples, 2, "expected scored + perfect few-shot examples")
+
+	spans := 0
+	for _, out := range examples {
+		all := append(append([]lessonschemas.Span{}, out.Grammar...), out.Phrasing...)
+		for _, sp := range all {
+			spans++
+			require.NotEmpty(t, sp.ErrorType, "example span %q has no errorType", sp.Text)
+			assert.True(t, sp.ErrorType.Valid(), "example span %q has invalid errorType %q", sp.Text, sp.ErrorType)
+		}
+	}
+	assert.GreaterOrEqual(t, spans, 2, "expected grammar and phrasing example spans")
 }
 
 func TestBuildWritingScorePromptLanguage(t *testing.T) {

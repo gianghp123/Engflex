@@ -1,8 +1,10 @@
 package tests
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -110,6 +112,46 @@ func TestCompleteStructuredHeadersAndMessages(t *testing.T) {
 	assert.Equal(t, "system", gotMessages[0]["role"])
 	assert.Equal(t, "brief", gotMessages[0]["content"])
 	assert.Equal(t, "user", gotMessages[1]["role"])
+}
+
+func TestCompleteStructuredLogsProviderErrorDiagnostics(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": map[string]any{
+				"code":    "json_validate_failed",
+				"message": "Generated JSON does not match schema: private learner text",
+				"type":    "invalid_request_error",
+				"param":   "",
+			},
+		})
+	}))
+	defer srv.Close()
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	client := llm.NewHTTPLLMClient(config.LLMConfig{
+		BaseURL: srv.URL, APIKey: "k", Model: "m", Timeout: 5 * time.Second,
+	})
+	var out probeOut
+	err := client.CompleteStructured(context.Background(),
+		[]llm.Message{{Role: "user", Content: "confidential learner paragraph"}},
+		&out, "probe", map[string]any{"type": "object"})
+	require.Error(t, err)
+
+	var line map[string]any
+	require.NoError(t, json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &line))
+	assert.Equal(t, "llm call", line["msg"])
+	assert.Equal(t, "error", line["status"])
+	assert.Equal(t, float64(http.StatusBadRequest), line["status_code"])
+	assert.Equal(t, "json_validate_failed", line["error_code"])
+	assert.Equal(t, "invalid_request_error", line["error_type"])
+	assert.NotContains(t, buf.String(), "private learner text")
+	assert.NotContains(t, buf.String(), "confidential learner paragraph")
 }
 
 func TestCompleteStructuredRefusal(t *testing.T) {

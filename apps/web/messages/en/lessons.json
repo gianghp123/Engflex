@@ -79,21 +79,21 @@
     },
     "writing": {
       "prompt": "Writing Prompt: {title}",
-      "target": "Target: {min}–{max} words",
+      "objectivesTitle": "Writing objectives",
       "hint": "In your response, try to answer the following context questions:",
       "placeholder": "Write your response…",
       "wordsCount": "{count} / {max} words",
       "submit": "Submit for feedback",
       "revise": "Revise and resubmit",
       "model": {
-        "title": "Model answer",
-        "checklist": "Self-check checklist"
+        "title": "Model answer"
       },
       "score": {
         "title": "Feedback on your writing",
         "points": "{covered}/{total} points",
         "words": "{count} words ({min}–{max})",
         "taskTitle": "Task checklist",
+        "empty": "Submit your writing for feedback — grammar, phrasing and a suggested rewrite will appear here.",
         "grammarTitle": "Grammar",
         "grammarEmpty": "No significant grammar errors.",
         "phrasingTitle": "Phrasing",
@@ -111,6 +111,7 @@
       },
       "history": {
         "title": "Previous tries",
+        "empty": "No tries yet — submit to save your first try.",
         "label": "Try {number}",
         "draft": "This try's text"
       },
@@ -131,7 +132,11 @@
       "scoreEmpty": "Record the sentence — the score and per-word feedback will appear here.",
       "coachCorrect": "Nice work — nothing to fix.",
       "coachNone": "No word was flagged confidently — the overall score is still below the model. Try again a little slower.",
-      "heardShort": "heard:",
+      "yourSentence": "Your sentence",
+      "wordMouthHint": "Tap a flagged word to see its mouth shape",
+      "needsWork": "Needs work · {count} words",
+      "mouthShape": "Mouth shape",
+      "nextWord": "Next word →",
       "bandNearModel": "Near model",
       "bandGettingThere": "Getting there",
       "bandKeepPracticing": "Keep practicing",
@@ -150,13 +155,34 @@
         "match": "matched",
         "mismatch": "off"
       },
-      "autoStopped": "Stopped after a pause — check your recording"
+      "autoStopped": "Stopped after a pause — check your recording",
+      "tips": {
+        "finalConsonant": "Say the final consonant — do not drop the end of the word.",
+        "thetaToT": "Put the tongue tip between the teeth for /θ/ (think), not behind it for /t/ (tink).",
+        "ethToD": "Touch the tongue to the teeth and voice /ð/ (they), not /d/ (day).",
+        "eshToS": "Round the lips and pull the tongue back for /ʃ/ (she), not /s/ (see).",
+        "chToTr": "Say /tʃ/ as one sound (chew), not /tr/ (true).",
+        "lToN": "Lift the tongue tip to the ridge for /l/ (light), not /n/ (night).",
+        "ngToN": "End with /ŋ/ at the back of your mouth (sing), not /n/ (sin).",
+        "vToW": "Bite your lower lip against the top teeth for /v/ (vest); round both lips for /w/ (west).",
+        "zToS": "Buzz with your voice for /z/ (zip); /s/ (sip) is whisper only.",
+        "bToP": "Keep the throat humming for /b/ (big); /p/ (pig) pops with air only.",
+        "fToP": "Touch the top teeth with the lower lip for /f/ (fan); /p/ (pan) closes both lips.",
+        "longIToShortI": "Stretch /iː/ long (sheep); /ɪ/ (ship) is short and relaxed.",
+        "aeToE": "Open the jaw wider for /æ/ (cat) than for /e/ (set).",
+        "tToK": "End with a crisp tongue-tip /t/ (bat), not a back-of-mouth /k/ (back).",
+        "tToP": "End with a tongue-tip /t/ (cat), not a lip-pop /p/ (cap).",
+        "dToW": "Keep the tongue tip at the ridge for /d/ (good); do not round the lips for /w/.",
+        "ngToL": "End with /ŋ/ at the back of the mouth (sing), not a tongue-tip /l/ (sill)."
+      }
     },
     "listening": {
       "title": "Listening",
       "context": "Dialogue context",
       "audioFailed": "Audio failed to load. Please try again later.",
       "transcript": "Transcript",
+      "transcriptHint": "Tap to open",
+      "transcriptLocked": "Unlocks after you check",
       "restart": "Restart from the beginning"
     },
     "check": {
@@ -201,26 +227,6 @@
       "partsHint": "Every graded part is saved to this run",
       "breakdown": "Part breakdown",
       "unavailable": "AI feedback was unavailable for this part — retry the part to score it."
-    },
-    "minimalPairs": {
-      "title": "Minimal pairs",
-      "instruction": "Hear the difference, then repeat one word for a targeted score.",
-      "contrast": "Sound contrast",
-      "pair": "Word pair",
-      "listen": "Listen",
-      "audioError": "Could not play that word. Try again.",
-      "play": "Play a word",
-      "playPrompt": "Play one word, then choose what you heard.",
-      "quizPrompt": "Which word did you hear?",
-      "correct": "Correct!",
-      "incorrect": "Not quite — listen again.",
-      "repeatPrompt": "Choose the word to repeat:",
-      "say": "Say “{word}”",
-      "record": "Record",
-      "stop": "Stop",
-      "retry": "Try again",
-      "scoreEmpty": "Record the word you chose — the score and feedback will appear here.",
-      "error": "Could not score that recording. Try again."
     }
   }
 }

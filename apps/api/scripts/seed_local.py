@@ -49,12 +49,28 @@ TOEIC_CATEGORY = {
     "type": "toeic",
     "sub_type": None,
 }
-IELTS_CATEGORY = {
-    "slug": "ielts-general",
-    "title": "IELTS General Training",
-    "type": "ielts",
-    "sub_type": "general_training",
+IELTS_CATEGORIES = {
+    "academic": {
+        "slug": "ielts-academic",
+        "title": "IELTS Academic",
+        "type": "ielts",
+        "sub_type": "academic",
+    },
+    "general_training": {
+        "slug": "ielts-general",
+        "title": "IELTS General Training",
+        "type": "ielts",
+        "sub_type": "general_training",
+    },
 }
+IELTS_CATEGORY = IELTS_CATEGORIES["general_training"]
+
+
+def ielts_category(sub_type: str) -> dict:
+    try:
+        return IELTS_CATEGORIES[sub_type]
+    except KeyError:
+        raise ValueError(f"unknown IELTS subtype: {sub_type!r}") from None
 IELTS_SEED = DATA_DIR / "exams" / "gt-reading-1.json"
 STORY_SOURCE = DATA_DIR / "stories" / "source_stories.json"
 STORY_TRANSLATIONS = DATA_DIR / "stories" / "translations_vi.json"
@@ -303,42 +319,104 @@ def run_study4_import(test_ids: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def seed_ielts(conn, apply: bool, seed_path: Path = IELTS_SEED) -> None:
+def seed_ielts(
+    conn, apply: bool, seed_path: Path = IELTS_SEED, *, source_key: str | None = None
+) -> None:
     if not seed_path.is_file():
         print(f"ielts: seed missing at {seed_path}")
         return
     content = json.loads(seed_path.read_text(encoding="utf-8"))
     slug = content["testId"]
-    source_key = "seed_gt-reading-1"
+    category = ielts_category(content["subType"])
+    source_key = source_key or (
+        "seed_gt-reading-1" if seed_path == IELTS_SEED else f"seed_ielts_{slug}"
+    )
     existing = conn.execute(
-        "SELECT id, content FROM exam_tests WHERE slug = %s OR source_key = %s",
+        """
+        SELECT t.id, t.slug, t.source_key, t.content, t.status, t.origin,
+               c.slug, t.title, t.skill, t.sub_type
+        FROM exam_tests t
+        JOIN exam_categories c ON c.id = t.category_id
+        WHERE t.slug = %s OR t.source_key = %s
+        """,
         (slug, source_key),
     ).fetchall()
     if existing:
-        if len(existing) == 1 and existing[0][1] == content:
+        if len(existing) != 1:
+            raise SystemExit(f"ielts: {slug} exists multiple times; refusing to overwrite")
+        (
+            existing_id,
+            existing_slug,
+            existing_source_key,
+            existing_content,
+            status,
+            origin,
+            category_slug,
+            _title,
+            _skill,
+            _sub_type,
+        ) = existing[0]
+        same_content = existing_content == content
+        if (
+            same_content
+            and existing_slug == slug
+            and existing_source_key == source_key
+            and status == "published"
+            and category_slug == category["slug"]
+        ):
             print(f"ielts: {slug} already present")
             return
-        raise SystemExit(f"ielts: {slug} exists with different content; refusing to overwrite")
+        seed_owned = (
+            existing_slug == slug
+            and origin == "import"
+            and str(existing_source_key).startswith("seed_")
+        )
+        if not same_content and not seed_owned:
+            raise SystemExit(
+                f"ielts: {slug} exists with different content; refusing to overwrite"
+            )
+        if apply:
+            validate_ielts_content(content)
+            from psycopg.types.json import Jsonb
 
-    subprocess.run(
-        ["go", "run", "./cmd/validate-ielts"],
-        cwd=API_DIR,
-        input=json.dumps(content).encode(),
-        check=True,
-    )
+            category_id = ensure_category(conn, category, True)
+            with conn.transaction():
+                conn.execute(
+                    """
+                    UPDATE exam_tests
+                    SET category_id = %s, source_key = %s, title = %s, content = %s,
+                        skill = %s, sub_type = %s, status = 'published', origin = 'import'
+                    WHERE id = %s
+                    """,
+                    (
+                        category_id,
+                        source_key,
+                        content["title"],
+                        Jsonb(content),
+                        content["skill"],
+                        content["subType"],
+                        existing_id,
+                    ),
+                )
+            print(f"ielts: updated {slug}")
+        else:
+            print(f"ielts: would update {slug} (40 questions)")
+        return
+
+    validate_ielts_content(content)
     if not apply:
         print(f"ielts: would import {slug} (40 questions)")
         return
 
     from psycopg.types.json import Jsonb
 
-    category_id = ensure_category(conn, IELTS_CATEGORY, True)
+    category_id = ensure_category(conn, category, True)
     with conn.transaction():
         conn.execute(
             """
             INSERT INTO exam_tests (
-                category_id, source_key, slug, title, content, skill, sub_type
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                category_id, source_key, slug, title, content, skill, sub_type, status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'published')
             """,
             (
                 category_id,
@@ -351,6 +429,15 @@ def seed_ielts(conn, apply: bool, seed_path: Path = IELTS_SEED) -> None:
             ),
         )
     print(f"ielts: imported {slug}")
+
+
+def validate_ielts_content(content: dict) -> None:
+    subprocess.run(
+        ["go", "run", "./cmd/validate-ielts"],
+        cwd=API_DIR,
+        input=json.dumps(content).encode(),
+        check=True,
+    )
 
 
 def seed_exams(conn, apply: bool, exam_ref: str) -> None:

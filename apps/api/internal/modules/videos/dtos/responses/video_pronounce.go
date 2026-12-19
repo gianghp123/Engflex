@@ -1,6 +1,10 @@
 package responses
 
-import "time"
+import (
+	"time"
+
+	"engflex-api/internal/common/enums"
+)
 
 // PhoneDetail is one mispronounced phone: expected vs heard IPA with confidence.
 type PhoneDetail struct {
@@ -16,13 +20,14 @@ type ReferencePhone struct {
 }
 
 // MispronouncedWord is one engine-flagged word: expected vs heard IPA.
+// Tip is a coaching-tip code the web localizes (see enums.CoachingTip).
 type MispronouncedWord struct {
-	Word       string        `json:"word"`
-	Expected   string        `json:"expected"`
-	Heard      string        `json:"heard"`
-	Confidence float64       `json:"confidence"`
-	Phones     []PhoneDetail `json:"phones"`
-	Tip        string        `json:"tip"`
+	Word       string            `json:"word"`
+	Expected   string            `json:"expected"`
+	Heard      string            `json:"heard"`
+	Confidence float64           `json:"confidence"`
+	Phones     []PhoneDetail     `json:"phones"`
+	Tip        enums.CoachingTip `json:"tip"`
 }
 
 // Prosody carries the learner's pitch and energy contours, downsampled by
@@ -54,12 +59,13 @@ type VideoPronunciationResult struct {
 
 // ShadowingLineResult is the persisted summary of one scored take, stored
 // under VideoProgressPayload.Transcripts[transcriptId] alongside dictation's
-// DictationLineResult — only the summary survives (score/feedback/what the
-// engine heard), not the full chip/curve detail the live panel renders once
-// and never needs again.
+// DictationLineResult — keeps the score, feedback, heard transcription, and
+// flagged word errors so revisiting a line or reloading shows which words were
+// mispronounced, without persisting the heavier curve/prosody payloads.
 type ShadowingLineResult struct {
-	Score         float64   `json:"score"`
-	Feedback      string    `json:"feedback"`
-	Transcription string    `json:"transcription"`
-	AttemptedAt   time.Time `json:"attemptedAt"`
+	Score         float64             `json:"score"`
+	Feedback      string              `json:"feedback"`
+	Transcription string              `json:"transcription"`
+	Errors        []MispronouncedWord `json:"errors,omitempty"`
+	AttemptedAt   time.Time           `json:"attemptedAt"`
 }

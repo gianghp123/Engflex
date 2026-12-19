@@ -2,12 +2,14 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 )
@@ -27,7 +29,13 @@ type ConversationHistoryFilter struct {
 type ConversationRepository interface {
 	Create(ctx context.Context, m *models.Conversation) error
 
-	CreateClosingActive(ctx context.Context, m *models.Conversation) error
+	// CreateGuardingActive atomically inserts m unless the user already has a
+	// fresh pending/live conversation (lease not expired). It returns the
+	// fresh blocker (nil when created), or the stale rows it reaped (nil when
+	// fresh-blocked or none) as pre-transition snapshots for post-commit
+	// cleanup. Serialized per user by an advisory transaction lock; the
+	// partial unique index is the last-resort invariant.
+	CreateGuardingActive(ctx context.Context, m *models.Conversation) (stale []*models.Conversation, active *models.Conversation, err error)
 	GetByID(ctx context.Context, id string) (*models.Conversation, error)
 
 	ListByUser(ctx context.Context, userID string, f ConversationHistoryFilter) ([]*models.Conversation, error)
@@ -52,6 +60,15 @@ type ConversationRepository interface {
 	// happens here.
 	ListStaleLive(ctx context.Context, limit int) ([]*models.Conversation, error)
 	WithTx(tx *gorm.DB) ConversationRepository
+}
+
+// ErrConversationActive is returned when the partial unique index rejects an
+// insert because a concurrent transaction inserted an active conversation.
+var ErrConversationActive = errors.New("active conversation exists")
+
+var activeConversationStatuses = []enums.ConversationStatus{
+	enums.ConversationStatusPending,
+	enums.ConversationStatusLive,
 }
 
 type conversationRepository struct {
@@ -138,43 +155,86 @@ func (r *conversationRepository) ListStaleLive(ctx context.Context, limit int) (
 	return out, nil
 }
 
-func (r *conversationRepository) CreateClosingActive(ctx context.Context, m *models.Conversation) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-
-		var ids []string
-		if err := tx.Model(&models.Conversation{}).
-			Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("user_id = ? AND status IN ?", m.UserID,
-				[]enums.ConversationStatus{enums.ConversationStatusPending, enums.ConversationStatusLive}).
-			Pluck("id", &ids).Error; err != nil {
+func (r *conversationRepository) CreateGuardingActive(ctx context.Context, m *models.Conversation) ([]*models.Conversation, *models.Conversation, error) {
+	var stale []*models.Conversation
+	var active *models.Conversation
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Serialize creates even when the user has no row yet: SELECT ... FOR
+		// UPDATE cannot lock a row another transaction has not inserted. A new
+		// statement snapshot taken after this lock sees the previous commit.
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", m.UserID).Error; err != nil {
 			return err
 		}
-		if len(ids) > 0 {
 
-			if err := tx.Where("id IN ?", ids).
-				Where("COALESCE(speech_session_id, '') = ''").
-				Where("NOT EXISTS (SELECT 1 FROM conversation_turns WHERE conversation_id = conversations.id)").
-				Delete(&models.Conversation{}).Error; err != nil {
-				return err
+		// Fresh active row blocks the create. Compare in DB time so API clock
+		// skew cannot make a fresh conversation look stale or vice versa.
+		var fresh []*models.Conversation
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ? AND status IN ?", m.UserID, activeConversationStatuses).
+			Where(`(status = ? AND updated_at + make_interval(secs => ?) > now())
+				OR (status = ? AND updated_at + make_interval(secs => COALESCE(NULLIF(max_duration_sec, 0), ?)) + make_interval(secs => ?) > now())`,
+				enums.ConversationStatusPending, int(common.VoiceLeaseTTL.Seconds()),
+				enums.ConversationStatusLive, common.MaxVoiceDurationSec, int(common.VoiceLiveStaleGrace.Seconds())).
+			Order("updated_at DESC, id DESC").
+			Limit(1).
+			Find(&fresh).Error; err != nil {
+			return err
+		}
+		if len(fresh) > 0 {
+			active = fresh[0]
+			return nil
+		}
+
+		// Every remaining active row is stale. Never-started artifacts (no
+		// engine session, no turns) are deleted; started/live rows are ended
+		// preserving history, then returned for post-commit engine cleanup.
+		if err := tx.Where("user_id = ? AND status IN ?", m.UserID, activeConversationStatuses).
+			Where("COALESCE(speech_session_id, '') = ''").
+			Where("NOT EXISTS (SELECT 1 FROM conversation_turns WHERE conversation_id = conversations.id)").
+			Delete(&models.Conversation{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ? AND status IN ?", m.UserID, activeConversationStatuses).
+			Order("updated_at DESC, id DESC").
+			Find(&stale).Error; err != nil {
+			return err
+		}
+		if len(stale) > 0 {
+			ids := make([]string, len(stale))
+			for i, c := range stale {
+				ids[i] = c.ID
 			}
-			var remaining []string
-			if err := tx.Model(&models.Conversation{}).Where("id IN ?", ids).Pluck("id", &remaining).Error; err != nil {
+			if err := tx.Model(&models.Conversation{}).
+				Where("id IN ?", ids).
+				Updates(map[string]any{
+					"status":     enums.ConversationStatusEnded,
+					"ended_at":   gorm.Expr("COALESCE(ended_at, now())"),
+					"updated_at": gorm.Expr("now()"),
+				}).Error; err != nil {
 				return err
-			}
-			if len(remaining) > 0 {
-				if err := tx.Model(&models.Conversation{}).
-					Where("id IN ?", remaining).
-					Updates(map[string]any{
-						"status":     enums.ConversationStatusEnded,
-						"ended_at":   gorm.Expr("COALESCE(ended_at, now())"),
-						"updated_at": gorm.Expr("now()"),
-					}).Error; err != nil {
-					return err
-				}
 			}
 		}
-		return tx.Create(m).Error
+
+		if err := tx.Create(m).Error; err != nil {
+			if common.IsUniqueViolation(err) {
+				return ErrConversationActive
+			}
+			return err
+		}
+		// The pending lease compares updated_at to DB now(); stamp it from
+		// the database clock (GORM autoUpdateTime would stamp the Go clock).
+		if err := tx.Model(&models.Conversation{}).
+			Where("id = ?", m.ID).
+			UpdateColumn("updated_at", gorm.Expr("now()")).Error; err != nil {
+			return err
+		}
+		return nil
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return stale, active, nil
 }
 
 func (r *conversationRepository) SetSpeechStart(ctx context.Context, id, speechSessionID string, maxDurationSec int, startResponse []byte) (int64, error) {

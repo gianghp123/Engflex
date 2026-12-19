@@ -12,7 +12,7 @@ ifneq (,$(wildcard .env))
 endif
 
 SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with requests --with pillow --with mutagen
-BUNDLE_ID ?= $(shell date -u +%Y-%m-%d)-$(shell git rev-parse --short=12 HEAD)
+BUNDLE_ID ?= $(shell date -u +%Y-%m-%d-%H%M%S)-$(shell git rev-parse --short=12 HEAD)
 BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
 .PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio import-toeic-local run
@@ -30,8 +30,11 @@ migration-down:
 migration-status:
 	@goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status
 
+# Wipe the schema instead of replaying every down migration: seed/content rows
+# legitimately violate the old down-migration constraints, while reset only
+# needs an empty database for the next migration-up.
 migration-reset:
-	@goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" reset
+	@psql "$(DATABASE_URL)" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;'
 
 # regenerate repository mocks (see .mockery.yaml)
 mocks:
@@ -66,18 +69,19 @@ seed-lexicon:
 seed-lexicon-apply:
 	@uv run --with "psycopg[binary]" --with python-dotenv scripts/seed_lexicon.py --apply
 
-# Reproduce the D11 score benchmark (downloads speechocean762 parquet once).
+# SpeechOcean762 benchmark: 500 train / 200 validation / 500 locked test, with
+# speaker-disjoint manifest and engine-locked cache (see ENGINE_LOCK).
+# Archives: ARGS="--report ../../docs/benchmark/pronounce.json"
+# Fill missing responses once: ARGS="--fill-cache --workers 2"
+BENCHMARK_MANIFEST ?= scripts/speechocean762_benchmark_manifest.json
+BENCHMARK_CACHE ?= scripts/data/speechocean762/benchmark_cache_engine_locked_1200.json
 benchmark-pronounce:
-	@uv run --with requests --with pyarrow --with numpy --with scipy --with huggingface_hub scripts/benchmark_pronounce.py $(ARGS)
+	@uv run --with requests --with pyarrow --with numpy --with huggingface_hub scripts/benchmark_pronounce.py --manifest $(BENCHMARK_MANIFEST) --cache $(BENCHMARK_CACHE) $(ARGS)
 
 # Generate Kokoro word audio and upload to MinIO lesson-audio/vocab/. Idempotent:
 # rows with details.audioUs are skipped. Review with `ARGS=--dry-run` first.
 vocab-audio:
 	@uv run --with kokoro-onnx --with soundfile --with minio --with "psycopg[binary]" --with python-dotenv scripts/generate_vocab_audio.py $(ARGS)
-
-# Generate the one-word MP3s for the minimal-pairs card and upload to MinIO lesson-audio/minimal-pairs/.
-minimal-pair-audio:
-	@uv run --with edge-tts --with minio --with python-dotenv scripts/generate_minimal_pair_audio.py
 
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:

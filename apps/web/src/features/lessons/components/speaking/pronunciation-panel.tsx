@@ -1,12 +1,18 @@
-import type { MispronouncedWord, ReferencePhone } from "@engflex/contracts";
+import type {
+	CoachingTip,
+	MispronouncedWord,
+	ReferencePhone,
+} from "@engflex/contracts";
 import { cn } from "cn";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
+import { AudioButton } from "#/components/common/audio-button";
 import { MoMascot, type MoVariant } from "#/components/common/mo-mascot";
 import { ProgressBar } from "#/components/common/progress-bar";
 import { Button } from "#/components/ui/button";
 import { ArticulationView } from "#/features/vocabulary/articulation/articulation-view";
 import { ipaPhones } from "#/features/vocabulary/articulation/poses";
+import { ensureWordAudio } from "#/features/vocabulary/service";
 import { m } from "#/paraglide/messages";
 import { CurvesSection } from "./curves-section";
 
@@ -35,17 +41,52 @@ function errorEntries(result: PronunciationView): MispronouncedWord[] {
 }
 
 /**
- * Coaching bubble: the server's per-contrast tip wins; a clean attempt gets
- * the positive default (same `>= 70` boundary as the "Near model" band); a
- * flagged attempt with no matching rule falls back to the generic prompt.
- * Ranking and word-highlighting live in the chips below, not in this string.
+ * Coaching tips arrive as closed codes (enums.CoachingTip) so the prose
+ * follows the current UI locale, including results rehydrated after a reload.
+ * Unknown values (legacy rows persisted as English prose) fall through to the
+ * generic coach line instead of leaking English into a localized panel.
+ */
+const TIP_MESSAGES: Record<CoachingTip, () => string> = {
+	final_consonant: () => m["lessons.speaking.tips.finalConsonant"](),
+	theta_to_t: () => m["lessons.speaking.tips.thetaToT"](),
+	eth_to_d: () => m["lessons.speaking.tips.ethToD"](),
+	esh_to_s: () => m["lessons.speaking.tips.eshToS"](),
+	ch_to_tr: () => m["lessons.speaking.tips.chToTr"](),
+	l_to_n: () => m["lessons.speaking.tips.lToN"](),
+	ng_to_n: () => m["lessons.speaking.tips.ngToN"](),
+	v_to_w: () => m["lessons.speaking.tips.vToW"](),
+	z_to_s: () => m["lessons.speaking.tips.zToS"](),
+	b_to_p: () => m["lessons.speaking.tips.bToP"](),
+	f_to_p: () => m["lessons.speaking.tips.fToP"](),
+	long_i_to_short_i: () => m["lessons.speaking.tips.longIToShortI"](),
+	ae_to_e: () => m["lessons.speaking.tips.aeToE"](),
+	t_to_k: () => m["lessons.speaking.tips.tToK"](),
+	t_to_p: () => m["lessons.speaking.tips.tToP"](),
+	d_to_w: () => m["lessons.speaking.tips.dToW"](),
+	ng_to_l: () => m["lessons.speaking.tips.ngToL"](),
+};
+
+function localizedTip(code: string | null | undefined): string | null {
+	if (!code) return null;
+	const resolve = TIP_MESSAGES[code as CoachingTip] as
+		| (() => string)
+		| undefined;
+	return resolve ? resolve() : null;
+}
+
+/**
+ * Coaching bubble: the localized server tip wins; a clean attempt gets the
+ * positive default (same `>= 70` boundary as the "Near model" band); a flagged
+ * attempt with no matching rule falls back to the generic prompt. Ranking and
+ * word-highlighting live in the chips below, not in this string.
  */
 function coachingMessage(
 	score: number,
 	errors: MispronouncedWord[],
-	tip: string | null | undefined,
+	tipCode: string | null | undefined,
 ): string {
-	if (tip && tip.trim().length > 0) return tip;
+	const tip = localizedTip(tipCode);
+	if (tip) return tip;
 	if (errors.length === 0) {
 		return score >= 70
 			? m["lessons.speaking.coachCorrect"]()
@@ -90,13 +131,7 @@ interface WordChip {
 	status: ChipStatus;
 	/** Target IPA (`/…/`) — same source as Mo's message — or null when unknown. */
 	subline: string | null;
-	/** Flagged chips: the IPA the engine actually heard, or null. */
-	heard: string | null;
-	/** Flagged chips: the confident phone substitutions to fix. */
-	phones: MispronouncedWord["phones"];
-	/** Flagged chips: the server's coaching line for this word. */
-	tip: string | null;
-	/** Target IPA without slashes, for the chip-tap articulation. */
+	/** Target IPA without slashes, for the articulation widget. */
 	expectedIpa: string | null;
 }
 
@@ -108,10 +143,8 @@ function stripWord(token: string): string {
 /**
  * One chip per reference word (transcript order): joined to errors and to
  * `referencePhones` by lowercased word. Every chip carries the word's target
- * IPA (same source as Mo's message); a flagged chip additionally shows the
- * heard decode, labeled, so the learner sees what to fix at a glance. Pill
- * tint carries the status: red = error entry, gray = not heard at all,
- * blue = good.
+ * IPA (same source as Mo's message). Pill tint carries the status: red = error
+ * entry, gray = not heard at all, blue = good.
  */
 function buildChips(
 	referenceText: string,
@@ -134,18 +167,13 @@ function buildChips(
 		.map((token, index) => {
 			const match = stripWord(token).toLowerCase();
 			// Duplicate words recur, so the index disambiguates identical keys.
-			const base = {
-				key: `${token}-${index}`,
-				display: token,
-				phones: [] as MispronouncedWord["phones"],
-			};
+			const key = `${token}-${index}`;
 			if (match.length === 0) {
 				return {
-					...base,
+					key,
+					display: token,
 					status: "good" as ChipStatus,
 					subline: null,
-					heard: null,
-					tip: null,
 					expectedIpa: null,
 				};
 			}
@@ -154,36 +182,27 @@ function buildChips(
 			const subline = expected.length > 0 ? `/${expected}/` : null;
 			if (!error) {
 				return {
-					...base,
+					key,
+					display: token,
 					status: "good" as ChipStatus,
 					subline,
-					heard: null,
-					tip: null,
 					expectedIpa: expected || null,
 				};
 			}
 			if (error.heard.length === 0) {
 				return {
-					...base,
+					key,
+					display: token,
 					status: "missing" as ChipStatus,
 					subline,
-					heard: null,
-					tip: error.tip ?? null,
 					expectedIpa: expected || null,
 				};
 			}
-			const phoneDiffs = (error.phones ?? []).filter(
-				(phone) =>
-					phone.expected !== phone.heard &&
-					(phone.expected.length > 0 || phone.heard.length > 0),
-			);
 			return {
-				...base,
+				key,
+				display: token,
 				status: "error" as ChipStatus,
 				subline,
-				heard: `/${error.heard}/`,
-				phones: phoneDiffs,
-				tip: error.tip ?? null,
 				expectedIpa: expected || null,
 			};
 		});
@@ -195,94 +214,15 @@ const CHIP_TONE: Record<ChipStatus, string> = {
 	missing: "bg-muted",
 };
 
-function ChipView({ chip }: { chip: WordChip }) {
-	const [open, setOpen] = useState(false);
-	const [playId, setPlayId] = useState(0);
-	const articulation = chip.expectedIpa ? ipaPhones(chip.expectedIpa) : [];
-	const pill = (
-		<span
-			className={cn(
-				"rounded-lg px-2.5 py-1 text-[13px] font-bold text-foreground",
-				CHIP_TONE[chip.status],
-			)}
-		>
-			{chip.display}
-		</span>
-	);
-	// The sub-line is the target pronunciation for every chip — same source
-	// as Mo's message — so it never carries a status tint.
-	const sub = chip.subline ? (
-		<span className="font-mono text-[13px] font-medium text-muted-foreground">
-			{chip.subline}
-		</span>
-	) : null;
-	// Flagged chips only: what the engine heard, labeled so it can never be
-	// mistaken for the target above it.
-	const heard = chip.heard ? (
-		<span className="max-w-36 break-all text-center font-mono text-[13px] font-medium text-ai-coral">
-			{m["lessons.speaking.heardShort"]()} {chip.heard}
-		</span>
-	) : null;
-	// Confident phone substitutions, e.g. θ → t · l → s. Purely additive: a
-	// word with no surviving phone details still shows its whole-word heard IPA.
-	const diffs =
-		chip.phones.length > 0 ? (
-			<span className="font-mono text-[11px] font-medium text-muted-foreground">
-				{chip.phones.map((phone, index) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: fixed, read-only phone list; duplicate expected/heard pairs still need a unique key.
-					<span key={`${phone.expected}-${phone.heard}-${index}`}>
-						{index > 0 ? " · " : null}
-						{phone.expected || "∅"} → {phone.heard || "∅"}
-					</span>
-				))}
-			</span>
-		) : null;
-	const body = (
-		<>
-			{pill}
-			{sub}
-		</>
-	);
-	return (
-		<div className="flex flex-col items-center justify-start gap-1">
-			{articulation.length ? (
-				<button
-					type="button"
-					className="flex flex-col items-center gap-1"
-					aria-expanded={open}
-					onClick={() => {
-						setOpen((value) => !value);
-						setPlayId((value) => value + 1);
-					}}
-				>
-					{body}
-				</button>
-			) : (
-				body
-			)}
-			{heard}
-			{diffs}
-			{chip.tip ? (
-				<span className="max-w-52 text-center text-[11px] leading-snug text-muted-foreground">
-					{chip.tip}
-				</span>
-			) : null}
-			{open && articulation.length ? (
-				<ArticulationView
-					phones={articulation}
-					playId={playId}
-					holdPhones={articulation}
-				/>
-			) : null}
-		</div>
-	);
+function chipLabel(chip: WordChip): string {
+	return stripWord(chip.display) || chip.display;
 }
 
 function SelfPlayback({ url }: { url: string }) {
 	const ref = useRef<HTMLAudioElement | null>(null);
 	const [playing, setPlaying] = useState(false);
 	return (
-		<div>
+		<div className="flex-1">
 			{/* biome-ignore lint/a11y/useMediaCaption: learner's own recording — no caption track exists; the reference sentence renders as transcript chips above. */}
 			<audio
 				ref={ref}
@@ -292,7 +232,7 @@ function SelfPlayback({ url }: { url: string }) {
 			/>
 			<Button
 				type="button"
-				className="btn btn-primary"
+				className="btn btn-accent w-full"
 				onClick={() => {
 					const audio = ref.current;
 					if (!audio) return;
@@ -316,11 +256,12 @@ function SelfPlayback({ url }: { url: string }) {
 }
 
 /**
- * Mo coach panel: coaching bubble, score + band, recipe bars, one chip per
- * reference word, self-playback. Never shows acousticDistance, raw error
- * rates, confidence numbers, or the ASR transcript; flagged chips and phone
- * diffs carry the actionable detail, and the curves section shows the
- * alignment/pitch data the engine already sends.
+ * Mo coach panel: coaching bubble, score + band, recipe bars, sentence ribbon
+ * with every reference word, one focused correction card (word + IPA +
+ * articulation mouth/tongue), curves section, and playback/next actions.
+ * Never shows acousticDistance, raw error rates, confidence numbers, or the
+ * ASR transcript. Flagged words carry the actionable detail; good words stay
+ * in the ribbon and the correction card shows the selected flagged word.
  */
 export function PronunciationPanel({
 	result,
@@ -334,6 +275,20 @@ export function PronunciationPanel({
 	const errors = errorEntries(result);
 	const score = Number.isFinite(result.score) ? result.score : 0;
 	const chips = buildChips(referenceText, errors, result.referencePhones ?? []);
+	const flaggedChips = chips.filter((chip) => chip.status !== "good");
+	const [selectedKey, setSelectedKey] = useState<string | null>(null);
+	const [playId, setPlayId] = useState(0);
+	const selectedIndex = flaggedChips.findIndex(
+		(chip) => chip.key === selectedKey,
+	);
+	const activeIndex = selectedIndex >= 0 ? selectedIndex : 0;
+	const active = flaggedChips[activeIndex] ?? null;
+	const activeArticulation = active?.expectedIpa
+		? ipaPhones(active.expectedIpa)
+		: [];
+	const activeWord = active ? chipLabel(active) : "";
+	const resetKey = `${result.score}-${errors.length}`;
+
 	// Recipe bars only when the source supplied rates — a re-speak response
 	// omits them, and 100% would be a lie.
 	const hasRates =
@@ -347,16 +302,26 @@ export function PronunciationPanel({
 		: 0;
 	const totalErrors = result.totalErrors ?? errors.length;
 	const showTotal = totalErrors > errors.length;
-	// Re-speak carries one top-level tip; a read-aloud result carries one per
-	// gated word, so the first (highest-confidence) error is the tip source.
-	const tip = result.tip ?? errors[0]?.tip;
+	// Re-speak carries one top-level tip; a read-aloud result carries per-error
+	// tips, with the first engine-ordered error used as fallback.
+	const tipCode = result.tip ?? errors[0]?.tip;
+
+	function selectChip(chip: WordChip) {
+		setSelectedKey(chip.key);
+		setPlayId((value) => value + 1);
+	}
+
+	function selectNextWord() {
+		const next = flaggedChips[(activeIndex + 1) % flaggedChips.length];
+		if (next) selectChip(next);
+	}
 
 	return (
 		<div className="surface-card flex flex-col gap-4 p-5">
 			<div className="flex items-start gap-2.5">
 				<MoMascot variant={moVariant(score, errors)} size={44} />
 				<p className="bubble bubble-partner min-w-0 flex-1 text-[15px]">
-					{coachingMessage(score, errors, tip)}
+					{coachingMessage(score, errors, tipCode)}
 				</p>
 			</div>
 			<div>
@@ -398,20 +363,141 @@ export function PronunciationPanel({
 					</p>
 				) : null}
 			</div>
-			<div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-				{chips.map((chip) => (
-					<ChipView
-						key={`${chip.key}-${result.score}-${result.errors?.length ?? 0}`}
-						chip={chip}
-					/>
-				))}
+			<div className="flex flex-col gap-2">
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<span className="text-xs font-bold text-foreground">
+						{m["lessons.speaking.yourSentence"]()}
+					</span>
+					{flaggedChips.length > 0 ? (
+						<span className="text-[11px] font-semibold text-muted-foreground">
+							{m["lessons.speaking.wordMouthHint"]()}
+						</span>
+					) : null}
+				</div>
+				<div className="flex flex-wrap items-center gap-1.5">
+					{chips.map((chip) => {
+						const isFlagged = chip.status !== "good";
+						const isActive = active?.key === chip.key;
+						const className = cn(
+							"inline-flex items-center rounded-lg px-2 py-1 text-[13px] font-bold text-foreground",
+							CHIP_TONE[chip.status],
+							isActive &&
+								"outline-2 outline-offset-1 outline-ai-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+						);
+						return isFlagged ? (
+							<button
+								key={chip.key}
+								type="button"
+								aria-pressed={isActive}
+								onClick={() => selectChip(chip)}
+								className={cn(className, "cursor-pointer transition")}
+							>
+								{chip.display}
+							</button>
+						) : (
+							<span key={chip.key} className={className}>
+								{chip.display}
+							</span>
+						);
+					})}
+				</div>
 			</div>
+			{active ? (
+				<div className="flex flex-col gap-2">
+					<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+						<span className="text-xs font-bold text-foreground">
+							{m["lessons.speaking.needsWork"]({ count: flaggedChips.length })}
+						</span>
+						{flaggedChips.length > 1 ? (
+							<span className="text-[11px] font-semibold text-muted-foreground">
+								{activeIndex + 1}/{flaggedChips.length}
+							</span>
+						) : null}
+					</div>
+					{flaggedChips.length > 1 ? (
+						<div className="flex flex-wrap items-center gap-1.5">
+							{flaggedChips.map((chip, index) => {
+								const isActiveTab = index === activeIndex;
+								return (
+									<button
+										key={chip.key}
+										type="button"
+										aria-pressed={isActiveTab}
+										onClick={() => selectChip(chip)}
+										className={cn(
+											"inline-flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+											isActiveTab
+												? "border-primary bg-primary text-primary-foreground shadow-edge-primary-xs"
+												: "border-border bg-card text-muted-foreground hover:border-primary",
+										)}
+									>
+										{chipLabel(chip)}
+									</button>
+								);
+							})}
+						</div>
+					) : null}
+					<div
+						className={cn(
+							"grid gap-2 rounded-[16px] border-2 border-border bg-card p-2.5",
+							activeArticulation.length > 0 &&
+								"sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3",
+						)}
+					>
+						<div className="flex min-w-0 flex-col gap-1">
+							<div className="flex flex-wrap items-center gap-1">
+								<span className="text-sm font-bold text-foreground">
+									{activeWord}
+								</span>
+								<AudioButton
+									key={`${active.key}-${resetKey}`}
+									word={activeWord}
+									onRequestSrc={() => ensureWordAudio(activeWord)}
+									onPlay={() => setPlayId((value) => value + 1)}
+									className="shrink-0"
+								/>
+								{active.subline ? (
+									<span className="text-[11px] font-semibold text-muted-foreground">
+										{active.subline}
+									</span>
+								) : null}
+							</div>
+						</div>
+						{activeArticulation.length > 0 ? (
+							<div className="pron-art flex flex-col items-center gap-1">
+								<span className="text-[8px] font-bold tracking-wide text-muted-foreground uppercase">
+									{m["lessons.speaking.mouthShape"]()}
+								</span>
+								<ArticulationView
+									key={`${active.key}-${resetKey}`}
+									phones={activeArticulation}
+									playId={playId}
+									holdPhones={activeArticulation}
+								/>
+							</div>
+						) : null}
+					</div>
+				</div>
+			) : null}
 			<CurvesSection
 				modelCurve={result.modelCurve ?? undefined}
 				learnerCurve={result.learnerCurve ?? undefined}
 				prosody={result.prosody ?? undefined}
 			/>
-			{selfAudioUrl ? <SelfPlayback url={selfAudioUrl} /> : null}
+			{selfAudioUrl || flaggedChips.length > 1 ? (
+				<div className="flex flex-col gap-2 sm:flex-row">
+					{selfAudioUrl ? <SelfPlayback url={selfAudioUrl} /> : null}
+					{flaggedChips.length > 1 ? (
+						<Button
+							type="button"
+							className="btn btn-primary w-full flex-1"
+							onClick={selectNextWord}
+						>
+							{m["lessons.speaking.nextWord"]()}
+						</Button>
+					) : null}
+				</div>
+			) : null}
 		</div>
 	);
 }

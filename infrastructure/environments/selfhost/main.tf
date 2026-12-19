@@ -61,8 +61,11 @@ locals {
   minio_net = { host = "minio", port = "9000", bucket = "lesson-audio" }
 
   # Engine caps (api-side VOICE_MAX_DURATION_SEC intentionally shares the
-  # engine value — single source enforces they match).
-  voice_limits         = { max_duration_sec = "300", idle_timeout_sec = "300" }
+  # engine value — single source enforces they match). This is the hard
+  # ceiling only; the per-session limit comes from voice_settings /
+  # scenarios.max_duration (Go clamps to this value). Keep it equal to
+  # common.MaxVoiceDurationSec.
+  voice_limits         = { max_duration_sec = "1200", idle_timeout_sec = "300" }
   pronounce_timeout_ms = "120000"
 
   # Prometheus TSDB caps (spec §4); both flags applied by the compose file.

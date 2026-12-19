@@ -56,7 +56,7 @@ class RunnerBody(BaseModel):
 
     userId: str
     conversationId: str
-    maxDuration: int = Field(default=300, ge=30, le=3600)
+    maxDuration: int = Field(default=300, ge=30, le=1200)
     persona: PersonaBody | None = None
     scenario: ScenarioBody | None = None
     learner: LearnerBody | None = None

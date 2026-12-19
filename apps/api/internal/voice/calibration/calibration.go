@@ -32,6 +32,9 @@ type Features struct {
 	// LogLengthKnown is false for old containers without duration fields; the
 	// log-length weight is then skipped instead of treating absence as fast speech.
 	LogLengthKnown bool
+	// UpstreamScore is the OpenPronounce formula score (0..100) used by the
+	// evidence-backed affine calibration alternative.
+	UpstreamScore float64
 }
 
 // featureOrder fixes summation order (map iteration made 2-dp rounding drift).
@@ -59,9 +62,12 @@ type RatingKnot struct {
 }
 
 // Calibration is the script-generated ridge model. A non-fitted file panics at
-// startup; the benchmark writes fitted:true only after the held-out gate passes.
+// startup; benchmark_pronounce.py writes fitted:true only when explicitly asked
+// and its evidence gate supports calibration (or --force-write-calibration).
 type Calibration struct {
 	Fitted    bool               `json:"fitted"`
+	Model     string             `json:"model,omitempty"`
+	Slope     float64            `json:"slope,omitempty"`
 	Intercept float64            `json:"intercept"`
 	Weights   map[string]float64 `json:"weights"`
 	Means     map[string]float64 `json:"means"`
@@ -81,7 +87,7 @@ func mustLoad(raw []byte) Calibration {
 	}
 	if !c.Fitted {
 		// Fast failure beats silently scoring every learner zero.
-		panic("calibration: calibration.json is not fitted; run make benchmark-pronounce")
+		panic("calibration: calibration.json is not fitted; regenerate with scripts/benchmark_pronounce.py --write-calibration")
 	}
 	return c
 }
@@ -91,6 +97,10 @@ func mustLoad(raw []byte) Calibration {
 func (c Calibration) Score(f Features) float64 {
 	if !c.Fitted || len(c.Knots) == 0 {
 		return 0
+	}
+	if c.Model == "affine" {
+		score := math.Max(0, math.Min(100, c.Slope*f.UpstreamScore+c.Intercept))
+		return math.Round(score*100) / 100
 	}
 	rating := c.Intercept
 	values := f.values()
@@ -108,6 +118,16 @@ func (c Calibration) Score(f Features) float64 {
 	}
 	score := interpolateKnots(c.Knots, rating)
 	return math.Round(math.Max(0, math.Min(100, score))*100) / 100
+}
+
+// UpstreamScore reproduces the OpenPronounce formula score used by the affine
+// calibration benchmark.
+func UpstreamScore(acousticDistance, phonemeErrorRate, wordErrorRate float64) float64 {
+	clamp := func(value float64) float64 { return math.Max(0, math.Min(100, value)) }
+	acoustic := 100 * (1 - (acousticDistance-6.0)/(15.0-6.0))
+	return 0.3*clamp(acoustic) +
+		0.4*clamp(100*(1-phonemeErrorRate)) +
+		0.3*clamp(100*(1-wordErrorRate))
 }
 
 func interpolateKnots(knots []RatingKnot, rating float64) float64 {

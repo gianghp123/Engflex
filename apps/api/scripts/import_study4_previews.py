@@ -37,6 +37,15 @@ def file_hash(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def insert_test(cursor, category_id, content, slug):
+    row = cursor.execute(
+        "INSERT INTO exam_tests (category_id,source_key,slug,title,content,status) "
+        "VALUES (%s,%s,%s,%s,%s,'published') RETURNING id",
+        (category_id, content["testId"], slug, content["title"], Jsonb(content)),
+    ).fetchone()
+    return str(row[0])
+
+
 def prepare_bundle(test_id, args):
     root = args.crawl_root / "study4/tests" / test_id
     bundle = root / "database-named"
@@ -116,9 +125,8 @@ def main():
         cursor.execute("SELECT id FROM exam_categories WHERE slug=%s FOR UPDATE", (args.category_slug,))
         category_id = cursor.fetchone()[0]
         for bundle in bundles:
-            content = bundle["stored"]
-            cursor.execute("INSERT INTO exam_tests (category_id,source_key,slug,title,content) VALUES (%s,%s,%s,%s,%s) RETURNING id", (category_id, content["testId"], bundle["slug"], content["title"], Jsonb(content)))
-            records.append((bundle, str(cursor.fetchone()[0])))
+            test_id = insert_test(cursor, category_id, bundle["stored"], bundle["slug"])
+            records.append((bundle, test_id))
     with connect() as db, db.cursor() as cursor:
         for bundle, test_id in records:
             cursor.execute("SELECT content FROM exam_tests WHERE id=%s", (test_id,))

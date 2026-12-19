@@ -41,9 +41,17 @@ func TestPricingCatalogSchemaRoundTrip(t *testing.T) {
 	costs := repositories.NewActionCreditCostRepository(tx)
 	rows, err := costs.List(ctx)
 	require.NoError(t, err)
-	require.Len(t, rows, 4)
-	assert.Equal(t, 1, rows[0].Credits)
-	assert.Equal(t, "system", rows[0].UpdatedBy)
+	require.Len(t, rows, 2)
+	byAction := make(map[enums.AccessAction]*models.ActionCreditCost, len(rows))
+	for _, row := range rows {
+		byAction[row.Action] = row
+	}
+	require.Contains(t, byAction, enums.AccessActionFreeTalkStart)
+	assert.Equal(t, 5, byAction[enums.AccessActionFreeTalkStart].Credits)
+	assert.Equal(t, "system", byAction[enums.AccessActionFreeTalkStart].UpdatedBy)
+	require.Contains(t, byAction, enums.AccessActionScenarioStart)
+	assert.Equal(t, 4, byAction[enums.AccessActionScenarioStart].Credits)
+	assert.Equal(t, "system", byAction[enums.AccessActionScenarioStart].UpdatedBy)
 
 	require.NoError(t, costs.UpsertBatch(ctx, []*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 3, UpdatedBy: "admin_1"},

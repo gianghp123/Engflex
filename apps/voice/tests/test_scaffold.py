@@ -18,13 +18,13 @@ def test_runner_body_defaults():
     assert b.maxDuration == 300
 
 
-@pytest.mark.parametrize("value", [30, 300, 3600])
+@pytest.mark.parametrize("value", [30, 300, 1200])
 def test_runner_body_bounds_accepted(value):
     b = RunnerBody.model_validate({"userId": "u", "conversationId": "c", "maxDuration": value})
     assert b.maxDuration == value
 
 
-@pytest.mark.parametrize("value", [29, 3601])
+@pytest.mark.parametrize("value", [29, 1201])
 def test_runner_body_bounds_rejected(value):
     with pytest.raises(ValidationError):
         RunnerBody.model_validate({"userId": "u", "conversationId": "c", "maxDuration": value})
@@ -33,7 +33,7 @@ def test_runner_body_bounds_rejected(value):
 def test_settings_defaults():
     assert settings.api_url == "http://localhost:8000"
     assert settings.llm_model == "gpt-4o-mini"
-    assert settings.max_duration_sec == 3600
+    assert settings.max_duration_sec == 1200
     assert settings.idle_timeout_sec == 300
 
 

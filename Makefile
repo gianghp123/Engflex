@@ -32,7 +32,7 @@ destroy:
 	@echo "Survives: git mirror, local registry, mkcert certs, Coolify itself."
 	@read -r -p "Type 'destroy' to proceed: " confirm; \
 	if [ "$$confirm" != "destroy" ]; then echo "aborted — nothing was destroyed"; exit 1; fi; \
-	if terraform -chdir=infrastructure/environments/selfhost state list 2>/dev/null | grep -q 'module\.tunnel\['; then \
+	if terraform -chdir=infrastructure/environments/selfhost state list 2>/dev/null | grep -q 'module\.tunnel\[0\]\.coolify_service\.this'; then \
 	  echo "== phase 1: destroy cloudflared agent first =="; \
 	  echo "   (Cloudflare refuses tunnel deletion with live connections: code 1022)"; \
 	  terraform -chdir=infrastructure/environments/selfhost destroy -auto-approve \
@@ -51,7 +51,7 @@ destroy:
 	    echo "   ...still $$N connection(s), waiting 10s"; sleep 10; i=$$((i+1)); \
 	  done; fi; \
 	fi; \
-	terraform -chdir=infrastructure/environments/selfhost destroy
+	terraform -chdir=infrastructure/environments/selfhost destroy -auto-approve
 
 pronounce-artifact:
 	@bash infrastructure/scripts/ensure-pronounce-image.sh $(ARGS)

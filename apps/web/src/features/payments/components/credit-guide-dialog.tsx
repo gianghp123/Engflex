@@ -1,5 +1,5 @@
 import type { AccessAction, ActionCost } from "@engflex/contracts";
-import { CalendarClock, Mic, ScanSearch, Sparkles, Wallet } from "lucide-react";
+import { CalendarClock, Mic, Sparkles, Wallet } from "lucide-react";
 import {
 	type GuideStep,
 	GuideTriggerButton,
@@ -28,8 +28,6 @@ export function CreditGuideDialog({
 }) {
 	const freeTalk = costFor(costs, "free_talk_start");
 	const scenario = costFor(costs, "scenario_start");
-	const review = costFor(costs, "exam_ai_review");
-	const plan = costFor(costs, "study_plan");
 
 	const steps: GuideStep[] = [
 		{
@@ -47,14 +45,6 @@ export function CreditGuideDialog({
 			actionIcon: Mic,
 			actionLabel: m["payments.creditGuide.step2.action"](),
 			footer: m["payments.creditGuide.step2.footer"](),
-		},
-		{
-			icon: ScanSearch,
-			title: m["payments.creditGuide.step3.title"]({ review, plan }),
-			body: m["payments.creditGuide.step3.body"]({ review, plan }),
-			actionIcon: ScanSearch,
-			actionLabel: m["payments.creditGuide.step3.action"](),
-			footer: m["payments.creditGuide.step3.footer"](),
 		},
 		{
 			icon: CalendarClock,

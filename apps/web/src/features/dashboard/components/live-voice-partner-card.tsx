@@ -9,7 +9,9 @@ import { SubmitButton } from "#/components/common/submit-button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
 import { isInsufficientCredits } from "#/features/payments/entitlements";
+import { ActiveCallDialog } from "#/features/voice/components/active-call-dialog";
 import { useCreateConversation, useScenarios } from "#/features/voice/queries";
+import { isActiveConversation } from "#/features/voice/service";
 import type { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 import { ScenarioSelectorRow } from "./scenario-selector-row";
@@ -23,6 +25,7 @@ export function LiveVoicePartnerCard() {
 	// refetch replaces the pair, then the first row is the effective pick.
 	const [pickedId, setPickedId] = useState<string | null>(null);
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
+	const [activeCall, setActiveCall] = useState(false);
 	const selectedId = rows.some((row) => row.id === pickedId)
 		? pickedId
 		: (rows[0]?.id ?? null);
@@ -51,6 +54,10 @@ export function LiveVoicePartnerCard() {
 		} catch (error) {
 			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
+				return;
+			}
+			if (isActiveConversation(error)) {
+				setActiveCall(true);
 				return;
 			}
 			toast.error(m["voice.create.failed"]());
@@ -121,6 +128,10 @@ export function LiveVoicePartnerCard() {
 			<OutOfCreditsModal
 				error={quotaError}
 				onClose={() => setQuotaError(null)}
+			/>
+			<ActiveCallDialog
+				open={activeCall}
+				onClose={() => setActiveCall(false)}
 			/>
 		</CardShell>
 	);

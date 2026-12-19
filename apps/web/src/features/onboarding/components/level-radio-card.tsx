@@ -22,15 +22,13 @@ export function LevelRadioCard({
 }) {
 	const id = `level-${value}`;
 	return (
-		<div className={cn(selected && "energy-card")}>
-			<div
-				className={cn(
-					"flex items-start gap-3 rounded-[14px] border p-4 transition",
-					selected
-						? "energy-card-inner border-transparent"
-						: "border-border bg-card hover:border-primary/40",
-				)}
-			>
+		<div
+			className={cn(
+				"rounded-[14px] border-2 border-border bg-card transition hover:border-primary/40",
+				selected && "energy-card",
+			)}
+		>
+			<div className="flex items-start gap-3 p-4">
 				<RadioGroupItem
 					id={id}
 					value={value}

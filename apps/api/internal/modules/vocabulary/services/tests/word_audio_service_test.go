@@ -2,6 +2,8 @@ package tests
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -169,4 +171,94 @@ func TestWordAudioService_EmptyAudioIsRefused(t *testing.T) {
 	_, err := svc.Ensure(context.Background(), item)
 
 	requireAppError(t, err, http.StatusServiceUnavailable)
+}
+
+func expectedWordAudioKey(term string) string {
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(term))))
+	return "vocab/tts-word-" + hex.EncodeToString(sum[:]) + ".wav"
+}
+
+func TestWordAudioService_EnsureWord(t *testing.T) {
+	tests := []struct {
+		name          string
+		term          string
+		tts           *fakeTTS
+		store         *fakeStore
+		preload       bool
+		wantStatus    int
+		wantTTSCalls  int
+		wantUploadKey string
+	}{
+		{
+			name:       "blank term is rejected",
+			term:       "   ",
+			tts:        &fakeTTS{},
+			store:      &fakeStore{},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:          "generates and caches",
+			term:          " Good ",
+			tts:           &fakeTTS{audio: []byte("wav")},
+			store:         &fakeStore{},
+			wantTTSCalls:  1,
+			wantUploadKey: expectedWordAudioKey("Good"),
+		},
+		{
+			name:         "reuses cached object",
+			term:         "Good",
+			tts:          &fakeTTS{},
+			store:        &fakeStore{},
+			preload:      true,
+			wantTTSCalls: 0,
+		},
+		{
+			name:       "tts error",
+			term:       "Good",
+			tts:        &fakeTTS{err: errors.New("tts down")},
+			store:      &fakeStore{},
+			wantStatus: http.StatusServiceUnavailable,
+		},
+		{
+			name:       "empty audio is refused",
+			term:       "Good",
+			tts:        &fakeTTS{audio: []byte("   ")},
+			store:      &fakeStore{},
+			wantStatus: http.StatusServiceUnavailable,
+		},
+		{
+			name:       "upload error",
+			term:       "Good",
+			tts:        &fakeTTS{audio: []byte("wav")},
+			store:      &fakeStore{err: errors.New("minio down")},
+			wantStatus: http.StatusServiceUnavailable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := mocks.NewMockVocabularyItemRepository(t)
+			if tt.preload {
+				tt.store.objects = map[string]bool{expectedWordAudioKey(tt.term): true}
+			}
+			svc := services.NewWordAudioService(repo, tt.tts, tt.store)
+
+			got, err := svc.EnsureWord(context.Background(), tt.term)
+
+			if tt.wantStatus != 0 {
+				requireAppError(t, err, tt.wantStatus)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, expectedWordAudioKey(tt.term), got)
+			assert.Equal(t, tt.wantTTSCalls, tt.tts.calls)
+			if tt.wantUploadKey != "" {
+				assert.Equal(t, strings.TrimSpace(tt.term), tt.tts.text)
+				assert.Equal(t, "en", tt.tts.lang)
+				assert.Equal(t, "lesson-audio", tt.store.bucket)
+				assert.Equal(t, tt.wantUploadKey, tt.store.key)
+				assert.Equal(t, "audio/wav", tt.store.contentType)
+				assert.Equal(t, []byte("wav"), tt.store.body)
+			}
+		})
+	}
 }

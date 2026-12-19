@@ -8,7 +8,6 @@ import type {
 	LessonProgressSummary,
 	LessonRunSummary,
 	PronunciationResult,
-	RespeakResponse,
 	UnitSection,
 	WritingScoreResponse,
 	WritingStateResponse,
@@ -64,24 +63,6 @@ export function pronounceAttempt(
 		mime.includes("wav") ? "attempt.wav" : "attempt.webm",
 	);
 	return api<PronunciationResult>(API_ROUTES.LESSONS.PRONOUNCE(activityId), {
-		method: "POST",
-		body: form,
-	});
-}
-
-export function respeak(
-	expectedText: string,
-	audio: Blob,
-	mime: string,
-): Promise<RespeakResponse> {
-	const form = new FormData();
-	form.append("expectedText", expectedText);
-	form.append(
-		"audio",
-		audio,
-		mime.includes("wav") ? "attempt.wav" : "attempt.webm",
-	);
-	return api<RespeakResponse>(API_ROUTES.PRONUNCIATION.RESPEAK, {
 		method: "POST",
 		body: form,
 	});
@@ -185,7 +166,6 @@ export type {
 	LessonProgressSummary,
 	LessonRunSummary,
 	PronunciationResult,
-	RespeakResponse,
 	UnitSection,
 	WritingScoreResponse,
 	WritingStateResponse,

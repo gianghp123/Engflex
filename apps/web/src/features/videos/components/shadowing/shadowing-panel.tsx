@@ -1,4 +1,4 @@
-import { Mic, Play, Square } from "lucide-react";
+import { Mic, Pause, Play, Square } from "lucide-react";
 import type { RefObject } from "react";
 import { Button } from "#/components/ui/button";
 import { Label } from "#/components/ui/label";
@@ -20,7 +20,8 @@ export function ShadowingPanel({
 	activeSegment,
 	onPlayerReady,
 	onTimeUpdate,
-	onPlayPastEnd,
+	onPlayingChange,
+	isPlaying = false,
 	practice,
 	words,
 	autoPause,
@@ -44,7 +45,8 @@ export function ShadowingPanel({
 	activeSegment?: { start: number; end: number } | null;
 	onPlayerReady?: () => void;
 	onTimeUpdate?: (time: number) => void;
-	onPlayPastEnd?: () => void;
+	onPlayingChange?: (playing: boolean) => void;
+	isPlaying?: boolean;
 	practice: boolean;
 	words: { word: string; ipa?: string }[];
 	autoPause: boolean;
@@ -73,7 +75,8 @@ export function ShadowingPanel({
 							activeSegment={autoPause ? activeSegment : null}
 							onTimeUpdate={onTimeUpdate}
 							onReady={onPlayerReady}
-							onPlayPastEnd={onPlayPastEnd}
+							onPlayingChange={onPlayingChange}
+							onTogglePlay={onStart}
 						/>
 					) : null)}
 			</VideoStage>
@@ -106,8 +109,14 @@ export function ShadowingPanel({
 					onClick={onStart}
 					className="btn btn-primary min-w-48 uppercase"
 				>
-					<Play data-icon="inline-start" />
-					{m["videos.shadowing.controls.start"]()}
+					{isPlaying ? (
+						<Pause data-icon="inline-start" />
+					) : (
+						<Play data-icon="inline-start" />
+					)}
+					{isPlaying
+						? m["videos.dictation.playback.pause"]()
+						: m["videos.shadowing.controls.start"]()}
 				</Button>
 				<div className="flex justify-end">
 					<PlayerTools

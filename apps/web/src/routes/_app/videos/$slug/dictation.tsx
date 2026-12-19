@@ -30,6 +30,7 @@ import { VideoHubSkeleton } from "#/features/videos/components/video-hub-skeleto
 import type { YouTubePlayerRef } from "#/features/videos/components/youtube-player";
 import { checkDictation, extractYouTubeId } from "#/features/videos/dictation";
 import { playDictationFeedback } from "#/features/videos/dictation-sound";
+import { findTranscriptIndexAt } from "#/features/videos/format";
 import {
 	useOpenDictationAttempt,
 	videoDetailBySlugQueryOptions,
@@ -134,12 +135,17 @@ function DictationWorkspace({
 	const [rates, setRates] = useState(DICTATION_SPEEDS);
 
 	const [settings, setSettings] = dictationPreferences.usePreferences();
-	const { showMedia, showTranscript, speed } = settings;
+	const { showMedia, showTranscript, autoPause, speed } = settings;
 	const isPlaying = showMedia && playing;
+	const [followIndex, setFollowIndex] = useState<number | null>(null);
 	const setShowMedia = (update: (value: boolean) => boolean) =>
 		setSettings({ showMedia: update(showMedia) });
 	const setShowTranscript = (update: (value: boolean) => boolean) =>
 		setSettings({ showTranscript: update(showTranscript) });
+	const setAutoPause = (value: boolean) => {
+		setSettings({ autoPause: value });
+		if (value) setFollowIndex(null);
+	};
 	const [toolsOpen, setToolsOpen] = useState<"settings" | "shortcuts" | null>(
 		null,
 	);
@@ -203,7 +209,9 @@ function DictationWorkspace({
 		);
 	}
 
-	const currentLine = transcripts[activeIndex] ?? transcripts[0];
+	const displayIndex =
+		!autoPause && followIndex !== null ? followIndex : activeIndex;
+	const currentLine = transcripts[displayIndex] ?? transcripts[0];
 	const currentPractice = practice[currentLine.id] ?? EMPTY_PRACTICE;
 	const currentCheck = checkDictation(
 		currentLine.content,
@@ -275,31 +283,40 @@ function DictationWorkspace({
 	};
 
 	const selectLine = (newIndex: number) => {
+		setFollowIndex(null);
 		setActiveIndex(newIndex);
 		const targetLine = transcripts[newIndex];
 		if (targetLine) {
-			playerRef.current?.playSegment(
-				targetLine.startTimestamp,
-				targetLine.endTimestamp,
-			);
+			if (autoPause) {
+				playerRef.current?.playSegment(
+					targetLine.startTimestamp,
+					targetLine.endTimestamp,
+				);
+			} else {
+				playerRef.current?.playSegment(targetLine.startTimestamp);
+			}
 		}
 	};
 
 	const handleNextSentence = () => {
-		if (activeIndex < transcripts.length - 1) {
-			selectLine(activeIndex + 1);
+		if (displayIndex < transcripts.length - 1) {
+			selectLine(displayIndex + 1);
 		}
 	};
 
 	const handlePrevSentence = () => {
-		if (activeIndex > 0) {
-			selectLine(activeIndex - 1);
+		if (displayIndex > 0) {
+			selectLine(displayIndex - 1);
 		}
 	};
 
 	const handlePlaySentence = () => {
 		if (isPlaying) {
 			playerRef.current?.pause();
+			return;
+		}
+		if (!autoPause) {
+			playerRef.current?.play();
 			return;
 		}
 		const current = playerRef.current?.getCurrentTime() ?? 0;
@@ -318,10 +335,23 @@ function DictationWorkspace({
 
 	const handleReplaySentence = () => {
 		if (!currentLine) return;
-		playerRef.current?.playSegment(
-			currentLine.startTimestamp,
-			currentLine.endTimestamp,
-		);
+		if (autoPause) {
+			playerRef.current?.playSegment(
+				currentLine.startTimestamp,
+				currentLine.endTimestamp,
+			);
+		} else {
+			playerRef.current?.playSegment(currentLine.startTimestamp);
+		}
+	};
+
+	const handleTimeUpdate = (t: number) => {
+		if (!autoPause) {
+			const matched = findTranscriptIndexAt(transcripts, t);
+			if (matched !== null && matched !== followIndex) {
+				setFollowIndex(matched);
+			}
+		}
 	};
 
 	const effectiveSpeed = rates.includes(speed) ? speed : 1;
@@ -436,14 +466,17 @@ function DictationWorkspace({
 							youtubeId={youtubeId}
 							playerRef={playerRef}
 							activeSegment={
-								currentLine
+								autoPause && currentLine
 									? {
 											start: currentLine.startTimestamp,
 											end: currentLine.endTimestamp,
 										}
 									: null
 							}
+							autoPause={autoPause}
+							onAutoPauseChange={setAutoPause}
 							onPlayerReady={handlePlayerReady}
+							onTimeUpdate={handleTimeUpdate}
 							onStart={handlePlaySentence}
 							onReplay={handleReplaySentence}
 							onPlayingChange={setPlaying}
@@ -493,9 +526,9 @@ function DictationWorkspace({
 						}}
 						speed={effectiveSpeed}
 						rates={rates}
-						onPrev={activeIndex > 0 ? handlePrevSentence : undefined}
+						onPrev={displayIndex > 0 ? handlePrevSentence : undefined}
 						onNextSentence={
-							activeIndex < transcripts.length - 1
+							displayIndex < transcripts.length - 1
 								? handleNextSentence
 								: undefined
 						}
@@ -517,7 +550,7 @@ function DictationWorkspace({
 					{showTranscript ? (
 						<TranscriptPanel
 							transcripts={transcripts}
-							activeIndex={activeIndex}
+							activeIndex={displayIndex}
 							progress={progress}
 							onSelect={selectLine}
 							dictationStatus={(id) => ({

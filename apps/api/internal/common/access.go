@@ -15,8 +15,13 @@ const (
 const (
 	// Reservation leases: a hold older than its lease is expired by the
 	// sweeper; a crash can never block a user permanently.
-	VoiceLeaseTTL  = 2 * time.Minute
-	ReviewLeaseTTL = 5 * time.Minute
+	VoiceLeaseTTL = 2 * time.Minute
+	// VoiceLiveStaleGrace extends a live conversation's max_duration_sec
+	// before its conversation lease is stale. It exceeds the engine's 60s
+	// WebRTC connecting timeout (the engine's max-duration timer starts at
+	// on_client_connected) and matches the existing 5-minute stale-live
+	// admin audit convention (ListStaleLive).
+	VoiceLiveStaleGrace = 5 * time.Minute
 
 	// Sweeper cadence and batch.
 	SweeperInterval = time.Minute
@@ -36,7 +41,7 @@ const (
 	// MaxScenarioDurationMin is the admin/UI ceiling for a scenario.
 	MaxScenarioDurationMin = 10
 	// MaxVoiceDurationMin is the engine/admin hard ceiling.
-	MaxVoiceDurationMin = 60
+	MaxVoiceDurationMin = 20
 	// MaxVoiceDurationSec is the engine/API hard cap.
-	MaxVoiceDurationSec = 3600
+	MaxVoiceDurationSec = 1200
 )

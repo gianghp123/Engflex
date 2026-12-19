@@ -10,12 +10,10 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	cancelExamAttempt,
-	getAiReview,
 	getExamAttempt,
 	getExamStatistics,
 	getExamTest,
 	getExamTestBySlug,
-	getStudyPlan,
 	listExamAttempts,
 	listExamCategories,
 	listExamTests,
@@ -136,23 +134,6 @@ export function examAttemptQueryOptions(id: string) {
 	return {
 		queryKey: examKeys.attempt(id),
 		queryFn: () => getExamAttempt(id),
-	};
-}
-
-/** Free cached read of a previously generated AI review (no credit spent).
- *  A 404 means nothing was generated yet — the caller renders its CTA. */
-export function aiReviewQueryOptions(id: string, language: string) {
-	return {
-		queryKey: [...examKeys.attempt(id), "ai-review", language] as const,
-		queryFn: () => getAiReview(id, language),
-	};
-}
-
-/** Free cached read of a previously generated study plan. */
-export function studyPlanQueryOptions(id: string, language: string) {
-	return {
-		queryKey: [...examKeys.attempt(id), "study-plan", language] as const,
-		queryFn: () => getStudyPlan(id, language),
 	};
 }
 

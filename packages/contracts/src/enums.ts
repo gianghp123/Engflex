@@ -6,15 +6,13 @@
 /**
  * AccessAction is a user-facing metered or free capability. The closed set
  * is shared by the policy evaluator, the usage ledger, and the admin pricing
- * API; only the four paid members have an action_credit_costs row.
+ * API; only the two paid members have an action_credit_costs row.
  */
 export const AccessActionFreeTalkStart = "free_talk_start";
 export const AccessActionScenarioStart = "scenario_start";
-export const AccessActionExamReview = "exam_ai_review";
-export const AccessActionStudyPlan = "study_plan";
 export const AccessActionWritingScore = "writing_score";
 export const AccessActionPronunciation = "pronunciation";
-export type AccessAction = typeof AccessActionFreeTalkStart | typeof AccessActionScenarioStart | typeof AccessActionExamReview | typeof AccessActionStudyPlan | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
+export type AccessAction = typeof AccessActionFreeTalkStart | typeof AccessActionScenarioStart | typeof AccessActionWritingScore | typeof AccessActionPronunciation;
 
 //////////
 // source: activity_type.go
@@ -28,21 +26,6 @@ export const ActivityTypeListening = "listening";
 export const ActivityTypeWriting = "writing";
 export const ActivityTypeSpeaking = "speaking";
 export type ActivityType = typeof ActivityTypeReading | typeof ActivityTypeListening | typeof ActivityTypeWriting | typeof ActivityTypeSpeaking;
-
-//////////
-// source: ai_output_kind.go
-
-/**
- * AIOutputKind names one cached paid AI output. The (subject, kind) pair is
- * the caching boundary: generate once, read free forever.
- */
-export const AIOutputKindExamReview = "exam_review";
-/**
- * WritingReview is a future Phase 2b output; allowed value only.
- */
-export const AIOutputKindWritingReview = "writing_review";
-export const AIOutputKindStudyPlan = "study_plan";
-export type AIOutputKind = typeof AIOutputKindExamReview | typeof AIOutputKindWritingReview | typeof AIOutputKindStudyPlan;
 
 //////////
 // source: attempt_status.go
@@ -92,6 +75,34 @@ export const CEFRB2 = "B2";
 export const CEFRC1 = "C1";
 export const CEFRC2 = "C2";
 export type CEFR = typeof CEFRA1 | typeof CEFRA2 | typeof CEFRB1 | typeof CEFRB2 | typeof CEFRC1 | typeof CEFRC2;
+
+//////////
+// source: coaching_tip.go
+
+/**
+ * CoachingTip is a closed set of pronunciation coaching-tip codes. The API
+ * returns the code, never prose: the web localizes it through Paraglide so
+ * the tip follows the learner's current UI locale, including on rehydrated
+ * results scored under another locale.
+ */
+export const CoachingTipFinalConsonant = "final_consonant";
+export const CoachingTipThetaToT = "theta_to_t";
+export const CoachingTipEthToD = "eth_to_d";
+export const CoachingTipEshToS = "esh_to_s";
+export const CoachingTipChToTr = "ch_to_tr";
+export const CoachingTipLToN = "l_to_n";
+export const CoachingTipNgToN = "ng_to_n";
+export const CoachingTipVToW = "v_to_w";
+export const CoachingTipZToS = "z_to_s";
+export const CoachingTipBToP = "b_to_p";
+export const CoachingTipFToP = "f_to_p";
+export const CoachingTipLongIToShortI = "long_i_to_short_i";
+export const CoachingTipAeToE = "ae_to_e";
+export const CoachingTipTToK = "t_to_k";
+export const CoachingTipTToP = "t_to_p";
+export const CoachingTipDToW = "d_to_w";
+export const CoachingTipNgToL = "ng_to_l";
+export type CoachingTip = typeof CoachingTipFinalConsonant | typeof CoachingTipThetaToT | typeof CoachingTipEthToD | typeof CoachingTipEshToS | typeof CoachingTipChToTr | typeof CoachingTipLToN | typeof CoachingTipNgToN | typeof CoachingTipVToW | typeof CoachingTipZToS | typeof CoachingTipBToP | typeof CoachingTipFToP | typeof CoachingTipLongIToShortI | typeof CoachingTipAeToE | typeof CoachingTipTToK | typeof CoachingTipTToP | typeof CoachingTipDToW | typeof CoachingTipNgToL;
 
 //////////
 // source: content_type.go
@@ -489,9 +500,8 @@ export type UsagePeriod = typeof UsagePeriodDay | typeof UsagePeriodMonth | type
  * idempotency base key is derived from it.
  */
 export const UsageRefTypeConversation = "conversation";
-export const UsageRefTypeExamAttempt = "exam_attempt";
 export const UsageRefTypeWritingActivity = "writing_activity";
-export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeExamAttempt | typeof UsageRefTypeWritingActivity;
+export type UsageRefType = typeof UsageRefTypeConversation | typeof UsageRefTypeWritingActivity;
 
 //////////
 // source: vocabulary_part_of_speech.go

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
@@ -18,6 +20,12 @@ from toeic_storage import minio_client
 ROOT = Path(__file__).resolve().parents[3]
 API_DIR = ROOT / "apps/api"
 CRAWL_ROOT = ROOT / "docs/crawl"
+VIDEO_SEED = ROOT / "seed_videos_parroto.sql"
+IELTS_ARCHIVE = ROOT / "ielts.zip"
+IELTS_CATEGORY_SUBTYPES = {
+    "ielts-academic": "academic",
+    "ielts-general": "general_training",
+}
 TOEIC_IDS = ("6853", "6854", "6855", "6856", "6857", "6859", "6860")
 STORIES = ("ammachi-s-amazing-machines", "the-cloud-messenger", "the-girl-who-could-not-stop-laughing", "too-big-too-small")
 LEXICON_PATH = "db/lexicon/vocabulary.json"
@@ -119,9 +127,82 @@ def copy_ielts(output: Path) -> seed_bundle.SeedImport:
     return seed_bundle.SeedImport(kind="ielts", path="db/exams/gt-reading-1.json", slug=content["testId"], source_key="seed_gt-reading-1")
 
 
+def copy_ielts_archive(output: Path, source: Path = IELTS_ARCHIVE) -> list[seed_bundle.SeedImport]:
+    if not source.is_file():
+        print(f"skip ielts: missing {source}")
+        return []
+    contents: dict[tuple[str, str], tuple[bytes, dict]] = {}
+    media: dict[str, tuple[bytes, str]] = {}
+    with zipfile.ZipFile(source) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            rel = PurePosixPath(name)
+            if rel.is_absolute() or ".." in rel.parts or "\\" in name:
+                raise ValueError(f"unsafe IELTS archive path: {name}")
+            parts = rel.parts
+            if len(parts) < 2 or parts[0] != "ielts":
+                raise ValueError(f"unexpected IELTS archive entry: {name}")
+            if len(parts) == 4 and parts[3] == "content.json":
+                category, slug = parts[1], parts[2]
+                if category not in IELTS_CATEGORY_SUBTYPES:
+                    raise ValueError(f"unknown IELTS category: {category}")
+                raw = archive.read(info)
+                payload = json.loads(raw)
+                if payload.get("testId") != slug:
+                    raise ValueError(f"IELTS test id mismatch: {name}")
+                if payload.get("subType") != IELTS_CATEGORY_SUBTYPES[category]:
+                    raise ValueError(f"IELTS category/subtype mismatch: {name}")
+                contents[(category, slug)] = (raw, payload)
+            elif len(parts) == 5 and parts[3] in {"audio", "images"}:
+                data = archive.read(info)
+                media[rel.as_posix()] = (data, hashlib.sha256(data).hexdigest())
+            else:
+                raise ValueError(f"unexpected IELTS archive entry: {name}")
+
+    imports: list[seed_bundle.SeedImport] = []
+    for (category, slug), (raw, payload) in sorted(contents.items()):
+        for asset in payload.get("assets", []):
+            source_id = asset.get("sourceId")
+            if not isinstance(source_id, str) or source_id not in media:
+                raise ValueError(f"missing IELTS asset {source_id!r} for {slug}")
+            expected = asset.get("sha256")
+            if expected and media[source_id][1] != expected:
+                raise ValueError(f"IELTS asset hash mismatch: {source_id}")
+        seed_path = PurePosixPath("db/ielts") / category / slug / "content.json"
+        destination = output / seed_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw)
+        test_id = payload["testId"]
+        imports.append(
+            seed_bundle.SeedImport(
+                kind="ielts",
+                path=seed_path.as_posix(),
+                slug=test_id,
+                source_key=seed_bundle.ielts_source_key(test_id),
+            )
+        )
+    for relative, (data, _digest) in sorted(media.items()):
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+    print(f"ielts: copied {len(imports)} tests, {len(media)} media files from {source.name}")
+    return imports
+
+
 def copy_source_archive(output: Path) -> None:
     copy_file(API_DIR / "data/stories/source_stories.json", output / "db/stories/source_stories.json")
     copy_file(API_DIR / "data/stories/translations_vi.json", output / "db/stories/translations_vi.json")
+
+
+def copy_video_seed(output: Path, source: Path = VIDEO_SEED) -> seed_bundle.SeedImport | None:
+    if not source.is_file():
+        print(f"skip videos: missing {source}")
+        return None
+    destination = output / seed_bundle.VIDEO_SEED_PATH
+    copy_file(source, destination)
+    return seed_bundle.SeedImport(kind="videos", path=seed_bundle.VIDEO_SEED_PATH)
 
 
 def copy_lexicon(output: Path, conn) -> seed_bundle.SeedImport:
@@ -154,7 +235,16 @@ def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str
     if "lesson-audio" not in skip:
         copy_lesson_audio(output, client)
     if "ielts" not in skip:
-        imports.append(copy_ielts(output))
+        if IELTS_ARCHIVE.is_file():
+            legacy = output / "db/exams/gt-reading-1.json"
+            legacy.unlink(missing_ok=True)
+            imports += copy_ielts_archive(output)
+        else:
+            imports.append(copy_ielts(output))
+    if "videos" not in skip:
+        video_import = copy_video_seed(output)
+        if video_import is not None:
+            imports.append(video_import)
     if "lexicon" not in skip:
         imports.append(copy_lexicon(output, conn))
     copy_source_archive(output)
@@ -176,7 +266,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--allow-incomplete", action="store_true")
-    parser.add_argument("--skip", action="append", default=[], choices=("toeic", "stories", "lesson-audio", "ielts", "lexicon"))
+    parser.add_argument("--skip", action="append", default=[], choices=("toeic", "stories", "lesson-audio", "ielts", "lexicon", "videos"))
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.dry_run:

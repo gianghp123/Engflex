@@ -581,9 +581,11 @@ The exact deployment targets and commands are defined in the repository's Makefi
 
 `make deploy` bootstraps seed data automatically on a fresh environment. The
 stage uploads a local bundle when the private `engflex-seed` bucket has no
-`latest.json`, then imports TOEIC/IELTS exams, stories, lesson audio, and story
-media. On an already-seeded environment it skips the import, so code deploys do
-not re-download or re-apply content.
+`latest.json`, then imports TOEIC/IELTS exams (including the full IELTS
+Academic + General Training archive and media), stories, lesson audio, story
+media, the preinstalled lexicon, and the full video dictation catalog with
+transcripts. On an already-seeded environment it skips the import, so code
+deploys do not re-download or re-apply content.
 
 The local bundle defaults to `tmp/engflex-seed-bundle`; override it with
 `SEED_BUNDLE_DIR`. Build one after a content change with:

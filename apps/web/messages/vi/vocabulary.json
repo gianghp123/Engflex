@@ -84,7 +84,9 @@
       "detailsTitle": "Thông tin từ",
       "limitReached": "Danh sách từ của bạn đã đầy ({max} từ) — hãy xóa một từ để thêm từ mới.",
       "failed": "Không lưu được từ này. Vui lòng thử lại.",
-      "existsInDictionary": "Từ này đã có trong từ điển — dùng bảng tra từ để lưu."
+      "fromDictionary": "Từ từ điển chung — thông tin chỉ đọc. Bạn có thể thêm ghi chú cá nhân.",
+      "noteLabel": "Ghi chú cá nhân (tùy chọn)",
+      "notePlaceholder": "Thêm mẹo nhớ, bản dịch hoặc ví dụ"
     },
     "pos": {
       "noun": "Danh từ",

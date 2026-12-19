@@ -55,14 +55,12 @@ func usageControllerSvc(t *testing.T) *accessservices.EntitlementsService {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
 		{Action: enums.AccessActionScenarioStart, Credits: 4},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
 	events.EXPECT().ListHistory(mock.Anything, "user_1", mock.Anything).Return([]*models.UsageEvent{
 		{ID: "evt-1", UserID: "user_1", CounterKey: enums.CounterKindAICredit, PeriodKey: "2026-11",
-			Action: enums.AccessActionExamReview, Amount: 1, Status: enums.UsageEventStatusCommitted,
-			RefType: enums.UsageRefTypeExamAttempt, RefID: "attempt-1"},
+			Action: enums.AccessActionScenarioStart, Amount: 1, Status: enums.UsageEventStatusCommitted,
+			RefType: enums.UsageRefTypeConversation, RefID: "attempt-1"},
 	}, nil).Once()
 	events.EXPECT().CountHistory(mock.Anything, "user_1", mock.Anything).Return(int64(1), nil).Once()
 	policy := accessservices.NewPolicyService(fakeSubs{}, counters, limits, costs,
@@ -86,7 +84,7 @@ func TestGetUsageShape(t *testing.T) {
 	assert.Contains(t, body, `"counters"`)
 	assert.Contains(t, body, `"costs"`)
 	assert.Contains(t, body, `"history"`)
-	assert.Contains(t, body, "exam_ai_review")
+	assert.Contains(t, body, "scenario_start")
 	assert.Contains(t, body, `"total":1`)
 }
 
@@ -102,8 +100,6 @@ func TestGetUsagePaginationPassthrough(t *testing.T) {
 	costs.EXPECT().List(mock.Anything).Return([]*models.ActionCreditCost{
 		{Action: enums.AccessActionFreeTalkStart, Credits: 5},
 		{Action: enums.AccessActionScenarioStart, Credits: 4},
-		{Action: enums.AccessActionExamReview, Credits: 1},
-		{Action: enums.AccessActionStudyPlan, Credits: 2},
 	}, nil).Once()
 	counters.EXPECT().ListByUser(mock.Anything, "user_1").Return([]*models.UsageCounter{}, nil).Once()
 	events.EXPECT().ListHistory(mock.Anything, "user_1", repositories.UsageEventFilter{
@@ -145,4 +141,19 @@ func TestGetUsageRequiresAuth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/premium/usage", nil)
 	r.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+func TestGetUsageRejectsRemovedExamActions(t *testing.T) {
+	for _, action := range []string{"exam_ai_review", "study_plan"} {
+		t.Run(action, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			ctl := controllers.NewEntitlementController(nil)
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodGet, "/premium/usage?action="+action, nil)
+			c.Set("userID", "user_1")
+			ctl.GetUsage(c)
+			require.Equal(t, http.StatusBadRequest, w.Code)
+		})
+	}
 }

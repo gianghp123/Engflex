@@ -24,7 +24,6 @@ import (
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/database/repositories"
-	accessservices "engflex-api/internal/modules/access/services"
 	"engflex-api/internal/modules/exams"
 	"engflex-api/internal/modules/exams/controllers"
 	"engflex-api/internal/modules/exams/services"
@@ -57,7 +56,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 	queryLogger := logger.New(log.New(&queryLog, "", 0), logger.Config{LogLevel: logger.Info})
 	tests := repositories.NewExamTestRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
 	attempts := repositories.NewAttemptRepository(tx.Session(&gorm.Session{Logger: queryLogger}))
-	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(tx)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)), accessservices.DefaultCreditCostReader{})
+	ctl := controllers.NewExamController(services.NewCatalogService(categories, tests, repositories.NewCommentRepository(tx)), services.NewAttemptService(attempts, tests, repositories.NewTransactionManager(tx)))
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) { c.Set("userID", c.GetHeader("X-Test-User")); c.Next() })
@@ -314,7 +313,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 	})
 	t.Run("routes require authentication", func(t *testing.T) {
 		real := gin.New()
-		exams.RegisterRoutes(real.Group("/api/v1"), tx, config.LLMConfig{}, config.MinioConfig{}, nil)
+		exams.RegisterRoutes(real.Group("/api/v1"), tx, config.MinioConfig{})
 		for _, endpoint := range []struct{ method, path string }{
 			{"GET", "/api/v1/exam-categories"},
 			{"POST", "/api/v1/exam-attempts/" + attemptID + "/cancel"},
@@ -325,6 +324,16 @@ func TestExamPhase2HTTP(t *testing.T) {
 			{"GET", "/api/v1/exam-attempts/statistics"},
 			{"GET", "/api/v1/exam-attempts/" + attemptID},
 			{"PATCH", "/api/v1/exam-attempts/" + attemptID},
+		} {
+			w := httptest.NewRecorder()
+			real.ServeHTTP(w, httptest.NewRequest(endpoint.method, endpoint.path, nil))
+			require.Equal(t, http.StatusUnauthorized, w.Code, endpoint.path)
+		}
+	})
+	t.Run("removed exam AI routes are absent", func(t *testing.T) {
+		real := gin.New()
+		exams.RegisterRoutes(real.Group("/api/v1"), tx, config.MinioConfig{})
+		for _, endpoint := range []struct{ method, path string }{
 			{"POST", "/api/v1/exam-attempts/" + attemptID + "/ai-review"},
 			{"GET", "/api/v1/exam-attempts/" + attemptID + "/ai-review"},
 			{"POST", "/api/v1/exam-attempts/" + attemptID + "/study-plan"},
@@ -332,7 +341,7 @@ func TestExamPhase2HTTP(t *testing.T) {
 		} {
 			w := httptest.NewRecorder()
 			real.ServeHTTP(w, httptest.NewRequest(endpoint.method, endpoint.path, nil))
-			require.Equal(t, http.StatusUnauthorized, w.Code, endpoint.path)
+			require.Equal(t, http.StatusNotFound, w.Code, endpoint.path)
 		}
 	})
 }

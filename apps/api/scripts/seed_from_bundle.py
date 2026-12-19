@@ -28,7 +28,7 @@ from toeic_storage import minio_client
 API_DIR = Path(__file__).resolve().parents[1]
 ROOT = API_DIR.parents[1]
 
-DEFAULT_ONLY = "toeic,stories,ielts,lesson-audio,lexicon"
+DEFAULT_ONLY = "toeic,stories,ielts,lesson-audio,lexicon,videos"
 
 ONLY_ALIASES = {"stories": "story", "story": "stories"}
 
@@ -222,7 +222,7 @@ def verify_runtime_objects(client, manifest, buckets: set[str]) -> None:
 
 def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
     only = normalize_only(only)
-    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0, "lexicon": []}
+    result = {"toeic": [], "stories": [], "ielts": [], "lesson_audio": 0, "lexicon": [], "videos": []}
     for item in manifest.imports:
         if item.kind not in only:
             continue
@@ -242,6 +242,8 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
             result["ielts"].append(item)
         elif item.kind == "lexicon":
             result["lexicon"].append(item)
+        elif item.kind == "videos":
+            result["videos"].append(item)
     if "lesson-audio" in only:
         result["lesson_audio"] = sum(
             1 for obj in manifest.objects
@@ -275,7 +277,11 @@ def run_stories(conn, bundle_dir: Path, items, apply: bool) -> None:
 
 def run_ielts(conn, bundle_dir: Path, items, apply: bool) -> None:
     for item in items:
-        seed_local.seed_ielts(conn, apply, seed_path=bundle_dir / item.path)
+        seed_path = bundle_dir / item.path
+        if item.source_key:
+            seed_local.seed_ielts(conn, apply, seed_path=seed_path, source_key=item.source_key)
+        else:
+            seed_local.seed_ielts(conn, apply, seed_path=seed_path)
 
 
 def run_lexicon(conn, bundle_dir: Path, items, apply: bool) -> None:
@@ -287,6 +293,125 @@ def run_lexicon(conn, bundle_dir: Path, items, apply: bool) -> None:
     print(f"lexicon: {len(rows)} rows from {items[0].path}")
     if apply:
         seed_lexicon.apply_rows(conn, rows)
+
+
+def video_seed_counts(sql: str) -> tuple[int, int, int]:
+    """Count (categories, exercises, transcripts) inserted by a video seed script."""
+    tables = ("video_categories", "video_exercises", "video_transcripts")
+    counts = {table: 0 for table in tables}
+    for statement in seed_statements(sql):
+        match = re.match(
+            r"(?s)(?:\s*--[^\n]*\n)*\s*INSERT\s+INTO\s+(\w+)",
+            statement,
+            re.IGNORECASE,
+        )
+        if match and match.group(1) in counts:
+            counts[match.group(1)] += count_values_rows(statement)
+    return tuple(counts[table] for table in tables)
+
+
+def seed_statements(sql: str) -> list[str]:
+    statements: list[str] = []
+    current: list[str] = []
+    in_string = False
+    i = 0
+    while i < len(sql):
+        ch = sql[i]
+        if in_string:
+            current.append(ch)
+            if ch == "'":
+                if i + 1 < len(sql) and sql[i + 1] == "'":
+                    current.append(sql[i + 1])
+                    i += 2
+                    continue
+                in_string = False
+            i += 1
+            continue
+        if ch == "'":
+            in_string = True
+            current.append(ch)
+            i += 1
+            continue
+        if ch == "-" and i + 1 < len(sql) and sql[i + 1] == "-":
+            while i < len(sql) and sql[i] != "\n":
+                i += 1
+            current.append("\n")
+            i += 1
+            continue
+        if ch == "/" and i + 1 < len(sql) and sql[i + 1] == "*":
+            end = sql.find("*/", i + 2)
+            i = len(sql) if end < 0 else end + 2
+            current.append(" ")
+            continue
+        if ch == ";":
+            statement = "".join(current).strip()
+            if statement:
+                statements.append(statement)
+            current = []
+            i += 1
+            continue
+        current.append(ch)
+        i += 1
+    tail = "".join(current).strip()
+    if tail:
+        statements.append(tail)
+    return statements
+
+
+def count_values_rows(statement: str) -> int:
+    match = re.search(r"(?is)\bVALUES\b", statement)
+    if match is None:
+        return 0
+    text = statement[match.end():]
+    rows = 0
+    depth = 0
+    in_string = False
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_string:
+            if ch == "'":
+                if i + 1 < len(text) and text[i + 1] == "'":
+                    i += 2
+                    continue
+                in_string = False
+            i += 1
+            continue
+        if ch == "'":
+            in_string = True
+            i += 1
+            continue
+        if ch == "(":
+            if depth == 0:
+                rows += 1
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        i += 1
+    return rows
+
+
+def run_videos(conn, bundle_dir: Path, items, apply: bool) -> None:
+    for item in items:
+        sql = (bundle_dir / item.path).read_text(encoding="utf-8")
+        expected = video_seed_counts(sql)
+        print(
+            "videos: {} categories, {} exercises, {} transcripts from {}".format(
+                *expected, item.path
+            )
+        )
+        if not apply:
+            continue
+        row = conn.execute(
+            "SELECT (SELECT count(*) FROM video_categories), "
+            "(SELECT count(*) FROM video_exercises), "
+            "(SELECT count(*) FROM video_transcripts)"
+        ).fetchone()
+        if tuple(int(value) for value in row) == expected:
+            print("videos: already present")
+            continue
+        conn.execute(sql)
+        print("videos: imported")
 
 
 def main() -> None:
@@ -354,7 +479,7 @@ def main() -> None:
             planned = plan(conn, manifest, only, args.allow_incomplete)
             print(json.dumps({k: len(v) if isinstance(v, list) else v for k, v in planned.items()}, indent=2))
             if args.apply:
-                runtime_buckets = {b for b in ("lesson-audio", "stories") if b in only}
+                runtime_buckets = {b for b in ("lesson-audio", "stories", "ielts") if b in only}
                 if client is not None and runtime_buckets:
                     copied = copy_runtime_objects(
                         client, args.bucket, prefix, manifest, apply=True, buckets=runtime_buckets
@@ -365,6 +490,7 @@ def main() -> None:
                 run_stories(conn, download_dir, planned["stories"], apply=True)
                 run_ielts(conn, download_dir, planned["ielts"], apply=True)
                 run_lexicon(conn, download_dir, planned["lexicon"], apply=True)
+                run_videos(conn, download_dir, planned["videos"], apply=True)
     finally:
         conn.close()
 

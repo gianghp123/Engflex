@@ -11,12 +11,14 @@ import {
 	isInsufficientCredits,
 	useEntitlements,
 } from "#/features/payments/entitlements";
+import { ActiveCallDialog } from "#/features/voice/components/active-call-dialog";
 import { HistoryPreview } from "#/features/voice/components/history/history-preview";
 import {
 	ModeCard,
 	VOICE_MODES,
 } from "#/features/voice/components/mode/mode-card";
 import { useCreateConversation } from "#/features/voice/queries";
+import { isActiveConversation } from "#/features/voice/service";
 import type { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
@@ -30,6 +32,7 @@ function VoiceModesPage() {
 	const createConversation = useCreateConversation();
 	const { data: entitlements } = useEntitlements();
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
+	const [activeCall, setActiveCall] = useState(false);
 	const freeTalkCost =
 		entitlements?.costs.find((cost) => cost.action === "free_talk_start")
 			?.credits ?? 0;
@@ -47,6 +50,10 @@ function VoiceModesPage() {
 		} catch (error) {
 			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
+				return;
+			}
+			if (isActiveConversation(error)) {
+				setActiveCall(true);
 				return;
 			}
 			toast.error(m["voice.create.failed"]());
@@ -85,6 +92,10 @@ function VoiceModesPage() {
 			<OutOfCreditsModal
 				error={quotaError}
 				onClose={() => setQuotaError(null)}
+			/>
+			<ActiveCallDialog
+				open={activeCall}
+				onClose={() => setActiveCall(false)}
 			/>
 		</PageLayout>
 	);

@@ -3,12 +3,15 @@ package pronunciation
 import (
 	"strings"
 	"unicode/utf8"
+
+	"engflex-api/internal/common/enums"
 )
 
-// CoachingTip maps one expected/heard IPA contrast to a short Vietnamese-
-// learner coaching string. Static and cheap: no model, no per-request cost.
-// Unknown contrasts return "" so the UI falls back to a generic prompt.
-func CoachingTip(expected, heard string) string {
+// CoachingTip maps one expected/heard IPA contrast to a closed coaching-tip
+// code. The code crosses the wire and the web localizes it, so the prose
+// follows the learner's current UI locale. Unknown contrasts return "" so the
+// UI falls back to a generic prompt.
+func CoachingTip(expected, heard string) enums.CoachingTip {
 	e := strings.TrimSpace(expected)
 	h := strings.TrimSpace(heard)
 	if e == "" || h == "" || e == h {
@@ -17,21 +20,21 @@ func CoachingTip(expected, heard string) string {
 
 	switch {
 	case strings.Contains(e, "θ") && !strings.Contains(h, "θ") && strings.Contains(h, "t"):
-		return "Put your tongue between your teeth for /θ/ (think), not /t/ (tink)."
+		return enums.CoachingTipThetaToT
 	case strings.Contains(e, "ð") && !strings.Contains(h, "ð") && strings.Contains(h, "d"):
-		return "Touch your tongue to your teeth and voice /ð/ (they), not /d/ (day)."
+		return enums.CoachingTipEthToD
 	case strings.Contains(e, "tʃ") && !strings.Contains(h, "tʃ") && strings.Contains(h, "tr"):
-		return "Say /tʃ/ as one sound (chew), not /tr/ (true)."
+		return enums.CoachingTipChToTr
 	case strings.Contains(e, "ʃ") && !strings.Contains(h, "ʃ") && strings.Contains(h, "s"):
-		return "Round your lips and pull the tongue back for /ʃ/ (she), not /s/ (see)."
+		return enums.CoachingTipEshToS
 	case strings.Contains(e, "l") && !strings.Contains(h, "l") && strings.Contains(h, "n"):
-		return "Lift the tongue tip to the ridge for /l/ (light), not /n/ (night)."
+		return enums.CoachingTipLToN
 	case strings.Contains(e, "ŋ") && !strings.Contains(h, "ŋ") && strings.Contains(h, "n"):
-		return "End with /ŋ/ at the back of your mouth (sing), not /n/ (sin)."
+		return enums.CoachingTipNgToN
 	}
 
 	if dropsFinalConsonant(e, h) {
-		return "Say the final consonant — do not drop the end of the word."
+		return enums.CoachingTipFinalConsonant
 	}
 	return ""
 }
@@ -53,31 +56,31 @@ func dropsFinalConsonant(expected, heard string) bool {
 type phoneTipRule struct {
 	expected string
 	heard    string
-	tip      string
+	tip      enums.CoachingTip
 }
 
 var phoneTipRules = []phoneTipRule{
-	{"v", "w", "Bite your lower lip against the top teeth for /v/ (vest); round both lips for /w/ (west)."},
-	{"z", "s", "Buzz with your voice for /z/ (zip); /s/ (sip) is whisper only."},
-	{"b", "p", "Keep the throat humming for /b/ (big); /p/ (pig) pops with air only."},
-	{"f", "p", "Touch the top teeth with the lower lip for /f/ (fan); /p/ (pan) closes both lips."},
-	{"θ", "t", "Put the tongue tip between the teeth for /θ/ (think), not behind it for /t/ (tink)."},
-	{"ð", "d", "Touch the tongue to the teeth and voice /ð/ (they), not /d/ (day)."},
-	{"ʃ", "s", "Round the lips and pull the tongue back for /ʃ/ (she), not /s/ (see)."},
-	{"tʃ", "tr", "Say /tʃ/ as one sound (chew), not /tr/ (true)."},
-	{"l", "n", "Lift the tongue tip to the ridge for /l/ (light), not /n/ (night)."},
-	{"ŋ", "n", "End with /ŋ/ at the back of your mouth (sing), not /n/ (sin)."},
-	{"iː", "ɪ", "Stretch /iː/ long (sheep); /ɪ/ (ship) is short and relaxed."},
-	{"æ", "e", "Open the jaw wider for /æ/ (cat) than for /e/ (set)."},
-	{"t", "k", "End with a crisp tongue-tip /t/ (bat), not a back-of-mouth /k/ (back)."},
-	{"t", "p", "End with a tongue-tip /t/ (cat), not a lip-pop /p/ (cap)."},
-	{"d", "w", "Keep the tongue tip at the ridge for /d/ (good); do not round the lips for /w/."},
-	{"ŋ", "l", "End with /ŋ/ at the back of the mouth (sing), not a tongue-tip /l/ (sill)."},
+	{"v", "w", enums.CoachingTipVToW},
+	{"z", "s", enums.CoachingTipZToS},
+	{"b", "p", enums.CoachingTipBToP},
+	{"f", "p", enums.CoachingTipFToP},
+	{"θ", "t", enums.CoachingTipThetaToT},
+	{"ð", "d", enums.CoachingTipEthToD},
+	{"ʃ", "s", enums.CoachingTipEshToS},
+	{"tʃ", "tr", enums.CoachingTipChToTr},
+	{"l", "n", enums.CoachingTipLToN},
+	{"ŋ", "n", enums.CoachingTipNgToN},
+	{"iː", "ɪ", enums.CoachingTipLongIToShortI},
+	{"æ", "e", enums.CoachingTipAeToE},
+	{"t", "k", enums.CoachingTipTToK},
+	{"t", "p", enums.CoachingTipTToP},
+	{"d", "w", enums.CoachingTipDToW},
+	{"ŋ", "l", enums.CoachingTipNgToL},
 }
 
-// CoachingTipForPhone returns the coaching line for a single expected→heard
+// CoachingTipForPhone returns the coaching-tip code for a single expected→heard
 // phone substitution, "" when no rule covers it.
-func CoachingTipForPhone(expected, heard string) string {
+func CoachingTipForPhone(expected, heard string) enums.CoachingTip {
 	expected = strings.TrimSpace(expected)
 	heard = strings.TrimSpace(heard)
 	if expected == "" || heard == "" || expected == heard {

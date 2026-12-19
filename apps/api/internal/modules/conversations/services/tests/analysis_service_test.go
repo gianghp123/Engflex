@@ -180,6 +180,23 @@ func TestAnalyzeTurn(t *testing.T) {
 			wantStatus: http.StatusServiceUnavailable,
 		},
 		{
+			name: "deletion span is dropped instead of failing the turn",
+			setup: func(t *testing.T, repo *repomocks.MockConversationRepository, turnsRepo *repomocks.MockConversationTurnRepository, client *llmmocks.MockLLMClient, fb *repomocks.MockFeedbackRepository) {
+				repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{ID: convID, UserID: userID}, nil)
+				turnsRepo.On("GetTurnByPosition", mock.Anything, convID, 1).Return(userTurn(), nil)
+				turnsRepo.On("ListTurns", mock.Anything, convID).Return([]*models.ConversationTurn{userTurn()}, nil)
+				fb.On("GetByTurnID", mock.Anything, turnID).Return(nil, gorm.ErrRecordNotFound).Once()
+				expectFeedback(client, t, `{"corrected":"I went yesterday.","spans":[{"text":"I go","occurrence":1,"status":"incorrect","errorType":"other","correction":"","reason":"drop"},{"text":"go","occurrence":1,"status":"incorrect","errorType":"verb_tense","correction":"went","reason":"past"}],"relevance":{"status":"relevant","reason":null},"alternatives":{"language":null,"contextual":null},"tip":"past tense"}`).Once()
+				fb.On("Upsert", mock.Anything, mock.MatchedBy(func(f *models.Feedback) bool {
+					return len(f.Payload.Spans) == 1 && f.Payload.Spans[0].Text == "go"
+				})).Return(nil).Once()
+			},
+			check: func(t *testing.T, f *models.Feedback) {
+				require.Len(t, f.Payload.Spans, 1)
+				assert.Equal(t, "go", f.Payload.Spans[0].Text)
+			},
+		},
+		{
 			name: "foreign conversation is 404",
 			setup: func(t *testing.T, repo *repomocks.MockConversationRepository, _ *repomocks.MockConversationTurnRepository, _ *llmmocks.MockLLMClient, _ *repomocks.MockFeedbackRepository) {
 				repo.On("GetByID", mock.Anything, convID).Return(&models.Conversation{ID: convID, UserID: "someone_else"}, nil)
@@ -267,7 +284,7 @@ func TestGetWithFeedback_AttachesFeedbackToTurns(t *testing.T) {
 					ID: turnID, ConversationID: convID, Position: 1,
 					Feedback: &models.Feedback{
 						TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"},
-						Language: "Vietnamese:v4",
+						Language: "Vietnamese:v5",
 					},
 				},
 			},
@@ -317,52 +334,52 @@ func TestAnalyzeTurnCache(t *testing.T) {
 	}{
 		{
 			name:     "same locale and prompt version is a cache hit",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v4", AnalysisCount: 1, TextHash: textHash},
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v5", AnalysisCount: 1, TextHash: textHash},
 			language: "", wantStatus: http.StatusOK, wantCalls: 0,
 		},
 		{
 			name:     "same locale at the cap is still a cache hit",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v4", AnalysisCount: 5, TextHash: textHash},
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v5", AnalysisCount: 5, TextHash: textHash},
 			language: "", wantStatus: http.StatusOK, wantCalls: 0,
 		},
 		{
 			name:     "new prompt version invalidates English at the cap",
 			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English", AnalysisCount: 5, TextHash: textHash},
-			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v4", wantCount: 6,
+			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v5", wantCount: 6,
 		},
 		{
 			name:     "changed locale regenerates",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v4", AnalysisCount: 1, TextHash: textHash},
-			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v4", wantCount: 2,
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v5", AnalysisCount: 1, TextHash: textHash},
+			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v5", wantCount: 2,
 		},
 		{
 			name:     "legacy empty language at the cap upgrades as English",
 			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "", AnalysisCount: 5, TextHash: textHash},
-			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v4", wantCount: 6,
+			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v5", wantCount: 6,
 		},
 		{
 			name:     "old prompt version regenerates",
 			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "Vietnamese", AnalysisCount: 1, TextHash: textHash},
-			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v4", wantCount: 2,
+			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v5", wantCount: 2,
 		},
 		{
 			name:     "current prompt version is a cache hit",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "Vietnamese:v4", AnalysisCount: 2, TextHash: textHash},
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "Vietnamese:v5", AnalysisCount: 2, TextHash: textHash},
 			language: "vi", wantStatus: http.StatusOK, wantCalls: 0,
 		},
 		{
 			name:     "prompt-version upgrade at the cap regenerates once",
 			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "Vietnamese", AnalysisCount: 5, TextHash: textHash},
-			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v4", wantCount: 6,
+			language: "vi", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "Vietnamese:v5", wantCount: 6,
 		},
 		{
 			name:     "changed text invalidates",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v4", AnalysisCount: 1, TextHash: "stale-text-hash"},
-			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v4", wantCount: 2,
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v5", AnalysisCount: 1, TextHash: "stale-text-hash"},
+			language: "", wantStatus: http.StatusOK, wantCalls: 1, wantLang: "English:v5", wantCount: 2,
 		},
 		{
 			name:     "sixth generation is denied",
-			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v4", AnalysisCount: 5, TextHash: textHash},
+			stored:   &models.Feedback{UserID: userID, TurnID: turnID, Payload: models.TurnFeedback{Corrected: "I went yesterday.", Tip: "past tense"}, Language: "English:v5", AnalysisCount: 5, TextHash: textHash},
 			language: "vi", wantStatus: http.StatusTooManyRequests, wantCalls: 0,
 		},
 	}

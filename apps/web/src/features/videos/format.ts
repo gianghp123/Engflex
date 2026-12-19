@@ -11,3 +11,17 @@ export function formatDuration(seconds: number): string {
 export function formatViews(views: number): string {
 	return new Intl.NumberFormat(getLocale()).format(views);
 }
+
+/**
+ * Finds the transcript line covering `time` (seconds) during continuous
+ * playback. Returns null if `time` is outside every line's span.
+ */
+export function findTranscriptIndexAt(
+	transcripts: { startTimestamp: number; endTimestamp: number }[],
+	time: number,
+): number | null {
+	const index = transcripts.findIndex(
+		(line) => time >= line.startTimestamp && time < line.endTimestamp,
+	);
+	return index >= 0 ? index : null;
+}

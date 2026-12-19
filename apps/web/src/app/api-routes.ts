@@ -12,9 +12,6 @@ export const API_ROUTES = {
 		BY_ID: (id: ApiId) => `/profiles/${id}`,
 		SETTINGS: "/profiles/settings",
 	},
-	PRONUNCIATION: {
-		RESPEAK: "/pronunciation/respeak",
-	},
 	VOCABULARY: {
 		LIST: "/vocabulary",
 		BY_ID: (id: ApiId) => `/vocabulary/${id}`,
@@ -25,6 +22,7 @@ export const API_ROUTES = {
 		IPA: "/vocabulary-items/ipa",
 		GENERATE: "/vocabulary-items/generate",
 		AUDIO: (id: ApiId) => `/vocabulary-items/${id}/audio`,
+		WORD_AUDIO: "/vocabulary-items/word-audio",
 		BY_ID: (id: ApiId) => `/vocabulary-items/${id}`,
 		REVIEWS: (id: ApiId) => `/vocabulary-items/${id}/reviews`,
 	},
@@ -243,8 +241,6 @@ export const API_ROUTES = {
 			STATISTICS: "/exam-attempts/statistics",
 			CANCEL: (id: ApiId) => `/exam-attempts/${id}/cancel`,
 			BY_ID: (id: ApiId) => `/exam-attempts/${id}`,
-			AI_REVIEW: (id: ApiId) => `/exam-attempts/${id}/ai-review`,
-			STUDY_PLAN: (id: ApiId) => `/exam-attempts/${id}/study-plan`,
 		},
 	},
 } as const;

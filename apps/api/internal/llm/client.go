@@ -126,10 +126,11 @@ func (c *httpLLMClient) CompleteStructured(ctx context.Context, messages []Messa
 		Temperature: openai.Float(0.2),
 	})
 	if err != nil {
-		slog.InfoContext(ctx, "llm call",
+		slog.InfoContext(ctx, "llm call", append([]any{
 			"model", c.model, "op", "complete_structured", "schema", schemaName,
 			"prompt_hash", messagesHash(messages), "prompt_len", messagesLen(messages),
-			"latency_ms", time.Since(start).Milliseconds(), "status", "error")
+			"latency_ms", time.Since(start).Milliseconds(), "status", "error",
+		}, apiErrorAttrs(err)...)...)
 		return err
 	}
 	if len(resp.Choices) == 0 {
@@ -169,6 +170,22 @@ func (c *httpLLMClient) CompleteStructured(ctx context.Context, messages []Messa
 	}
 	slog.InfoContext(ctx, "llm call", append(logArgs, "status", "repaired")...)
 	return nil
+}
+
+// apiErrorAttrs returns safe provider diagnostics for an error log line.
+// Provider messages/bodies are never logged because they can echo learner
+// content (e.g. Groq's failed_generation); the status/code/type identify the
+// failure class without learner text.
+func apiErrorAttrs(err error) []any {
+	var apiErr *openai.Error
+	if !errors.As(err, &apiErr) {
+		return []any{"error", err.Error()}
+	}
+	return []any{
+		"status_code", apiErr.StatusCode,
+		"error_code", apiErr.Code,
+		"error_type", apiErr.Type,
+	}
 }
 
 func chatMessages(messages []Message) []openai.ChatCompletionMessageParamUnion {

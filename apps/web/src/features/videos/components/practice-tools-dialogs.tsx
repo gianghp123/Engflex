@@ -40,6 +40,10 @@ export function PracticeToolsDialogs({
 						label: m["videos.practice.preferences.video"](),
 					},
 					{
+						key: "autoPause" as const,
+						label: m["videos.shadowing.controls.autoPause"](),
+					},
+					{
 						key: "showTranslation" as const,
 						label: m["videos.dictation.preferences.translation"](),
 					},

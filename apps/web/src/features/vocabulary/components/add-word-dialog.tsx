@@ -1,6 +1,7 @@
 import type {
 	CEFR,
 	VocabularyDetails,
+	VocabularyItem,
 	VocabularyPartOfSpeech,
 	WordDraft,
 } from "@engflex/contracts";
@@ -8,6 +9,7 @@ import {
 	CEFR_VALUES,
 	MaxUserWords,
 	VOCABULARY_PART_OF_SPEECH_VALUES,
+	WordDraftSourceDictionary,
 } from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, Sparkles } from "lucide-react";
@@ -49,6 +51,7 @@ import {
 	lookupVocabularyOptions,
 	useAddVocabularyWord,
 	useGenerateWordDraft,
+	useSaveUserVocabulary,
 	useVocabularyIPA,
 } from "#/features/vocabulary/queries";
 import { ApiError } from "#/lib/api";
@@ -80,12 +83,60 @@ const EMPTY_DETAILS: VocabularyDetails = {
 	wordForms: [],
 };
 
+type DictionaryDraft = {
+	itemId: string;
+	matchedForm?: string;
+};
+
+function isVietnameseExplanation(): boolean {
+	const language = explanationLanguage().toLowerCase();
+	return language === "vi" || language.startsWith("vi-");
+}
+
+function normalizeDetails(details: VocabularyDetails): VocabularyDetails {
+	return {
+		...details,
+		contexts: details.contexts ?? [],
+		collocations: details.collocations ?? [],
+		wordForms: details.wordForms ?? [],
+	};
+}
+
+function formFromDictionaryItem(item: VocabularyItem) {
+	const vietnamese = isVietnameseExplanation();
+	const details = normalizeDetails(item.details ?? EMPTY_DETAILS);
+	return {
+		cefr: (item.cefr ?? "") as CEFR | "",
+		partOfSpeech: (item.partOfSpeech ?? "") as VocabularyPartOfSpeech | "",
+		definition:
+			vietnamese && item.definitionVi ? item.definitionVi : item.definition,
+		details: {
+			...details,
+			longDefinition:
+				vietnamese && details.longDefinitionVi
+					? details.longDefinitionVi
+					: details.longDefinition,
+		},
+	};
+}
+
+/** Mirrors the generate endpoint's usable-dictionary rule: a stub or
+ * definition-less entry is a miss and must stay an editable custom draft. */
+function isUsableDictionaryItem(item: VocabularyItem): boolean {
+	if (item.details?.stub) return false;
+	const definition =
+		isVietnameseExplanation() && item.definitionVi
+			? item.definitionVi
+			: item.definition;
+	return Boolean((definition ?? "").trim());
+}
+
 /**
  * The explicit create form, reached from the vocabulary hub or the dictionary
- * panel's "Create my own word". A term already in the dictionary is refused
- * with a pointer to the panel: the flat model has no per-user definition
- * override, so accepting the text here would silently discard it. Generate
- * fills editable fields and never saves by itself.
+ * panel's "Create my own word". Generate asks the API for a draft: a usable
+ * shared dictionary entry fills the form read-only (and saves by enrolling
+ * that entry plus a personal note), while an unknown term gets an editable
+ * LLM draft saved as a custom word.
  */
 export function AddWordDialog({
 	open: controlledOpen,
@@ -109,6 +160,9 @@ export function AddWordDialog({
 	const [term, setTerm] = useState(initialTerm ?? "");
 	const [debouncedTerm, setDebouncedTerm] = useState(initialTerm ?? "");
 	const [form, setForm] = useState(EMPTY_FORM);
+	const [dictionaryDraft, setDictionaryDraft] =
+		useState<DictionaryDraft | null>(null);
+	const [note, setNote] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [checking, setChecking] = useState(false);
 	// The dialog is mounted eagerly by LookupPanel; re-seed it when the caller
@@ -129,11 +183,21 @@ export function AddWordDialog({
 					}
 				: EMPTY_FORM,
 		);
+		setDictionaryDraft(
+			initialDraft?.source === WordDraftSourceDictionary && initialDraft.itemId
+				? {
+						itemId: initialDraft.itemId,
+						matchedForm: initialDraft.matchedForm,
+					}
+				: null,
+		);
+		setNote(initialContext ?? "");
 		setError(null);
-	}, [initialDraft, initialTerm, open]);
+	}, [initialContext, initialDraft, initialTerm, open]);
 
 	const generate = useGenerateWordDraft();
 	const addWord = useAddVocabularyWord();
+	const saveWord = useSaveUserVocabulary();
 
 	// A timer is outside React; this is the debounce, not state mirroring.
 	useEffect(() => {
@@ -159,6 +223,25 @@ export function AddWordDialog({
 		setTerm("");
 		setDebouncedTerm("");
 		setForm(EMPTY_FORM);
+		setDictionaryDraft(null);
+		setNote("");
+		setError(null);
+	}
+
+	function changeTerm(value: string) {
+		setTerm(value);
+		setError(null);
+		if (dictionaryDraft) {
+			setDictionaryDraft(null);
+			setForm(EMPTY_FORM);
+			setNote("");
+		}
+	}
+
+	function applyDictionaryItem(item: VocabularyItem, matchedForm?: string) {
+		setForm(formFromDictionaryItem(item));
+		setDictionaryDraft({ itemId: item.id, matchedForm });
+		setNote((current) => current || (initialContext ?? ""));
 		setError(null);
 	}
 
@@ -174,43 +257,105 @@ export function AddWordDialog({
 			},
 			{
 				onSuccess: (draft) => {
-					setForm((current) => ({
-						...current,
-						definition: draft.definition,
-						cefr: draft.cefr as CEFR,
-						partOfSpeech: (draft.partOfSpeech ||
-							current.partOfSpeech) as VocabularyPartOfSpeech,
-						details: draft.details,
-					}));
+					const fromDictionary =
+						draft.source === WordDraftSourceDictionary && Boolean(draft.itemId);
+					setForm((current) =>
+						fromDictionary
+							? {
+									cefr: (draft.cefr || "") as CEFR | "",
+									partOfSpeech: (draft.partOfSpeech || "") as
+										| VocabularyPartOfSpeech
+										| "",
+									definition: draft.definition,
+									details: normalizeDetails(draft.details),
+								}
+							: {
+									...current,
+									definition: draft.definition,
+									cefr: draft.cefr as CEFR,
+									partOfSpeech: (draft.partOfSpeech ||
+										current.partOfSpeech) as VocabularyPartOfSpeech,
+									details: normalizeDetails(draft.details),
+								},
+					);
+					if (fromDictionary && draft.itemId) {
+						setDictionaryDraft({
+							itemId: draft.itemId,
+							matchedForm: draft.matchedForm,
+						});
+						setNote((current) => current || (initialContext ?? ""));
+					} else {
+						setDictionaryDraft(null);
+					}
 				},
 				onError: () => setError(m["vocabulary.addWord.generateFailed"]()),
 			},
 		);
 	}
 
+	function saveDictionaryWord() {
+		if (!dictionaryDraft) return;
+		const trimmedNote = note.trim();
+		saveWord.mutate(
+			{
+				itemId: dictionaryDraft.itemId,
+				note: trimmedNote || undefined,
+				encounteredForm: dictionaryDraft.matchedForm || undefined,
+			},
+			{
+				onSuccess: () => {
+					toast.success(m["vocabulary.lookup.savedToast"]());
+					close();
+				},
+				onError: (err) => {
+					if (err instanceof ApiError && err.status === 422) {
+						setError(
+							m["vocabulary.addWord.limitReached"]({ max: MaxUserWords }),
+						);
+						return;
+					}
+					toast.error(m["vocabulary.addWord.failed"]());
+				},
+			},
+		);
+	}
+
 	async function submit() {
 		const value = term.trim();
-		const definition = form.definition.trim();
-		if (!value || !definition || !form.cefr) {
+		if (!value) {
 			setError(m["vocabulary.addWord.required"]());
 			return;
 		}
-		// A curated entry cannot receive a learner's definition (the flat model
-		// has no per-user override). Say so instead of silently discarding it.
+		if (dictionaryDraft) {
+			saveDictionaryWord();
+			return;
+		}
+		// Check the shared dictionary before saving content: an existing
+		// entry switches the form to its read-only dictionary values and
+		// lets the learner add a note, instead of discarding a custom draft.
 		setChecking(true);
+		let existingItem: VocabularyItem | null = null;
+		let matchedForm: string | undefined;
 		try {
 			const existing = await queryClient.fetchQuery(
 				lookupVocabularyOptions(value),
 			);
-			if (existing.item) {
-				setError(m["vocabulary.addWord.existsInDictionary"]());
-				return;
-			}
+			existingItem = existing.item ?? null;
+			matchedForm = existing.matchedForm;
 		} catch {
 			toast.error(m["common.toast.error"]());
 			return;
 		} finally {
 			setChecking(false);
+		}
+		if (existingItem && isUsableDictionaryItem(existingItem)) {
+			applyDictionaryItem(existingItem, matchedForm);
+			return;
+		}
+		const definition = form.definition.trim();
+		if (!definition || !form.cefr) {
+			setError(m["vocabulary.addWord.required"]());
+			return;
 		}
 		setError(null);
 		addWord.mutate(
@@ -275,7 +420,7 @@ export function AddWordDialog({
 							<Input
 								id="word-term"
 								value={term}
-								onChange={(event) => setTerm(event.target.value)}
+								onChange={(event) => changeTerm(event.target.value)}
 							/>
 						</Field>
 						<IpaLine ipa={ipa} />
@@ -284,6 +429,7 @@ export function AddWordDialog({
 								<FieldLabel>{m["vocabulary.addWord.cefrLabel"]()}</FieldLabel>
 								<Select
 									value={form.cefr}
+									disabled={Boolean(dictionaryDraft)}
 									onValueChange={(value) =>
 										setForm((current) => ({
 											...current,
@@ -309,6 +455,7 @@ export function AddWordDialog({
 								<FieldLabel>{m["vocabulary.addWord.posLabel"]()}</FieldLabel>
 								<Select
 									value={form.partOfSpeech || "none"}
+									disabled={Boolean(dictionaryDraft)}
 									onValueChange={(value) =>
 										setForm((current) => ({
 											...current,
@@ -340,6 +487,7 @@ export function AddWordDialog({
 							<Textarea
 								id="word-definition"
 								rows={2}
+								readOnly={Boolean(dictionaryDraft)}
 								value={form.definition}
 								onChange={(event) =>
 									setForm((current) => ({
@@ -349,19 +497,39 @@ export function AddWordDialog({
 								}
 							/>
 						</Field>
-						<div className="flex items-start justify-between gap-3">
-							<SubmitButton
-								type="button"
-								size="sm"
-								variant="outline"
-								pending={generate.isPending}
-								disabled={!term.trim()}
-								onClick={generateDraft}
-							>
-								<Sparkles data-icon="inline-start" />
-								{m["vocabulary.addWord.generate"]()}
-							</SubmitButton>
-						</div>
+						{dictionaryDraft ? (
+							<>
+								<p className="text-xs text-muted-foreground">
+									{m["vocabulary.addWord.fromDictionary"]()}
+								</p>
+								<Field>
+									<FieldLabel htmlFor="word-note">
+										{m["vocabulary.addWord.noteLabel"]()}
+									</FieldLabel>
+									<Textarea
+										id="word-note"
+										rows={2}
+										placeholder={m["vocabulary.addWord.notePlaceholder"]()}
+										value={note}
+										onChange={(event) => setNote(event.target.value)}
+									/>
+								</Field>
+							</>
+						) : (
+							<div className="flex items-start justify-between gap-3">
+								<SubmitButton
+									type="button"
+									size="sm"
+									variant="outline"
+									pending={generate.isPending}
+									disabled={!term.trim()}
+									onClick={generateDraft}
+								>
+									<Sparkles data-icon="inline-start" />
+									{m["vocabulary.addWord.generate"]()}
+								</SubmitButton>
+							</div>
+						)}
 						{form.details ? (
 							<DetailsPreview details={detailsWithIPA()} />
 						) : null}
@@ -373,7 +541,7 @@ export function AddWordDialog({
 						</Button>
 						<SubmitButton
 							type="button"
-							pending={addWord.isPending || checking}
+							pending={addWord.isPending || saveWord.isPending || checking}
 							onClick={submit}
 						>
 							{m["vocabulary.addWord.save"]()}

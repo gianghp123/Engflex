@@ -2,7 +2,9 @@ import { Clock3, Pause, Play, RotateCcw } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { MoMascot } from "#/components/common/mo-mascot";
 import { Button } from "#/components/ui/button";
+import { Label } from "#/components/ui/label";
 import { Separator } from "#/components/ui/separator";
+import { Switch } from "#/components/ui/switch";
 import { VideoStage } from "#/features/videos/components/video-stage";
 import {
 	YouTubePlayer,
@@ -17,9 +19,12 @@ export function VideoPanel({
 	youtubeId,
 	playerRef,
 	activeSegment,
+	autoPause = true,
+	onAutoPauseChange,
 	onStart,
 	onReplay,
 	onPlayerReady,
+	onTimeUpdate,
 	onSegmentEnd,
 	onPlayPastEnd,
 	onPlayingChange,
@@ -31,9 +36,12 @@ export function VideoPanel({
 	youtubeId?: string | null;
 	playerRef?: RefObject<YouTubePlayerRef | null>;
 	activeSegment?: { start: number; end: number } | null;
+	autoPause?: boolean;
+	onAutoPauseChange?: (value: boolean) => void;
 	onStart?: () => void;
 	onReplay?: () => void;
 	onPlayerReady?: () => void;
+	onTimeUpdate?: (time: number) => void;
 	onSegmentEnd?: () => void;
 	onPlayPastEnd?: () => void;
 	onPlayingChange?: (playing: boolean) => void;
@@ -69,19 +77,37 @@ export function VideoPanel({
 							ref={playerRef}
 							videoId={youtubeId}
 							activeSegment={activeSegment}
-							onTimeUpdate={setCurrentTime}
+							onTimeUpdate={(t) => {
+								setCurrentTime(t);
+								onTimeUpdate?.(t);
+							}}
 							onReady={onPlayerReady}
 							onSegmentEnd={onSegmentEnd}
 							onPlayPastEnd={onPlayPastEnd}
 							onPlayingChange={onPlayingChange}
 							onRateChange={onRateChange}
+							onTogglePlay={onStart}
 						/>
 					) : null)}
 			</VideoStage>
 
-			<p className="text-sm font-extrabold tracking-wide text-muted-foreground uppercase">
-				{m["videos.dictation.video.controls"]()}
-			</p>
+			<div className="flex flex-wrap items-center justify-between gap-3 px-1">
+				<p className="text-sm font-extrabold tracking-wide text-muted-foreground uppercase">
+					{m["videos.dictation.video.controls"]()}
+				</p>
+				{onAutoPauseChange ? (
+					<div className="flex items-center gap-2">
+						<Switch
+							id="dictation-auto-pause"
+							checked={autoPause}
+							onCheckedChange={onAutoPauseChange}
+						/>
+						<Label htmlFor="dictation-auto-pause" className="font-semibold">
+							{m["videos.shadowing.controls.autoPause"]()}
+						</Label>
+					</div>
+				) : null}
+			</div>
 			<div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
 				<Button type="button" onClick={onStart} className="btn btn-primary">
 					{isPlaying ? (

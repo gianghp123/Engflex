@@ -4,6 +4,7 @@ import type {
 	WritingScoreResponse,
 } from "@engflex/contracts";
 import { cn } from "cn";
+import { MessageSquare } from "lucide-react";
 import { CopyButton } from "#/components/common/copy-button";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Badge } from "#/components/ui/badge";
@@ -53,13 +54,32 @@ const verdictTone = (status: string) =>
 				? "text-ai-coral"
 				: "text-muted-foreground";
 
-/** Post-score panel for writing feedback v2: summary strip, task verdicts,
- *  grammar/phrasing rows, expressions with copy, suggested rewrite, one tip.
- *  Spans render as a list (no invented offsets — the API returns text, not
- *  positions). The learner paragraph is never repeated here. Status color
- *  follows the house tone language (`accuracy` good, `warning` partial,
- *  `ai-coral` needs work); each correction strikes the original in coral
- *  and sets the fix in accuracy, mirroring the voice transcript card. */
+/** Placeholder card shown in the feedback slot before the learner submits;
+ *  the objectives list up top carries the checklist meanwhile. */
+export function ScoreEmptyCard() {
+	return (
+		<div className="surface-card flex min-h-40 flex-col items-center justify-center gap-2 p-5 text-center">
+			<MessageSquare
+				aria-hidden="true"
+				className="size-6 text-muted-foreground"
+			/>
+			<span className="text-[11px] font-bold text-muted-foreground">
+				{m["lessons.writing.score.title"]()}
+			</span>
+			<p className="text-sm font-medium text-muted-foreground">
+				{m["lessons.writing.score.empty"]()}
+			</p>
+		</div>
+	);
+}
+
+/** Post-score panel for writing feedback: summary strip, task verdicts with
+ *  evidence, grammar/phrasing rows, expressions with copy, suggested rewrite,
+ *  one tip. Spans render as a list (no invented offsets — the API returns
+ *  text, not positions). The learner paragraph is never repeated here. Status
+ *  color follows the house tone language (`accuracy` good, `warning` partial,
+ *  `ai-coral` needs work); each correction strikes the original in coral and
+ *  sets the fix in accuracy, mirroring the voice transcript card. */
 export function ScoreCard({
 	score,
 	continueLabel,
@@ -228,10 +248,10 @@ function TaskVerdictRow({
 				{marker ? <span aria-hidden="true">{marker} </span> : null}
 				<span>{label}</span>
 			</span>
-			<span className="flex flex-col gap-0.5">
+			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span>{verdict.item}</span>
 				{verdict.evidence ? (
-					<span className="text-xs font-normal text-muted-foreground">
+					<span className="text-xs font-normal break-words text-muted-foreground">
 						{verdict.evidence}
 					</span>
 				) : null}

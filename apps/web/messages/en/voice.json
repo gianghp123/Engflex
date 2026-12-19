@@ -174,7 +174,12 @@
       "failed": "Connection failed. Please try again."
     },
     "create": {
-      "failed": "Could not start a conversation. Please try again."
+      "failed": "Could not start a conversation. Please try again.",
+      "active": {
+        "title": "You already have a call in progress",
+        "body": "Finish your current voice session on the other device, then start a new one here.",
+        "close": "Got it"
+      }
     },
     "modes": {
       "title": "Select speaking mode",

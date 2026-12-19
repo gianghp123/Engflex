@@ -4,11 +4,10 @@
 package schemas
 
 import (
-	"strings"
-
 	"engflex-api/internal/common"
 	"engflex-api/internal/database/models"
 	"engflex-api/internal/llm"
+	"engflex-api/internal/utils"
 )
 
 // ObjectiveVerdict is one task judgment with the learner quote backing it.
@@ -69,7 +68,7 @@ func NormalizeSessionSummary(out SessionSummaryLLM, objs []models.ScenarioObject
 		if v.Status != "done" && v.Status != "partial" && v.Status != "missed" {
 			return nil, common.UnprocessableEntity("unknown objective status")
 		}
-		if v.Evidence != "" && !strings.Contains(transcript, v.Evidence) {
+		if v.Evidence != "" && !utils.QuoteInText(transcript, v.Evidence) {
 			return nil, common.UnprocessableEntity("summary evidence not in transcript")
 		}
 		results = append(results, models.ObjectiveResult{ID: v.ID, Status: v.Status, Evidence: v.Evidence})

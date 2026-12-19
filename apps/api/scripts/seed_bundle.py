@@ -12,6 +12,11 @@ from typing import Literal
 
 SCHEMA_VERSION = 1
 BUNDLE_ID_RE = r"^[a-z0-9][a-z0-9._-]*$"
+VIDEO_SEED_PATH = "db/videos/seed_videos_parroto.sql"
+
+
+def ielts_source_key(test_id: str) -> str:
+    return f"seed_ielts_{test_id}"
 
 
 @dataclass(frozen=True)
@@ -32,7 +37,7 @@ class SeedObject:
 
 @dataclass(frozen=True)
 class SeedImport:
-    kind: Literal["toeic", "story", "ielts", "lexicon"]
+    kind: Literal["toeic", "story", "ielts", "lexicon", "videos"]
     path: str
     slug: str | None = None
     source_key: str | None = None
@@ -67,6 +72,8 @@ def target_for(relative_path: str) -> SeedTarget:
         return SeedTarget(kind="runtime", bucket="stories", key="/".join(parts[1:]))
     if parts[0] == "lesson-audio" and len(parts) >= 2:
         return SeedTarget(kind="runtime", bucket="lesson-audio", key="/".join(parts[1:]))
+    if parts[0] == "ielts" and len(parts) >= 5 and parts[3] in {"audio", "images"}:
+        return SeedTarget(kind="runtime", bucket="ielts", key="/".join(parts[1:]))
     if parts[0] in {"study4", "db", "published"}:
         return SeedTarget(kind="seed")
     if parts[0] == "stories" and len(parts) == 3 and parts[2] == "story.json":
@@ -126,6 +133,22 @@ def build_manifest(bundle_dir: Path, bundle_id: str, git_commit: str) -> SeedMan
             )
         elif obj.path == "db/lexicon/vocabulary.json":
             imports.append(SeedImport(kind="lexicon", path=obj.path))
+        elif obj.path == VIDEO_SEED_PATH:
+            imports.append(SeedImport(kind="videos", path=obj.path))
+        elif obj.path.startswith("db/ielts/") and obj.path.endswith("/content.json"):
+            parts = PurePosixPath(obj.path).parts
+            if len(parts) != 5:
+                raise ValueError(f"invalid IELTS seed path: {obj.path}")
+            content = json.loads((root / obj.path).read_text(encoding="utf-8"))
+            test_id = content["testId"]
+            imports.append(
+                SeedImport(
+                    kind="ielts",
+                    path=obj.path,
+                    slug=test_id,
+                    source_key=ielts_source_key(test_id),
+                )
+            )
     return SeedManifest(
         schema_version=SCHEMA_VERSION,
         bundle_id=bundle_id,

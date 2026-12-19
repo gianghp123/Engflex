@@ -1,41 +1,262 @@
 {
   "fitted": true,
-  "intercept": 5.884955752212389,
-  "weights": {
-    "phoneErrorRate": -0.5086490053541767,
-    "wordErrorRate": -0.5981473905375817,
-    "flaggedShare": 0.07924907446039978,
-    "editMean": -0.5998004963870236,
-    "meanWrongConfidence": -0.08940602385081937,
-    "acousticNorm": 0.2508723342244479,
-    "logLength": -0.7303380686058318
-  },
-  "means": {
-    "phoneErrorRate": 0.48458672566371686,
-    "wordErrorRate": 0.6852530973451327,
-    "flaggedShare": 0.3277286135693215,
-    "editMean": 0.28148827082455397,
-    "meanWrongConfidence": 0.5640049875395007,
-    "acousticNorm": 2.5915290560471975,
-    "logLength": 0.5681184617842655
-  },
-  "sds": {
-    "phoneErrorRate": 0.28681890512493474,
-    "wordErrorRate": 0.43520581603813074,
-    "flaggedShare": 0.30463972482966195,
-    "editMean": 0.26878751638995524,
-    "meanWrongConfidence": 0.40043353148050886,
-    "acousticNorm": 0.7368246269259304,
-    "logLength": 0.30737995072071495
-  },
+  "intercept": 7.172857142857143,
   "knots": [
     {
-      "rating": 0,
-      "score": 0
+      "rating": 0.0,
+      "score": 0.0
     },
     {
-      "rating": 10,
-      "score": 100
+      "rating": 10.0,
+      "score": 100.0
     }
-  ]
+  ],
+  "means": {
+    "acousticNorm": 1.9760549098639442,
+    "editMean": 0.1633920531440089,
+    "flaggedShare": 0.195047052154195,
+    "logLength": 0.5337026626016048,
+    "meanWrongConfidence": 0.44559816066536945,
+    "phoneErrorRate": 0.35151157142857137,
+    "wordErrorRate": 0.4676161428571427
+  },
+  "model": "ridge_7",
+  "provenance": {
+    "cache": "scripts/data/speechocean762/benchmark_cache_engine_locked_1200.json",
+    "cache_sha256": "9b7e493355bec8ebcfd9749d6941ffa11abf2279c6accdbf30b90ab045582ac3",
+    "dataset": "mispeech/speechocean762",
+    "dataset_revision": "06385584fad212b26134c656fdd3ccf9f093f33e",
+    "engine": {
+      "fingerprint": {
+        "config": {
+          "device": "cpu",
+          "hf_hub_offline": true,
+          "lang": "en",
+          "openpronounce_tts": "kokoro",
+          "openpronounce_tts_voice": "af_heart",
+          "sample_rate": 16000,
+          "transformers_offline": true
+        },
+        "container": {
+          "boot_py_sha256": "b0abcab36d5fdaceb222a44de9c10b7b51b2c1553f9303b7b3ffb365a50a723b",
+          "image": "openpronounce:v0.3.1-kokoro",
+          "image_id": "sha256:3e564dbd65b0ce0f282606a440f824b95fa45c7a3154e0e40145b6b35caeb4c1",
+          "recipe_hash": "fb8ed2f2f76c9428484b53cd4327df5948b5fc6244e78b1b86955f7bc2eb49f4"
+        },
+        "models": {
+          "asr_word": {
+            "repo": "facebook/wav2vec2-large-960h",
+            "revision": "bdeaacdf88f7a155f50a2704bc967aa81fbbb2ab",
+            "weights_file": "pytorch_model.bin",
+            "weights_sha256": "7aef99395c7b7ab5b78b6d00bdf71aebd93a7340b72d614303d598de8f94a10f"
+          },
+          "phone": {
+            "repo": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+            "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4",
+            "weights_file": "pytorch_model.bin",
+            "weights_sha256": "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e"
+          },
+          "tts_kokoro": {
+            "config_sha256": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+            "model_file": "kokoro-v1_0.pth",
+            "model_sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+            "repo": "hexgrad/Kokoro-82M",
+            "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+            "voice": "af_heart",
+            "voice_sha256": "0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff"
+          }
+        },
+        "openpronounce": {
+          "commit": "8b1e8a3e49eae92756cf7c8335f00f3917f431b8",
+          "durations_patch_sha256": "5138aca36b565537f28ec11514d94db2025a4c64362a3fa28d71b3ee2aff6ec9",
+          "phones_py_sha256": "5d8371bb854f25e11699465ecc1fd6aaf467f1dcc7b47eae590377866bb2bb9f",
+          "server_py_sha256": "b42fd13ef29a09095e2153276614b177a5969161f4cc34670901da22e430673e",
+          "source_tree_sha256": "dd6c2f521a64b7ee818aa317f44c70a548bbf97290b9d1443f661536c3bef6ea",
+          "speech_py_sha256": "4d29cf758ce1755fd0d047660e032124a3963ecdab7ace542f8d55b1f64bded7",
+          "version": "0.3.0"
+        },
+        "schema": 1
+      },
+      "fingerprint_hash": "be60038a69860c3940c11b9d4a24562f1f9ebc7e9b7f1e779782e8be229b3ecd"
+    },
+    "fit_rows": 700,
+    "fit_speakers": 35,
+    "knot_count": null,
+    "knots_source": "identity 0..10 -> 0..100",
+    "manifest": "scripts/speechocean762_benchmark_manifest.json",
+    "manifest_sampling": {
+      "method": "speaker_stratified_by_mean_score",
+      "official_split_preserved": true,
+      "seed": 762,
+      "test_speakers": 25,
+      "train_speakers": 25,
+      "validation_speakers": 10
+    },
+    "manifest_sha256": "9fa1238bb86ac9dffc4bdf5bf83c63e807cffc1dc5b65f8786000c227ed53921",
+    "model": "ridge_7",
+    "old_test_reference_only": {
+      "note": "500 previously seen test utterances; reference only, NOT used for selection",
+      "raw": {
+        "band_mean_monotonic": true,
+        "bands": {
+          "0-2": {
+            "bias": 5.430999999999999,
+            "human_mean": 5.0,
+            "mae": 8.167833333333332,
+            "n": 8,
+            "pred_mean": 10.430999999999997
+          },
+          "3-4": {
+            "bias": -13.39793827160494,
+            "human_mean": 35.18518518518518,
+            "mae": 17.428654320987654,
+            "n": 27,
+            "pred_mean": 21.787246913580248
+          },
+          "5-6": {
+            "bias": -26.353162499999996,
+            "human_mean": 56.0,
+            "mae": 27.9552375,
+            "n": 80,
+            "pred_mean": 29.646837500000004
+          },
+          "7-8": {
+            "bias": -19.87462020905923,
+            "human_mean": 76.13240418118467,
+            "mae": 22.506915214866435,
+            "n": 287,
+            "pred_mean": 56.25778397212544
+          },
+          "9-10": {
+            "bias": -18.565374149659863,
+            "human_mean": 90.3061224489796,
+            "mae": 19.573333333333334,
+            "n": 98,
+            "pred_mean": 71.74074829931973
+          }
+        },
+        "global": {
+          "mae": 22.300013333333332,
+          "n": 500,
+          "spearman": 0.6456850672988793
+        }
+      },
+      "selected": {
+        "band_mean_monotonic": true,
+        "bands": {
+          "0-2": {
+            "bias": 45.41,
+            "human_mean": 5.0,
+            "mae": 45.41,
+            "n": 8,
+            "pred_mean": 50.41
+          },
+          "3-4": {
+            "bias": 20.68925925925926,
+            "human_mean": 35.18518518518518,
+            "mae": 20.833703703703705,
+            "n": 27,
+            "pred_mean": 55.87444444444444
+          },
+          "5-6": {
+            "bias": 5.85625,
+            "human_mean": 56.0,
+            "mae": 8.598999999999998,
+            "n": 80,
+            "pred_mean": 61.85625
+          },
+          "7-8": {
+            "bias": -1.186376306620209,
+            "human_mean": 76.13240418118467,
+            "mae": 6.0297212543554,
+            "n": 287,
+            "pred_mean": 74.94602787456446
+          },
+          "9-10": {
+            "bias": -10.031632653061223,
+            "human_mean": 90.3061224489796,
+            "mae": 10.031632653061223,
+            "n": 98,
+            "pred_mean": 80.27448979591837
+          }
+        },
+        "global": {
+          "mae": 8.65468,
+          "n": 500,
+          "spearman": 0.6732729138821362
+        }
+      }
+    },
+    "ridge_lambda": 1.0,
+    "script": "scripts/benchmark_pronounce.py",
+    "selected_on": "validation_200",
+    "selection_rule": "validation+train-CV only: require monotone band means, then aggregate ranks over validation MAE/Spearman/worst-band MAE and train-CV MAE/SD/Spearman/fold stability; tie-break worst-band MAE, complexity and knot count",
+    "selection_rule_provenance": {
+      "initial_rule": "validation-only worst-band MAE with global MAE tie-break; selected ridge_piecewise_k7 on 200-row validation",
+      "note": "The rank-sum rule was added after seeing validation and train-CV results; the Ridge-7 selection is exploratory/provisional, not confirmatory. Freeze the artifact before a one-shot confirmation on the unseen 2,000 test rows.",
+      "pre_registered_before_results": false,
+      "revised_rule": "rank-sum aggregation of validation global MAE/Spearman/worst-band MAE and train-CV MAE/SD/Spearman/fold stability, monotone band means required; selected ridge_7"
+    },
+    "train_rows": 500,
+    "validation_rows": 200,
+    "validation_selected_metrics": {
+      "band_mean_monotonic": true,
+      "bands": {
+        "0-2": {
+          "n": 0
+        },
+        "3-4": {
+          "bias": 8.368309784682031,
+          "human_mean": 35.714285714285715,
+          "mae": 15.817212691987425,
+          "n": 35,
+          "pred_mean": 44.08259549896774
+        },
+        "5-6": {
+          "bias": -3.9525422016030602,
+          "human_mean": 54.32432432432432,
+          "mae": 13.505786082971953,
+          "n": 37,
+          "pred_mean": 50.371782122721264
+        },
+        "7-8": {
+          "bias": 0.6583010303764328,
+          "human_mean": 75.76271186440678,
+          "mae": 5.689945911877717,
+          "n": 118,
+          "pred_mean": 76.4210128947832
+        },
+        "9-10": {
+          "bias": -5.128342932667411,
+          "human_mean": 90.0,
+          "mae": 6.185723516708745,
+          "n": 10,
+          "pred_mean": 84.87165706733259
+        }
+      },
+      "global": {
+        "mae": 8.9329369102909,
+        "n": 200,
+        "spearman": 0.8236106898704011
+      }
+    }
+  },
+  "sds": {
+    "acousticNorm": 0.743297849403154,
+    "editMean": 0.2172269300521949,
+    "flaggedShare": 0.24928760697277436,
+    "logLength": 0.32057439126159043,
+    "meanWrongConfidence": 0.4190760877011642,
+    "phoneErrorRate": 0.27189370705761207,
+    "wordErrorRate": 0.4150530026868953
+  },
+  "weights": {
+    "acousticNorm": 0.11776270960490931,
+    "editMean": -0.1837798345595029,
+    "flaggedShare": 0.046578082723700905,
+    "logLength": -0.6614432660806796,
+    "meanWrongConfidence": -0.05579509425346389,
+    "phoneErrorRate": -0.3594497334693031,
+    "wordErrorRate": -0.487963898987876
+  }
 }

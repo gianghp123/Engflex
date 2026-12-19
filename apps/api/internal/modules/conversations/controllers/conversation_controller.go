@@ -38,6 +38,7 @@ func NewConversationController(service *services.ConversationService) *Conversat
 // @Success      201 {object} common.ApiResponse{data=responses.Conversation}
 // @Failure      400 {object} common.ApiResponse
 // @Failure      401 {object} common.ApiResponse
+// @Failure      409 {object} common.ApiResponse
 // @Failure      429 {object} common.ApiResponse
 // @Router       /conversations [post]
 func (h *ConversationController) Create(c *gin.Context) {

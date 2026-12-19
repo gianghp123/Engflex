@@ -47,15 +47,15 @@ func (f Feedback) DisplayLanguage() string {
 type AnalysisSpan struct {
 	Text       string           `json:"text"`
 	Occurrence int              `json:"occurrence"`
-	Status     enums.SpanStatus `json:"status"`
-	ErrorType  enums.ErrorType  `json:"errorType"`
+	Status     enums.SpanStatus `json:"status" jsonschema:"enum=incorrect,enum=awkward"`
+	ErrorType  enums.ErrorType  `json:"errorType" jsonschema:"enum=verb_tense,enum=subject_verb_agreement,enum=article,enum=preposition,enum=plural,enum=word_order,enum=spelling,enum=punctuation,enum=lexical_choice,enum=collocation,enum=other"`
 	Correction string           `json:"correction"`
 	Reason     string           `json:"reason"`
 }
 
 // Relevance judges whether a learner turn answers its conversation context.
 type Relevance struct {
-	Status enums.RelevanceStatus `json:"status"`
+	Status enums.RelevanceStatus `json:"status" jsonschema:"enum=relevant,enum=partially_relevant,enum=off_topic,enum=not_applicable"`
 	Reason *string               `json:"reason"`
 }
 

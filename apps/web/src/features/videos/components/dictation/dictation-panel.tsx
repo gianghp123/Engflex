@@ -406,9 +406,6 @@ export function DictationPanel({
 											{showFeedback && correct ? (
 												<Check aria-hidden="true" className="size-3" />
 											) : null}
-											{slot.revealed && !correct ? (
-												<Eye aria-hidden="true" className="size-3" />
-											) : null}
 											{status ? (
 												<span className="sr-only"> {status}</span>
 											) : null}
@@ -503,9 +500,6 @@ export function DictationPanel({
 										{correct ? (
 											<Check aria-hidden="true" className="size-3.5" />
 										) : null}
-										{slot.revealed && !correct ? (
-											<Eye aria-hidden="true" className="size-3.5" />
-										) : null}
 										{status ? <span className="sr-only"> {status}</span> : null}
 									</span>
 									{slot.trailing ? <span>{slot.trailing}</span> : null}
@@ -529,7 +523,7 @@ export function DictationPanel({
 										})}
 										value={answers[index] ?? ""}
 										className={cn(
-											"h-8 min-w-16 px-2.5 pr-7 font-mono text-sm md:text-sm",
+											"h-8 px-2 font-mono text-sm md:text-sm",
 											showFeedback &&
 												correct &&
 												"border-green-600/60 bg-green-600/10 text-green-700 dark:text-green-400",
@@ -581,9 +575,9 @@ export function DictationPanel({
 										title={m["videos.dictation.hints.reveal"]({
 											index: slot.position + 1,
 										})}
-										className="absolute right-1 inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+										className="absolute -top-2.5 -right-2.5 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 shadow-xs transition-opacity hover:border-primary/60 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
 									>
-										<Eye className="size-3.5" />
+										<Eye className="size-3" />
 									</button>
 								</span>
 								{slot.trailing ? <span>{slot.trailing}</span> : null}
@@ -678,17 +672,18 @@ function BlankInput({
 	const [composition, setComposition] = useState<string | null>(null);
 	const displayValue = composition ?? value;
 	return (
-		<span className="inline-grid max-w-full min-w-0 items-center">
+		<span className="relative inline-grid max-w-full min-w-9 items-center">
 			<span
 				aria-hidden="true"
-				className="pointer-events-none invisible col-start-1 row-start-1 whitespace-pre border border-transparent px-2.5 pr-7 font-mono text-sm"
+				className="pointer-events-none invisible col-start-1 row-start-1 h-8 max-w-full min-w-9 overflow-hidden whitespace-pre border border-transparent px-2 font-mono text-sm leading-8"
 			>
 				{displayValue || " "}
 			</span>
 			<Input
 				{...props}
+				size={1}
 				value={displayValue}
-				className={cn("col-start-1 row-start-1", className)}
+				className={cn("absolute inset-0 h-8 w-full min-w-0", className)}
 				autoComplete="off"
 				autoCapitalize="off"
 				spellCheck={false}

@@ -45,6 +45,22 @@
 	fill: var(--art-rose-300);
 	stroke: var(--art-rose-500);
 }
+
+/* Compact mouth+tongue pair used inside a speaking correction card:
+   front mouth and side tongue stay on one row in a narrow column. */
+.pron-art .art-view {
+	flex-wrap: nowrap;
+	justify-content: center;
+	gap: 5px;
+}
+.pron-art .art-mouth {
+	width: 3.875rem;
+	height: 3.875rem;
+}
+.pron-art .art-tongue {
+	width: 5.0625rem;
+	height: 3.875rem;
+}
 .dark .art-tongue-shape {
 	fill: color-mix(in oklab, var(--art-rose-400) 70%, transparent);
 	stroke: var(--art-rose-300);

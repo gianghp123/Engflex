@@ -41,7 +41,7 @@
       "unlimited": "Unlimited",
       "modal": {
         "title": "You're out of AI credits",
-        "body": "Paid plans include monthly AI credits for voice sessions and exam reviews. Your credits reset on {reset}.",
+        "body": "Paid plans include monthly AI credits for voice sessions. Your credits reset on {reset}.",
         "upgrade": "See Premium",
         "later": "Maybe later",
         "noReset": "the start of next month"
@@ -64,12 +64,6 @@
         "body": "Start a %icon%; free talk uses {freeTalk} credits; a scenario uses {scenario}. Refreshing or retrying the same start does not charge again.",
         "action": "voice room",
         "footer": "Each started session is charged once."
-      },
-      "step3": {
-        "title": "Exam AI · review {review} · plan {plan} credit cost",
-        "body": "An %icon% has a {review} credit cost; a study plan has a {plan} credit cost. Reopening a generated result is always free.",
-        "action": "AI review",
-        "footer": "Reopening is free."
       },
       "step4": {
         "title": "Resets, not rollover",
@@ -113,8 +107,6 @@
       "actions": {
         "free_talk_start": "Free talk",
         "scenario_start": "Scenario",
-        "exam_ai_review": "Exam AI review",
-        "study_plan": "Study plan",
         "writing_score": "Writing score",
         "other": "Other"
       },
@@ -135,7 +127,7 @@
         "date": "Date",
         "inProgress": "In progress",
         "emptyTitle": "No activity yet",
-        "emptyBody": "Voice sessions and AI reviews will show up here once you use them.",
+        "emptyBody": "Voice sessions will show up here once you use them.",
         "range": "Showing {from}–{to} of {total}",
         "all": "{count} items"
       },

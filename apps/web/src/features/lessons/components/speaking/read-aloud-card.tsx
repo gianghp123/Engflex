@@ -15,6 +15,11 @@ import {
 	usePronounceAttempt,
 	useSaveActivityState,
 } from "#/features/lessons/queries";
+import {
+	loadReadAloudRecording,
+	readAloudRecordingKey,
+	saveReadAloudRecording,
+} from "#/features/lessons/recording-store";
 import { m } from "#/paraglide/messages";
 import { PronunciationPanel } from "./pronunciation-panel";
 
@@ -125,6 +130,23 @@ export function SpeakingActivity({
 	const isLast = index >= items.length - 1;
 	const readyBlob = state.status === "ready" ? state.blob : null;
 	const [selfAudioUrl, setSelfAudioUrl] = useState<string | null>(null);
+	const hasResult = result !== null;
+	const recordingKey = attemptId
+		? readAloudRecordingKey({
+				lessonId,
+				attemptId,
+				activityId: activity.id,
+				itemIndex: index,
+			})
+		: null;
+
+	// The API scores audio and discards it, so the take lives only in this
+	// browser (same local-blob replay as video shadowing). Persist each ready
+	// take under its attempt item so the replay button survives a reload.
+	useEffect(() => {
+		if (readyBlob === null || recordingKey === null) return;
+		void saveReadAloudRecording(recordingKey, readyBlob);
+	}, [readyBlob, recordingKey]);
 
 	useEffect(() => {
 		if (state.status !== "ready" || submittedRef.current) return;
@@ -169,17 +191,32 @@ export function SpeakingActivity({
 		reset,
 	]);
 
-	// Object URL for self-playback: created once per scored blob, revoked on
-	// cleanup (retry/next/item change) so no URL outlives its recording.
+	// Object URL for self-playback: the live take plays immediately once
+	// scored; after a reload or when returning to a scored item, restore the
+	// browser-stored blob. Revoked on cleanup (retry/next/item change) so no
+	// URL outlives its recording.
 	useEffect(() => {
-		if (readyBlob === null || result === null) return;
-		const url = URL.createObjectURL(readyBlob);
-		setSelfAudioUrl(url);
+		setSelfAudioUrl(null);
+		if (recordingKey === null || !hasResult) return;
+		if (readyBlob !== null) {
+			const url = URL.createObjectURL(readyBlob);
+			setSelfAudioUrl(url);
+			return () => {
+				URL.revokeObjectURL(url);
+			};
+		}
+		let cancelled = false;
+		let restoredUrl: string | null = null;
+		void loadReadAloudRecording(recordingKey).then((blob) => {
+			if (cancelled || blob === null) return;
+			restoredUrl = URL.createObjectURL(blob);
+			setSelfAudioUrl(restoredUrl);
+		});
 		return () => {
-			URL.revokeObjectURL(url);
-			setSelfAudioUrl(null);
+			cancelled = true;
+			if (restoredUrl !== null) URL.revokeObjectURL(restoredUrl);
 		};
-	}, [readyBlob, result]);
+	}, [recordingKey, readyBlob, hasResult]);
 
 	if (!item) return null;
 

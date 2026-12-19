@@ -9,6 +9,7 @@ import (
 
 	"engflex-api/internal/common/enums"
 	"engflex-api/internal/llm"
+	"engflex-api/internal/utils"
 )
 
 // Span is one quoted problem with a minimal fix. The array it sits in is the
@@ -17,7 +18,7 @@ import (
 type Span struct {
 	Text       string          `json:"text" jsonschema_description:"Exact problematic substring"`
 	Occurrence int             `json:"occurrence" jsonschema_description:"1-based occurrence"`
-	ErrorType  enums.ErrorType `json:"errorType" jsonschema_description:"Error taxonomy tag"`
+	ErrorType  enums.ErrorType `json:"errorType" jsonschema:"enum=verb_tense,enum=subject_verb_agreement,enum=article,enum=preposition,enum=plural,enum=word_order,enum=spelling,enum=punctuation,enum=lexical_choice,enum=collocation,enum=other" jsonschema_description:"Error taxonomy tag"`
 	Correction string          `json:"correction" jsonschema_description:"Fix for this span only"`
 	Reason     string          `json:"reason" jsonschema_description:"Brief why"`
 }
@@ -91,7 +92,7 @@ func NormalizeWritingFeedback(out WritingFeedback, text string, checklistLen int
 		if v.Status != "covered" && v.Status != "partial" && v.Status != "missing" {
 			return WritingFeedback{}, fmt.Errorf("verdict %d has unknown status %q", i, v.Status)
 		}
-		if v.Evidence != "" && !strings.Contains(text, v.Evidence) {
+		if v.Evidence != "" && !utils.QuoteInText(text, v.Evidence) {
 			return WritingFeedback{}, fmt.Errorf("verdict %d evidence is not a substring", i)
 		}
 	}

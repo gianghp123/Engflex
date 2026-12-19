@@ -95,7 +95,7 @@ def test_missing_transport_defaults_to_webrtc():
 def test_max_duration_is_clamped_not_rejected():
     cfg = _config(max_duration_sec=300)
     with _client(cfg) as client:
-        payload = _start_body("c1", maxDuration=3600)
+        payload = _start_body("c1", maxDuration=1200)
         resp = client.post("/start", json=payload, headers=_auth())
         assert resp.status_code == 200, resp.text
         stored = client.app.state.registry.get_pending(resp.json()["sessionId"])

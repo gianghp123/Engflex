@@ -133,6 +133,11 @@ func ExtractFeatures(a containerAssessment) calibration.Features {
 		AcousticNorm:        acousticNorm,
 		LogLength:           logLength,
 		LogLengthKnown:      logLengthKnown,
+		UpstreamScore: calibration.UpstreamScore(
+			a.AcousticDistance,
+			diffs.PhonemeErrorRate,
+			diffs.WordErrorRate,
+		),
 	}
 }
 

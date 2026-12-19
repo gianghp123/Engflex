@@ -56,6 +56,15 @@ func TestFailWritesDetailsOnlyWhenPresent(t *testing.T) {
 			},
 		},
 		{
+			name:       "active conversation code crosses the wire",
+			err:        common.Conflict("an active voice session is already in progress").WithCode(common.CodeActiveConversation).WithDetails(map[string]any{"code": common.CodeActiveConversation}),
+			wantStatus: http.StatusConflict,
+			wantBody: map[string]any{
+				"message": "an active voice session is already in progress",
+				"data":    map[string]any{"code": common.CodeActiveConversation},
+			},
+		},
+		{
 			name:       "legacy errors keep the exact old envelope",
 			err:        common.NotFound("lesson not found"),
 			wantStatus: http.StatusNotFound,

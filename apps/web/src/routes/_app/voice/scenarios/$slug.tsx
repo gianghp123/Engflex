@@ -8,6 +8,7 @@ import { MoMascot } from "#/components/common/mo-mascot";
 import { PageLayout } from "#/components/common/page-layout";
 import { OutOfCreditsModal } from "#/features/payments/components/out-of-credits-modal";
 import { isInsufficientCredits } from "#/features/payments/entitlements";
+import { ActiveCallDialog } from "#/features/voice/components/active-call-dialog";
 import { ObjectivesRow } from "#/features/voice/components/objectives-row";
 import { ScenarioDetailBody } from "#/features/voice/components/scenario-detail/scenario-detail-body";
 import { ScenarioDetailHero } from "#/features/voice/components/scenario-detail/scenario-detail-hero";
@@ -17,6 +18,7 @@ import {
 	useCreateConversation,
 	useScenarioBySlug,
 } from "#/features/voice/queries";
+import { isActiveConversation } from "#/features/voice/service";
 import type { ApiError } from "#/lib/api";
 import { loadOr404 } from "#/lib/router/route-loader";
 import { m } from "#/paraglide/messages";
@@ -41,6 +43,7 @@ function ScenarioDetailPage() {
 	const scenarioQuery = useScenarioBySlug(slug);
 	const createConversation = useCreateConversation();
 	const [quotaError, setQuotaError] = useState<ApiError | null>(null);
+	const [activeCall, setActiveCall] = useState(false);
 
 	async function startRoleplay(id: string) {
 		if (createConversation.isPending) return;
@@ -56,6 +59,10 @@ function ScenarioDetailPage() {
 		} catch (error) {
 			if (isInsufficientCredits(error)) {
 				setQuotaError(error);
+				return;
+			}
+			if (isActiveConversation(error)) {
+				setActiveCall(true);
 				return;
 			}
 			toast.error(m["voice.create.failed"]());
@@ -109,6 +116,10 @@ function ScenarioDetailPage() {
 			<OutOfCreditsModal
 				error={quotaError}
 				onClose={() => setQuotaError(null)}
+			/>
+			<ActiveCallDialog
+				open={activeCall}
+				onClose={() => setActiveCall(false)}
 			/>
 		</PageLayout>
 	);

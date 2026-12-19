@@ -18,9 +18,14 @@ export function TimeCommitmentCard({
 	onSelect: (minutes: number) => void;
 }) {
 	return (
-		<div className={cn("relative", selected && "energy-card")}>
+		<div
+			className={cn(
+				"relative rounded-[14px] border-2 border-border bg-card transition hover:border-primary/40",
+				selected && "energy-card",
+			)}
+		>
 			{recommended ? (
-				<Badge className="absolute -top-2 right-3 z-10" variant="secondary">
+				<Badge className="absolute -top-2.5 right-2.5 z-10" variant="secondary">
 					{m["onboarding.time.recommended"]()}
 				</Badge>
 			) : null}
@@ -28,12 +33,7 @@ export function TimeCommitmentCard({
 				type="button"
 				onClick={() => onSelect(minutes)}
 				aria-pressed={selected}
-				className={cn(
-					"flex h-full w-full flex-col items-start gap-1 rounded-[14px] border p-4 text-left transition",
-					selected
-						? "energy-card-inner border-transparent"
-						: "border-border bg-card hover:border-primary/40",
-				)}
+				className="flex h-full w-full flex-col items-start gap-1 p-4 text-left"
 			>
 				<span className="text-lg font-extrabold tracking-tight">
 					{m["onboarding.time.minutesUnit"]({ count: minutes })}

@@ -96,6 +96,16 @@ def prepare_package(original, provenance, report, packaged):
     return packaged
 
 
+def insert_test(cur, category_id, original, slug, content):
+    from psycopg.types.json import Jsonb
+    row = cur.execute(
+        "INSERT INTO exam_tests (category_id, source_key, slug, title, content, status) "
+        "VALUES (%s, %s, %s, %s, %s, 'published') RETURNING id",
+        (category_id, original["testId"], slug, original["title"], Jsonb(content)),
+    ).fetchone()
+    return str(row[0])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release", type=Path, required=True, help="Directory containing content.json and provenance.json")
@@ -119,7 +129,6 @@ def main():
     from publish_toeic_media import publish_content
     content, _ = publish_content(content, source_root=args.package_root, category_slug=args.category_slug, test_slug=args.test_slug)
     import psycopg
-    from psycopg.types.json import Jsonb
     from psycopg.errors import UniqueViolation
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn, conn.cursor() as cur:
@@ -128,8 +137,7 @@ def main():
             category_id, title, kind = cur.fetchone()
             if title != args.category_title or kind != "toeic":
                 raise ValueError("Existing category does not match title/type")
-            cur.execute("INSERT INTO exam_tests (category_id, source_key, slug, title, content) VALUES (%s, %s, %s, %s, %s) RETURNING id", (category_id, original["testId"], args.test_slug, original["title"], Jsonb(content)))
-            test_id = cur.fetchone()[0]
+            test_id = insert_test(cur, category_id, original, args.test_slug, content)
         print(f"Imported test {test_id}")
     except UniqueViolation as exc:
         raise SystemExit(f"Duplicate category/test identity: {exc.diag.constraint_name}") from exc

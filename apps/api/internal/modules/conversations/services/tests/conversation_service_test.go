@@ -89,9 +89,9 @@ func TestCreate(t *testing.T) {
 			name: "free talk atomically closes active rows and creates",
 			req:  requests.StartConversation{Mode: enums.ConversationModeFreeTalk},
 			setup: func(repo *repomocks.MockConversationRepository, _ *repomocks.MockScenarioRepository) {
-				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+				repo.On("CreateGuardingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.UserID == userID && m.Status == enums.ConversationStatusPending
-				})).Return(nil).Once()
+				})).Return(nil, nil, nil).Once()
 			},
 			wantStatus: 0,
 		},
@@ -103,9 +103,9 @@ func TestCreate(t *testing.T) {
 					Return(&models.Scenario{ID: scenarioID}, nil).Once()
 				scenarios.On("GetDetail", mock.Anything, scenarioID).
 					Return(&models.Scenario{ID: scenarioID}, nil).Once()
-				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+				repo.On("CreateGuardingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return m.ScenarioID != nil && *m.ScenarioID == scenarioID
-				})).Return(nil).Once()
+				})).Return(nil, nil, nil).Once()
 			},
 			wantStatus: 0,
 		},
@@ -117,9 +117,9 @@ func TestCreate(t *testing.T) {
 					Return(&models.Scenario{ID: scenarioID, Objectives: []byte(`[{"id":1,"label":"Greet","hint":"Say hello"}]`)}, nil).Once()
 				scenarios.On("GetDetail", mock.Anything, scenarioID).
 					Return(&models.Scenario{ID: scenarioID}, nil).Once()
-				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+				repo.On("CreateGuardingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return string(m.Objectives) == `[{"id":1,"label":"Greet","hint":"Say hello"}]`
-				})).Return(nil).Once()
+				})).Return(nil, nil, nil).Once()
 			},
 			wantStatus: 0,
 		},
@@ -138,9 +138,9 @@ func TestCreate(t *testing.T) {
 						Title:   "Ordering Coffee",
 						Persona: &models.Persona{Name: "Maya", RoleTitle: "Barista"},
 					}, nil).Once()
-				repo.On("CreateClosingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
+				repo.On("CreateGuardingActive", mock.Anything, mock.MatchedBy(func(m *models.Conversation) bool {
 					return string(m.RoleplaySnapshot) == `{"scenarioTitle":"Ordering Coffee","personaName":"Maya","personaRoleTitle":"Barista"}`
-				})).Return(nil).Once()
+				})).Return(nil, nil, nil).Once()
 			},
 			wantStatus: 0,
 		},

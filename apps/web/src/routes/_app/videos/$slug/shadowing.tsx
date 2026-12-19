@@ -1,4 +1,5 @@
 import type {
+	ShadowingLineResult,
 	VideoAttemptResponse,
 	VideoExerciseResponse,
 } from "@engflex/contracts";
@@ -8,6 +9,7 @@ import { Clock3, Eye, EyeOff, Mic, MonitorPlay } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { APP_ROUTES } from "#/app/app-route";
 import { type CrumbItem, useBreadcrumbs } from "#/app/breadcrumbs";
+import { BackButton } from "#/components/common/back-button";
 import { PageLayout } from "#/components/common/page-layout";
 import { SubmitButton } from "#/components/common/submit-button";
 import { Button } from "#/components/ui/button";
@@ -15,7 +17,10 @@ import { Empty, EmptyTitle } from "#/components/ui/empty";
 import { Toggle } from "#/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { BookmarkButton } from "#/features/bookmarks/bookmark-button";
-import { PronunciationPanel } from "#/features/lessons/components/speaking/pronunciation-panel";
+import {
+	PronunciationPanel,
+	type PronunciationView,
+} from "#/features/lessons/components/speaking/pronunciation-panel";
 import { useRecorder } from "#/features/lessons/hooks/use-recorder";
 import { SelectionActions } from "#/features/selection/selection-actions";
 import { PracticeToolsDialogs } from "#/features/videos/components/practice-tools-dialogs";
@@ -24,7 +29,10 @@ import { TranscriptPanel } from "#/features/videos/components/transcript-panel";
 import { VideoHubSkeleton } from "#/features/videos/components/video-hub-skeleton";
 import type { YouTubePlayerRef } from "#/features/videos/components/youtube-player";
 import { extractYouTubeId, pairWords } from "#/features/videos/dictation";
-import { formatDuration } from "#/features/videos/format";
+import {
+	findTranscriptIndexAt,
+	formatDuration,
+} from "#/features/videos/format";
 import {
 	useOpenShadowingAttempt,
 	usePronounceShadowing,
@@ -56,6 +64,24 @@ const LINE_TOGGLE =
 
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
+function restoreShadowingResults(
+	raw?: Record<string, unknown>,
+): Record<string, ShadowingLineResult> {
+	const results: Record<string, ShadowingLineResult> = {};
+	if (!raw) return results;
+	for (const [id, entry] of Object.entries(raw)) {
+		if (
+			entry &&
+			typeof entry === "object" &&
+			"score" in entry &&
+			typeof (entry as { score: unknown }).score === "number"
+		) {
+			results[id] = entry as ShadowingLineResult;
+		}
+	}
+	return results;
+}
+
 function ShadowingPending() {
 	return (
 		<PageLayout>
@@ -80,7 +106,14 @@ function ShadowingSession({ video }: { video: VideoExerciseResponse }) {
 	}
 	if (hasLines && attempt.isError) {
 		return (
-			<PageLayout>
+			<PageLayout
+				action={
+					<BackButton
+						to={APP_ROUTES.VIDEOS.LIST}
+						label={m["videos.dictation.empty.back"]()}
+					/>
+				}
+			>
 				<Empty className="surface-card">
 					<EmptyTitle>{m["videos.shadowing.attempt.loadFailed"]()}</EmptyTitle>
 					<SubmitButton
@@ -136,16 +169,26 @@ function ShadowingWorkspace({
 		setSettings({ showPhonetic: value });
 	const setShowTranslation = (value: boolean) =>
 		setSettings({ showTranslation: value });
-	const setAutoPause = (value: boolean) => setSettings({ autoPause: value });
+	const setAutoPause = (value: boolean) => {
+		setSettings({ autoPause: value });
+		if (value) setFollowIndex(null);
+	};
 	const setLargeVideo = (value: boolean) => setSettings({ largeVideo: value });
 	const [toolsOpen, setToolsOpen] = useState<"settings" | "shortcuts" | null>(
 		null,
 	);
+	const [playing, setPlaying] = useState(false);
+	const [followIndex, setFollowIndex] = useState<number | null>(null);
+	const [savedResults, setSavedResults] = useState<
+		Record<string, ShadowingLineResult>
+	>(() => restoreShadowingResults(initialAttempt?.result?.transcripts));
 	useEffect(() => {
 		playerRef.current?.setSpeed(speed);
 	}, [speed]);
 	const [currentTime, setCurrentTime] = useState(0);
 	const lastTimeUpdateRef = useRef(0);
+	const displayIndex =
+		!autoPause && followIndex !== null ? followIndex : activeIndex;
 
 	const {
 		state: recorderState,
@@ -171,16 +214,16 @@ function ShadowingWorkspace({
 	}, [recorderState]);
 	// A new line starts a fresh take — the previous recording (if any) is
 	// discarded rather than carried over to a sentence it wasn't spoken for.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fires on line change only; resetRecording/pronounce.reset are stable
+	// biome-ignore lint/correctness/useExhaustiveDependencies: fires on line change only; resetRecording is stable
 	useEffect(() => {
 		resetRecording();
-		pronounce.reset();
-	}, [activeIndex]);
+	}, [displayIndex]);
 	useEffect(() => resetRecording, [resetRecording]);
 	const handleRecord = () => {
 		if (recording) {
 			stopRecording();
 		} else {
+			playerRef.current?.pause();
 			pronounce.reset();
 			void startRecording();
 		}
@@ -196,17 +239,33 @@ function ShadowingWorkspace({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fires once per ready blob; the rest are read fresh inside the async callback, not meant to re-trigger the effect
 	useEffect(() => {
 		if (recorderState.status !== "ready") return;
-		const currentLine = transcripts[activeIndex];
+		const currentLine = transcripts[displayIndex];
 		if (!currentLine) return;
 		void (async () => {
 			const attemptId = await ensureAttemptId();
-			pronounce.mutate({
-				videoId: video.id,
-				attemptId,
-				transcriptId: currentLine.id,
-				audio: recorderState.blob,
-				mime: recorderState.mime,
-			});
+			pronounce.mutate(
+				{
+					videoId: video.id,
+					attemptId,
+					transcriptId: currentLine.id,
+					audio: recorderState.blob,
+					mime: recorderState.mime,
+				},
+				{
+					onSuccess: (data) => {
+						setSavedResults((previous) => ({
+							...previous,
+							[currentLine.id]: {
+								score: data.score,
+								feedback: data.feedback,
+								transcription: data.transcription,
+								errors: data.errors,
+								attemptedAt: new Date().toISOString(),
+							},
+						}));
+					},
+				},
+			);
 		})();
 	}, [recorderState]);
 
@@ -225,14 +284,34 @@ function ShadowingWorkspace({
 	];
 	useBreadcrumbs(crumbs);
 
-	const line = transcripts[activeIndex];
+	const line = transcripts[displayIndex];
 	const words = line ? pairWords(line.content, line.phonetic) : [];
+	const liveResult =
+		line && pronounce.variables?.transcriptId === line.id
+			? pronounce.data
+			: undefined;
+	const savedResult = line ? savedResults[line.id] : undefined;
+	const panelResult: PronunciationView | null = liveResult
+		? liveResult
+		: savedResult
+			? {
+					score: savedResult.score,
+					errors: savedResult.errors,
+					tip: savedResult.feedback,
+				}
+			: null;
 
 	const handleTimeUpdate = (t: number) => {
 		const now = Date.now();
 		if (now - lastTimeUpdateRef.current >= 500) {
 			lastTimeUpdateRef.current = now;
 			setCurrentTime(Math.floor(t));
+		}
+		if (!autoPause) {
+			const matched = findTranscriptIndexAt(transcripts, t);
+			if (matched !== null && matched !== followIndex) {
+				setFollowIndex(matched);
+			}
 		}
 	};
 
@@ -247,6 +326,7 @@ function ShadowingWorkspace({
 	};
 
 	const selectLine = (newIndex: number) => {
+		setFollowIndex(null);
 		setActiveIndex(newIndex);
 		const targetLine = transcripts[newIndex];
 		if (targetLine) {
@@ -256,42 +336,33 @@ function ShadowingWorkspace({
 					targetLine.endTimestamp,
 				);
 			} else {
-				playerRef.current?.seekTo(targetLine.startTimestamp);
-				playerRef.current?.play();
+				playerRef.current?.playSegment(targetLine.startTimestamp);
 			}
 		}
 	};
 
-	const handleNextSentence = () => {
-		if (activeIndex < transcripts.length - 1) {
-			selectLine(activeIndex + 1);
-		}
-	};
-
 	const handlePlaySentence = () => {
+		if (playing) {
+			playerRef.current?.pause();
+			return;
+		}
 		if (!line) {
 			playerRef.current?.play();
 			return;
 		}
 		const current = playerRef.current?.getCurrentTime() ?? 0;
-		if (autoPause && current >= line.endTimestamp - 0.3) {
-			handleNextSentence();
-			return;
-		}
-		if (current < line.startTimestamp - 0.5) {
-			if (autoPause) {
+		if (autoPause) {
+			if (
+				current < line.startTimestamp - 0.5 ||
+				current >= line.endTimestamp - 0.3
+			) {
 				playerRef.current?.playSegment(line.startTimestamp, line.endTimestamp);
 			} else {
-				playerRef.current?.seekTo(line.startTimestamp);
-				playerRef.current?.play();
+				playerRef.current?.playSegment(current, line.endTimestamp);
 			}
 			return;
 		}
-		if (autoPause) {
-			playerRef.current?.playSegment(current, line.endTimestamp);
-		} else {
-			playerRef.current?.play();
-		}
+		playerRef.current?.play();
 	};
 
 	const handleSpeedCycle = () => {
@@ -302,7 +373,14 @@ function ShadowingWorkspace({
 	};
 
 	return (
-		<PageLayout>
+		<PageLayout
+			action={
+				<BackButton
+					to={APP_ROUTES.VIDEOS.LIST}
+					label={m["videos.dictation.empty.back"]()}
+				/>
+			}
+		>
 			<PracticeToolsDialogs
 				mode="shadowing"
 				open={toolsOpen}
@@ -387,7 +465,8 @@ function ShadowingWorkspace({
 						}
 						onPlayerReady={handlePlayerReady}
 						onTimeUpdate={handleTimeUpdate}
-						onPlayPastEnd={handleNextSentence}
+						onPlayingChange={setPlaying}
+						isPlaying={playing}
 						practice={view === "practice"}
 						words={words}
 						autoPause={autoPause}
@@ -407,7 +486,7 @@ function ShadowingWorkspace({
 					{showTranscript ? (
 						<TranscriptPanel
 							transcripts={transcripts}
-							activeIndex={activeIndex}
+							activeIndex={displayIndex}
 							progress={
 								transcripts.length
 									? (completedCount / transcripts.length) * 100
@@ -417,6 +496,7 @@ function ShadowingWorkspace({
 							showPhonetic={showPhonetic}
 							showTranslation={showTranslation}
 							onSelect={selectLine}
+							shadowingScore={(id) => savedResults[id]?.score}
 							actions={
 								<>
 									<Toggle
@@ -443,11 +523,12 @@ function ShadowingWorkspace({
 					) : null}
 				</div>
 			</SelectionActions>
-			{pronounce.data && line ? (
+			{panelResult && line ? (
 				<PronunciationPanel
-					result={pronounce.data}
+					key={line.id}
+					result={panelResult}
 					referenceText={line.content}
-					selfAudioUrl={recordingUrl}
+					selfAudioUrl={liveResult ? recordingUrl : null}
 				/>
 			) : null}
 			{pronounce.isError ? (

@@ -211,6 +211,34 @@ func (h *VocabularyItemController) Audio(c *gin.Context) {
 	common.OK(c, "vocabulary item audio", responses.VocabularyItemAudio{AudioUS: key})
 }
 
+// WordAudio godoc
+// @Summary      Get or lazily synthesize any word's audio
+// @Description  Lazy TTS for a word from lesson feedback (not necessarily a vocabulary item). Returns the cached lesson-audio object key; the first request synthesizes and caches a 16 kHz WAV.
+// @Tags         vocabulary-items
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body requests.WordAudio true "word to synthesize"
+// @Success      200 {object} common.ApiResponse{data=responses.VocabularyItemAudio}
+// @Router       /vocabulary-items/word-audio [post]
+func (h *VocabularyItemController) WordAudio(c *gin.Context) {
+	var req requests.WordAudio
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	if h.audio == nil {
+		common.Fail(c, common.ServiceUnavailable("word audio unavailable"))
+		return
+	}
+	key, err := h.audio.EnsureWord(c.Request.Context(), req.Term)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.OK(c, "word audio", responses.VocabularyItemAudio{AudioUS: key})
+}
+
 // Update godoc
 // @Summary      Update a shared dictionary entry (admin)
 // @Tags         vocabulary-items

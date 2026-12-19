@@ -1,5 +1,4 @@
 import type {
-	AIReviewOutput,
 	AttemptStatus,
 	ExamAnswer,
 	ExamAttempt,
@@ -14,14 +13,13 @@ import type {
 	ExamTestDetail,
 	ExamTestMetadata,
 	ExamType,
-	GenerateAIReview,
 	Pagination,
 	PatchExamAttempt,
 	PublishStatus,
 	StartExamAttempt,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
-import { api, apiPage, withQuery } from "#/lib/api/api";
+import { api, apiPage } from "#/lib/api/api";
 
 export function getExamStatistics(): Promise<ExamStatistics> {
 	return api<ExamStatistics>(API_ROUTES.EXAMS.ATTEMPTS.STATISTICS);
@@ -127,44 +125,6 @@ export function patchExamAttempt(
 			body: JSON.stringify(req),
 		},
 	);
-}
-
-export function getAiReview(
-	attemptId: string,
-	language: string,
-): Promise<AIReviewOutput> {
-	return api<AIReviewOutput>(
-		withQuery(API_ROUTES.EXAMS.ATTEMPTS.AI_REVIEW(attemptId), { language }),
-	);
-}
-
-export function generateAiReview(
-	attemptId: string,
-	language: string,
-): Promise<AIReviewOutput> {
-	return api<AIReviewOutput>(API_ROUTES.EXAMS.ATTEMPTS.AI_REVIEW(attemptId), {
-		method: "POST",
-		body: JSON.stringify({ language } satisfies GenerateAIReview),
-	});
-}
-
-export function getStudyPlan(
-	attemptId: string,
-	language: string,
-): Promise<AIReviewOutput> {
-	return api<AIReviewOutput>(
-		withQuery(API_ROUTES.EXAMS.ATTEMPTS.STUDY_PLAN(attemptId), { language }),
-	);
-}
-
-export function generateStudyPlan(
-	attemptId: string,
-	language: string,
-): Promise<AIReviewOutput> {
-	return api<AIReviewOutput>(API_ROUTES.EXAMS.ATTEMPTS.STUDY_PLAN(attemptId), {
-		method: "POST",
-		body: JSON.stringify({ language } satisfies GenerateAIReview),
-	});
 }
 
 export function isExamReviewAttempt(

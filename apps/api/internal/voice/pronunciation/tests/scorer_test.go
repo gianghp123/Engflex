@@ -144,6 +144,6 @@ func TestScorerPerPhoneTips(t *testing.T) {
 	got, err := pronunciation.NewScorer(engine).Score(context.Background(), "cat vest", []byte("audio"), "audio/webm")
 	require.NoError(t, err)
 	require.Len(t, got.Errors, 2)
-	assert.Contains(t, got.Errors[0].Tip, "final consonant", "no phone rule falls back to the whole word")
-	assert.Contains(t, got.Errors[1].Tip, "lower lip", "the worst phone rule wins over the whole-word fallback")
+	assert.Equal(t, "final_consonant", string(got.Errors[0].Tip), "no phone rule falls back to the whole word")
+	assert.Equal(t, "v_to_w", string(got.Errors[1].Tip), "the worst phone rule wins over the whole-word fallback")
 }

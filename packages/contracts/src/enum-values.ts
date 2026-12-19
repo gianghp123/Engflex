@@ -1,12 +1,12 @@
 // Code generated from ./enums.ts by scripts/gen-enum-values.mjs. DO NOT EDIT.
 import type * as Enums from "./enums.ts";
 
-export const ACCESS_ACTION_VALUES = ["free_talk_start", "scenario_start", "exam_ai_review", "study_plan", "writing_score", "pronunciation"] as const satisfies readonly Enums.AccessAction[];
+export const ACCESS_ACTION_VALUES = ["free_talk_start", "scenario_start", "writing_score", "pronunciation"] as const satisfies readonly Enums.AccessAction[];
 export const ACTIVITY_TYPE_VALUES = ["reading", "listening", "writing", "speaking"] as const satisfies readonly Enums.ActivityType[];
-export const AIOUTPUT_KIND_VALUES = ["exam_review", "writing_review", "study_plan"] as const satisfies readonly Enums.AIOutputKind[];
 export const ATTEMPT_STATUS_VALUES = ["in_progress", "completed", "abandoned"] as const satisfies readonly Enums.AttemptStatus[];
 export const ATTEMPT_TYPE_VALUES = ["reading", "listening", "writing", "speaking", "shadowing", "flashcard", "benchmark", "dictation", "lesson", "exam"] as const satisfies readonly Enums.AttemptType[];
 export const CEFR_VALUES = ["A1", "A2", "B1", "B2", "C1", "C2"] as const satisfies readonly Enums.CEFR[];
+export const COACHING_TIP_VALUES = ["final_consonant", "theta_to_t", "eth_to_d", "esh_to_s", "ch_to_tr", "l_to_n", "ng_to_n", "v_to_w", "z_to_s", "b_to_p", "f_to_p", "long_i_to_short_i", "ae_to_e", "t_to_k", "t_to_p", "d_to_w", "ng_to_l"] as const satisfies readonly Enums.CoachingTip[];
 export const CONTENT_TYPE_VALUES = ["lesson", "video", "story", "exam"] as const satisfies readonly Enums.ContentType[];
 export const CONVERSATION_MODE_VALUES = ["free_talk", "roleplay"] as const satisfies readonly Enums.ConversationMode[];
 export const CONVERSATION_REPORT_CATEGORY_VALUES = ["session_error", "audio_problem", "billing", "other"] as const satisfies readonly Enums.ConversationReportCategory[];
@@ -35,6 +35,6 @@ export const SUBSCRIPTION_STATUS_VALUES = ["pending", "active", "expired", "canc
 export const TURN_ROLE_VALUES = ["user", "ai"] as const satisfies readonly Enums.TurnRole[];
 export const USAGE_EVENT_STATUS_VALUES = ["reserved", "committed", "released", "expired"] as const satisfies readonly Enums.UsageEventStatus[];
 export const USAGE_PERIOD_VALUES = ["day", "month", "total"] as const satisfies readonly Enums.UsagePeriod[];
-export const USAGE_REF_TYPE_VALUES = ["conversation", "exam_attempt", "writing_activity"] as const satisfies readonly Enums.UsageRefType[];
+export const USAGE_REF_TYPE_VALUES = ["conversation", "writing_activity"] as const satisfies readonly Enums.UsageRefType[];
 export const VOCABULARY_PART_OF_SPEECH_VALUES = ["noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "interjection", "determiner", "phrase", "idiom", "phrasal_verb"] as const satisfies readonly Enums.VocabularyPartOfSpeech[];
 export const VOCABULARY_SORT_VALUES = ["recent", "alphabetical", "interval"] as const satisfies readonly Enums.VocabularySort[];

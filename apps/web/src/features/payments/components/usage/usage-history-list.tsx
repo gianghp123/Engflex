@@ -22,10 +22,6 @@ export function usageActionLabel(action: string): string {
 			return m["payments.usage.actions.free_talk_start"]();
 		case "scenario_start":
 			return m["payments.usage.actions.scenario_start"]();
-		case "exam_ai_review":
-			return m["payments.usage.actions.exam_ai_review"]();
-		case "study_plan":
-			return m["payments.usage.actions.study_plan"]();
 		case "writing_score":
 			return m["payments.usage.actions.writing_score"]();
 		default:

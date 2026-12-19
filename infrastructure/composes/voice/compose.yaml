@@ -21,11 +21,14 @@ services:
       - LLM_API_KEY=${LLM_API_KEY}
       - LLM_BASE_URL=${LLM_BASE_URL}
       - LLM_MODEL=${LLM_MODEL}
+      # gpt-oss on Groq defaults to medium; low keeps voice replies fast and
+      # stops reasoning from consuming the max_tokens budget.
+      - LLM_REASONING_EFFORT=${LLM_REASONING_EFFORT:-low}
       - TTS_API_KEY=${TTS_API_KEY}
       - VOICE_MODEL=${VOICE_MODEL}
       - MALE_VOICE_ID=${MALE_VOICE_ID}
       - FEMALE_VOICE_ID=${FEMALE_VOICE_ID}
-      - MAX_DURATION_SEC=${MAX_DURATION_SEC:-3600}
+      - MAX_DURATION_SEC=${MAX_DURATION_SEC:-1200}
       - IDLE_TIMEOUT_SEC=${IDLE_TIMEOUT_SEC:-300}
       - PIPECAT_ICE_SERVERS=${PIPECAT_ICE_SERVERS}
       - MAX_SESSIONS=${MAX_SESSIONS:-10}
