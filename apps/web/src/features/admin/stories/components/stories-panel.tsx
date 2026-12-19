@@ -62,9 +62,11 @@ import { m } from "#/paraglide/messages";
  *  still works, this is just an alternative to typing one in. */
 function UploadButton({
 	accept,
+	slug,
 	onUploaded,
 }: {
 	accept: string;
+	slug: string;
 	onUploaded: (url: string) => void;
 }) {
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -81,10 +83,13 @@ function UploadButton({
 					const file = event.target.files?.[0];
 					event.target.value = "";
 					if (!file) return;
-					uploadMutation.mutate(file, {
-						onSuccess: ({ url }) => onUploaded(url),
-						onError: () => toast.error(m["admin.toast.error"]()),
-					});
+					uploadMutation.mutate(
+						{ file, slug },
+						{
+							onSuccess: ({ url }) => onUploaded(url),
+							onError: () => toast.error(m["admin.toast.error"]()),
+						},
+					);
 				}}
 			/>
 			<Button
@@ -610,6 +615,7 @@ export function StoriesPanel() {
 							/>
 							<UploadButton
 								accept="image/*"
+								slug={form.slug.trim()}
 								onUploaded={(url) =>
 									setForm((current) => ({ ...current, thumbnailUrl: url }))
 								}
@@ -631,6 +637,7 @@ export function StoriesPanel() {
 							/>
 							<UploadButton
 								accept="audio/*"
+								slug={form.slug.trim()}
 								onUploaded={(url) =>
 									setForm((current) => ({ ...current, audioUrl: url }))
 								}

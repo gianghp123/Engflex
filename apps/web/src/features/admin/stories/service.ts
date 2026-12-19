@@ -49,8 +49,12 @@ export function deleteStory(id: string): Promise<void> {
 	return api<void>(API_ROUTES.STORIES.BY_ID(id), { method: "DELETE" });
 }
 
-export function uploadStoryAsset(file: File): Promise<{ url: string }> {
+export function uploadStoryAsset(
+	file: File,
+	slug: string,
+): Promise<{ url: string }> {
 	const form = new FormData();
+	form.append("slug", slug);
 	form.append("file", file);
 	return api<{ url: string }>(API_ROUTES.STORIES.UPLOAD, {
 		method: "POST",
