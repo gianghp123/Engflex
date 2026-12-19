@@ -8,6 +8,8 @@
  * attempts — nested (not embedded: tygo can't resolve an embedded
  * cross-package field) so the detail page never has to correlate two lists
  * by id client-side.
+ * swaggertype is required: swag cannot resolve cross-package selector types
+ * in struct fields, so it fails `swag init` without these overrides.
  */
 export interface SubscriptionWithTransactions {
   subscription: Subscription;
