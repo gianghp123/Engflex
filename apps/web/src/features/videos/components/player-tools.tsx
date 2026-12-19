@@ -46,7 +46,7 @@ export function PlayerTools({
 		<div className="flex items-center gap-1">
 			{rates ? (
 				<select
-					className="field h-8 w-auto"
+					className="h-8 w-auto cursor-pointer rounded-xl border-2 border-input bg-card px-2.5 py-0 text-sm font-semibold text-foreground focus:border-primary focus:outline-3 focus:outline-offset-2 focus:outline-ring"
 					value={speed}
 					aria-label={m["videos.practice.player.speed"]({ speed })}
 					onChange={(event) => onSelectSpeed?.(Number(event.target.value))}

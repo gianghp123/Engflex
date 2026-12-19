@@ -176,7 +176,20 @@ func TestVideoAttemptService_Pronounce(t *testing.T) {
 
 func TestVideoAttemptService_Pronounce_PersistsScoreOntoAttempt(t *testing.T) {
 	audio := []byte("fake-webm")
-	want := &conversationsresponses.PronounceResult{Score: 73, Transcription: "please call me back", Feedback: "nice work"}
+	want := &conversationsresponses.PronounceResult{
+		Score:         73,
+		Transcription: "please call me back",
+		Feedback:      "nice work",
+		Errors: []conversationsresponses.MispronouncedWord{
+			{
+				Word:       "call",
+				Expected:   "kɔːl",
+				Heard:      "kɑːl",
+				Confidence: 0.4,
+				Phones:     []conversationsresponses.PhoneDetail{{Expected: "ɔː", Heard: "ɑː", Confidence: 0.5}},
+			},
+		},
+	}
 
 	transcripts := mocks.NewMockVideoTranscriptRepository(t)
 	attempts := mocks.NewMockAttemptRepository(t)
@@ -219,5 +232,13 @@ func TestVideoAttemptService_Pronounce_PersistsScoreOntoAttempt(t *testing.T) {
 	assert.InDelta(t, 73, line.Score, 0.001)
 	assert.Equal(t, "nice work", line.Feedback)
 	assert.Equal(t, "please call me back", line.Transcription)
+	require.Len(t, line.Errors, 1)
+	assert.Equal(t, "call", line.Errors[0].Word)
+	assert.Equal(t, "kɔːl", line.Errors[0].Expected)
+	assert.Equal(t, "kɑːl", line.Errors[0].Heard)
+	assert.Equal(t, got.Errors[0].Tip, line.Errors[0].Tip)
+	require.Len(t, line.Errors[0].Phones, 1)
+	assert.Equal(t, "ɔː", line.Errors[0].Phones[0].Expected)
+	assert.Equal(t, "ɑː", line.Errors[0].Phones[0].Heard)
 	assert.False(t, line.AttemptedAt.IsZero())
 }

@@ -128,15 +128,14 @@
       "transcript": {
         "title": "Transcript",
         "progress": "{value}%",
-        "item": "Sentence {index}",
-        "edit": "Edit sentence"
+        "item": "Sentence {index}"
       },
       "preferences": {
         "description": "Changes apply immediately and are remembered in this browser.",
         "speed": "Playback speed",
         "transcript": "Show transcript",
         "video": "Show video",
-        "largeVideo": "Large video",
+        "largeVideo": "Enlarge",
         "reset": "Restore defaults"
       },
       "shortcuts": {
@@ -162,7 +161,7 @@
       },
       "controls": {
         "autoPause": "Auto pause",
-        "largeVideo": "Large video",
+        "largeVideo": "Enlarge",
         "start": "Start"
       },
       "record": {
@@ -175,7 +174,8 @@
       },
       "transcript": {
         "phonetic": "IPA",
-        "translation": "Translation"
+        "translation": "Translation",
+        "score": "{score}/100"
       }
     },
     "category": {

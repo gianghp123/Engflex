@@ -1,5 +1,13 @@
 import { cn } from "cn";
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { Pause, Play } from "lucide-react";
+import {
+	forwardRef,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from "react";
+import { m } from "#/paraglide/messages";
 
 /**
  * The embed's methods (setPlaybackRate, seekTo, ...) attach asynchronously
@@ -48,6 +56,7 @@ export interface YouTubePlayerProps {
 	onPlayPastEnd?: () => void;
 	onPlayingChange?: (playing: boolean) => void;
 	onRateChange?: (rate: number) => void;
+	onTogglePlay?: () => void;
 	className?: string;
 }
 
@@ -60,10 +69,12 @@ declare global {
 					videoId?: string;
 					playerVars?: {
 						autoplay?: number;
+						cc_load_policy?: number;
 						controls?: number;
 						disablekb?: number;
 						enablejsapi?: number;
 						fs?: number;
+						iv_load_policy?: number;
 						modestbranding?: number;
 						playsinline?: number;
 						rel?: number;
@@ -101,6 +112,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 			onPlayPastEnd,
 			onPlayingChange,
 			onRateChange,
+			onTogglePlay,
 			className,
 		},
 		ref,
@@ -111,6 +123,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 		const segmentEndRef = useRef<number | null>(null);
 		const isSeekingRef = useRef<boolean>(false);
 		const intervalRef = useRef<number | null>(null);
+		const [isPlaying, setIsPlaying] = useState(false);
 
 		const callbacksRef = useRef({
 			onReady,
@@ -201,10 +214,15 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 						}
 					}
 
-					const effectiveEnd =
-						segmentEndRef.current ??
-						callbacksRef.current.activeSegment?.end ??
-						null;
+					const activeSeg = callbacksRef.current.activeSegment;
+					if (!activeSeg) {
+						segmentEndRef.current = null;
+						segmentStartRef.current = null;
+					}
+
+					const effectiveEnd = activeSeg
+						? (segmentEndRef.current ?? activeSeg.end)
+						: null;
 
 					if (
 						!isSeekingRef.current &&
@@ -240,8 +258,13 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 					videoId,
 					playerVars: {
 						autoplay: 0,
-						controls: 1,
+						cc_load_policy: 0,
+						controls: 0,
+						disablekb: 1,
 						enablejsapi: 1,
+						fs: 0,
+						iv_load_policy: 3,
+						modestbranding: 1,
 						playsinline: 1,
 						rel: 0,
 						origin: window.location.origin,
@@ -253,10 +276,11 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 						},
 						onStateChange: (event) => {
 							if (!isMounted) return;
-							callbacksRef.current.onPlayingChange?.(
+							const nextPlaying =
 								event.data === window.YT?.PlayerState?.PLAYING ||
-									event.data === window.YT?.PlayerState?.BUFFERING,
-							);
+								event.data === window.YT?.PlayerState?.BUFFERING;
+							setIsPlaying(nextPlaying);
+							callbacksRef.current.onPlayingChange?.(nextPlaying);
 							if (event.data === window.YT?.PlayerState?.PLAYING) {
 								const current =
 									playerInstanceRef.current?.getCurrentTime() ?? 0;
@@ -274,6 +298,9 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 										segmentEndRef.current = seg.end;
 										segmentStartRef.current = seg.start;
 									}
+								} else {
+									segmentEndRef.current = null;
+									segmentStartRef.current = null;
 								}
 								startTracking();
 							} else {
@@ -316,14 +343,63 @@ export const YouTubePlayer = forwardRef<YouTubePlayerRef, YouTubePlayerProps>(
 			};
 		}, [videoId]);
 
+		useEffect(() => {
+			if (!activeSegment) {
+				segmentEndRef.current = null;
+				segmentStartRef.current = null;
+			}
+		}, [activeSegment]);
+
+		const handleOverlayClick = () => {
+			if (onTogglePlay) {
+				onTogglePlay();
+				return;
+			}
+			if (isPlaying) {
+				segmentEndRef.current = null;
+				segmentStartRef.current = null;
+				isSeekingRef.current = false;
+				safePlayerCall(() => playerInstanceRef.current?.pauseVideo());
+			} else {
+				safePlayerCall(() => playerInstanceRef.current?.playVideo());
+			}
+		};
+
 		return (
 			<div
-				ref={wrapperRef}
 				className={cn(
-					"relative aspect-video w-full overflow-hidden bg-black",
+					"group relative aspect-video w-full overflow-hidden bg-black",
 					className,
 				)}
-			/>
+			>
+				<div ref={wrapperRef} className="pointer-events-none size-full" />
+				<button
+					type="button"
+					onClick={handleOverlayClick}
+					aria-label={
+						isPlaying
+							? m["videos.dictation.playback.pause"]()
+							: m["videos.practice.video.play"]()
+					}
+					className="absolute inset-0 flex cursor-pointer items-center justify-center bg-transparent focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-ring"
+				>
+					<span
+						aria-hidden="true"
+						className={cn(
+							"btn btn-primary inline-flex size-14 items-center justify-center rounded-full p-0 transition-opacity",
+							isPlaying
+								? "opacity-0 group-hover:opacity-90 group-focus-within:opacity-90"
+								: "opacity-100",
+						)}
+					>
+						{isPlaying ? (
+							<Pause className="size-6" />
+						) : (
+							<Play className="size-6" />
+						)}
+					</span>
+				</button>
+			</div>
 		);
 	},
 );

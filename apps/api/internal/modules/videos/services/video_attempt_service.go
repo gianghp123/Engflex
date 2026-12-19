@@ -333,6 +333,7 @@ func (s *videoAttemptService) persistShadowingScore(ctx context.Context, userID,
 			Score:         dto.Score,
 			Feedback:      dto.Feedback,
 			Transcription: dto.Transcription,
+			Errors:        dto.Errors,
 			AttemptedAt:   time.Now(),
 		}
 		encoded, err := json.Marshal(payload)

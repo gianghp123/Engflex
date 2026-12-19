@@ -128,15 +128,14 @@
       "transcript": {
         "title": "Bản chép",
         "progress": "{value}%",
-        "item": "Câu {index}",
-        "edit": "Sửa câu"
+        "item": "Câu {index}"
       },
       "preferences": {
         "description": "Thay đổi áp dụng ngay và được ghi nhớ trên trình duyệt này.",
         "speed": "Tốc độ phát",
         "transcript": "Hiện bản chép lời",
         "video": "Hiện video",
-        "largeVideo": "Video lớn",
+        "largeVideo": "Phóng to",
         "reset": "Khôi phục mặc định"
       },
       "shortcuts": {
@@ -162,7 +161,7 @@
       },
       "controls": {
         "autoPause": "Tự động dừng",
-        "largeVideo": "Video kích thước lớn",
+        "largeVideo": "Phóng to",
         "start": "Bắt đầu"
       },
       "record": {
@@ -175,7 +174,8 @@
       },
       "transcript": {
         "phonetic": "IPA",
-        "translation": "Dịch"
+        "translation": "Dịch",
+        "score": "{score}/100"
       }
     },
     "category": {

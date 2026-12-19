@@ -58,7 +58,23 @@ export function checkDictation(
 	const hardAnswers = new Array<string | undefined>(expected.length);
 	if (level === "hard") {
 		const unrevealed = positions.filter((pos) => !validRevealed.has(pos));
-		if (typed.length === expected.length || validRevealed.size === 0) {
+		let directScore = 0;
+		for (let i = 0; i < expected.length && i < typed.length; i++) {
+			if (typed[i] === normalizeWord(expected[i])) directScore++;
+		}
+		let skipScore = 0;
+		for (let idx = 0; idx < unrevealed.length && idx < typed.length; idx++) {
+			if (typed[idx] === normalizeWord(expected[unrevealed[idx]])) skipScore++;
+		}
+		// Keep index-for-index alignment by default while typing so revealing
+		// an earlier word never shifts typed word 1 onto word 2. Only switch to
+		// skipping revealed positions when that alignment clearly matches better.
+		const useDirect =
+			validRevealed.size === 0 ||
+			typed.length >= expected.length ||
+			typed.length > unrevealed.length ||
+			directScore >= skipScore;
+		if (useDirect) {
 			for (let i = 0; i < expected.length && i < typed.length; i++) {
 				hardAnswers[i] = typed[i];
 			}

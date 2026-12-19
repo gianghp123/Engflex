@@ -59,12 +59,13 @@ type VideoPronunciationResult struct {
 
 // ShadowingLineResult is the persisted summary of one scored take, stored
 // under VideoProgressPayload.Transcripts[transcriptId] alongside dictation's
-// DictationLineResult — only the summary survives (score/feedback/what the
-// engine heard), not the full chip/curve detail the live panel renders once
-// and never needs again.
+// DictationLineResult — keeps the score, feedback, heard transcription, and
+// flagged word errors so revisiting a line or reloading shows which words were
+// mispronounced, without persisting the heavier curve/prosody payloads.
 type ShadowingLineResult struct {
-	Score         float64   `json:"score"`
-	Feedback      string    `json:"feedback"`
-	Transcription string    `json:"transcription"`
-	AttemptedAt   time.Time `json:"attemptedAt"`
+	Score         float64             `json:"score"`
+	Feedback      string              `json:"feedback"`
+	Transcription string              `json:"transcription"`
+	Errors        []MispronouncedWord `json:"errors,omitempty"`
+	AttemptedAt   time.Time           `json:"attemptedAt"`
 }

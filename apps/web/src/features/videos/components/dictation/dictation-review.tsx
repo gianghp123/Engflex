@@ -15,10 +15,7 @@ export function DictationNotes({
 	return (
 		<div className="flex flex-col gap-1 text-sm">
 			{translation && line.vietnamese ? (
-				<p>
-					<strong>{m["videos.dictation.preferences.translation"]()}</strong>{" "}
-					<span lang="vi">{line.vietnamese}</span>
-				</p>
+				<p lang="vi">{line.vietnamese}</p>
 			) : null}
 			{phonetic && line.phonetic ? (
 				<p>
