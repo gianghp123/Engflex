@@ -22,12 +22,13 @@ import {
 	BookOpen,
 	Eye,
 	EyeOff,
+	FolderUp,
 	Loader2,
 	Pencil,
 	Plus,
 	Trash2,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardShell } from "#/components/common/card-shell";
 import { Pager } from "#/components/common/pager";
@@ -62,6 +63,7 @@ import {
 	useCreateExamTest,
 	useDeleteExamCategory,
 	useDeleteExamTest,
+	useImportToeicLocal,
 	usePublishExamTest,
 	useUnpublishExamTest,
 	useUpdateExamCategory,
@@ -176,6 +178,18 @@ export function AdminExams({
 	const createCategory = useCreateExamCategory();
 	const updateCategory = useUpdateExamCategory();
 	const deleteCategory = useDeleteExamCategory();
+
+	const [importOpen, setImportOpen] = useState(false);
+	const [importForm, setImportForm] = useState({
+		categorySlug: "",
+		categoryTitle: "",
+		testSlug: "",
+	});
+	const [importContent, setImportContent] = useState<File | null>(null);
+	const [importFiles, setImportFiles] = useState<File[]>([]);
+	const [importError, setImportError] = useState<string | null>(null);
+	const importFolderRef = useRef<HTMLInputElement>(null);
+	const importTest = useImportToeicLocal();
 
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [toeicDraft, setToeicDraft] = useState<ExamDraft | null>(null);
@@ -336,6 +350,61 @@ export function AdminExams({
 				setDeletingCategory(null);
 			},
 		});
+	}
+
+	function openImportDialog() {
+		setImportError(null);
+		setImportForm({ categorySlug: "", categoryTitle: "", testSlug: "" });
+		setImportContent(null);
+		setImportFiles([]);
+		setImportOpen(true);
+	}
+
+	function handleFolderSelected(fileList: FileList | null) {
+		const picked = Array.from(fileList ?? []);
+		const content = picked.find((file) => file.name === "content.json");
+		const rest = picked.filter((file) => file.name !== "content.json");
+		setImportContent(content ?? null);
+		setImportFiles(rest);
+		setImportError(content ? null : m["admin.exams.import.missingContent"]());
+	}
+
+	function handleImportSubmit() {
+		const categorySlug = importForm.categorySlug.trim();
+		const categoryTitle = importForm.categoryTitle.trim();
+		const testSlug = importForm.testSlug.trim();
+		if (
+			!EXAM_SLUG_PATTERN.test(categorySlug) ||
+			!categoryTitle ||
+			!EXAM_SLUG_PATTERN.test(testSlug) ||
+			!importContent
+		) {
+			setImportError(m["admin.exams.import.invalidForm"]());
+			return;
+		}
+		setImportError(null);
+		importTest.mutate(
+			{
+				categorySlug,
+				categoryTitle,
+				testSlug,
+				content: importContent,
+				files: importFiles,
+			},
+			{
+				onSuccess: () => {
+					toast.success(m["admin.exams.import.success"]());
+					setImportOpen(false);
+				},
+				onError: (error) => {
+					if (error instanceof ApiError) {
+						setImportError(error.message);
+						return;
+					}
+					toast.error(m["admin.toast.error"]());
+				},
+			},
+		);
 	}
 
 	function handleSaveToeic(saved: ExamDraft) {
@@ -669,10 +738,22 @@ export function AdminExams({
 						</SelectContent>
 					</Select>
 				</div>
-				<Button className="w-full sm:w-auto" onClick={openCreateCategory}>
-					<Plus data-icon="inline-start" />
-					{m["admin.actions.create"]()} — {m["admin.exams.page.categories"]()}
-				</Button>
+				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+					{examType === "toeic" ? (
+						<Button
+							className="w-full sm:w-auto"
+							variant="outline"
+							onClick={openImportDialog}
+						>
+							<FolderUp data-icon="inline-start" />
+							{m["admin.exams.import.trigger"]()}
+						</Button>
+					) : null}
+					<Button className="w-full sm:w-auto" onClick={openCreateCategory}>
+						<Plus data-icon="inline-start" />
+						{m["admin.actions.create"]()} — {m["admin.exams.page.categories"]()}
+					</Button>
+				</div>
 			</div>
 
 			<CardShell
@@ -976,6 +1057,73 @@ export function AdminExams({
 						</Field>
 					) : null}
 					{categoryError && <FieldError>{categoryError}</FieldError>}
+				</ResourceFormDialog>
+			)}
+
+			{importOpen && (
+				<ResourceFormDialog
+					open
+					title={m["admin.exams.import.title"]()}
+					description={m["admin.exams.import.description"]()}
+					onOpenChange={(open) => {
+						if (!open) setImportOpen(false);
+					}}
+					pending={importTest.isPending}
+					onSubmit={handleImportSubmit}
+				>
+					<AuthorField
+						label={m["admin.exams.import.categorySlug"]()}
+						value={importForm.categorySlug}
+						onChange={(categorySlug) =>
+							setImportForm({ ...importForm, categorySlug })
+						}
+					/>
+					<AuthorField
+						label={m["admin.exams.import.categoryTitle"]()}
+						value={importForm.categoryTitle}
+						onChange={(categoryTitle) =>
+							setImportForm({ ...importForm, categoryTitle })
+						}
+					/>
+					<AuthorField
+						label={m["admin.exams.import.testSlug"]()}
+						value={importForm.testSlug}
+						onChange={(testSlug) => setImportForm({ ...importForm, testSlug })}
+					/>
+					<Field>
+						<FieldLabel>{m["admin.exams.import.chooseFolder"]()}</FieldLabel>
+						<input
+							ref={importFolderRef}
+							type="file"
+							// @ts-expect-error webkitdirectory is a non-standard attribute, not in React's input types
+							webkitdirectory=""
+							multiple
+							className="hidden"
+							onChange={(event) => {
+								handleFolderSelected(event.target.files);
+								event.target.value = "";
+							}}
+						/>
+						<div className="flex items-center gap-3">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => importFolderRef.current?.click()}
+							>
+								<FolderUp data-icon="inline-start" />
+								{m["admin.exams.import.chooseFolder"]()}
+							</Button>
+							<span className="text-sm text-muted-foreground">
+								{importContent
+									? m["admin.exams.import.filesSelected"]({
+											count: importFiles.length + 1,
+										})
+									: m["admin.exams.import.noFolderChosen"]()}
+							</span>
+						</div>
+					</Field>
+					{importError && <FieldError>{importError}</FieldError>}
 				</ResourceFormDialog>
 			)}
 

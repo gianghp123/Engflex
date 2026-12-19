@@ -140,3 +140,26 @@ export function uploadExamMedia(input: {
 		body: form,
 	});
 }
+
+/** Imports a TOEIC test straight from a folder (content.json + every image/
+ *  audio file it references) — the browser equivalent of
+ *  scripts/import_toeic_local.py. Skips the release review gate that
+ *  import_toeic.py enforces, so the test always lands as draft. */
+export function importToeicLocal(input: {
+	categorySlug: string;
+	categoryTitle: string;
+	testSlug: string;
+	content: File;
+	files: File[];
+}): Promise<ExamAuthoringTest> {
+	const form = new FormData();
+	form.append("categorySlug", input.categorySlug);
+	form.append("categoryTitle", input.categoryTitle);
+	form.append("testSlug", input.testSlug);
+	form.append("content", input.content);
+	for (const file of input.files) form.append("files", file);
+	return api<ExamAuthoringTest>(API_ROUTES.EXAMS.TESTS.IMPORT_TOEIC_LOCAL, {
+		method: "POST",
+		body: form,
+	});
+}

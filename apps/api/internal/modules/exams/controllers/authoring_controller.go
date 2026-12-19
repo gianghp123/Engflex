@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"path"
 	"regexp"
@@ -18,12 +19,22 @@ import (
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
+	"engflex-api/internal/exams/toeic"
 	"engflex-api/internal/logger"
 	"engflex-api/internal/modules/exams/dtos/requests"
 	"engflex-api/internal/modules/exams/dtos/responses"
 	"engflex-api/internal/modules/exams/services"
 	"engflex-api/internal/storage"
 )
+
+// maxImportTotalBytes caps the combined size of every image/audio file in
+// one folder-import request (a full TOEIC LR test's audio + 11 images runs
+// well under this).
+const maxImportTotalBytes = 200 * 1024 * 1024
+
+// maxImportFileCount caps how many media files one folder-import request
+// may carry, independent of their combined size.
+const maxImportFileCount = 300
 
 // maxContentBytes caps one uploaded question document. A full TOEIC test
 // is a few hundred kilobytes; this leaves generous headroom while keeping
@@ -298,4 +309,210 @@ func (h *AuthoringController) UploadMedia(c *gin.Context) {
 		Type:     mediaType,
 		URL:      "/api/media/" + sourceID,
 	})
+}
+
+// ImportTOEICLocal godoc
+// @Summary      Import a TOEIC test from a content.json + images/audio folder (admin)
+// @Description  Accepts the plain export shape (no provenance/validation review
+// @Description  sidecars) — the browser equivalent of scripts/import_toeic_local.py.
+// @Tags         exams
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        categorySlug formData string true "exam category slug"
+// @Param        categoryTitle formData string true "exam category title"
+// @Param        testSlug formData string true "new test's slug"
+// @Param        content formData file true "content.json"
+// @Param        files formData file true "every image/audio file referenced by content.json" collectionFormat(multi)
+// @Success      201 {object} common.ApiResponse{data=responses.AuthoringTest}
+// @Router       /exam-tests/import-toeic-local [post]
+func (h *AuthoringController) ImportTOEICLocal(c *gin.Context) {
+	if h.storage == nil {
+		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
+		return
+	}
+	categorySlug := strings.TrimSpace(c.PostForm("categorySlug"))
+	categoryTitle := strings.TrimSpace(c.PostForm("categoryTitle"))
+	testSlug := strings.TrimSpace(c.PostForm("testSlug"))
+	if !mediaSlugPattern.MatchString(categorySlug) || !mediaSlugPattern.MatchString(testSlug) {
+		common.Fail(c, common.BadRequest("categorySlug and testSlug must be lowercase words separated by single hyphens"))
+		return
+	}
+	if categoryTitle == "" {
+		common.Fail(c, common.BadRequest("categoryTitle is required"))
+		return
+	}
+
+	contentFile, err := c.FormFile("content")
+	if err != nil {
+		common.Fail(c, common.BadRequest("content.json file is required"))
+		return
+	}
+	contentRaw, err := readFormFile(contentFile, maxContentBytes)
+	if err != nil {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "content.json too large or unreadable"))
+		return
+	}
+	parsed, err := toeic.ParseContent(contentRaw)
+	if err != nil {
+		common.Fail(c, common.UnprocessableEntity(err.Error()))
+		return
+	}
+
+	form, err := c.MultipartForm()
+	if err != nil {
+		common.Fail(c, common.BadRequest("expected multipart/form-data"))
+		return
+	}
+	files := form.File["files"]
+	if len(files) == 0 {
+		common.Fail(c, common.BadRequest("no media files uploaded"))
+		return
+	}
+	if len(files) > maxImportFileCount {
+		common.Fail(c, common.BadRequest("too many files in one import"))
+		return
+	}
+	byBasename := make(map[string]*multipart.FileHeader, len(files))
+	var totalSize int64
+	for _, fh := range files {
+		totalSize += fh.Size
+		if totalSize > maxImportTotalBytes {
+			common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "upload too large"))
+			return
+		}
+		byBasename[path.Base(fh.Filename)] = fh
+	}
+
+	// Resolve every declared asset (plus the audio track) to an uploaded
+	// file, verify its hash against what content.json declares, and upload
+	// it under the exact key convention UploadMedia already uses, so an
+	// import and a manual per-asset upload land in the same shape.
+	rewrite := make(map[string]string, len(parsed.Assets))
+	for _, asset := range parsed.Assets {
+		basename := path.Base(asset.SourceID)
+		fh, ok := byBasename[basename]
+		if !ok {
+			common.Fail(c, common.BadRequest("missing uploaded file for "+basename))
+			return
+		}
+		data, err := readFormFile(fh, maxMediaUploadBytes)
+		if err != nil {
+			common.Fail(c, common.New(http.StatusRequestEntityTooLarge, basename+" too large or unreadable"))
+			return
+		}
+		sum := sha256.Sum256(data)
+		hash := hex.EncodeToString(sum[:])
+		if !strings.EqualFold(hash, asset.SHA256) {
+			common.Fail(c, common.UnprocessableEntity("hash mismatch for "+basename+" — file does not match content.json"))
+			return
+		}
+		ext := strings.ToLower(path.Ext(basename))
+		if ext == ".jpeg" {
+			ext = ".jpg"
+		}
+		var folder, fallbackMIME string
+		switch ext {
+		case ".mp3":
+			folder, fallbackMIME = "audio", "audio/mpeg"
+		case ".jpg":
+			folder, fallbackMIME = "images", "image/jpeg"
+		case ".png":
+			folder, fallbackMIME = "images", "image/png"
+		case ".webp":
+			folder, fallbackMIME = "images", "image/webp"
+		case ".gif":
+			folder, fallbackMIME = "images", "image/gif"
+		default:
+			common.Fail(c, common.BadRequest("unsupported media format: "+basename))
+			return
+		}
+		suffix := strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
+		objectKey := fmt.Sprintf("%s/%s/%s/%s-%s%s", categorySlug, testSlug, folder, testSlug, suffix, ext)
+		contentType := fh.Header.Get("Content-Type")
+		if contentType == "" {
+			contentType = fallbackMIME
+		}
+		if err := h.storage.Upload(c.Request.Context(), "toeic", objectKey, bytes.NewReader(data), int64(len(data)), contentType); err != nil {
+			logger.Report(c.Request.Context(), "toeic import media upload failed", common.Internal(), "key", objectKey, "error", err)
+			common.Fail(c, common.Internal())
+			return
+		}
+		rewrite[asset.SourceID] = "toeic/" + objectKey
+	}
+
+	rewritten, err := rewriteAssetIDs(contentRaw, rewrite)
+	if err != nil {
+		logger.Report(c.Request.Context(), "toeic import content rewrite failed", common.Internal(), "error", err)
+		common.Fail(c, common.Internal())
+		return
+	}
+	if _, err := toeic.ParseContent(rewritten); err != nil {
+		logger.Report(c.Request.Context(), "toeic import rewritten content invalid", common.Internal(), "error", err)
+		common.Fail(c, common.Internal())
+		return
+	}
+
+	draft, err := h.authoring.ImportTOEICLocal(c.Request.Context(), categorySlug, categoryTitle, testSlug, parsed.TestID, parsed.Title, rewritten)
+	if err != nil {
+		common.Fail(c, err)
+		return
+	}
+	common.Created(c, "exam test imported", toAuthoringDTO(draft))
+}
+
+// rewriteAssetIDs walks content.json's parsed JSON tree and replaces every
+// string value found under an "assetId", "sourceId", or "audioAssetId" key
+// with its uploaded counterpart from rewrite — the Go equivalent of the
+// Python import pipeline's relocate_content, keeping everything else
+// (questions, answer keys, transcripts) byte-identical.
+func rewriteAssetIDs(raw []byte, rewrite map[string]string) ([]byte, error) {
+	var generic any
+	if err := json.Unmarshal(raw, &generic); err != nil {
+		return nil, err
+	}
+	var visit func(any) any
+	visit = func(value any) any {
+		switch v := value.(type) {
+		case map[string]any:
+			out := make(map[string]any, len(v))
+			for key, child := range v {
+				if s, ok := child.(string); ok && (key == "assetId" || key == "sourceId" || key == "audioAssetId") {
+					if mapped, found := rewrite[s]; found {
+						out[key] = mapped
+						continue
+					}
+				}
+				out[key] = visit(child)
+			}
+			return out
+		case []any:
+			out := make([]any, len(v))
+			for i, child := range v {
+				out[i] = visit(child)
+			}
+			return out
+		default:
+			return value
+		}
+	}
+	return json.Marshal(visit(generic))
+}
+
+// readFormFile reads one multipart file fully, rejecting anything over max
+// (the +1 lets us distinguish "exactly max" from "over max" with one read).
+func readFormFile(fh *multipart.FileHeader, max int64) ([]byte, error) {
+	f, err := fh.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > max {
+		return nil, fmt.Errorf("file exceeds size limit")
+	}
+	return data, nil
 }

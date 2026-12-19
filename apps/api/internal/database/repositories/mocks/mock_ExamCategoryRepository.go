@@ -296,6 +296,74 @@ func (_c *MockExamCategoryRepository_GetByID_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// GetBySlug provides a mock function for the type MockExamCategoryRepository
+func (_mock *MockExamCategoryRepository) GetBySlug(ctx context.Context, slug string) (*models.ExamCategory, error) {
+	ret := _mock.Called(ctx, slug)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetBySlug")
+	}
+
+	var r0 *models.ExamCategory
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*models.ExamCategory, error)); ok {
+		return returnFunc(ctx, slug)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *models.ExamCategory); ok {
+		r0 = returnFunc(ctx, slug)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.ExamCategory)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, slug)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockExamCategoryRepository_GetBySlug_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetBySlug'
+type MockExamCategoryRepository_GetBySlug_Call struct {
+	*mock.Call
+}
+
+// GetBySlug is a helper method to define mock.On call
+//   - ctx context.Context
+//   - slug string
+func (_e *MockExamCategoryRepository_Expecter) GetBySlug(ctx any, slug any) *MockExamCategoryRepository_GetBySlug_Call {
+	return &MockExamCategoryRepository_GetBySlug_Call{Call: _e.mock.On("GetBySlug", ctx, slug)}
+}
+
+func (_c *MockExamCategoryRepository_GetBySlug_Call) Run(run func(ctx context.Context, slug string)) *MockExamCategoryRepository_GetBySlug_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_GetBySlug_Call) Return(examCategory *models.ExamCategory, err error) *MockExamCategoryRepository_GetBySlug_Call {
+	_c.Call.Return(examCategory, err)
+	return _c
+}
+
+func (_c *MockExamCategoryRepository_GetBySlug_Call) RunAndReturn(run func(ctx context.Context, slug string) (*models.ExamCategory, error)) *MockExamCategoryRepository_GetBySlug_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockExamCategoryRepository
 func (_mock *MockExamCategoryRepository) List(ctx context.Context, f repositories.ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error) {
 	ret := _mock.Called(ctx, f)

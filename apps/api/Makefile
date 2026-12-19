@@ -15,7 +15,7 @@ SEED_DEPS := --with minio --with python-dotenv --with "psycopg[binary]" --with r
 BUNDLE_ID ?= $(shell date -u +%Y-%m-%d)-$(shell git rev-parse --short=12 HEAD)
 BUNDLE_DIR ?= ../../tmp/engflex-seed-bundle
 
-.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio run
+.PHONY: migration-create migration-up migration-down migration-status migration-reset mocks contracts swagger seed-audio seed-ipa seed-stories seed-bundle seed-upload seed-local seed-local-dry seed-clean pronounce-image pronounce-warm minimal-pair-audio import-toeic-local run
 
 # usage: make migration-create name=your_migration_name
 migration-create:
@@ -82,6 +82,12 @@ minimal-pair-audio:
 # Seed stories from source JSON with edge-tts audio and DeepSeek translation.
 seed-stories:
 	@uv run --with edge-tts --with "psycopg[binary]" --with python-dotenv --with requests scripts/seed_stories.py
+
+# Import a local TOEIC test folder (content.json + images/ + audio/) straight
+# into the dev DB/MinIO, skipping the release review gate. Local/dev only.
+# usage: make import-toeic-local ARGS="--source-root /path/to/folder --category-slug x --category-title 'X' --test-slug y"
+import-toeic-local:
+	@uv run --with mutagen --with pillow --with minio --with "psycopg[binary]" --with python-dotenv scripts/import_toeic_local.py $(ARGS)
 
 # Local content seed from the private bundle: exams (TOEIC + IELTS), stories,
 # and the preinstalled dictionary lexicon, idempotent.

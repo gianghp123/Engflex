@@ -255,6 +255,21 @@
         "copied": "Đã sao chép sourceId",
         "preview": "Mở media"
       },
+      "import": {
+        "trigger": "Nhập từ thư mục",
+        "title": "Nhập đề TOEIC từ thư mục",
+        "description": "Chọn một thư mục chứa content.json cùng các file images/ và audio/. Đề sẽ được tạo ở dạng bản nháp; hãy kiểm tra và xuất bản sau.",
+        "categorySlug": "Slug bộ đề",
+        "categoryTitle": "Tiêu đề bộ đề",
+        "testSlug": "Slug đề thi",
+        "chooseFolder": "Chọn thư mục",
+        "noFolderChosen": "Chưa chọn thư mục",
+        "filesSelected": "Đã chọn {count} file",
+        "missingContent": "Thư mục đã chọn không có file content.json.",
+        "invalidForm": "Nhập slug bộ đề, tiêu đề bộ đề, slug đề thi hợp lệ rồi chọn thư mục.",
+        "submit": "Nhập",
+        "success": "Đã nhập đề ở dạng bản nháp"
+      },
       "ielts": {
         "editorTitle": "Soạn đề thi IELTS",
         "skillLabel": "Kỹ năng",

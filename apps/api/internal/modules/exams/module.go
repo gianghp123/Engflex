@@ -38,6 +38,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, llmCfg config.LLMConfig, m
 	rg.DELETE("/exam-categories/:id", append(admin, ctl.DeleteCategory)...)
 	rg.GET("/exam-categories/:categoryId/tests", middleware.RequireAuth(), ctl.ListTests)
 	rg.POST("/exam-tests/upload", append(admin, authoringCtl.UploadMedia)...)
+	rg.POST("/exam-tests/import-toeic-local", append(admin, authoringCtl.ImportTOEICLocal)...)
 	rg.GET("/exam-tests/:id", middleware.RequireAuth(), ctl.GetTest)
 	rg.GET("/exam-tests/by-slug/:slug", middleware.RequireAuth(), ctl.GetTestBySlug)
 	rg.POST("/exam-tests/:id/attempts", middleware.RequireAuth(), ctl.Start)
