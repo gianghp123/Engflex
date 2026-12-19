@@ -7,7 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
-from study4_ielts_source import source_skill, validate_ielts_export
+from study4_ielts_batch import classify_discovered_test, slugify_test_slug
+from study4_ielts_source import source_skill, source_sub_type, validate_ielts_export
 
 
 def fixture(skill):
@@ -88,3 +89,37 @@ class IeltsSourceTests(unittest.TestCase):
         data["content"][0]["children"][0]["children"][-1] = {"tag": "input", "class": "correct", "value": "A"}
         with self.assertRaises(ValueError):
             validate_ielts_export(data)
+
+    def test_tag_and_metadata_skill_and_subtype_fallback(self):
+        meta_data = {
+            "source": {
+                "url": "https://study4.com/tests/7777/cambridge-18-test-1/",
+                "tags": ["IELTS Academic", "Listening"],
+            }
+        }
+        self.assertEqual(source_skill(meta_data), "listening")
+        self.assertEqual(source_sub_type(meta_data), "academic")
+
+        gt_data = {
+            "source": {
+                "url": "https://study4.com/tests/7778/some-custom-slug/",
+                "skill": "reading",
+                "tags": ["IELTS General", "Reading"],
+            }
+        }
+        self.assertEqual(source_skill(gt_data), "reading")
+        self.assertEqual(source_sub_type(gt_data), "general_training")
+
+    def test_batch_classifier_skips_writing_speaking_and_keeps_lr(self):
+        self.assertEqual(
+            classify_discovered_test({"slug": "cambridge-18-test-1", "tags": ["IELTS Academic", "Listening"]}),
+            ("listening", "academic", "ielts-academic"),
+        )
+        self.assertEqual(
+            classify_discovered_test({"slug": "gt-sample-1", "tags": ["IELTS General", "Reading"]}),
+            ("reading", "general_training", "ielts-general"),
+        )
+        self.assertIsNone(
+            classify_discovered_test({"slug": "ielts-writing-1", "tags": ["IELTS Academic", "Writing"]})
+        )
+        self.assertEqual(slugify_test_slug("Cambridge_IELTS 18!", "99"), "cambridge-ielts-18")
