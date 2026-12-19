@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_seed_bundle
+import seed_bundle
 
 
 def write(path: Path, data: bytes = b"x") -> None:
@@ -79,52 +80,25 @@ class BuildSeedBundleTests(unittest.TestCase):
             )
             self.assertEqual(["study4/tests/6855"], [r.path for r in records])
 
-    def test_missing_published_story_json_skips_slug_without_partial_dir(self):
-        from minio.error import S3Error
+    def test_copy_stories_archive_missing_source_returns_empty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            imports = build_seed_bundle.copy_stories_archive(root / "bundle", root / "missing.zip")
+            self.assertEqual([], imports)
+            self.assertFalse((root / "bundle/stories").exists())
 
+    def test_lesson_copy_uses_fake_client(self):
         class FakeClient:
             def list_objects(self, bucket, prefix="", recursive=False):
-                yield type("Obj", (), {"object_name": f"{prefix}assets/narration.mp3", "size": 4})()
+                key = f"{prefix}listening/a.mp3"
+                yield type("Obj", (), {"object_name": key, "size": 4})()
             def fget_object(self, bucket, key, path):
-                if bucket == "engflex-seed":
-                    raise S3Error(None, "NoSuchKey", "missing", key, "", "", bucket, key)
                 Path(path).parent.mkdir(parents=True, exist_ok=True)
                 Path(path).write_bytes(b"data")
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            stories = build_seed_bundle.copy_stories(output, FakeClient(), slugs=["too-big"])
-            self.assertEqual([], stories)
-            self.assertFalse((output / "stories/too-big").exists())
-
-    def test_story_and_lesson_copy_use_fake_client(self):
-        class FakeClient:
-            def __init__(self):
-                self.calls = []
-            def list_objects(self, bucket, prefix="", recursive=False):
-                if bucket == "stories":
-                    key = "too-big/assets/narration.mp3"
-                else:
-                    key = f"{prefix}listening/a.mp3"
-                yield type("Obj", (), {"object_name": key, "size": 4})()
-            def fget_object(self, bucket, key, path):
-                self.calls.append((bucket, key, path))
-                Path(path).parent.mkdir(parents=True, exist_ok=True)
-                if bucket == "engflex-seed":
-                    Path(path).write_bytes(b'{"slug":"too-big"}')
-                else:
-                    Path(path).write_bytes(b"data")
-
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory)
-            client = FakeClient()
-            stories = build_seed_bundle.copy_stories(output, client, slugs=["too-big"])
-            self.assertEqual(1, len(stories))
-            self.assertEqual("too-big", stories[0].slug)
-            self.assertTrue((output / "stories/too-big/assets/narration.mp3").is_file())
-            self.assertIn(("engflex-seed", "published/stories/too-big/story.json", str(output / "stories/too-big/story.json")), client.calls)
-            self.assertEqual("too-big", json.loads((output / "stories/too-big/story.json").read_text(encoding="utf-8"))["slug"])
-            count = build_seed_bundle.copy_lesson_audio(output, client)
+            count = build_seed_bundle.copy_lesson_audio(output, FakeClient())
             self.assertEqual(1, count)
             self.assertTrue((output / "lesson-audio/listening/a.mp3").is_file())
 
@@ -238,6 +212,137 @@ class BuildSeedBundleTests(unittest.TestCase):
                 )
             with self.assertRaises(ValueError):
                 build_seed_bundle.copy_ielts_archive(root / "bundle", archive)
+
+    def _story_payload(self, slug: str = "s1", **overrides) -> dict:
+        payload = {
+            "slug": slug,
+            "title": "Story One",
+            "titleVietnamese": "Truyện Một",
+            "cefrLevel": "A1",
+            "topic": "fairy-tale",
+            "thumbnailUrl": f"/api/media/stories/{slug}/assets/cover.webp",
+            "audioUrl": f"/api/media/stories/{slug}/assets/narration.mp3",
+            "duration": 2.0,
+            "sentences": [
+                {
+                    "englishText": "Hello.",
+                    "vietnameseText": "Xin chào.",
+                    "imageUrl": f"/api/media/stories/{slug}/assets/scene-01.webp",
+                    "startTimestamp": 0.0,
+                    "endTimestamp": 2.0,
+                }
+            ],
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_copy_stories_archive_copies_story_and_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "stories.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("stories/s1/story.json", json.dumps(self._story_payload()))
+                zf.writestr("stories/s1/assets/cover.webp", b"cover")
+                zf.writestr("stories/s1/assets/narration.mp3", b"audio")
+                zf.writestr("stories/s1/assets/scene-01.webp", b"scene")
+            output = root / "bundle"
+            imports = build_seed_bundle.copy_stories_archive(output, archive)
+            self.assertEqual(
+                [seed_bundle.SeedImport(kind="story", path="stories/s1/story.json", slug="s1")],
+                imports,
+            )
+            self.assertEqual(b"audio", (output / "stories/s1/assets/narration.mp3").read_bytes())
+            self.assertEqual(b"scene", (output / "stories/s1/assets/scene-01.webp").read_bytes())
+
+    def test_copy_stories_archive_rejects_missing_referenced_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "stories.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("stories/s1/story.json", json.dumps(self._story_payload()))
+                zf.writestr("stories/s1/assets/cover.webp", b"cover")
+                zf.writestr("stories/s1/assets/narration.mp3", b"audio")
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_stories_archive(root / "bundle", archive)
+
+    def test_copy_stories_archive_rejects_slug_mismatch_and_unsafe_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "stories.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("stories/s1/story.json", json.dumps(self._story_payload(slug="other")))
+                zf.writestr("stories/s1/assets/narration.mp3", b"audio")
+                zf.writestr("stories/s1/assets/cover.webp", b"cover")
+                zf.writestr("stories/s1/assets/scene-01.webp", b"scene")
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_stories_archive(root / "bundle", archive)
+            unsafe = root / "unsafe.zip"
+            with zipfile.ZipFile(unsafe, "w") as zf:
+                zf.writestr("stories/../evil/story.json", "{}")
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_stories_archive(root / "bundle", unsafe)
+
+    def test_copy_toeic_archive_copies_packages_media_and_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "toeic.zip"
+            audio = b"audio-bytes"
+            image = b"image-bytes"
+            content = {
+                "testId": "study4_6854",
+                "title": "TOEIC LR Collection 1 Test 3",
+                "audioAssetId": "toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-3/audio/narration.mp3",
+                "assets": [
+                    {
+                        "sourceId": "toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-3/audio/narration.mp3",
+                        "sha256": hashlib.sha256(audio).hexdigest(),
+                    },
+                    {
+                        "sourceId": "toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-3/images/q1.png",
+                        "sha256": hashlib.sha256(image).hexdigest(),
+                    },
+                ],
+            }
+            base = "toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-3"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(f"{base}/content.json", json.dumps(content))
+                zf.writestr(f"{base}/audio/narration.mp3", audio)
+                zf.writestr(f"{base}/images/q1.png", image)
+            output = root / "bundle"
+            imports = build_seed_bundle.copy_toeic_archive(output, archive)
+            self.assertEqual(1, len(imports))
+            self.assertEqual("toeic", imports[0].kind)
+            self.assertEqual(
+                "db/toeic/toeic-lr-collection-1/toeic-lr-collection-1-test-3/content.json",
+                imports[0].path,
+            )
+            self.assertEqual("toeic-lr-collection-1-test-3", imports[0].slug)
+            self.assertEqual("study4_6854", imports[0].source_key)
+            self.assertTrue((output / imports[0].path).is_file())
+            self.assertEqual(audio, (output / f"{base}/audio/narration.mp3").read_bytes())
+            self.assertEqual(image, (output / f"{base}/images/q1.png").read_bytes())
+
+    def test_copy_toeic_archive_rejects_asset_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "toeic.zip"
+            content = {
+                "testId": "study4_6854",
+                "assets": [
+                    {
+                        "sourceId": "toeic/toeic-lr-collection-1/test-3/images/q1.png",
+                        "sha256": "0" * 64,
+                    }
+                ],
+                "audioAssetId": "toeic/toeic-lr-collection-1/test-3/audio/a.mp3",
+            }
+            base = "toeic/toeic-lr-collection-1/test-3"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(f"{base}/content.json", json.dumps(content))
+                zf.writestr(f"{base}/images/q1.png", b"image-bytes")
+                zf.writestr(f"{base}/audio/a.mp3", b"audio-bytes")
+            with self.assertRaises(ValueError):
+                build_seed_bundle.copy_toeic_archive(root / "bundle", archive)
 
     def test_copy_lexicon_bakes_rows_and_returns_import(self):
         rows = [{"term": "run", "definition": "move fast on foot", "details": {"ipa": "ɹʌn"}}]

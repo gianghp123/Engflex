@@ -556,6 +556,54 @@ class RunToeicTests(unittest.TestCase):
         )
         run.assert_called_once()
 
+    def test_run_toeic_seeds_archive_items_without_legacy_import(self):
+        item = seed_bundle.SeedImport(
+            kind="toeic",
+            path="db/toeic/ets-2024/ets-2024-test-02/content.json",
+            slug="ets-2024-test-02",
+            source_key="toeic_2024_test_02",
+        )
+        conn = mock.Mock()
+        with mock.patch.object(
+            seed_from_bundle.seed_local, "seed_toeic"
+        ) as seed_toeic, mock.patch.object(
+            seed_from_bundle.subprocess, "run"
+        ) as run:
+            seed_from_bundle.run_toeic(
+                conn, Path("/tmp/bundle"), [item], apply=True
+            )
+        seed_toeic.assert_called_once_with(
+            conn,
+            True,
+            seed_path=Path(
+                "/tmp/bundle/db/toeic/ets-2024/ets-2024-test-02/content.json"
+            ),
+            source_key="toeic_2024_test_02",
+        )
+        run.assert_not_called()
+
+    def test_plan_keeps_toeic_archive_items_for_upsert(self):
+        manifest = seed_bundle.SeedManifest(
+            schema_version=seed_bundle.SCHEMA_VERSION,
+            bundle_id="b1",
+            created_at="2026-12-05T00:00:00+00:00",
+            git_commit="abc",
+            objects=[],
+            imports=[
+                seed_bundle.SeedImport(
+                    kind="toeic",
+                    path="db/toeic/ets-2024/ets-2024-test-02/content.json",
+                    slug="ets-2024-test-02",
+                    source_key="toeic_2024_test_02",
+                )
+            ],
+        )
+        planned = seed_from_bundle.plan(FakeConn(), manifest, {"toeic"}, False)
+        self.assertEqual(
+            ["db/toeic/ets-2024/ets-2024-test-02/content.json"],
+            [item.path for item in planned["toeic"]],
+        )
+
 
 class PlanOnlyTests(unittest.TestCase):
     def test_default_only_plans_stories(self):

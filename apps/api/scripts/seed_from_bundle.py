@@ -227,6 +227,9 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
         if item.kind not in only:
             continue
         if item.kind == "toeic":
+            if item.path.startswith("db/toeic/"):
+                result["toeic"].append(item)
+                continue
             if item.status == "incomplete" and not allow_incomplete:
                 print(f"skip incomplete {item.path}")
                 continue
@@ -253,7 +256,16 @@ def plan(conn, manifest, only: set[str], allow_incomplete: bool) -> dict:
 
 
 def run_toeic(conn, bundle_dir: Path, items, apply: bool) -> None:
-    test_ids = [Path(item.path).name for item in items]
+    archive_items = [item for item in items if item.path.startswith("db/toeic/")]
+    for item in archive_items:
+        seed_local.seed_toeic(
+            conn,
+            apply,
+            seed_path=bundle_dir / item.path,
+            source_key=item.source_key,
+        )
+    legacy_items = [item for item in items if not item.path.startswith("db/toeic/")]
+    test_ids = [Path(item.path).name for item in legacy_items]
     if not test_ids:
         return
     seed_local.ensure_category(conn, seed_local.TOEIC_CATEGORY, apply)
@@ -479,7 +491,7 @@ def main() -> None:
             planned = plan(conn, manifest, only, args.allow_incomplete)
             print(json.dumps({k: len(v) if isinstance(v, list) else v for k, v in planned.items()}, indent=2))
             if args.apply:
-                runtime_buckets = {b for b in ("lesson-audio", "stories", "ielts") if b in only}
+                runtime_buckets = {b for b in ("lesson-audio", "stories", "ielts", "toeic") if b in only}
                 if client is not None and runtime_buckets:
                     copied = copy_runtime_objects(
                         client, args.bucket, prefix, manifest, apply=True, buckets=runtime_buckets

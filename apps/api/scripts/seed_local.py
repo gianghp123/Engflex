@@ -28,6 +28,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -43,12 +44,30 @@ CRAWL_DIR = ROOT / "docs/crawl"
 DEFAULT_EXAM_REF = "origin/feat/exam/ielts"
 TOEIC_PACKAGE_IDS = ("6853", "6854", "6855", "6856", "6857", "6859", "6860")
 
-TOEIC_CATEGORY = {
-    "slug": "toeic-lr-collection-1",
-    "title": "TOEIC LR Collection 1",
-    "type": "toeic",
-    "sub_type": None,
+TOEIC_CATEGORIES = {
+    "toeic-lr-collection-1": {
+        "slug": "toeic-lr-collection-1",
+        "title": "TOEIC LR Collection 1",
+        "type": "toeic",
+        "sub_type": None,
+    },
+    "ets-2024": {
+        "slug": "ets-2024",
+        "title": "ETS 2024",
+        "type": "toeic",
+        "sub_type": None,
+    },
 }
+TOEIC_CATEGORY = TOEIC_CATEGORIES["toeic-lr-collection-1"]
+
+
+def toeic_category(slug: str) -> dict:
+    try:
+        return TOEIC_CATEGORIES[slug]
+    except KeyError:
+        raise ValueError(f"unknown TOEIC category: {slug!r}") from None
+
+
 IELTS_CATEGORIES = {
     "academic": {
         "slug": "ielts-academic",
@@ -438,6 +457,126 @@ def validate_ielts_content(content: dict) -> None:
         input=json.dumps(content).encode(),
         check=True,
     )
+
+
+def validate_toeic_content(content: dict) -> None:
+    subprocess.run(
+        ["go", "run", "./cmd/validate-toeic"],
+        cwd=API_DIR,
+        input=json.dumps(content).encode(),
+        check=True,
+    )
+
+
+def seed_toeic(
+    conn, apply: bool, seed_path: Path, *, source_key: str | None = None
+) -> None:
+    if not seed_path.is_file():
+        print(f"toeic: seed missing at {seed_path}")
+        return
+    parts = seed_path.resolve().parts
+    if len(parts) < 4 or parts[-1] != "content.json" or parts[-4] != "toeic":
+        raise ValueError(f"toeic: invalid seed path {seed_path}")
+    category_slug, slug = parts[-3], parts[-2]
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        raise ValueError(f"toeic: invalid slug {slug!r}")
+    category = toeic_category(category_slug)
+    content = json.loads(seed_path.read_text(encoding="utf-8"))
+    source_key = source_key or content["testId"]
+    existing = conn.execute(
+        """
+        SELECT t.id, t.slug, t.source_key, t.content, t.status, t.origin,
+               c.slug, t.title, t.skill, t.sub_type
+        FROM exam_tests t
+        JOIN exam_categories c ON c.id = t.category_id
+        WHERE t.slug = %s OR t.source_key = %s
+        """,
+        (slug, source_key),
+    ).fetchall()
+    if existing:
+        if len(existing) != 1:
+            raise SystemExit(f"toeic: {slug} exists multiple times; refusing to overwrite")
+        (
+            existing_id,
+            existing_slug,
+            existing_source_key,
+            existing_content,
+            status,
+            origin,
+            existing_category_slug,
+            _title,
+            _skill,
+            _sub_type,
+        ) = existing[0]
+        same_content = existing_content == content
+        if (
+            same_content
+            and existing_slug == slug
+            and existing_source_key == source_key
+            and status == "published"
+            and existing_category_slug == category["slug"]
+        ):
+            print(f"toeic: {slug} already present")
+            return
+        seed_owned = (
+            existing_slug == slug
+            and origin == "import"
+            and existing_source_key == source_key
+        )
+        if not same_content and not seed_owned:
+            raise SystemExit(
+                f"toeic: {slug} exists with different content; refusing to overwrite"
+            )
+        if apply:
+            validate_toeic_content(content)
+            from psycopg.types.json import Jsonb
+
+            category_id = ensure_category(conn, category, True)
+            with conn.transaction():
+                conn.execute(
+                    """
+                    UPDATE exam_tests
+                    SET category_id = %s, source_key = %s, title = %s, content = %s,
+                        status = 'published', origin = 'import'
+                    WHERE id = %s
+                    """,
+                    (
+                        category_id,
+                        source_key,
+                        content["title"],
+                        Jsonb(content),
+                        existing_id,
+                    ),
+                )
+            print(f"toeic: updated {slug}")
+        else:
+            print(f"toeic: would update {slug} (200 questions)")
+        return
+
+    validate_toeic_content(content)
+    if not apply:
+        print(f"toeic: would import {slug} (200 questions)")
+        return
+
+    from psycopg.types.json import Jsonb
+
+    category_id = ensure_category(conn, category, True)
+    with conn.transaction():
+        conn.execute(
+            """
+            INSERT INTO exam_tests (
+                category_id, source_key, slug, title, content, status
+            ) VALUES (%s, %s, %s, %s, %s, 'published')
+            """,
+            (
+                category_id,
+                source_key,
+                slug,
+                content["title"],
+                Jsonb(content),
+            ),
+        )
+    print(f"toeic: imported {slug}")
 
 
 def seed_exams(conn, apply: bool, exam_ref: str) -> None:

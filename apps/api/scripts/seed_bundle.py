@@ -74,6 +74,8 @@ def target_for(relative_path: str) -> SeedTarget:
         return SeedTarget(kind="runtime", bucket="lesson-audio", key="/".join(parts[1:]))
     if parts[0] == "ielts" and len(parts) >= 5 and parts[3] in {"audio", "images"}:
         return SeedTarget(kind="runtime", bucket="ielts", key="/".join(parts[1:]))
+    if parts[0] == "toeic" and len(parts) >= 5 and parts[3] in {"audio", "images"}:
+        return SeedTarget(kind="runtime", bucket="toeic", key="/".join(parts[1:]))
     if parts[0] in {"study4", "db", "published"}:
         return SeedTarget(kind="seed")
     if parts[0] == "stories" and len(parts) == 3 and parts[2] == "story.json":
@@ -147,6 +149,22 @@ def build_manifest(bundle_dir: Path, bundle_id: str, git_commit: str) -> SeedMan
                     path=obj.path,
                     slug=test_id,
                     source_key=ielts_source_key(test_id),
+                )
+            )
+        elif obj.path.startswith("db/toeic/") and obj.path.endswith("/content.json"):
+            parts = PurePosixPath(obj.path).parts
+            if len(parts) != 5:
+                raise ValueError(f"invalid TOEIC seed path: {obj.path}")
+            content = json.loads((root / obj.path).read_text(encoding="utf-8"))
+            test_id = content.get("testId")
+            if not isinstance(test_id, str) or not test_id:
+                raise ValueError(f"TOEIC seed missing testId: {obj.path}")
+            imports.append(
+                SeedImport(
+                    kind="toeic",
+                    path=obj.path,
+                    slug=parts[3],
+                    source_key=test_id,
                 )
             )
     return SeedManifest(
