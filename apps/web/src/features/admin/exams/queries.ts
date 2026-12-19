@@ -12,6 +12,7 @@ import {
 	deleteExamCategory,
 	deleteExamTest,
 	getAuthoringTest,
+	importToeicLocal,
 	listAdminExamCategories,
 	listAdminExamTests,
 	publishExamTest,
@@ -139,4 +140,8 @@ export function useUnpublishExamTest() {
 
 export function useUploadExamMedia() {
 	return useMutation({ mutationFn: uploadExamMedia });
+}
+
+export function useImportToeicLocal() {
+	return useAuthoringMutation(importToeicLocal);
 }

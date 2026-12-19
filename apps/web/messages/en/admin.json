@@ -253,6 +253,20 @@
         "copied": "Copied sourceId",
         "preview": "Open media"
       },
+      "import": {
+        "trigger": "Import from folder",
+        "title": "Import TOEIC test from folder",
+        "description": "Pick a folder containing content.json plus its images/ and audio/ files. The test is created as a draft; review and publish it afterwards.",
+        "categorySlug": "Category slug",
+        "categoryTitle": "Category title",
+        "testSlug": "Test slug",
+        "chooseFolder": "Choose folder",
+        "noFolderChosen": "No folder chosen",
+        "filesSelected": "{count} files selected",
+        "missingContent": "Selected folder has no content.json file.",
+        "invalidForm": "Fill in a valid category slug, category title, and test slug, then choose a folder.",
+        "success": "Test imported as draft"
+      },
       "ielts": {
         "editorTitle": "Edit IELTS test",
         "skillLabel": "Skill",

@@ -28,6 +28,10 @@ type ExamCategoryRepository interface {
 	// list then hides; unscoped callers keep every category and its total.
 	List(ctx context.Context, f ExamCategoryFilter) ([]*models.ExamCategoryCatalog, error)
 	GetByID(ctx context.Context, id string) (*models.ExamCategory, error)
+	// GetBySlug backs the folder-import flow (ImportTOEICLocal): find an
+	// existing category to import into, or gorm.ErrRecordNotFound so the
+	// caller knows to create one instead.
+	GetBySlug(ctx context.Context, slug string) (*models.ExamCategory, error)
 }
 
 type examCategoryRepository struct{ db *gorm.DB }
@@ -116,6 +120,14 @@ func (r *examCategoryRepository) GetByID(ctx context.Context, id string) (*model
 	}
 	var category models.ExamCategory
 	if err := r.db.WithContext(ctx).First(&category, "exam_categories.id = ?", parsed).Error; err != nil {
+		return nil, err
+	}
+	return &category, nil
+}
+
+func (r *examCategoryRepository) GetBySlug(ctx context.Context, slug string) (*models.ExamCategory, error) {
+	var category models.ExamCategory
+	if err := r.db.WithContext(ctx).First(&category, "slug = ?", slug).Error; err != nil {
 		return nil, err
 	}
 	return &category, nil

@@ -2,12 +2,14 @@ package services
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 
 	"engflex-api/internal/common"
 	"engflex-api/internal/common/enums"
@@ -121,6 +123,56 @@ func (s *AuthoringService) Create(ctx context.Context, req requests.CreateExamTe
 
 	draft := &Draft{Test: m}
 	if err := validateContent(category.Type, m.Content); err != nil {
+		draft.ValidationError = err.Error()
+	}
+	return draft, nil
+}
+
+// ImportTOEICLocal creates (or reuses) a category by slug and inserts a new
+// test whose content has already been validated and had its media
+// references rewritten to real MinIO keys by the controller — this method
+// only owns the DB write, mirroring Create's category/test split. sourceKey
+// is the import's own test identity (e.g. "study4_6852"), never the
+// "admin:<uuid>" namespace reserved for hand-authored tests.
+func (s *AuthoringService) ImportTOEICLocal(ctx context.Context, categorySlug, categoryTitle, testSlug, sourceKey, title string, content []byte) (*Draft, error) {
+	if !slugPattern.MatchString(categorySlug) || !slugPattern.MatchString(testSlug) {
+		return nil, common.BadRequest("categorySlug and testSlug must be lowercase words separated by single hyphens")
+	}
+	category, err := s.categories.GetBySlug(ctx, categorySlug)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			appErr := common.FromDBError(err, "exam category")
+			logger.Report(ctx, "load category for import failed", appErr, "slug", categorySlug)
+			return nil, appErr
+		}
+		category = &models.ExamCategory{Slug: categorySlug, Title: strings.TrimSpace(categoryTitle), Type: enums.ExamTypeTOEIC}
+		if err := s.categories.Create(ctx, category); err != nil {
+			appErr := common.FromDBError(err, "exam category")
+			logger.Report(ctx, "create category for import failed", appErr, "slug", categorySlug)
+			return nil, appErr
+		}
+	} else if category.Type != enums.ExamTypeTOEIC {
+		return nil, common.BadRequest("existing category is not a TOEIC category")
+	}
+
+	m := &models.ExamTest{
+		CategoryID: category.ID,
+		SourceKey:  sourceKey,
+		Origin:     enums.ExamOriginImport,
+		Status:     enums.PublishStatusDraft,
+		Slug:       testSlug,
+		Title:      strings.TrimSpace(title),
+		Content:    datatypes.JSON(content),
+	}
+	if err := s.tests.Create(ctx, m); err != nil {
+		appErr := common.FromDBError(err, "exam test")
+		logger.Report(ctx, "import exam test failed", appErr, "slug", testSlug)
+		return nil, appErr
+	}
+	slog.InfoContext(ctx, "exam test imported", "testID", m.ID, "slug", testSlug, "category", category.ID)
+
+	draft := &Draft{Test: m}
+	if err := validateContent(enums.ExamTypeTOEIC, m.Content); err != nil {
 		draft.ValidationError = err.Error()
 	}
 	return draft, nil
