@@ -73,7 +73,7 @@ func (h *ScenarioController) List(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        previewK query int false "preview cards per topic (default 3, max 6)"
-// @Param        difficulty query string false "B1+, B2 or C1 filter"
+// @Param        difficulty query string false "A1, A2, B1, B1+, B2 or C1 filter"
 // @Param        search query string false "title/objective substring"
 // @Success      200 {object} common.ApiResponse{data=[]responses.ScenarioTopic}
 // @Router       /scenario-topics [get]
@@ -86,11 +86,16 @@ func (h *ScenarioController) TopicsWithPreview(c *gin.Context) {
 	}
 	var difficulty *string
 	if d := c.Query("difficulty"); d != "" {
-		switch d {
-		case "B1+", "B2", "C1":
+		switch enums.ScenarioDifficulty(d) {
+		case enums.ScenarioDifficultyA1,
+			enums.ScenarioDifficultyA2,
+			enums.ScenarioDifficultyB1,
+			enums.ScenarioDifficultyB1Plus,
+			enums.ScenarioDifficultyB2,
+			enums.ScenarioDifficultyC1:
 			difficulty = &d
 		default:
-			common.Fail(c, common.BadRequest("difficulty must be one of B1+, B2, C1"))
+			common.Fail(c, common.BadRequest("difficulty must be one of A1, A2, B1, B1+, B2, C1"))
 			return
 		}
 	}

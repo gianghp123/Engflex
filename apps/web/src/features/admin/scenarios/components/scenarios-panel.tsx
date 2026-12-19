@@ -3,7 +3,10 @@ import type {
 	Scenario,
 	ScenarioDifficulty,
 } from "@engflex/contracts";
-import { DefaultPageSize } from "@engflex/contracts";
+import {
+	DefaultPageSize,
+	SCENARIO_DIFFICULTY_VALUES,
+} from "@engflex/contracts";
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -38,9 +41,10 @@ import {
 	useDeleteScenario,
 	useUpdateScenario,
 } from "#/features/admin/scenarios/queries";
+import { enumOptions } from "#/lib/enum-options";
 import { m } from "#/paraglide/messages";
 
-const CEFR_OPTIONS: ScenarioDifficulty[] = ["B1+", "B2", "C1"];
+const CEFR_OPTIONS = enumOptions(SCENARIO_DIFFICULTY_VALUES);
 
 interface ObjectiveFormRow {
 	key: string;
@@ -427,9 +431,9 @@ export function ScenariosPanel() {
 					</SelectTrigger>
 					<SelectContent>
 						<SelectItem value="all">All levels</SelectItem>
-						{CEFR_OPTIONS.map((level) => (
-							<SelectItem key={level} value={level}>
-								{level}
+						{CEFR_OPTIONS.map((option) => (
+							<SelectItem key={option.value} value={option.value}>
+								{option.label()}
 							</SelectItem>
 						))}
 					</SelectContent>
@@ -561,8 +565,8 @@ export function ScenariosPanel() {
 							</SelectTrigger>
 							<SelectContent>
 								{CEFR_OPTIONS.map((option) => (
-									<SelectItem key={option} value={option}>
-										{option}
+									<SelectItem key={option.value} value={option.value}>
+										{option.label()}
 									</SelectItem>
 								))}
 							</SelectContent>
