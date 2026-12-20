@@ -1,9 +1,11 @@
 package controllers
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,7 +19,6 @@ import (
 	"engflex-api/internal/modules/stories/dtos/responses"
 	"engflex-api/internal/modules/stories/services"
 	"engflex-api/internal/server/middleware"
-	"engflex-api/internal/storage"
 	"engflex-api/internal/utils"
 )
 
@@ -26,12 +27,20 @@ import (
 // leaked URL is useless soon after.
 const presignExpiry = 15 * time.Minute
 
-type StoryController struct {
-	service services.StoryService
-	storage *storage.Client
+var storyAssetSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// StoryAssetStorage is the storage operation the story asset upload endpoint
+// needs; *storage.Client satisfies it.
+type StoryAssetStorage interface {
+	PresignedPutURL(ctx context.Context, bucket, key string, expiry time.Duration) (string, error)
 }
 
-func NewStoryController(service services.StoryService, storageClient *storage.Client) *StoryController {
+type StoryController struct {
+	service services.StoryService
+	storage StoryAssetStorage
+}
+
+func NewStoryController(service services.StoryService, storageClient StoryAssetStorage) *StoryController {
 	return &StoryController{service: service, storage: storageClient}
 }
 
@@ -209,7 +218,7 @@ func (h *StoryController) Delete(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        request body requests.PresignStoryUpload true "original filename"
+// @Param        request body requests.PresignStoryUpload true "story slug + original filename"
 // @Success      200 {object} common.ApiResponse{data=responses.PresignedStoryUpload}
 // @Router       /stories/upload [post]
 func (h *StoryController) Upload(c *gin.Context) {
@@ -222,11 +231,19 @@ func (h *StoryController) Upload(c *gin.Context) {
 		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
+	slug := strings.TrimSpace(req.Slug)
+	if !storyAssetSlugPattern.MatchString(slug) {
+		common.Fail(c, common.BadRequest("slug is required and must be lowercase words separated by single hyphens"))
+		return
+	}
 	ext := strings.ToLower(path.Ext(req.Filename))
-	key := fmt.Sprintf("%s%s", uuid.NewString(), ext)
+	// Story assets live under <slug>/assets/, the only stories-bucket prefix
+	// the public-read policy allows (see apply_media_policies.py). Root-level
+	// keys are anonymous-403 at MinIO and surface as 502 through /api/media.
+	key := fmt.Sprintf("%s/assets/%s%s", slug, uuid.NewString(), ext)
 	uploadURL, err := h.storage.PresignedPutURL(c.Request.Context(), "stories", key, presignExpiry)
 	if err != nil {
-		logger.Report(c.Request.Context(), "story asset presign failed", common.Internal())
+		logger.Report(c.Request.Context(), "story asset presign failed", common.Internal(), "key", key, "error", err)
 		common.Fail(c, common.Internal())
 		return
 	}

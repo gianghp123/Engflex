@@ -63,6 +63,7 @@ export function useDeleteStory() {
 
 export function useUploadStoryAsset() {
 	return useMutation({
-		mutationFn: (file: File) => uploadStoryAsset(file),
+		mutationFn: ({ file, slug }: { file: File; slug: string }) =>
+			uploadStoryAsset(file, slug),
 	});
 }

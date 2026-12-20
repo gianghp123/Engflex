@@ -31,11 +31,14 @@ export interface SentenceInput {
 }
 /**
  * PresignStoryUpload is the only input the presign endpoint needs: the
- * original filename, purely to recover the extension for the storage key
- * and to guess a content-type fallback. No file bytes travel through the
- * API — the browser PUTs those straight to the presigned URL afterward.
+ * story slug (the asset is keyed under <slug>/assets/, the only stories-
+ * bucket prefix the public-read policy allows) and the original filename,
+ * purely to recover the extension for the storage key and to guess a
+ * content-type fallback. No file bytes travel through the API — the
+ * browser PUTs those straight to the presigned URL afterward.
  */
 export interface PresignStoryUpload {
+  slug: string;
   filename: string;
 }
 export interface CreateStory {

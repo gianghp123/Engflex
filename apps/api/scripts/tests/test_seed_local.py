@@ -131,6 +131,122 @@ class SeedLocalTests(unittest.TestCase):
                     conn, True, seed_path=path, source_key="seed_ielts_gt-x"
                 )
 
+    def test_toeic_category_maps_archive_categories(self):
+        self.assertEqual(
+            "TOEIC LR Collection 1", seed_local.toeic_category("toeic-lr-collection-1")["title"]
+        )
+        ets = seed_local.toeic_category("ets-2024")
+        self.assertEqual("ETS 2024", ets["title"])
+        self.assertEqual("toeic", ets["type"])
+        self.assertIsNone(ets["sub_type"])
+
+    def test_toeic_category_rejects_unknown_category(self):
+        with self.assertRaises(ValueError):
+            seed_local.toeic_category("unknown")
+
+    def _toeic_seed(self, root: Path) -> tuple[Path, dict]:
+        content = {"testId": "toeic_2024_test_02", "title": "TOEIC 2024 Test 02"}
+        path = root / "db/toeic/ets-2024/ets-2024-test-02/content.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(content), encoding="utf-8")
+        return path, content
+
+    def test_seed_toeic_inserts_published_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._toeic_seed(Path(directory))
+            conn = self._fake_conn([])
+            with mock.patch.object(
+                seed_local, "ensure_category", return_value="cat-id"
+            ), mock.patch.object(seed_local.subprocess, "run"):
+                seed_local.seed_toeic(
+                    conn, True, seed_path=path, source_key="toeic_2024_test_02"
+                )
+            insert = conn.execute.call_args_list[1].args
+            self.assertIn("INSERT INTO exam_tests", insert[0])
+            self.assertIn("'published'", insert[0])
+            self.assertEqual("cat-id", insert[1][0])
+            self.assertEqual("toeic_2024_test_02", insert[1][1])
+            self.assertEqual("ets-2024-test-02", insert[1][2])
+            self.assertEqual(content["title"], insert[1][3])
+
+    def test_seed_toeic_updates_seed_owned_draft_to_new_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._toeic_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    "ets-2024-test-02",
+                    "toeic_2024_test_02",
+                    {"old": True},
+                    "draft",
+                    "import",
+                    "ets-2024",
+                    content["title"],
+                    None,
+                    None,
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with mock.patch.object(
+                seed_local, "ensure_category", return_value="cat-id"
+            ), mock.patch.object(seed_local.subprocess, "run"):
+                seed_local.seed_toeic(
+                    conn, True, seed_path=path, source_key="toeic_2024_test_02"
+                )
+            update = conn.execute.call_args_list[1].args
+            self.assertIn("UPDATE exam_tests", update[0])
+            self.assertIn("status = 'published'", update[0])
+            self.assertEqual("exam-id", update[1][-1])
+            self.assertEqual("toeic_2024_test_02", update[1][1])
+
+    def test_seed_toeic_skips_published_identical_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._toeic_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    "ets-2024-test-02",
+                    "toeic_2024_test_02",
+                    content,
+                    "published",
+                    "import",
+                    "ets-2024",
+                    content["title"],
+                    None,
+                    None,
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with mock.patch.object(seed_local.subprocess, "run") as run:
+                seed_local.seed_toeic(
+                    conn, True, seed_path=path, source_key="toeic_2024_test_02"
+                )
+            self.assertEqual(1, conn.execute.call_count)
+            run.assert_not_called()
+
+    def test_seed_toeic_refuses_overwriting_non_seed_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, content = self._toeic_seed(Path(directory))
+            existing = [
+                (
+                    "exam-id",
+                    "ets-2024-test-02",
+                    "toeic_2024_test_02",
+                    {"different": True},
+                    "draft",
+                    "admin",
+                    "ets-2024",
+                    content["title"],
+                    None,
+                    None,
+                )
+            ]
+            conn = self._fake_conn(existing)
+            with self.assertRaises(SystemExit):
+                seed_local.seed_toeic(
+                    conn, True, seed_path=path, source_key="toeic_2024_test_02"
+                )
+
     def test_translations_match_bundled_stories(self):
         sources = json.loads(seed_local.STORY_SOURCE.read_text(encoding="utf-8"))
         translations = json.loads(

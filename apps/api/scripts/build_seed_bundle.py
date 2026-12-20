@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -13,8 +14,7 @@ from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seed_bundle
 import seed_lexicon
-from minio.error import S3Error
-from seed_local import package_missing_assets
+from seed_local import package_missing_assets, published_story_rows
 from toeic_storage import minio_client
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,18 +22,110 @@ API_DIR = ROOT / "apps/api"
 CRAWL_ROOT = ROOT / "docs/crawl"
 VIDEO_SEED = ROOT / "seed_videos_parroto.sql"
 IELTS_ARCHIVE = ROOT / "ielts.zip"
+TOEIC_ARCHIVE = ROOT / "toeic.zip"
+STORIES_ARCHIVE = ROOT / "stories.zip"
+ARCHIVE_SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 IELTS_CATEGORY_SUBTYPES = {
     "ielts-academic": "academic",
     "ielts-general": "general_training",
 }
 TOEIC_IDS = ("6853", "6854", "6855", "6856", "6857", "6859", "6860")
-STORIES = ("ammachi-s-amazing-machines", "the-cloud-messenger", "the-girl-who-could-not-stop-laughing", "too-big-too-small")
 LEXICON_PATH = "db/lexicon/vocabulary.json"
 
 
 def copy_file(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, destination)
+
+
+def copy_stories_archive(output: Path, source: Path = STORIES_ARCHIVE) -> list[seed_bundle.SeedImport]:
+    if not source.is_file():
+        print(f"skip stories: missing {source}")
+        return []
+    entries: dict[str, bytes] = {}
+    with zipfile.ZipFile(source) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            rel = PurePosixPath(name)
+            if rel.is_absolute() or ".." in rel.parts or "\\" in name:
+                raise ValueError(f"unsafe story archive path: {name}")
+            parts = rel.parts
+            if (
+                len(parts) < 3
+                or parts[0] != "stories"
+                or not ARCHIVE_SLUG_RE.fullmatch(parts[1])
+            ):
+                raise ValueError(f"unexpected story archive entry: {name}")
+            if not (
+                (len(parts) == 3 and parts[2] == "story.json")
+                or (len(parts) >= 4 and parts[2] == "assets")
+            ):
+                raise ValueError(f"unexpected story archive entry: {name}")
+            entries[rel.as_posix()] = archive.read(info)
+
+    stories = {
+        PurePosixPath(path).parts[1]
+        for path in entries
+        if path.endswith("/story.json")
+    }
+    assets_by_slug = {
+        PurePosixPath(path).parts[1]
+        for path in entries
+        if len(PurePosixPath(path).parts) >= 4
+        and PurePosixPath(path).parts[2] == "assets"
+    }
+    orphan_assets = assets_by_slug - stories
+    if orphan_assets:
+        raise ValueError(
+            f"story assets without story.json: {', '.join(sorted(orphan_assets))}"
+        )
+
+    imports: list[seed_bundle.SeedImport] = []
+    for story_path in sorted(path for path in entries if path.endswith("/story.json")):
+        slug = PurePosixPath(story_path).parts[1]
+        payload = json.loads(entries[story_path])
+        story, _sentences = published_story_rows(payload)
+        if story["slug"] != slug:
+            raise ValueError(
+                f"story slug mismatch: {story_path} has {story['slug']!r}"
+            )
+        prefix = f"stories/{slug}/assets/"
+        assets = {path.removeprefix(prefix) for path in entries if path.startswith(prefix)}
+
+        def require_asset(url, label: str) -> None:
+            if url is None:
+                return
+            media_prefix = f"/api/media/stories/{slug}/assets/"
+            if not isinstance(url, str) or not url.startswith(media_prefix):
+                raise ValueError(
+                    f"unexpected {label} URL in {story_path}: {url!r}"
+                )
+            name = url.removeprefix(media_prefix)
+            if (
+                not name
+                or "/" in name
+                or "\\" in name
+                or name in {".", ".."}
+                or name not in assets
+            ):
+                raise ValueError(f"missing {label} asset in {story_path}: {url!r}")
+
+        require_asset(payload.get("audioUrl"), "audio")
+        require_asset(payload.get("thumbnailUrl"), "thumbnail")
+        for index, sentence in enumerate(payload.get("sentences", []), start=1):
+            require_asset(sentence.get("imageUrl"), f"sentence {index} image")
+        imports.append(
+            seed_bundle.SeedImport(kind="story", path=story_path, slug=slug)
+        )
+
+    for relative, data in sorted(entries.items()):
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+    print(f"stories: copied {len(imports)} stories from {source.name}")
+    return imports
 
 
 def copy_toeic_packages(output: Path, crawl_root: Path, ids: list[str], allow_incomplete: bool) -> list[seed_bundle.SeedImport]:
@@ -79,33 +171,6 @@ def copy_toeic_package(output: Path, crawl_root: Path, test_id: str, allow_incom
         source_key=content["testId"],
         status="incomplete" if missing else "complete",
     )
-
-
-def copy_stories(output: Path, client, slugs: list[str] | None = None) -> list[seed_bundle.SeedImport]:
-    records: list[seed_bundle.SeedImport] = []
-    wanted = set(slugs or STORIES)
-    for story in sorted(wanted):
-        try:
-            records.append(copy_story(output, client, story))
-        except (OSError, ValueError, KeyError, S3Error) as error:
-            shutil.rmtree(output / "stories" / story, ignore_errors=True)
-            print(f"skip story {story}: {error}")
-            continue
-    return records
-
-
-def copy_story(output: Path, client, story: str) -> seed_bundle.SeedImport:
-    prefix = f"{story}/"
-    for obj in client.list_objects("stories", prefix=prefix, recursive=True):
-        relative = obj.object_name.removeprefix(prefix)
-        if not relative or ".." in Path(relative).parts:
-            raise ValueError(f"unsafe story key: {obj.object_name}")
-        target = output / "stories" / story / relative
-        client.fget_object("stories", obj.object_name, str(target))
-    published = output / "stories" / story / "story.json"
-    client.fget_object("engflex-seed", f"published/stories/{story}/story.json", str(published))
-    payload = json.loads(published.read_text(encoding="utf-8"))
-    return seed_bundle.SeedImport(kind="story", path=f"stories/{story}/story.json", slug=payload["slug"])
 
 
 def copy_lesson_audio(output: Path, client) -> int:
@@ -191,9 +256,69 @@ def copy_ielts_archive(output: Path, source: Path = IELTS_ARCHIVE) -> list[seed_
     return imports
 
 
-def copy_source_archive(output: Path) -> None:
-    copy_file(API_DIR / "data/stories/source_stories.json", output / "db/stories/source_stories.json")
-    copy_file(API_DIR / "data/stories/translations_vi.json", output / "db/stories/translations_vi.json")
+def copy_toeic_archive(output: Path, source: Path = TOEIC_ARCHIVE) -> list[seed_bundle.SeedImport]:
+    if not source.is_file():
+        print(f"skip toeic: missing {source}")
+        return []
+    contents: dict[tuple[str, str], tuple[bytes, dict]] = {}
+    media: dict[str, tuple[bytes, str]] = {}
+    with zipfile.ZipFile(source) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            rel = PurePosixPath(name)
+            if rel.is_absolute() or ".." in rel.parts or "\\" in name:
+                raise ValueError(f"unsafe TOEIC archive path: {name}")
+            parts = rel.parts
+            if len(parts) < 2 or parts[0] != "toeic":
+                raise ValueError(f"unexpected TOEIC archive entry: {name}")
+            if len(parts) == 4 and parts[3] == "content.json":
+                category, slug = parts[1], parts[2]
+                if not ARCHIVE_SLUG_RE.fullmatch(category) or not ARCHIVE_SLUG_RE.fullmatch(slug):
+                    raise ValueError(f"invalid TOEIC category/test slug: {name}")
+                raw = archive.read(info)
+                payload = json.loads(raw)
+                test_id = payload.get("testId") if isinstance(payload, dict) else None
+                if not isinstance(test_id, str) or not test_id:
+                    raise ValueError(f"TOEIC content missing testId: {name}")
+                contents[(category, slug)] = (raw, payload)
+            elif len(parts) == 5 and parts[3] in {"audio", "images"}:
+                data = archive.read(info)
+                media[rel.as_posix()] = (data, hashlib.sha256(data).hexdigest())
+            else:
+                raise ValueError(f"unexpected TOEIC archive entry: {name}")
+
+    imports: list[seed_bundle.SeedImport] = []
+    for (category, slug), (raw, payload) in sorted(contents.items()):
+        for asset in payload.get("assets", []):
+            source_id = asset.get("sourceId")
+            if not isinstance(source_id, str) or source_id not in media:
+                raise ValueError(f"missing TOEIC asset {source_id!r} for {slug}")
+            expected = asset.get("sha256")
+            if expected and media[source_id][1] != expected.lower():
+                raise ValueError(f"TOEIC asset hash mismatch: {source_id}")
+        audio_id = payload.get("audioAssetId")
+        if not isinstance(audio_id, str) or audio_id not in media:
+            raise ValueError(f"missing TOEIC audio {audio_id!r} for {slug}")
+        seed_path = PurePosixPath("db/toeic") / category / slug / "content.json"
+        destination = output / seed_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw)
+        imports.append(
+            seed_bundle.SeedImport(
+                kind="toeic",
+                path=seed_path.as_posix(),
+                slug=slug,
+                source_key=payload["testId"],
+            )
+        )
+    for relative, (data, _digest) in sorted(media.items()):
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+    print(f"toeic: copied {len(imports)} tests, {len(media)} media files from {source.name}")
+    return imports
 
 
 def copy_video_seed(output: Path, source: Path = VIDEO_SEED) -> seed_bundle.SeedImport | None:
@@ -229,9 +354,15 @@ def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str
     client = minio_client()
     imports: list[seed_bundle.SeedImport] = []
     if "toeic" not in skip:
-        imports += copy_toeic_packages(output, CRAWL_ROOT, list(TOEIC_IDS), allow_incomplete)
+        if TOEIC_ARCHIVE.is_file():
+            for stale in ("study4", "toeic", "db/toeic"):
+                shutil.rmtree(output / stale, ignore_errors=True)
+            imports += copy_toeic_archive(output)
+        else:
+            imports += copy_toeic_packages(output, CRAWL_ROOT, list(TOEIC_IDS), allow_incomplete)
     if "stories" not in skip:
-        imports += copy_stories(output, client)
+        shutil.rmtree(output / "stories", ignore_errors=True)
+        imports += copy_stories_archive(output)
     if "lesson-audio" not in skip:
         copy_lesson_audio(output, client)
     if "ielts" not in skip:
@@ -247,7 +378,7 @@ def build(output: Path, bundle_id: str, *, allow_incomplete: bool, skip: set[str
             imports.append(video_import)
     if "lexicon" not in skip:
         imports.append(copy_lexicon(output, conn))
-    copy_source_archive(output)
+    shutil.rmtree(output / "db/stories", ignore_errors=True)
     manifest = seed_bundle.build_manifest(output, bundle_id, git_commit())
     manifest = seed_bundle.SeedManifest(
         schema_version=manifest.schema_version,
@@ -271,8 +402,14 @@ def main() -> None:
     args = parser.parse_args()
     if args.dry_run:
         print(f"would build bundle {args.bundle_id} at {args.output}")
-        print(f"toeic ids: {', '.join(TOEIC_IDS)}")
-        print(f"stories: {', '.join(STORIES)}")
+        if TOEIC_ARCHIVE.is_file():
+            print(f"toeic archive: {TOEIC_ARCHIVE.name}")
+        else:
+            print(f"toeic ids: {', '.join(TOEIC_IDS)}")
+        if STORIES_ARCHIVE.is_file():
+            print(f"stories archive: {STORIES_ARCHIVE.name}")
+        else:
+            print(f"stories archive: missing {STORIES_ARCHIVE.name}")
         return
     from dotenv import load_dotenv
 

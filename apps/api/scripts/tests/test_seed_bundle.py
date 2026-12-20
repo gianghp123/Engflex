@@ -84,6 +84,38 @@ class SeedBundleTests(unittest.TestCase):
             seed_bundle.target_for("ielts/ielts-academic/t1/audio/a.mp3"),
         )
 
+    def test_target_for_toeic_media_maps_to_runtime_bucket(self):
+        self.assertEqual(
+            seed_bundle.SeedTarget(
+                kind="runtime", bucket="toeic", key="ets-2024/t2/audio/a.mp3"
+            ),
+            seed_bundle.target_for("toeic/ets-2024/t2/audio/a.mp3"),
+        )
+        self.assertEqual(
+            seed_bundle.SeedTarget(kind="seed", bucket=None, key=None),
+            seed_bundle.target_for("db/toeic/ets-2024/t2/content.json"),
+        )
+
+    def test_manifest_derives_toeic_archive_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write(
+                root / "db/toeic/ets-2024/ets-2024-test-02/content.json",
+                json.dumps({"testId": "toeic_2024_test_02"}).encode(),
+            )
+            manifest = seed_bundle.build_manifest(root, "b1", "abc")
+            self.assertEqual(
+                [
+                    seed_bundle.SeedImport(
+                        kind="toeic",
+                        path="db/toeic/ets-2024/ets-2024-test-02/content.json",
+                        slug="ets-2024-test-02",
+                        source_key="toeic_2024_test_02",
+                    )
+                ],
+                [i for i in manifest.imports if i.kind == "toeic"],
+            )
+
     def test_manifest_derives_ielts_archive_import(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
