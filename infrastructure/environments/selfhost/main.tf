@@ -137,16 +137,16 @@ module "api_app" {
   is_force_https_enabled = false
 
   environment_variables = {
-    DATABASE_URL               = module.postgres.internal_url
-    DB_HOST                    = module.postgres.uuid
-    DB_PORT                    = local.db.port
-    DB_USER                    = local.db.user
-    DB_PASSWORD                = var.db_password
-    DB_NAME                    = local.db.name
-    DB_SSLMODE                 = local.db.sslmode
-    REDIS_URL                  = module.redis.internal_url
-    REDIS_KEY_PREFIX           = local.redis.key_prefix
-    MINIO_ENDPOINT             = "http://${local.minio_net.host}:${local.minio_net.port}"
+    DATABASE_URL     = module.postgres.internal_url
+    DB_HOST          = module.postgres.uuid
+    DB_PORT          = local.db.port
+    DB_USER          = local.db.user
+    DB_PASSWORD      = var.db_password
+    DB_NAME          = local.db.name
+    DB_SSLMODE       = local.db.sslmode
+    REDIS_URL        = module.redis.internal_url
+    REDIS_KEY_PREFIX = local.redis.key_prefix
+    MINIO_ENDPOINT   = "http://${local.minio_net.host}:${local.minio_net.port}"
     # Browser-reachable host for presigned upload URLs (Stories admin
     # upload, TOEIC folder import) — the docker-network alias above only
     # resolves inside the coolify network, never from a visitor's browser.
