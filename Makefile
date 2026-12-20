@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-.PHONY: plan deploy deploy-seed destroy pronounce-artifact seed-local seed-local-dry seed-clean
+.PHONY: plan deploy deploy-seed destroy pronounce-artifact seed-local seed-local-dry seed-clean dev-reset-voice
 
 plan:
 	terraform -chdir=infrastructure/environments/selfhost plan
@@ -20,6 +20,11 @@ seed-local-dry:
 
 seed-clean:
 	$(MAKE) -C apps/api seed-clean
+
+# Unstick local voice testing: mark pending/live conversations stale so the
+# next create reaps them instead of returning 409 active_conversation.
+dev-reset-voice:
+	bash scripts/dev-reset-voice.sh
 
 # Destructive teardown of everything Terraform manages. Requires typing
 # 'destroy'; terraform then runs with -auto-approve. Preview with

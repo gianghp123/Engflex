@@ -383,7 +383,10 @@ The web application is available at `http://localhost:3000` by default.
 (Prometheus, Grafana, Alertmanager, cAdvisor) as tmux windows. It binds voice
 to `0.0.0.0` so the Dockerized Prometheus can scrape it. Grafana is at
 `http://localhost:3001` (3000 belongs to the web dev server), Prometheus at
-`http://localhost:9090`. Skip the stack with `SKIP_MONITORING=1`. See
+`http://localhost:9090`. Skip the stack with `SKIP_MONITORING=1`. A fresh
+session also marks leftover pending/live local conversations stale so quick
+restarts do not hit `409 active_conversation`; run `make dev-reset-voice` to
+do the same while a session is already running. See
 `infrastructure/monitoring/README.md#localhost-mode-apps-on-the-host` for the
 manual setup and the full-metrics dispatcher option.
 

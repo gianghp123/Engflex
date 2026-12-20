@@ -22,6 +22,13 @@ if [[ "${SKIP_INFRA:-0}" != "1" ]]; then
   (cd "$ROOT/apps/api" && docker compose up -d postgres redis minio minio-init)
 fi
 
+# Development convenience: a killed dev stack/browser never ends the live
+# conversation row, so backdate leftover active rows to let the guard reap
+# them on the next create instead of blocking with 409 active_conversation.
+if ! "$ROOT/scripts/dev-reset-voice.sh"; then
+  echo "warning: could not reset active local conversations (continuing)" >&2
+fi
+
 # Localhost monitoring needs the external network the compose file declares.
 # On a machine without Coolify, create the same bridge once.
 MONITORING=0
