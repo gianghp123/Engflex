@@ -265,7 +265,6 @@
         "filesSelected": "Đã chọn {count} file",
         "missingContent": "Thư mục đã chọn không có file content.json.",
         "invalidForm": "Nhập slug bộ đề, tiêu đề bộ đề, slug đề thi hợp lệ rồi chọn thư mục.",
-        "submit": "Nhập",
         "success": "Đã nhập đề ở dạng bản nháp"
       },
       "ielts": {

@@ -96,6 +96,9 @@ export type {
   PatchAttempt as PatchExamAttempt,
   StartAttempt as StartExamAttempt,
   Answer as ExamAnswer,
+  PresignImportTOEICLocal,
+  ConfirmImportAsset,
+  ConfirmImportTOEICLocal,
 } from './exams-requests.ts';
 
 export type {
@@ -104,6 +107,8 @@ export type {
   TestDetail as ExamTestDetail,
   AuthoringTest as ExamAuthoringTest,
   UploadedExamMedia,
+  PresignedImportAsset,
+  PresignedImport,
   ExamAttempt,
   ExamAttemptSummary,
   ExamStatistics,

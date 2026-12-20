@@ -158,6 +158,25 @@ export interface UploadedExamMedia {
   type: string;
   url: string;
 }
+/**
+ * PresignedImportAsset is one content.json asset's upload target — the
+ * browser PUTs that asset's file bytes directly to uploadUrl.
+ */
+export interface PresignedImportAsset {
+  sourceId: string;
+  objectKey: string;
+  uploadUrl: string;
+  contentType: string;
+}
+/**
+ * PresignedImport is the folder-import flow's step-1 response: one
+ * presigned upload target per asset content.json declares.
+ */
+export interface PresignedImport {
+  testId: string;
+  title: string;
+  assets: PresignedImportAsset[];
+}
 
 //////////
 // source: ielts.go

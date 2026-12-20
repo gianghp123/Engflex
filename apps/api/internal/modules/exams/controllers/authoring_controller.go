@@ -8,11 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -27,13 +27,10 @@ import (
 	"engflex-api/internal/storage"
 )
 
-// maxImportTotalBytes caps the combined size of every image/audio file in
-// one folder-import request (a full TOEIC LR test's audio + 11 images runs
-// well under this).
-const maxImportTotalBytes = 200 * 1024 * 1024
-
-// maxImportFileCount caps how many media files one folder-import request
-// may carry, independent of their combined size.
+// maxImportFileCount caps how many assets one folder-import's content.json
+// may declare, independent of their combined size (a presigned upload
+// bypasses the API server, so total byte size is no longer something the
+// server can cap).
 const maxImportFileCount = 300
 
 // maxContentBytes caps one uploaded question document. A full TOEIC test
@@ -45,6 +42,32 @@ const maxContentBytes = 16 << 20
 const maxMediaUploadBytes = 50 * 1024 * 1024
 
 var mediaSlugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// presignExpiry bounds how long a presigned upload URL stays valid — long
+// enough for an admin to upload every file in a folder, short enough that
+// a leaked URL is useless soon after.
+const presignExpiry = 15 * time.Minute
+
+// mediaFolderForExt maps a lowercase, jpeg-normalized-to-jpg file extension
+// to the MinIO folder, asset kind, and content-type fallback — the one
+// place every media-accepting handler (manual upload, TOEIC import) agrees
+// on what's acceptable.
+func mediaFolderForExt(ext string) (folder, mediaType, fallbackMIME string, ok bool) {
+	switch ext {
+	case ".mp3":
+		return "audio", "audio", "audio/mpeg", true
+	case ".jpg":
+		return "images", "image", "image/jpeg", true
+	case ".png":
+		return "images", "image", "image/png", true
+	case ".webp":
+		return "images", "image", "image/webp", true
+	case ".gif":
+		return "images", "image", "image/gif", true
+	default:
+		return "", "", "", false
+	}
+}
 
 type AuthoringController struct {
 	authoring *services.AuthoringService
@@ -245,19 +268,8 @@ func (h *AuthoringController) UploadMedia(c *gin.Context) {
 	if ext == ".jpeg" {
 		ext = ".jpg"
 	}
-	var folder, mediaType, fallbackMIME string
-	switch ext {
-	case ".mp3":
-		folder, mediaType, fallbackMIME = "audio", "audio", "audio/mpeg"
-	case ".jpg":
-		folder, mediaType, fallbackMIME = "images", "image", "image/jpeg"
-	case ".png":
-		folder, mediaType, fallbackMIME = "images", "image", "image/png"
-	case ".webp":
-		folder, mediaType, fallbackMIME = "images", "image", "image/webp"
-	case ".gif":
-		folder, mediaType, fallbackMIME = "images", "image", "image/gif"
-	default:
+	folder, mediaType, fallbackMIME, ok := mediaFolderForExt(ext)
+	if !ok {
 		common.Fail(c, common.BadRequest("unsupported media format; expected mp3, jpg, png, webp, or gif"))
 		return
 	}
@@ -311,137 +323,158 @@ func (h *AuthoringController) UploadMedia(c *gin.Context) {
 	})
 }
 
-// ImportTOEICLocal godoc
-// @Summary      Import a TOEIC test from a content.json + images/audio folder (admin)
-// @Description  Accepts the plain export shape (no provenance/validation review
-// @Description  sidecars) — the browser equivalent of scripts/import_toeic_local.py.
+// validateImportSlugs is the categorySlug/testSlug/categoryTitle check
+// shared by the presign and confirm steps — both bind the same three
+// fields, and must reject the same way so a presign that succeeds never
+// confirms into a different validation error.
+func validateImportSlugs(categorySlug, testSlug, categoryTitle string) error {
+	if !mediaSlugPattern.MatchString(categorySlug) || !mediaSlugPattern.MatchString(testSlug) {
+		return fmt.Errorf("categorySlug and testSlug must be lowercase words separated by single hyphens")
+	}
+	if categoryTitle == "" {
+		return fmt.Errorf("categoryTitle is required")
+	}
+	return nil
+}
+
+// PresignImportTOEICLocal godoc
+// @Summary      Get presigned upload URLs for a TOEIC folder import (admin)
+// @Description  content.json travels in the request body; every referenced
+// @Description  image/audio file does not — the browser PUTs each one
+// @Description  directly to its presigned URL, then calls the confirm
+// @Description  endpoint once every upload has finished.
 // @Tags         exams
 // @Security     BearerAuth
-// @Accept       multipart/form-data
+// @Accept       json
 // @Produce      json
-// @Param        categorySlug formData string true "exam category slug"
-// @Param        categoryTitle formData string true "exam category title"
-// @Param        testSlug formData string true "new test's slug"
-// @Param        content formData file true "content.json"
-// @Param        files formData file true "every image/audio file referenced by content.json" collectionFormat(multi)
-// @Success      201 {object} common.ApiResponse{data=responses.AuthoringTest}
-// @Router       /exam-tests/import-toeic-local [post]
-func (h *AuthoringController) ImportTOEICLocal(c *gin.Context) {
+// @Param        request body requests.PresignImportTOEICLocal true "category/test identity + content.json"
+// @Success      200 {object} common.ApiResponse{data=responses.PresignedImport}
+// @Router       /exam-tests/import-toeic-local/presign [post]
+func (h *AuthoringController) PresignImportTOEICLocal(c *gin.Context) {
 	if h.storage == nil {
 		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
 		return
 	}
-	categorySlug := strings.TrimSpace(c.PostForm("categorySlug"))
-	categoryTitle := strings.TrimSpace(c.PostForm("categoryTitle"))
-	testSlug := strings.TrimSpace(c.PostForm("testSlug"))
-	if !mediaSlugPattern.MatchString(categorySlug) || !mediaSlugPattern.MatchString(testSlug) {
-		common.Fail(c, common.BadRequest("categorySlug and testSlug must be lowercase words separated by single hyphens"))
+	var req requests.PresignImportTOEICLocal
+	if !bindBounded(c, &req) {
 		return
 	}
-	if categoryTitle == "" {
-		common.Fail(c, common.BadRequest("categoryTitle is required"))
+	categorySlug := strings.TrimSpace(req.CategorySlug)
+	testSlug := strings.TrimSpace(req.TestSlug)
+	if err := validateImportSlugs(categorySlug, testSlug, strings.TrimSpace(req.CategoryTitle)); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-
-	contentFile, err := c.FormFile("content")
-	if err != nil {
-		common.Fail(c, common.BadRequest("content.json file is required"))
-		return
-	}
-	contentRaw, err := readFormFile(contentFile, maxContentBytes)
-	if err != nil {
-		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "content.json too large or unreadable"))
-		return
-	}
-	parsed, err := toeic.ParseContent(contentRaw)
+	parsed, err := toeic.ParseContent(req.Content)
 	if err != nil {
 		common.Fail(c, common.UnprocessableEntity(err.Error()))
 		return
 	}
-
-	form, err := c.MultipartForm()
-	if err != nil {
-		common.Fail(c, common.BadRequest("expected multipart/form-data"))
-		return
-	}
-	files := form.File["files"]
-	if len(files) == 0 {
-		common.Fail(c, common.BadRequest("no media files uploaded"))
-		return
-	}
-	if len(files) > maxImportFileCount {
+	if len(parsed.Assets) > maxImportFileCount {
 		common.Fail(c, common.BadRequest("too many files in one import"))
 		return
 	}
-	byBasename := make(map[string]*multipart.FileHeader, len(files))
-	var totalSize int64
-	for _, fh := range files {
-		totalSize += fh.Size
-		if totalSize > maxImportTotalBytes {
-			common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "upload too large"))
-			return
-		}
-		byBasename[path.Base(fh.Filename)] = fh
-	}
 
-	// Resolve every declared asset (plus the audio track) to an uploaded
-	// file, verify its hash against what content.json declares, and upload
-	// it under the exact key convention UploadMedia already uses, so an
-	// import and a manual per-asset upload land in the same shape.
-	rewrite := make(map[string]string, len(parsed.Assets))
+	assets := make([]responses.PresignedImportAsset, 0, len(parsed.Assets))
 	for _, asset := range parsed.Assets {
 		basename := path.Base(asset.SourceID)
-		fh, ok := byBasename[basename]
-		if !ok {
-			common.Fail(c, common.BadRequest("missing uploaded file for "+basename))
-			return
-		}
-		data, err := readFormFile(fh, maxMediaUploadBytes)
-		if err != nil {
-			common.Fail(c, common.New(http.StatusRequestEntityTooLarge, basename+" too large or unreadable"))
-			return
-		}
-		sum := sha256.Sum256(data)
-		hash := hex.EncodeToString(sum[:])
-		if !strings.EqualFold(hash, asset.SHA256) {
-			common.Fail(c, common.UnprocessableEntity("hash mismatch for "+basename+" — file does not match content.json"))
-			return
-		}
 		ext := strings.ToLower(path.Ext(basename))
 		if ext == ".jpeg" {
 			ext = ".jpg"
 		}
-		var folder, fallbackMIME string
-		switch ext {
-		case ".mp3":
-			folder, fallbackMIME = "audio", "audio/mpeg"
-		case ".jpg":
-			folder, fallbackMIME = "images", "image/jpeg"
-		case ".png":
-			folder, fallbackMIME = "images", "image/png"
-		case ".webp":
-			folder, fallbackMIME = "images", "image/webp"
-		case ".gif":
-			folder, fallbackMIME = "images", "image/gif"
-		default:
+		folder, _, fallbackMIME, ok := mediaFolderForExt(ext)
+		if !ok {
 			common.Fail(c, common.BadRequest("unsupported media format: "+basename))
 			return
 		}
 		suffix := strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 		objectKey := fmt.Sprintf("%s/%s/%s/%s-%s%s", categorySlug, testSlug, folder, testSlug, suffix, ext)
-		contentType := fh.Header.Get("Content-Type")
-		if contentType == "" {
-			contentType = fallbackMIME
-		}
-		if err := h.storage.Upload(c.Request.Context(), "toeic", objectKey, bytes.NewReader(data), int64(len(data)), contentType); err != nil {
-			logger.Report(c.Request.Context(), "toeic import media upload failed", common.Internal(), "key", objectKey, "error", err)
+		uploadURL, err := h.storage.PresignedPutURL(c.Request.Context(), "toeic", objectKey, presignExpiry)
+		if err != nil {
+			logger.Report(c.Request.Context(), "toeic import presign failed", common.Internal(), "key", objectKey, "error", err)
 			common.Fail(c, common.Internal())
+			return
+		}
+		assets = append(assets, responses.PresignedImportAsset{
+			SourceID:    asset.SourceID,
+			ObjectKey:   objectKey,
+			UploadURL:   uploadURL,
+			ContentType: fallbackMIME,
+		})
+	}
+	common.OK(c, "presigned", responses.PresignedImport{
+		TestID: parsed.TestID,
+		Title:  parsed.Title,
+		Assets: assets,
+	})
+}
+
+// ConfirmImportTOEICLocal godoc
+// @Summary      Finish a TOEIC folder import after every asset has been uploaded (admin)
+// @Description  Re-verifies each object's real SHA-256 against content.json
+// @Description  (the server never saw the uploaded bytes in transit — this
+// @Description  is the trust boundary a presigned PUT otherwise skips)
+// @Description  before rewriting asset ids and creating the draft test.
+// @Tags         exams
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body requests.ConfirmImportTOEICLocal true "category/test identity + content.json + uploaded object keys"
+// @Success      201 {object} common.ApiResponse{data=responses.AuthoringTest}
+// @Router       /exam-tests/import-toeic-local/confirm [post]
+func (h *AuthoringController) ConfirmImportTOEICLocal(c *gin.Context) {
+	if h.storage == nil {
+		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
+		return
+	}
+	var req requests.ConfirmImportTOEICLocal
+	if !bindBounded(c, &req) {
+		return
+	}
+	categorySlug := strings.TrimSpace(req.CategorySlug)
+	categoryTitle := strings.TrimSpace(req.CategoryTitle)
+	testSlug := strings.TrimSpace(req.TestSlug)
+	if err := validateImportSlugs(categorySlug, testSlug, categoryTitle); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
+		return
+	}
+	parsed, err := toeic.ParseContent(req.Content)
+	if err != nil {
+		common.Fail(c, common.UnprocessableEntity(err.Error()))
+		return
+	}
+
+	objectKeyBySource := make(map[string]string, len(req.Assets))
+	for _, a := range req.Assets {
+		objectKeyBySource[a.SourceID] = a.ObjectKey
+	}
+
+	// Resolve every declared asset to its uploaded object and verify the
+	// real bytes hash to what content.json declares — the browser uploaded
+	// straight to MinIO, so this read-back is the only point the server
+	// ever checks what actually landed there.
+	rewrite := make(map[string]string, len(parsed.Assets))
+	for _, asset := range parsed.Assets {
+		basename := path.Base(asset.SourceID)
+		objectKey, ok := objectKeyBySource[asset.SourceID]
+		if !ok {
+			common.Fail(c, common.BadRequest("missing uploaded file for "+basename))
+			return
+		}
+		hash, err := h.storage.HashObject(c.Request.Context(), "toeic", objectKey)
+		if err != nil {
+			logger.Report(c.Request.Context(), "toeic import verify failed", common.Internal(), "key", objectKey, "error", err)
+			common.Fail(c, common.UnprocessableEntity("could not read uploaded file for "+basename))
+			return
+		}
+		if !strings.EqualFold(hash, asset.SHA256) {
+			common.Fail(c, common.UnprocessableEntity("hash mismatch for "+basename+" — upload is corrupted or incomplete"))
 			return
 		}
 		rewrite[asset.SourceID] = "toeic/" + objectKey
 	}
 
-	rewritten, err := rewriteAssetIDs(contentRaw, rewrite)
+	rewritten, err := rewriteAssetIDs(req.Content, rewrite)
 	if err != nil {
 		logger.Report(c.Request.Context(), "toeic import content rewrite failed", common.Internal(), "error", err)
 		common.Fail(c, common.Internal())
@@ -497,22 +530,4 @@ func rewriteAssetIDs(raw []byte, rewrite map[string]string) ([]byte, error) {
 		}
 	}
 	return json.Marshal(visit(generic))
-}
-
-// readFormFile reads one multipart file fully, rejecting anything over max
-// (the +1 lets us distinguish "exactly max" from "over max" with one read).
-func readFormFile(fh *multipart.FileHeader, max int64) ([]byte, error) {
-	f, err := fh.Open()
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, max+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > max {
-		return nil, fmt.Errorf("file exceeds size limit")
-	}
-	return data, nil
 }

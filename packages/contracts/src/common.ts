@@ -31,6 +31,12 @@ export const CodePolicyUnavailable = "policy_unavailable";
  * Completion-critical AI still attaches its fallback part.
  */
 export const CodeAIUnavailable = "ai_unavailable";
+/**
+ * CodeActiveConversation marks a 409: the caller already has a fresh
+ * pending or live voice conversation; finish it (or let its lease expire)
+ * before creating another.
+ */
+export const CodeActiveConversation = "active_conversation";
 
 //////////
 // source: constants.go

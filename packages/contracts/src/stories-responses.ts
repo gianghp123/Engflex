@@ -3,6 +3,15 @@
 //////////
 // source: story.go
 
+/**
+ * PresignedStoryUpload hands the browser a one-time URL to PUT the file
+ * directly to MinIO, plus the final same-origin media URL to save on the
+ * story once that PUT succeeds.
+ */
+export interface PresignedStoryUpload {
+  uploadUrl: string;
+  url: string;
+}
 export interface StorySentence {
   id: string;
   storyId: string;

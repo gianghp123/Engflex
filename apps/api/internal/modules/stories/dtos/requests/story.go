@@ -31,6 +31,14 @@ type SentenceInput struct {
 	EndTimestamp   float64 `json:"endTimestamp"`
 }
 
+// PresignStoryUpload is the only input the presign endpoint needs: the
+// original filename, purely to recover the extension for the storage key
+// and to guess a content-type fallback. No file bytes travel through the
+// API — the browser PUTs those straight to the presigned URL afterward.
+type PresignStoryUpload struct {
+	Filename string `json:"filename" binding:"required"`
+}
+
 type CreateStory struct {
 	Slug            string          `json:"slug"`
 	Title           string          `json:"title"`

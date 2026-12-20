@@ -47,3 +47,20 @@ type UploadedExamMedia struct {
 	Type     string `json:"type"`
 	URL      string `json:"url"`
 }
+
+// PresignedImportAsset is one content.json asset's upload target — the
+// browser PUTs that asset's file bytes directly to uploadUrl.
+type PresignedImportAsset struct {
+	SourceID    string `json:"sourceId"`
+	ObjectKey   string `json:"objectKey"`
+	UploadURL   string `json:"uploadUrl"`
+	ContentType string `json:"contentType"`
+}
+
+// PresignedImport is the folder-import flow's step-1 response: one
+// presigned upload target per asset content.json declares.
+type PresignedImport struct {
+	TestID string                 `json:"testId"`
+	Title  string                 `json:"title"`
+	Assets []PresignedImportAsset `json:"assets"`
+}

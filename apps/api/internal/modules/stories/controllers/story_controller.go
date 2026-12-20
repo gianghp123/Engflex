@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -20,10 +21,10 @@ import (
 	"engflex-api/internal/utils"
 )
 
-// maxUploadBytes caps one admin-uploaded story asset (audio or thumbnail).
-// Far above the 2MB pronunciation-clip cap elsewhere: a full narration
-// track runs minutes, not seconds.
-const maxUploadBytes = 50 * 1024 * 1024
+// presignExpiry bounds how long a presigned upload URL stays valid — long
+// enough for an admin to pick a file and let it upload, short enough that a
+// leaked URL is useless soon after.
+const presignExpiry = 15 * time.Minute
 
 type StoryController struct {
 	service services.StoryService
@@ -201,47 +202,38 @@ func (h *StoryController) Delete(c *gin.Context) {
 }
 
 // Upload godoc
-// @Summary      Upload a story asset (audio or thumbnail)
+// @Summary      Get a presigned URL to upload a story asset (audio or thumbnail)
+// @Description  The browser PUTs the file bytes directly to uploadUrl; file
+// @Description  bytes never pass through the API.
 // @Tags         stories
 // @Security     BearerAuth
-// @Accept       multipart/form-data
+// @Accept       json
 // @Produce      json
-// @Param        file formData file true "audio or image file"
-// @Success      200 {object} common.ApiResponse{data=object{url=string}}
+// @Param        request body requests.PresignStoryUpload true "original filename"
+// @Success      200 {object} common.ApiResponse{data=responses.PresignedStoryUpload}
 // @Router       /stories/upload [post]
 func (h *StoryController) Upload(c *gin.Context) {
 	if h.storage == nil {
 		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
 		return
 	}
-	file, err := c.FormFile("file")
-	if err != nil {
-		common.Fail(c, common.BadRequest("file is required"))
+	var req requests.PresignStoryUpload
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.BadRequest(err.Error()))
 		return
 	}
-	if file.Size > maxUploadBytes {
-		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "file too large"))
-		return
-	}
-	f, err := file.Open()
-	if err != nil {
-		common.Fail(c, common.BadRequest("file is required"))
-		return
-	}
-	defer f.Close()
-
-	ext := strings.ToLower(path.Ext(file.Filename))
+	ext := strings.ToLower(path.Ext(req.Filename))
 	key := fmt.Sprintf("%s%s", uuid.NewString(), ext)
-	contentType := file.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	if err := h.storage.Upload(c.Request.Context(), "stories", key, f, file.Size, contentType); err != nil {
-		logger.Report(c.Request.Context(), "story asset upload failed", common.Internal())
+	uploadURL, err := h.storage.PresignedPutURL(c.Request.Context(), "stories", key, presignExpiry)
+	if err != nil {
+		logger.Report(c.Request.Context(), "story asset presign failed", common.Internal())
 		common.Fail(c, common.Internal())
 		return
 	}
-	common.OK(c, "uploaded", gin.H{"url": "/api/media/stories/" + key})
+	common.OK(c, "presigned", responses.PresignedStoryUpload{
+		UploadURL: uploadURL,
+		URL:       "/api/media/stories/" + key,
+	})
 }
 
 // ListTopics godoc

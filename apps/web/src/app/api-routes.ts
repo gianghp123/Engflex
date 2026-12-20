@@ -231,7 +231,8 @@ export const API_ROUTES = {
 			PUBLISH: (id: ApiId) => `/exam-tests/${id}/publish`,
 			UNPUBLISH: (id: ApiId) => `/exam-tests/${id}/unpublish`,
 			UPLOAD: "/exam-tests/upload",
-			IMPORT_TOEIC_LOCAL: "/exam-tests/import-toeic-local",
+			IMPORT_TOEIC_LOCAL_PRESIGN: "/exam-tests/import-toeic-local/presign",
+			IMPORT_TOEIC_LOCAL_CONFIRM: "/exam-tests/import-toeic-local/confirm",
 			// Separate from BY_ID: that one strips answer keys for
 			// learners, authoring needs the whole document.
 			AUTHORING: (id: ApiId) => `/admin/exam-tests/${id}`,

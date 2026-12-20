@@ -265,7 +265,6 @@
         "filesSelected": "{count} files selected",
         "missingContent": "Selected folder has no content.json file.",
         "invalidForm": "Fill in a valid category slug, category title, and test slug, then choose a folder.",
-        "submit": "Import",
         "success": "Test imported as draft"
       },
       "ielts": {
