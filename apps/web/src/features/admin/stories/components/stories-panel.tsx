@@ -6,15 +6,7 @@ import type {
 } from "@engflex/contracts";
 import { DefaultPageSize } from "@engflex/contracts";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-	Eye,
-	EyeOff,
-	Loader2,
-	Pencil,
-	Plus,
-	Trash2,
-	Upload,
-} from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -53,25 +45,22 @@ import {
 	useStoryTopics,
 } from "#/features/stories/queries";
 import { getStoryById } from "#/features/stories/service";
+import { ApiError } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
-/** File-picker + upload button for one URL field: picks a file, uploads it
- *  to the stories MinIO bucket, and hands the resulting same-origin media
- *  URL (see APP_ROUTES.MEDIA.DETAIL) back to the caller to drop into its
- *  text input. The text input stays editable too — pasting an external URL
- *  still works, this is just an alternative to typing one in. */
-function UploadButton({
+/** File-picker for one media field: just stages a File locally — nothing
+ *  is uploaded yet. The actual presign+PUT happens on Save (see
+ *  StoriesPanel.submit), so picking the wrong file and picking again is
+ *  free (no wasted upload, no race between two in-flight uploads racing to
+ *  "win" the field) and the admin never needs the slug filled in first. */
+function FilePicker({
 	accept,
-	slug,
-	onUploaded,
+	onPicked,
 }: {
 	accept: string;
-	slug: string;
-	onUploaded: (url: string) => void;
+	onPicked: (file: File) => void;
 }) {
 	const inputRef = useRef<HTMLInputElement>(null);
-	const uploadMutation = useUploadStoryAsset();
-	const slugValid = STORY_SLUG_PATTERN.test(slug);
 
 	return (
 		<>
@@ -83,29 +72,18 @@ function UploadButton({
 				onChange={(event) => {
 					const file = event.target.files?.[0];
 					event.target.value = "";
-					if (!file || !slugValid) return;
-					uploadMutation.mutate(
-						{ file, slug },
-						{
-							onSuccess: ({ url }) => onUploaded(url),
-							onError: () => toast.error(m["admin.toast.error"]()),
-						},
-					);
+					if (!file) return;
+					onPicked(file);
 				}}
 			/>
 			<Button
 				type="button"
 				variant="outline"
 				size="icon-sm"
-				aria-label="Upload"
-				disabled={uploadMutation.isPending || !slugValid}
+				aria-label="Choose file"
 				onClick={() => inputRef.current?.click()}
 			>
-				{uploadMutation.isPending ? (
-					<Loader2 className="animate-spin" />
-				) : (
-					<Upload />
-				)}
+				<Upload />
 			</Button>
 		</>
 	);
@@ -128,9 +106,8 @@ function parseSentences(raw: string): SentenceInput[] | undefined {
 
 // Mirrors the server's storyAssetSlugPattern — the upload endpoint keys
 // assets under <slug>/assets/, so a blank/invalid slug 400s there. Checked
-// client-side too so the upload button is disabled instead of just erroring
-// after the admin already picked a file (the easy-to-hit case: opening
-// "Create" and picking a thumbnail before typing the slug).
+// client-side at Save time (see submit) rather than per-keystroke, since
+// uploads are now deferred to Save and never run against a half-typed slug.
 const STORY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -143,6 +120,11 @@ interface StoryFormState {
 	topic: string;
 	thumbnailUrl: string;
 	audioUrl: string;
+	// Staged media, picked but not yet uploaded — see FilePicker. Uploading
+	// (and clearing the matching *Url field, which is derived from the
+	// upload result) happens in submit(), once, on Save.
+	thumbnailFile: File | null;
+	audioFile: File | null;
 	duration: string;
 	status: "draft" | "published";
 	sentencesJson: string;
@@ -156,6 +138,8 @@ const EMPTY_FORM: StoryFormState = {
 	topic: "",
 	thumbnailUrl: "",
 	audioUrl: "",
+	thumbnailFile: null,
+	audioFile: null,
 	duration: "",
 	status: "draft",
 	sentencesJson: "",
@@ -178,6 +162,8 @@ export function StoriesPanel() {
 	const createMutation = useCreateStory();
 	const updateMutation = useUpdateStory();
 	const deleteMutation = useDeleteStory();
+	const uploadMutation = useUploadStoryAsset();
+	const [uploadingMedia, setUploadingMedia] = useState(false);
 
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editing, setEditing] = useState<StoryItem | null>(null);
@@ -211,6 +197,8 @@ export function StoriesPanel() {
 			topic: story.topic,
 			thumbnailUrl: story.thumbnailUrl ?? "",
 			audioUrl: story.audioUrl,
+			thumbnailFile: null,
+			audioFile: null,
 			duration: String(story.duration),
 			status: story.status === "published" ? "published" : "draft",
 			sentencesJson: "",
@@ -253,9 +241,17 @@ export function StoriesPanel() {
 		}
 	}
 
-	function submit() {
-		if (!form.slug.trim() || !form.title.trim() || !form.audioUrl.trim()) {
+	async function submit() {
+		const slug = form.slug.trim();
+		const title = form.title.trim();
+		if (!slug || !title || (!form.audioUrl.trim() && !form.audioFile)) {
 			setError(m["admin.toast.error"]());
+			return;
+		}
+		if (!STORY_SLUG_PATTERN.test(slug)) {
+			setError(
+				"Slug must be lowercase letters, digits, and hyphens only (e.g. my-story)",
+			);
 			return;
 		}
 		let sentences: SentenceInput[] | undefined;
@@ -265,14 +261,47 @@ export function StoriesPanel() {
 			setError("Sentences must be valid JSON array");
 			return;
 		}
+		setError(null);
+
+		// Upload whatever was picked (see FilePicker) now, on Save, not when
+		// the file was selected — the admin can pick the wrong file and pick
+		// again for free, and the slug is guaranteed valid by this point.
+		let thumbnailUrl = form.thumbnailUrl.trim() || undefined;
+		let audioUrl = form.audioUrl.trim();
+		if (form.thumbnailFile || form.audioFile) {
+			setUploadingMedia(true);
+			try {
+				if (form.thumbnailFile) {
+					thumbnailUrl = (
+						await uploadMutation.mutateAsync({
+							file: form.thumbnailFile,
+							slug,
+						})
+					).url;
+				}
+				if (form.audioFile) {
+					audioUrl = (
+						await uploadMutation.mutateAsync({ file: form.audioFile, slug })
+					).url;
+				}
+			} catch (err) {
+				setUploadingMedia(false);
+				toast.error(
+					err instanceof ApiError ? err.message : m["admin.toast.error"](),
+				);
+				return;
+			}
+			setUploadingMedia(false);
+		}
+
 		const base = {
-			slug: form.slug.trim(),
-			title: form.title.trim(),
+			slug,
+			title,
 			titleVietnamese: form.titleVietnamese.trim() || undefined,
 			cefrLevel: form.cefrLevel || undefined,
 			topic: form.topic.trim() || "general",
-			thumbnailUrl: form.thumbnailUrl.trim() || undefined,
-			audioUrl: form.audioUrl.trim(),
+			thumbnailUrl,
+			audioUrl,
 			duration: Number(form.duration) || 0,
 			sentences,
 		};
@@ -517,7 +546,9 @@ export function StoriesPanel() {
 					editing ? m["admin.actions.edit"]() : m["admin.actions.create"]()
 				}
 				onSubmit={submit}
-				pending={createMutation.isPending || updateMutation.isPending}
+				pending={
+					createMutation.isPending || updateMutation.isPending || uploadingMedia
+				}
 			>
 				<Field data-invalid={Boolean(error)}>
 					<FieldLabel htmlFor="story-title">Title</FieldLabel>
@@ -610,55 +641,85 @@ export function StoriesPanel() {
 				<div className="grid gap-3 sm:grid-cols-2">
 					<Field>
 						<FieldLabel htmlFor="story-thumbnail">Thumbnail URL</FieldLabel>
-						<div className="flex gap-2">
-							<Input
-								id="story-thumbnail"
-								value={form.thumbnailUrl}
-								onChange={(event) =>
-									setForm((current) => ({
-										...current,
-										thumbnailUrl: event.target.value,
-									}))
-								}
-							/>
-							<UploadButton
-								accept="image/*"
-								slug={form.slug.trim()}
-								onUploaded={(url) =>
-									setForm((current) => ({ ...current, thumbnailUrl: url }))
-								}
-							/>
-						</div>
+						{form.thumbnailFile ? (
+							<div className="flex items-center gap-2 text-sm text-muted-foreground">
+								<span className="truncate">
+									{form.thumbnailFile.name} (will upload on save)
+								</span>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									aria-label="Clear picked file"
+									onClick={() =>
+										setForm((current) => ({ ...current, thumbnailFile: null }))
+									}
+								>
+									✕
+								</Button>
+							</div>
+						) : (
+							<div className="flex gap-2">
+								<Input
+									id="story-thumbnail"
+									value={form.thumbnailUrl}
+									onChange={(event) =>
+										setForm((current) => ({
+											...current,
+											thumbnailUrl: event.target.value,
+										}))
+									}
+								/>
+								<FilePicker
+									accept="image/*"
+									onPicked={(file) =>
+										setForm((current) => ({ ...current, thumbnailFile: file }))
+									}
+								/>
+							</div>
+						)}
 					</Field>
 					<Field data-invalid={Boolean(error)}>
 						<FieldLabel htmlFor="story-audio">Audio URL</FieldLabel>
-						<div className="flex gap-2">
-							<Input
-								id="story-audio"
-								value={form.audioUrl}
-								onChange={(event) =>
-									setForm((current) => ({
-										...current,
-										audioUrl: event.target.value,
-									}))
-								}
-							/>
-							<UploadButton
-								accept="audio/*"
-								slug={form.slug.trim()}
-								onUploaded={(url) =>
-									setForm((current) => ({ ...current, audioUrl: url }))
-								}
-							/>
-						</div>
+						{form.audioFile ? (
+							<div className="flex items-center gap-2 text-sm text-muted-foreground">
+								<span className="truncate">
+									{form.audioFile.name} (will upload on save)
+								</span>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									aria-label="Clear picked file"
+									onClick={() =>
+										setForm((current) => ({ ...current, audioFile: null }))
+									}
+								>
+									✕
+								</Button>
+							</div>
+						) : (
+							<div className="flex gap-2">
+								<Input
+									id="story-audio"
+									value={form.audioUrl}
+									onChange={(event) =>
+										setForm((current) => ({
+											...current,
+											audioUrl: event.target.value,
+										}))
+									}
+								/>
+								<FilePicker
+									accept="audio/*"
+									onPicked={(file) =>
+										setForm((current) => ({ ...current, audioFile: file }))
+									}
+								/>
+							</div>
+						)}
 					</Field>
 				</div>
-				{!STORY_SLUG_PATTERN.test(form.slug.trim()) ? (
-					<p className="text-xs text-muted-foreground">
-						Enter a valid slug (lowercase letters, digits, hyphens) before
-						uploading media — assets are stored under that slug.
-					</p>
-				) : null}
 				<Field>
 					<FieldLabel htmlFor="story-sentences">
 						Sentences (JSON array)
