@@ -45,7 +45,7 @@ import {
 	useStoryTopics,
 } from "#/features/stories/queries";
 import { getStoryById } from "#/features/stories/service";
-import { ApiError } from "#/lib/api";
+import { apiErrorMessage } from "#/lib/api";
 import { m } from "#/paraglide/messages";
 
 /** File-picker for one media field: just stages a File locally — nothing
@@ -286,9 +286,7 @@ export function StoriesPanel() {
 				}
 			} catch (err) {
 				setUploadingMedia(false);
-				toast.error(
-					err instanceof ApiError ? err.message : m["admin.toast.error"](),
-				);
+				toast.error(apiErrorMessage(err, m["admin.toast.error"]()));
 				return;
 			}
 			setUploadingMedia(false);
@@ -313,7 +311,8 @@ export function StoriesPanel() {
 						toast.success(m["admin.toast.updated"]());
 						setDialogOpen(false);
 					},
-					onError: () => toast.error(m["admin.toast.error"]()),
+					onError: (err) =>
+						toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 				},
 			);
 		} else {
@@ -324,7 +323,8 @@ export function StoriesPanel() {
 						toast.success(m["admin.toast.created"]());
 						setDialogOpen(false);
 					},
-					onError: () => toast.error(m["admin.toast.error"]()),
+					onError: (err) =>
+						toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 				},
 			);
 		}
@@ -354,7 +354,8 @@ export function StoriesPanel() {
 							? m["admin.toast.published"]()
 							: m["admin.toast.unpublished"](),
 					),
-				onError: () => toast.error(m["admin.toast.error"]()),
+				onError: (err) =>
+					toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 			},
 		);
 	}
@@ -366,7 +367,8 @@ export function StoriesPanel() {
 				toast.success(m["admin.toast.deleted"]());
 				closeDeleteTarget();
 			},
-			onError: () => toast.error(m["admin.toast.error"]()),
+			onError: (err) =>
+				toast.error(apiErrorMessage(err, m["admin.toast.error"]())),
 		});
 	}
 
