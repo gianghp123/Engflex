@@ -71,6 +71,7 @@ function UploadButton({
 }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const uploadMutation = useUploadStoryAsset();
+	const slugValid = STORY_SLUG_PATTERN.test(slug);
 
 	return (
 		<>
@@ -82,7 +83,7 @@ function UploadButton({
 				onChange={(event) => {
 					const file = event.target.files?.[0];
 					event.target.value = "";
-					if (!file) return;
+					if (!file || !slugValid) return;
 					uploadMutation.mutate(
 						{ file, slug },
 						{
@@ -97,7 +98,7 @@ function UploadButton({
 				variant="outline"
 				size="icon-sm"
 				aria-label="Upload"
-				disabled={uploadMutation.isPending}
+				disabled={uploadMutation.isPending || !slugValid}
 				onClick={() => inputRef.current?.click()}
 			>
 				{uploadMutation.isPending ? (
@@ -124,6 +125,13 @@ function parseSentences(raw: string): SentenceInput[] | undefined {
 	}
 	return parsed as SentenceInput[];
 }
+
+// Mirrors the server's storyAssetSlugPattern — the upload endpoint keys
+// assets under <slug>/assets/, so a blank/invalid slug 400s there. Checked
+// client-side too so the upload button is disabled instead of just erroring
+// after the admin already picked a file (the easy-to-hit case: opening
+// "Create" and picking a thumbnail before typing the slug).
+const STORY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const CEFR_OPTIONS: CEFR[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -645,6 +653,12 @@ export function StoriesPanel() {
 						</div>
 					</Field>
 				</div>
+				{!STORY_SLUG_PATTERN.test(form.slug.trim()) ? (
+					<p className="text-xs text-muted-foreground">
+						Enter a valid slug (lowercase letters, digits, hyphens) before
+						uploading media — assets are stored under that slug.
+					</p>
+				) : null}
 				<Field>
 					<FieldLabel htmlFor="story-sentences">
 						Sentences (JSON array)
