@@ -1,8 +1,4 @@
-import type {
-	CoachingTip,
-	MispronouncedWord,
-	ReferencePhone,
-} from "@engflex/contracts";
+import type { MispronouncedWord, ReferencePhone } from "@engflex/contracts";
 import { cn } from "cn";
 import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -19,17 +15,18 @@ import { CurvesSection } from "./curves-section";
 /**
  * PronunciationView is the subset every feedback surface can provide. A
  * read-aloud attempt supplies the full engine result; a targeted re-speak
- * supplies only score/errors/tip, so the recipe bars disappear rather than
+ * supplies only score/errors, so the recipe bars disappear rather than
  * inventing 100%.
  */
 export interface PronunciationView {
 	score: number;
+	/** The engine could not recognize the take (no reliable score or word flags). */
+	unrecognized?: boolean | null;
 	errors?: MispronouncedWord[] | null;
 	phonemeErrorRate?: number | null;
 	wordErrorRate?: number | null;
 	referencePhones?: ReferencePhone[] | null;
 	totalErrors?: number | null;
-	tip?: string | null;
 	modelCurve?: number[] | null;
 	learnerCurve?: number[] | null;
 	prosody?: { f0: number[]; energy: number[] } | null;
@@ -41,58 +38,15 @@ function errorEntries(result: PronunciationView): MispronouncedWord[] {
 }
 
 /**
- * Coaching tips arrive as closed codes (enums.CoachingTip) so the prose
- * follows the current UI locale, including results rehydrated after a reload.
- * Unknown values (legacy rows persisted as English prose) fall through to the
- * generic coach line instead of leaking English into a localized panel.
+ * Coaching bubble: a recognized attempt gets a score-band message using the
+ * same 70/50 boundaries as the "Near model" / "Getting there" bands. Flagged
+ * words stay visual chips/cards below; no per-phone tip prose is derived from
+ * the engine's low-precision word errors.
  */
-const TIP_MESSAGES: Record<CoachingTip, () => string> = {
-	final_consonant: () => m["lessons.speaking.tips.finalConsonant"](),
-	theta_to_t: () => m["lessons.speaking.tips.thetaToT"](),
-	eth_to_d: () => m["lessons.speaking.tips.ethToD"](),
-	esh_to_s: () => m["lessons.speaking.tips.eshToS"](),
-	ch_to_tr: () => m["lessons.speaking.tips.chToTr"](),
-	l_to_n: () => m["lessons.speaking.tips.lToN"](),
-	ng_to_n: () => m["lessons.speaking.tips.ngToN"](),
-	v_to_w: () => m["lessons.speaking.tips.vToW"](),
-	z_to_s: () => m["lessons.speaking.tips.zToS"](),
-	b_to_p: () => m["lessons.speaking.tips.bToP"](),
-	f_to_p: () => m["lessons.speaking.tips.fToP"](),
-	long_i_to_short_i: () => m["lessons.speaking.tips.longIToShortI"](),
-	ae_to_e: () => m["lessons.speaking.tips.aeToE"](),
-	t_to_k: () => m["lessons.speaking.tips.tToK"](),
-	t_to_p: () => m["lessons.speaking.tips.tToP"](),
-	d_to_w: () => m["lessons.speaking.tips.dToW"](),
-	ng_to_l: () => m["lessons.speaking.tips.ngToL"](),
-};
-
-function localizedTip(code: string | null | undefined): string | null {
-	if (!code) return null;
-	const resolve = TIP_MESSAGES[code as CoachingTip] as
-		| (() => string)
-		| undefined;
-	return resolve ? resolve() : null;
-}
-
-/**
- * Coaching bubble: the localized server tip wins; a clean attempt gets the
- * positive default (same `>= 70` boundary as the "Near model" band); a flagged
- * attempt with no matching rule falls back to the generic prompt. Ranking and
- * word-highlighting live in the chips below, not in this string.
- */
-function coachingMessage(
-	score: number,
-	errors: MispronouncedWord[],
-	tipCode: string | null | undefined,
-): string {
-	const tip = localizedTip(tipCode);
-	if (tip) return tip;
-	if (errors.length === 0) {
-		return score >= 70
-			? m["lessons.speaking.coachCorrect"]()
-			: m["lessons.speaking.coachNone"]();
-	}
-	return m["lessons.speaking.coachFlagged"]();
+function coachingMessage(score: number): string {
+	if (score >= 70) return m["lessons.speaking.coachCorrect"]();
+	if (score >= 50) return m["lessons.speaking.coachClose"]();
+	return m["lessons.speaking.coachRetry"]();
 }
 
 /**
@@ -278,6 +232,27 @@ export function PronunciationPanel({
 	const flaggedChips = chips.filter((chip) => chip.status !== "good");
 	const [selectedKey, setSelectedKey] = useState<string | null>(null);
 	const [playId, setPlayId] = useState(0);
+
+	// The engine did not recognize the take: there is no reliable score, band,
+	// bar or per-word diagnosis to show — just ask for another recording.
+	if (result.unrecognized) {
+		return (
+			<div className="surface-card flex flex-col gap-4 p-5">
+				<div className="flex items-start gap-2.5">
+					<MoMascot variant="confused" size={44} />
+					<p className="bubble bubble-partner min-w-0 flex-1 text-[15px]">
+						{m["lessons.speaking.unrecognized"]()}
+					</p>
+				</div>
+				{selfAudioUrl ? (
+					<div className="flex gap-2">
+						<SelfPlayback url={selfAudioUrl} />
+					</div>
+				) : null}
+			</div>
+		);
+	}
+
 	const selectedIndex = flaggedChips.findIndex(
 		(chip) => chip.key === selectedKey,
 	);
@@ -302,9 +277,6 @@ export function PronunciationPanel({
 		: 0;
 	const totalErrors = result.totalErrors ?? errors.length;
 	const showTotal = totalErrors > errors.length;
-	// Re-speak carries one top-level tip; a read-aloud result carries per-error
-	// tips, with the first engine-ordered error used as fallback.
-	const tipCode = result.tip ?? errors[0]?.tip;
 
 	function selectChip(chip: WordChip) {
 		setSelectedKey(chip.key);
@@ -321,7 +293,7 @@ export function PronunciationPanel({
 			<div className="flex items-start gap-2.5">
 				<MoMascot variant={moVariant(score, errors)} size={44} />
 				<p className="bubble bubble-partner min-w-0 flex-1 text-[15px]">
-					{coachingMessage(score, errors, tipCode)}
+					{coachingMessage(score)}
 				</p>
 			</div>
 			<div>

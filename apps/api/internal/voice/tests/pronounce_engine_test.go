@@ -59,24 +59,17 @@ func TestHTTPPronounceEngineRecordedMismatch(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	// The fully-wrong/silence floor: degraded input stays at zero rather than
-	// being rewarded by the calibrated acoustic feature.
+	// Near-total phone mismatch is an unrecognized take, not a scored one:
+	// no calibrated score, no per-word diagnosis and no canned feedback.
 	assert.Equal(t, 0.0, got.Score)
+	assert.True(t, got.Unrecognized)
 	assert.Equal(t, "THE WEATHER IS LOVELY IN PARIS THIS TIME OF YEAR", got.Transcription)
 	assert.Equal(t, 1.125, got.PhonemeErrorRate)
 	assert.Equal(t, 1.4286, got.WordErrorRate)
 	assert.Equal(t, 16.55, got.AcousticDistance)
-
-	require.Len(t, got.Errors, 7)
-	first := got.Errors[0]
-	assert.Equal(t, "good", first.Word)
-	assert.Equal(t, "ɡʊd", first.Expected)
-	assert.Equal(t, "ðəw", first.Heard)
-	assert.Equal(t, 1.0, first.Confidence)
-	require.NotEmpty(t, first.Phones)
-	assert.Equal(t, "ɡ", first.Phones[0].Expected)
-	assert.Equal(t, "ð", first.Phones[0].Heard)
-	assert.Equal(t, 0.996, first.Phones[0].Confidence)
+	require.NotNil(t, got.Errors)
+	assert.Empty(t, got.Errors)
+	assert.Empty(t, got.Feedback)
 
 	// Reference phones come from /phonemes, grouped per word.
 	require.Len(t, got.ReferencePhones, 7)
@@ -103,6 +96,7 @@ func TestHTTPPronounceEngineRecordedClean(t *testing.T) {
 	// Calibrated Ridge score over the recorded features; a camelCase tag would
 	// parse PER/WER as 0 and change this score, so it pins the snake_case tags.
 	assert.Equal(t, 78.12, got.Score)
+	assert.False(t, got.Unrecognized)
 	assert.Equal(t, "GOOD MORNING MY NAME IS KENJI SOTTO", got.Transcription)
 	assert.Equal(t, 0.0417, got.PhonemeErrorRate)
 	assert.Equal(t, 0.1429, got.WordErrorRate)
@@ -121,9 +115,10 @@ func TestHTTPPronounceEngineRecordedClean(t *testing.T) {
 
 func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 	tests := []struct {
-		name string
-		body string
-		want float64
+		name             string
+		body             string
+		want             float64
+		wantUnrecognized bool
 	}{
 		{
 			name: "blended rates",
@@ -131,9 +126,10 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 			want: 99.72,
 		},
 		{
-			name: "rates above one lower the calibrated score",
-			body: `{"acoustic_distance":9.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":1.75,"word_error_rate":1.5,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
-			want: 0.0,
+			name:             "rates above one are unrecognized",
+			body:             `{"acoustic_distance":9.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":1.75,"word_error_rate":1.5,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
+			want:             0.0,
+			wantUnrecognized: true,
 		},
 		{
 			name: "perfect rates with expected words and duration evidence",
@@ -148,6 +144,7 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 			got, err := engine.Pronounce(context.Background(), "hello", "en", []byte("fake-webm"), "audio/webm")
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got.Score)
+			assert.Equal(t, tt.wantUnrecognized, got.Unrecognized)
 		})
 	}
 }
@@ -161,7 +158,7 @@ func TestHTTPPronounceEngineNullAndMissing(t *testing.T) {
 		{
 			name: "null actual maps to empty heard",
 			body: `{"transcribe":"HI","differences":{"phoneme_error_rate":0.5,"word_error_rate":0.5,` +
-				`"errors":[{"word":"hi","expected":"haɪ","actual":null}]}}`,
+				`"expected_phones":[["h","aɪ"]],"errors":[{"word":"hi","expected":"haɪ","actual":null}]}}`,
 			check: func(t *testing.T, got *responses.PronounceResult) {
 				t.Helper()
 				require.Len(t, got.Errors, 1)
@@ -170,15 +167,17 @@ func TestHTTPPronounceEngineNullAndMissing(t *testing.T) {
 				assert.Equal(t, 0.0, got.Errors[0].Confidence)
 				require.NotNil(t, got.Errors[0].Phones)
 				assert.Empty(t, got.Errors[0].Phones)
+				assert.False(t, got.Unrecognized)
 			},
 		},
 		{
-			name: "missing differences: rates default to zero, score 100 without panic",
+			name: "missing differences: unrecognized floor without panic",
 			body: `{"transcribe":"HI"}`,
 			check: func(t *testing.T, got *responses.PronounceResult) {
 				t.Helper()
 				assert.Equal(t, "HI", got.Transcription)
 				assert.Equal(t, 0.0, got.Score)
+				assert.True(t, got.Unrecognized)
 				assert.Equal(t, 0.0, got.PhonemeErrorRate)
 				assert.Equal(t, 0.0, got.WordErrorRate)
 				assert.Equal(t, 0.0, got.AcousticDistance)
@@ -193,6 +192,100 @@ func TestHTTPPronounceEngineNullAndMissing(t *testing.T) {
 				require.NoError(t, err)
 				assert.Contains(t, string(raw), `"errors":[]`)
 				assert.Contains(t, string(raw), `"reference_phones":[]`)
+				assert.Contains(t, string(raw), `"unrecognized":true`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := testPronounceEngine(t, recordedPronounceServer(t, []byte(tt.body), []byte(`{"phonemes":[],"words":[]}`)))
+			got, err := engine.Pronounce(context.Background(), "hi", "en", []byte("fake-webm"), "audio/webm")
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			tt.check(t, got)
+		})
+	}
+}
+
+func TestHTTPPronounceEngineUnrecognizedTakePolicy(t *testing.T) {
+	tests := []struct {
+		name  string
+		body  string
+		check func(t *testing.T, got *responses.PronounceResult)
+	}{
+		{
+			name: "near-total phone mismatch clears errors and feedback",
+			body: `{"acoustic_distance":14.0,"transcribe":"MILE YO'RE ALL","reference_duration_ms":2275,"learner_duration_ms":2300,` +
+				`"feedback":"❌ You need to better pronounce these words: alarm, goes",` +
+				`"differences":{"phoneme_error_rate":0.8667,"word_error_rate":1.0,` +
+				`"expected_phones":[["f","ɜː","s","t"],["m","aɪ"],["ɐ","l","ɑːɹ","m"],["ɡ","oʊ","z"],["ɔ","f"]],` +
+				`"errors":[{"word":"alarm","expected":"əlɑɹm","actual":"nibɛ","position":2,"phone_distance":4,"confidence":1.0,` +
+				`"phones":[{"expected":"ə","heard":"n","confidence":0.999},{"expected":"l","heard":"i","confidence":0.984}]}]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.Equal(t, 0.0, got.Score)
+				assert.True(t, got.Unrecognized)
+				assert.Equal(t, "MILE YO'RE ALL", got.Transcription)
+				assert.Equal(t, 0.8667, got.PhonemeErrorRate)
+				assert.Equal(t, 1.0, got.WordErrorRate)
+				require.NotNil(t, got.Errors)
+				assert.Empty(t, got.Errors)
+				assert.Empty(t, got.Feedback)
+			},
+		},
+		{
+			name: "phoneme error rate at 0.8 is unrecognized",
+			body: `{"acoustic_distance":12.0,"transcribe":"HELLO","differences":{"phoneme_error_rate":0.8,"word_error_rate":0.4,` +
+				`"expected_phones":[["h","ɛ","l","oʊ"]],` +
+				`"errors":[{"word":"hello","expected":"hɛloʊ","actual":"hɛ","position":0,"phone_distance":2,"confidence":0.9,` +
+				`"phones":[{"expected":"l","heard":"","confidence":0.9}]}]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.Equal(t, 0.0, got.Score)
+				assert.True(t, got.Unrecognized)
+				assert.Empty(t, got.Errors)
+				assert.Empty(t, got.Feedback)
+			},
+		},
+		{
+			name: "word ASR hallucination no longer zeroes a recognized take",
+			body: `{"acoustic_distance":4.0,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,` +
+				`"differences":{"phoneme_error_rate":0.125,"word_error_rate":1.0,"errors":[],` +
+				`"expected_phones":[["h","ɛ"],["l","oʊ"]]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.Equal(t, 81.13, got.Score)
+				assert.False(t, got.Unrecognized)
+				assert.Equal(t, 1.0, got.WordErrorRate)
+				require.NotNil(t, got.Errors)
+				assert.Empty(t, got.Errors)
+			},
+		},
+		{
+			name: "recognized take still maps per-word and per-phone errors",
+			body: `{"acoustic_distance":3.0,"transcribe":"PLEASE CALL ME BACK","reference_duration_ms":1500,"learner_duration_ms":1600,` +
+				`"differences":{"phoneme_error_rate":0.2,"word_error_rate":0.3333,` +
+				`"expected_phones":[["p","l","i","z"],["k","ɔː","l"]],` +
+				`"errors":[{"word":"call","expected":"kɔːl","actual":"kɑːl","position":1,"phone_distance":1,"confidence":0.8,` +
+				`"phones":[{"expected":"ɔː","heard":"ɑː","confidence":0.8}]}]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.False(t, got.Unrecognized)
+				require.Len(t, got.Errors, 1)
+				first := got.Errors[0]
+				assert.Equal(t, "call", first.Word)
+				assert.Equal(t, "kɔːl", first.Expected)
+				assert.Equal(t, "kɑːl", first.Heard)
+				assert.Equal(t, 0.8, first.Confidence)
+				require.Len(t, first.Phones, 1)
+				assert.Equal(t, "ɔː", first.Phones[0].Expected)
+				assert.Equal(t, "ɑː", first.Phones[0].Heard)
+				assert.Equal(t, 0.8, first.Phones[0].Confidence)
+				// Tips were removed: no per-word coaching code may cross the wire.
+				raw, err := json.Marshal(got.Errors)
+				require.NoError(t, err)
+				assert.NotContains(t, string(raw), `"tip"`)
 			},
 		},
 	}
@@ -361,4 +454,6 @@ func TestHTTPPronounceEngineSilenceFloor(t *testing.T) {
 	got, err := engine.Pronounce(context.Background(), "good morning", "en", []byte("fake-webm"), "audio/webm")
 	require.NoError(t, err)
 	assert.Equal(t, 0.0, got.Score, "silence must not score as a near-model attempt")
+	assert.True(t, got.Unrecognized)
+	assert.Empty(t, got.Errors)
 }

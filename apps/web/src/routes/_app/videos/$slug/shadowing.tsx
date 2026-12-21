@@ -257,6 +257,7 @@ function ShadowingWorkspace({
 							...previous,
 							[currentLine.id]: {
 								score: data.score,
+								unrecognized: data.unrecognized,
 								feedback: data.feedback,
 								transcription: data.transcription,
 								errors: data.errors,
@@ -296,8 +297,8 @@ function ShadowingWorkspace({
 		: savedResult
 			? {
 					score: savedResult.score,
+					unrecognized: savedResult.unrecognized,
 					errors: savedResult.errors,
-					tip: savedResult.feedback,
 				}
 			: null;
 
@@ -496,7 +497,11 @@ function ShadowingWorkspace({
 							showPhonetic={showPhonetic}
 							showTranslation={showTranslation}
 							onSelect={selectLine}
-							shadowingScore={(id) => savedResults[id]?.score}
+							shadowingScore={(id) =>
+								savedResults[id]?.unrecognized
+									? undefined
+									: savedResults[id]?.score
+							}
 							actions={
 								<>
 									<Toggle

@@ -331,6 +331,7 @@ func (s *videoAttemptService) persistShadowingScore(ctx context.Context, userID,
 		}
 		payload.Transcripts[transcriptID] = responses.ShadowingLineResult{
 			Score:         dto.Score,
+			Unrecognized:  dto.Unrecognized,
 			Feedback:      dto.Feedback,
 			Transcription: dto.Transcription,
 			Errors:        dto.Errors,

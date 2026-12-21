@@ -77,34 +77,6 @@ export const CEFRC2 = "C2";
 export type CEFR = typeof CEFRA1 | typeof CEFRA2 | typeof CEFRB1 | typeof CEFRB2 | typeof CEFRC1 | typeof CEFRC2;
 
 //////////
-// source: coaching_tip.go
-
-/**
- * CoachingTip is a closed set of pronunciation coaching-tip codes. The API
- * returns the code, never prose: the web localizes it through Paraglide so
- * the tip follows the learner's current UI locale, including on rehydrated
- * results scored under another locale.
- */
-export const CoachingTipFinalConsonant = "final_consonant";
-export const CoachingTipThetaToT = "theta_to_t";
-export const CoachingTipEthToD = "eth_to_d";
-export const CoachingTipEshToS = "esh_to_s";
-export const CoachingTipChToTr = "ch_to_tr";
-export const CoachingTipLToN = "l_to_n";
-export const CoachingTipNgToN = "ng_to_n";
-export const CoachingTipVToW = "v_to_w";
-export const CoachingTipZToS = "z_to_s";
-export const CoachingTipBToP = "b_to_p";
-export const CoachingTipFToP = "f_to_p";
-export const CoachingTipLongIToShortI = "long_i_to_short_i";
-export const CoachingTipAeToE = "ae_to_e";
-export const CoachingTipTToK = "t_to_k";
-export const CoachingTipTToP = "t_to_p";
-export const CoachingTipDToW = "d_to_w";
-export const CoachingTipNgToL = "ng_to_l";
-export type CoachingTip = typeof CoachingTipFinalConsonant | typeof CoachingTipThetaToT | typeof CoachingTipEthToD | typeof CoachingTipEshToS | typeof CoachingTipChToTr | typeof CoachingTipLToN | typeof CoachingTipNgToN | typeof CoachingTipVToW | typeof CoachingTipZToS | typeof CoachingTipBToP | typeof CoachingTipFToP | typeof CoachingTipLongIToShortI | typeof CoachingTipAeToE | typeof CoachingTipTToK | typeof CoachingTipTToP | typeof CoachingTipDToW | typeof CoachingTipNgToL;
-
-//////////
 // source: content_type.go
 
 /**

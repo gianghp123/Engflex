@@ -91,14 +91,12 @@ type ReferencePhone struct {
 }
 
 // MispronouncedWord is one engine-flagged word: expected vs heard IPA.
-// Tip is a coaching-tip code the web localizes (see enums.CoachingTip).
 type MispronouncedWord struct {
-	Word       string            `json:"word"`
-	Expected   string            `json:"expected"`
-	Heard      string            `json:"heard"`
-	Confidence float64           `json:"confidence"`
-	Phones     []PhoneDetail     `json:"phones"`
-	Tip        enums.CoachingTip `json:"tip"`
+	Word       string        `json:"word"`
+	Expected   string        `json:"expected"`
+	Heard      string        `json:"heard"`
+	Confidence float64       `json:"confidence"`
+	Phones     []PhoneDetail `json:"phones"`
 }
 
 // Prosody carries the learner's pitch and energy contours, downsampled by
@@ -111,6 +109,7 @@ type Prosody struct {
 // PronunciationResult is the engine's assessment of one read-aloud attempt.
 type PronunciationResult struct {
 	Score            float64             `json:"score"`
+	Unrecognized     bool                `json:"unrecognized"`
 	Transcription    string              `json:"transcription"`
 	PhonemeErrorRate float64             `json:"phonemeErrorRate"`
 	WordErrorRate    float64             `json:"wordErrorRate"`

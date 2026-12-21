@@ -272,7 +272,6 @@ export interface MispronouncedWord {
   heard: string;
   confidence: number /* float64 */;
   phones: PhoneDetail[];
-  tip: string;
 }
 /**
  * Prosody carries the learner's pitch and energy contours, downsampled by
@@ -292,6 +291,7 @@ export interface Prosody {
  */
 export interface PronounceResult {
   score: number /* float64 */;
+  unrecognized: boolean;
   transcription: string;
   phoneme_error_rate: number /* float64 */;
   word_error_rate: number /* float64 */;

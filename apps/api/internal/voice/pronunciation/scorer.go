@@ -11,7 +11,6 @@ import (
 	"net/http"
 
 	"engflex-api/internal/common"
-	"engflex-api/internal/common/enums"
 	"engflex-api/internal/logger"
 	"engflex-api/internal/utils"
 	"engflex-api/internal/voice"
@@ -34,15 +33,13 @@ type ReferencePhone struct {
 }
 
 // MispronouncedWord mirrors the engine's per-word finding. Go field names match
-// the wire DTOs so utils.Map copies whole. Tip is a closed coaching-tip code
-// (enums.CoachingTip), set after the engine map; the engine never sends it.
+// the wire DTOs so utils.Map copies whole.
 type MispronouncedWord struct {
 	Word       string
 	Expected   string
 	Heard      string
 	Confidence float64
 	Phones     []PhoneDetail
-	Tip        enums.CoachingTip
 }
 
 // Prosody mirrors the engine's pitch and energy contours.
@@ -51,9 +48,13 @@ type Prosody struct {
 	Energy []float64
 }
 
-// Result mirrors the engine's assessment of one attempt.
+// Result mirrors the engine's assessment of one attempt. Unrecognized marks
+// a take whose phone evidence was degenerate (PER at/above the policy
+// threshold or no expected phones): Score is the floor 0 and Errors/Feedback
+// are empty because no reliable pronunciation diagnosis exists.
 type Result struct {
 	Score            float64
+	Unrecognized     bool
 	Transcription    string
 	PhonemeErrorRate float64
 	WordErrorRate    float64
@@ -90,29 +91,7 @@ func (s *scorer) Score(ctx context.Context, expectedText string, audio []byte, m
 	if utils.Map(&out, res) != nil {
 		return nil, common.Internal()
 	}
-	for i := range out.Errors {
-		out.Errors[i].Tip = worstPhoneTip(out.Errors[i])
-	}
 	return &out, nil
-}
-
-// worstPhoneTip picks the highest-confidence mismatching phone that has a
-// rule; the whole-word coaching line is the fallback (final-drop etc.).
-func worstPhoneTip(e MispronouncedWord) enums.CoachingTip {
-	worstConfidence := -1.0
-	worst := enums.CoachingTip("")
-	for _, phone := range e.Phones {
-		if phone.Expected == phone.Heard {
-			continue
-		}
-		if tip := CoachingTipForPhone(phone.Expected, phone.Heard); tip != "" && phone.Confidence > worstConfidence {
-			worstConfidence, worst = phone.Confidence, tip
-		}
-	}
-	if worst != "" {
-		return worst
-	}
-	return CoachingTip(e.Expected, e.Heard)
 }
 
 // mapEngineError maps the refusals /pronounce can produce; anything else is

@@ -48,6 +48,7 @@ func TestScorer(t *testing.T) {
 				t.Helper()
 				require.NotNil(t, got)
 				assert.Equal(t, 91.11, got.Score)
+				assert.False(t, got.Unrecognized)
 				assert.Equal(t, "please call me back", got.Transcription)
 				assert.Equal(t, 0.12, got.PhonemeErrorRate)
 				assert.Equal(t, 0.25, got.WordErrorRate)
@@ -57,6 +58,26 @@ func TestScorer(t *testing.T) {
 				assert.Equal(t, "kɔːl", got.Errors[0].Expected)
 				assert.Equal(t, "kɑːl", got.Errors[0].Heard)
 				assert.Equal(t, 0.4, got.Errors[0].Confidence)
+			},
+		},
+		{
+			name:  "unrecognized maps through without inventing tips",
+			audio: audio,
+			setup: func(engine *voicemocks.MockPronounceEngine) {
+				engine.On("Pronounce", mock.Anything, "Please call me back.", "en", audio, "audio/webm").
+					Return(&conversationsresponses.PronounceResult{
+						Score:         0,
+						Unrecognized:  true,
+						Transcription: "MILE YO'RE ALL",
+					}, nil).Once()
+			},
+			check: func(t *testing.T, got *pronunciation.Result) {
+				t.Helper()
+				require.NotNil(t, got)
+				assert.True(t, got.Unrecognized)
+				assert.Equal(t, 0.0, got.Score)
+				require.NotNil(t, got.Errors)
+				assert.Empty(t, got.Errors)
 			},
 		},
 		{
@@ -120,30 +141,4 @@ func TestScorer(t *testing.T) {
 			tt.check(t, got)
 		})
 	}
-}
-
-func TestScorerPerPhoneTips(t *testing.T) {
-	engine := voicemocks.NewMockPronounceEngine(t)
-	engine.On("Pronounce", mock.Anything, mock.Anything, "en", mock.Anything, mock.Anything).
-		Return(&conversationsresponses.PronounceResult{
-			Errors: []conversationsresponses.MispronouncedWord{
-				{
-					Word: "cat", Expected: "kæt", Heard: "kæ", Confidence: 0.9,
-					Phones: []conversationsresponses.PhoneDetail{{Expected: "k", Heard: "k", Confidence: 0.99}},
-				},
-				{
-					Word: "vest", Expected: "vest", Heard: "west", Confidence: 0.95,
-					Phones: []conversationsresponses.PhoneDetail{
-						{Expected: "v", Heard: "w", Confidence: 0.95},
-						{Expected: "e", Heard: "ɛ", Confidence: 0.99},
-					},
-				},
-			},
-		}, nil).Once()
-
-	got, err := pronunciation.NewScorer(engine).Score(context.Background(), "cat vest", []byte("audio"), "audio/webm")
-	require.NoError(t, err)
-	require.Len(t, got.Errors, 2)
-	assert.Equal(t, "final_consonant", string(got.Errors[0].Tip), "no phone rule falls back to the whole word")
-	assert.Equal(t, "v_to_w", string(got.Errors[1].Tip), "the worst phone rule wins over the whole-word fallback")
 }

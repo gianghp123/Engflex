@@ -1,10 +1,6 @@
 package responses
 
-import (
-	"time"
-
-	"engflex-api/internal/common/enums"
-)
+import "time"
 
 // PhoneDetail is one mispronounced phone: expected vs heard IPA with confidence.
 type PhoneDetail struct {
@@ -20,14 +16,12 @@ type ReferencePhone struct {
 }
 
 // MispronouncedWord is one engine-flagged word: expected vs heard IPA.
-// Tip is a coaching-tip code the web localizes (see enums.CoachingTip).
 type MispronouncedWord struct {
-	Word       string            `json:"word"`
-	Expected   string            `json:"expected"`
-	Heard      string            `json:"heard"`
-	Confidence float64           `json:"confidence"`
-	Phones     []PhoneDetail     `json:"phones"`
-	Tip        enums.CoachingTip `json:"tip"`
+	Word       string        `json:"word"`
+	Expected   string        `json:"expected"`
+	Heard      string        `json:"heard"`
+	Confidence float64       `json:"confidence"`
+	Phones     []PhoneDetail `json:"phones"`
 }
 
 // Prosody carries the learner's pitch and energy contours, downsampled by
@@ -45,6 +39,7 @@ type Prosody struct {
 // Go itself scopes them fine.
 type VideoPronunciationResult struct {
 	Score            float64             `json:"score"`
+	Unrecognized     bool                `json:"unrecognized"`
 	Transcription    string              `json:"transcription"`
 	PhonemeErrorRate float64             `json:"phonemeErrorRate"`
 	WordErrorRate    float64             `json:"wordErrorRate"`
@@ -64,6 +59,7 @@ type VideoPronunciationResult struct {
 // mispronounced, without persisting the heavier curve/prosody payloads.
 type ShadowingLineResult struct {
 	Score         float64             `json:"score"`
+	Unrecognized  bool                `json:"unrecognized,omitempty"`
 	Feedback      string              `json:"feedback"`
 	Transcription string              `json:"transcription"`
 	Errors        []MispronouncedWord `json:"errors,omitempty"`

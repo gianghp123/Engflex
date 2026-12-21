@@ -130,9 +130,11 @@
       "next": "Tiếp theo →",
       "scoreLabel": "Điểm phát âm",
       "scoreEmpty": "Ghi âm câu đọc — điểm và nhận xét từng từ sẽ hiện tại đây.",
-      "coachCorrect": "Làm tốt lắm — không có gì cần sửa.",
-      "coachNone": "Chưa đủ chắc chắn để gắn cờ từ nào — điểm tổng vẫn thấp hơn bản mẫu. Hãy thử đọc chậm hơn một chút.",
-      "yourSentence": "Câu của bạn",
+      "unrecognized": "Không nhận diện được bản ghi — hãy thử ghi âm lại gần micro hơn.",
+      "coachCorrect": "Làm tốt lắm!",
+      "coachClose": "Gần đạt rồi — hãy nghe lại bản mẫu và thử lại.",
+      "coachRetry": "Hãy nghe lại bản mẫu và thử lại.",
+      "yourSentence": "Câu mẫu",
       "wordMouthHint": "Bấm từ lỗi để xem khẩu hình",
       "needsWork": "Cần sửa · {count} từ",
       "mouthShape": "Khẩu hình",
@@ -146,7 +148,6 @@
       "listenSelf": "Nghe lại bạn đọc",
       "micDenied": "Không dùng được micro. Hãy cấp quyền micro rồi thử lại.",
       "uploadFailed": "Tải lên thất bại. Hãy ghi âm lại.",
-      "coachFlagged": "Sửa các từ được đánh dấu bên dưới.",
       "showingErrors": "Đang hiển thị {shown}/{total} lỗi — độ tin cậy cao nhất",
       "curves": {
         "title": "Ngữ điệu & đọc khớp",
@@ -155,26 +156,7 @@
         "match": "khớp",
         "mismatch": "lệch"
       },
-      "autoStopped": "Đã dừng sau khi im lặng — kiểm tra bản ghi",
-      "tips": {
-        "finalConsonant": "Phát âm phụ âm cuối — đừng bỏ mất âm cuối của từ.",
-        "thetaToT": "Đặt đầu lưỡi giữa hai hàm răng để phát âm /θ/ (think), không phải /t/ (tink).",
-        "ethToD": "Chạm lưỡi vào răng và rung thanh quản để phát âm /ð/ (they), không phải /d/ (day).",
-        "eshToS": "Chu môi tròn và kéo lưỡi ra sau để phát âm /ʃ/ (she), không phải /s/ (see).",
-        "chToTr": "Phát âm /tʃ/ thành một âm (chew), không tách thành /tr/ (true).",
-        "lToN": "Đưa đầu lưỡi chạm chân răng trên để phát âm /l/ (light), không phải /n/ (night).",
-        "ngToN": "Kết thúc bằng /ŋ/ ở phía sau miệng (sing), không phải /n/ (sin).",
-        "vToW": "Mím môi dưới vào răng trên để phát âm /v/ (vest); chu tròn môi để phát âm /w/ (west).",
-        "zToS": "Rung thanh quản để phát âm /z/ (zip); /s/ (sip) chỉ là luồng hơi thì thầm.",
-        "bToP": "Rung thanh quản để phát âm /b/ (big); /p/ (pig) bật hơi không rung.",
-        "fToP": "Chạm môi dưới vào răng trên để phát âm /f/ (fan); /p/ (pan) mím chặt cả hai môi.",
-        "longIToShortI": "Kéo dài /iː/ (sheep); /ɪ/ (ship) ngắn và thả lỏng hơn.",
-        "aeToE": "Mở hàm rộng hơn cho /æ/ (cat) so với /e/ (set).",
-        "tToK": "Kết thúc bằng /t/ đầu lưỡi dứt khoát (bat), không phải /k/ ở cuối họng (back).",
-        "tToP": "Kết thúc bằng /t/ đầu lưỡi (cat), không phải /p/ bật môi (cap).",
-        "dToW": "Giữ đầu lưỡi ở chân răng trên cho /d/ (good); đừng chu tròn môi thành /w/.",
-        "ngToL": "Kết thúc bằng /ŋ/ phía sau miệng (sing), không phải /l/ đầu lưỡi (sill)."
-      }
+      "autoStopped": "Đã dừng sau khi im lặng — kiểm tra bản ghi"
     },
     "listening": {
       "title": "Luyện nghe",

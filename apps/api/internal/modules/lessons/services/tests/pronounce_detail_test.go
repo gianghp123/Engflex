@@ -29,7 +29,9 @@ func TestParsePronounceDetail(t *testing.T) {
 				assert.Equal(t, "openpronounce-v0.3.0", item.EngineVersion)
 				assert.Equal(t, "abc", item.ReferenceHash)
 				require.Len(t, item.Errors, 1)
-				assert.Equal(t, "tongue between teeth", string(item.Errors[0].Tip))
+				// Older rows may still carry a persisted "tip" key; decoding
+				// ignores it now that tips are removed.
+				assert.Equal(t, "think", item.Errors[0].Word)
 			},
 		},
 		{

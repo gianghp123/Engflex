@@ -176,6 +176,18 @@ func groupReferencePhones(phonemes, words []string) []responses.ReferencePhone {
 	return out
 }
 
+// unrecognizedPhonemeErrorRate is the phone-model mismatch ceiling: at or
+// above it the phone recognizer did not actually hear the reference sentence
+// (near-total edit distance), so a calibrated score and per-word coaching have
+// no meaning. Word-level ASR (word_error_rate) is deliberately NOT part of
+// this gate: it is unreliable on learner speech and short sentences, and its
+// hallucinations used to hard-zero recognized takes.
+const unrecognizedPhonemeErrorRate = 0.8
+
+func isUnrecognized(diffs containerDifferences) bool {
+	return len(diffs.ExpectedPhones) == 0 || diffs.PhonemeErrorRate >= unrecognizedPhonemeErrorRate
+}
+
 func heardString(v any) string {
 	s, _ := v.(string)
 	return s
@@ -195,34 +207,41 @@ func mapContainerAssessment(assessmentRaw, phonemesRaw []byte) (*responses.Prono
 	}
 
 	diffs := assessment.Differences
+	unrecognized := isUnrecognized(diffs)
 	errors := []responses.MispronouncedWord{}
-	for _, entry := range diffs.Errors {
-		phones := []responses.PhoneDetail{}
-		for _, p := range entry.Phones {
-			phones = append(phones, responses.PhoneDetail{
-				Expected:   p.Expected,
-				Heard:      p.Heard,
-				Confidence: p.Confidence,
+	feedback := assessment.Feedback
+	if !unrecognized {
+		for _, entry := range diffs.Errors {
+			phones := []responses.PhoneDetail{}
+			for _, p := range entry.Phones {
+				phones = append(phones, responses.PhoneDetail{
+					Expected:   p.Expected,
+					Heard:      p.Heard,
+					Confidence: p.Confidence,
+				})
+			}
+			errors = append(errors, responses.MispronouncedWord{
+				Word:       entry.Word,
+				Expected:   entry.Expected,
+				Heard:      heardString(entry.Actual),
+				Confidence: entry.Confidence,
+				Phones:     phones,
 			})
 		}
-		errors = append(errors, responses.MispronouncedWord{
-			Word:       entry.Word,
-			Expected:   entry.Expected,
-			Heard:      heardString(entry.Actual),
-			Confidence: entry.Confidence,
-			Phones:     phones,
-		})
+	} else {
+		feedback = ""
 	}
 
-	// Degenerate assessments have no calibrated meaning: no expected words,
-	// or everything wrong, stays at the floor rather than being rewarded by
-	// the acoustic feature.
+	// Unrecognized takes stay at the floor with no diagnosis: the phone model
+	// did not hear the reference, so neither a calibrated score nor per-word
+	// errors/tips are meaningful.
 	score := 0.0
-	if len(diffs.ExpectedPhones) > 0 && diffs.PhonemeErrorRate < 1 && diffs.WordErrorRate < 1 {
+	if !unrecognized {
 		score = calibration.CalibratedScore(ExtractFeatures(assessment))
 	}
 	return &responses.PronounceResult{
 		Score:            score,
+		Unrecognized:     unrecognized,
 		Transcription:    assessment.Transcribe,
 		PhonemeErrorRate: diffs.PhonemeErrorRate,
 		WordErrorRate:    diffs.WordErrorRate,
@@ -235,7 +254,7 @@ func mapContainerAssessment(assessmentRaw, phonemesRaw []byte) (*responses.Prono
 		ModelCurve:      downsampleCurve(diffs.ExpectedVector),
 		LearnerCurve:    downsampleCurve(diffs.TranscribedVector),
 		ReferencePhones: groupReferencePhones(phonemes.Phonemes, phonemes.Words),
-		Feedback:        assessment.Feedback,
+		Feedback:        feedback,
 	}, nil
 }
 

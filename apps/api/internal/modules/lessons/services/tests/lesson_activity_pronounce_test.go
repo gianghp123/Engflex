@@ -108,11 +108,11 @@ func TestPronounce(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, got)
 			assert.Equal(t, 88.5, got.Score)
+			assert.False(t, got.Unrecognized)
 			assert.Equal(t, "please call me back", got.Transcription)
 			require.Len(t, got.Errors, 1)
 			assert.Equal(t, "think", got.Errors[0].Word)
 			assert.Equal(t, 1, got.TotalErrors)
-			assert.Equal(t, "theta_to_t", string(got.Errors[0].Tip))
 			// Reference phones survive both maps: conversations DTO → scorer
 			// Result → lessons DTO (web copies whole graphs).
 			require.Len(t, got.ReferencePhones, 2)
