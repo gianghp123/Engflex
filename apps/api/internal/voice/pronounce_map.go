@@ -238,6 +238,19 @@ func mapContainerAssessment(assessmentRaw, phonemesRaw []byte) (*responses.Prono
 	score := 0.0
 	if !unrecognized {
 		score = calibration.CalibratedScore(ExtractFeatures(assessment))
+		// The calibrated model reproduces SpeechOcean762's generous holistic
+		// human ratings, so its low tail over-rewards low-match takes (e.g.
+		// PER 0.52 -> ~69). Cap the overall score at squared phone accuracy:
+		// 90% sounds right -> max 81, 70% -> 49, 50% -> 25. It can never
+		// claim more than the phones actually recognized, and the square
+		// makes low-match takes land in the low bands. Word-level ASR (WER)
+		// is deliberately not used for the cap: it is unreliable on learner
+		// speech.
+		phoneAccuracy := 100 * (1 - diffs.PhonemeErrorRate)
+		maxByPhones := math.Max(0, math.Round(phoneAccuracy*phoneAccuracy)/100)
+		if score > maxByPhones {
+			score = maxByPhones
+		}
 	}
 	return &responses.PronounceResult{
 		Score:            score,

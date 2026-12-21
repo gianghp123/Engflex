@@ -123,7 +123,7 @@ func TestHTTPPronounceEngineLearningScorePins(t *testing.T) {
 		{
 			name: "blended rates",
 			body: `{"acoustic_distance":8.434,"transcribe":"HELLO","reference_duration_ms":1000,"learner_duration_ms":1000,"differences":{"phoneme_error_rate":0.125,"word_error_rate":0.2857,"errors":[],"expected_phones":[["h","ɛ","l","oʊ"]]}}`,
-			want: 99.72,
+			want: 76.56,
 		},
 		{
 			name:             "rates above one are unrecognized",
@@ -255,9 +255,35 @@ func TestHTTPPronounceEngineUnrecognizedTakePolicy(t *testing.T) {
 				`"expected_phones":[["h","ɛ"],["l","oʊ"]]}}`,
 			check: func(t *testing.T, got *responses.PronounceResult) {
 				t.Helper()
-				assert.Equal(t, 81.13, got.Score)
+				assert.Equal(t, 76.56, got.Score)
 				assert.False(t, got.Unrecognized)
 				assert.Equal(t, 1.0, got.WordErrorRate)
+				require.NotNil(t, got.Errors)
+				assert.Empty(t, got.Errors)
+			},
+		},
+		{
+			name: "low phone accuracy caps the calibrated score",
+			body: `{"acoustic_distance":15.695,"transcribe":"ONE ANSWER SAY BY THE EB WHAT","reference_duration_ms":2850,"learner_duration_ms":4500,` +
+				`"differences":{"phoneme_error_rate":0.52,"word_error_rate":0.5714,"errors":[],` +
+				`"expected_phones":[["w","ʌ","n"],["n","ɛ","s","t"],["s","eɪ","v","d"],["b","aɪ"],["ð","ə"],["n","eɪ","b","ɚ","h","ʊ","d"],["w","ɑ","tʃ"]]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.Equal(t, 23.04, got.Score)
+				assert.False(t, got.Unrecognized)
+				require.NotNil(t, got.Errors)
+				assert.Empty(t, got.Errors)
+			},
+		},
+		{
+			name: "latest low phone accuracy take is capped by squared phone accuracy",
+			body: `{"acoustic_distance":13.389,"transcribe":"ONE F IF BY THE EBORU WATCH","reference_duration_ms":2850,"learner_duration_ms":5520,` +
+				`"differences":{"phoneme_error_rate":0.56,"word_error_rate":0.4286,"errors":[],` +
+				`"expected_phones":[["w","ʌ","n"],["n","ɛ","s","t"],["s","eɪ","v","d"],["b","aɪ"],["ð","ə"],["n","eɪ","b","ɚ","h","ʊ","d"],["w","ɑ","tʃ"]]}}`,
+			check: func(t *testing.T, got *responses.PronounceResult) {
+				t.Helper()
+				assert.Equal(t, 19.36, got.Score)
+				assert.False(t, got.Unrecognized)
 				require.NotNil(t, got.Errors)
 				assert.Empty(t, got.Errors)
 			},
