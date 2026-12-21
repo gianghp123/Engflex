@@ -264,8 +264,9 @@ export function PronunciationPanel({
 	const activeWord = active ? chipLabel(active) : "";
 	const resetKey = `${result.score}-${errors.length}`;
 
-	// Recipe bars only when the source supplied rates — a re-speak response
-	// omits them, and 100% would be a lie.
+	// Raw engine match rates (not score components): PER caps the overall
+	// score, while the calibrated score also applies the Ridge model. A
+	// re-speak response omits the rates, and 100% would be a lie.
 	const hasRates =
 		Number.isFinite(result.phonemeErrorRate) &&
 		Number.isFinite(result.wordErrorRate);
@@ -313,14 +314,14 @@ export function PronunciationPanel({
 						<div>
 							<div className="flex items-baseline justify-between text-xs font-medium text-muted-foreground">
 								<span>{m["lessons.speaking.soundsLabel"]()}</span>
-								<span>{sounds}</span>
+								<span>{sounds}%</span>
 							</div>
 							<ProgressBar value={sounds} tone="accuracy" />
 						</div>
 						<div>
 							<div className="flex items-baseline justify-between text-xs font-medium text-muted-foreground">
 								<span>{m["lessons.speaking.wordsLabel"]()}</span>
-								<span>{words}</span>
+								<span>{words}%</span>
 							</div>
 							<ProgressBar value={words} tone="primary" />
 						</div>
