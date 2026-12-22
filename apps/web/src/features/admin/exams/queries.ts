@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { examKeys } from "#/features/exams/queries";
 import {
 	createExamCategory,
-	createExamTest,
 	deleteExamCategory,
 	deleteExamTest,
 	getAuthoringTest,
@@ -110,10 +109,6 @@ export function useUpdateExamCategory() {
 
 export function useDeleteExamCategory() {
 	return useAuthoringMutation((id: string) => deleteExamCategory(id));
-}
-
-export function useCreateExamTest() {
-	return useAuthoringMutation(createExamTest);
 }
 
 export function useUpdateExamTest() {

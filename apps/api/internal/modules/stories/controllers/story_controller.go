@@ -3,11 +3,11 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"path"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -22,17 +22,17 @@ import (
 	"engflex-api/internal/utils"
 )
 
-// presignExpiry bounds how long a presigned upload URL stays valid — long
-// enough for an admin to pick a file and let it upload, short enough that a
-// leaked URL is useless soon after.
-const presignExpiry = 15 * time.Minute
+// maxUploadBytes caps one admin-uploaded story asset (audio or thumbnail).
+// Far above the 2MB pronunciation-clip cap elsewhere: a full narration
+// track runs minutes, not seconds.
+const maxUploadBytes = 50 * 1024 * 1024
 
 var storyAssetSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
-// StoryAssetStorage is the storage operation the story asset upload endpoint
-// needs; *storage.Client satisfies it.
+// StoryAssetStorage is the storage write operation the story asset upload
+// endpoint needs; *storage.Client satisfies it.
 type StoryAssetStorage interface {
-	PresignedPutURL(ctx context.Context, bucket, key string, expiry time.Duration) (string, error)
+	Upload(ctx context.Context, bucket, key string, reader io.Reader, size int64, contentType string) error
 }
 
 type StoryController struct {
@@ -211,46 +211,56 @@ func (h *StoryController) Delete(c *gin.Context) {
 }
 
 // Upload godoc
-// @Summary      Get a presigned URL to upload a story asset (audio or thumbnail)
-// @Description  The browser PUTs the file bytes directly to uploadUrl; file
-// @Description  bytes never pass through the API.
+// @Summary      Upload a story asset (audio or thumbnail)
 // @Tags         stories
 // @Security     BearerAuth
-// @Accept       json
+// @Accept       multipart/form-data
 // @Produce      json
-// @Param        request body requests.PresignStoryUpload true "story slug + original filename"
-// @Success      200 {object} common.ApiResponse{data=responses.PresignedStoryUpload}
+// @Param        slug formData string true "Story slug (asset stored under <slug>/assets/)"
+// @Param        file formData file true "audio or image file"
+// @Success      200 {object} common.ApiResponse{data=object{url=string}}
 // @Router       /stories/upload [post]
 func (h *StoryController) Upload(c *gin.Context) {
 	if h.storage == nil {
 		common.Fail(c, common.New(http.StatusServiceUnavailable, "uploads are not configured"))
 		return
 	}
-	var req requests.PresignStoryUpload
-	if err := c.ShouldBindJSON(&req); err != nil {
-		common.Fail(c, common.BadRequest(err.Error()))
-		return
-	}
-	slug := strings.TrimSpace(req.Slug)
+	slug := strings.TrimSpace(c.PostForm("slug"))
 	if !storyAssetSlugPattern.MatchString(slug) {
 		common.Fail(c, common.BadRequest("slug is required and must be lowercase words separated by single hyphens"))
 		return
 	}
-	ext := strings.ToLower(path.Ext(req.Filename))
+	file, err := c.FormFile("file")
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	if file.Size > maxUploadBytes {
+		common.Fail(c, common.New(http.StatusRequestEntityTooLarge, "file too large"))
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		common.Fail(c, common.BadRequest("file is required"))
+		return
+	}
+	defer f.Close()
+
+	ext := strings.ToLower(path.Ext(file.Filename))
 	// Story assets live under <slug>/assets/, the only stories-bucket prefix
 	// the public-read policy allows (see apply_media_policies.py). Root-level
 	// keys are anonymous-403 at MinIO and surface as 502 through /api/media.
 	key := fmt.Sprintf("%s/assets/%s%s", slug, uuid.NewString(), ext)
-	uploadURL, err := h.storage.PresignedPutURL(c.Request.Context(), "stories", key, presignExpiry)
-	if err != nil {
-		logger.Report(c.Request.Context(), "story asset presign failed", common.Internal(), "key", key, "error", err)
+	contentType := file.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	if err := h.storage.Upload(c.Request.Context(), "stories", key, f, file.Size, contentType); err != nil {
+		logger.Report(c.Request.Context(), "story asset upload failed", common.Internal(), "key", key, "error", err)
 		common.Fail(c, common.Internal())
 		return
 	}
-	common.OK(c, "presigned", responses.PresignedStoryUpload{
-		UploadURL: uploadURL,
-		URL:       "/api/media/stories/" + key,
-	})
+	common.OK(c, "uploaded", gin.H{"url": "/api/media/stories/" + key})
 }
 
 // ListTopics godoc

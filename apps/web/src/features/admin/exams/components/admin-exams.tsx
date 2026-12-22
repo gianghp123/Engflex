@@ -60,7 +60,6 @@ import {
 	adminExamTestsQueryOptions,
 	useAuthoringTest,
 	useCreateExamCategory,
-	useCreateExamTest,
 	useDeleteExamCategory,
 	useDeleteExamTest,
 	useImportToeicLocal,
@@ -75,8 +74,6 @@ import {
 	EXAM_SLUG_PATTERN,
 	type ExamDraft,
 	type IeltsExamDraft,
-	newExamDraft,
-	newIeltsDraft,
 } from "../store";
 import { AuthorField, ExamEditor } from "./exam-editor";
 import {
@@ -207,7 +204,6 @@ export function AdminExams({
 		}
 	}
 
-	const createTest = useCreateExamTest();
 	const updateTest = useUpdateExamTest();
 	const publishTest = usePublishExamTest();
 	const unpublishTest = useUnpublishExamTest();
@@ -230,18 +226,6 @@ export function AdminExams({
 		setSkillFilter("");
 		setSubTypeFilter("");
 		onNavigate({ type: nextType, categoryId: undefined, page: 1 });
-	}
-
-	function openCreateTest() {
-		if (!selectedCategory) return;
-		setEditingId(null);
-		if (examType === "ielts") {
-			setToeicDraft(null);
-			setIeltsDraft(newIeltsDraft(selectedCategory.subType ?? undefined));
-		} else {
-			setIeltsDraft(null);
-			setToeicDraft(newExamDraft());
-		}
 	}
 
 	function openEditTest(row: ExamTestMetadata) {
@@ -436,32 +420,9 @@ export function AdminExams({
 			);
 			return;
 		}
-		if (!activeCategoryId) return;
-		createTest.mutate(
-			{
-				categoryId: activeCategoryId,
-				slug: saved.slug,
-				title: saved.content.title,
-				content: saved.content as unknown,
-				skill: undefined,
-				subType: undefined,
-			},
-			{
-				onSuccess: (res) => {
-					toast.success(m["admin.toast.created"]());
-					if (res.validationError) {
-						toast.warning(res.validationError);
-					}
-					closeEditor();
-				},
-				onError: (error) =>
-					toast.error(
-						error instanceof ApiError
-							? error.message
-							: m["admin.toast.error"](),
-					),
-			},
-		);
+		// Creating a TOEIC test manually is no longer supported — TOEIC
+		// imports go through the folder-import flow, which creates the test
+		// server-side. The editor is now edit-only for TOEIC.
 	}
 
 	function handleSaveIelts(saved: SavedIeltsExam) {
@@ -493,32 +454,9 @@ export function AdminExams({
 			);
 			return;
 		}
-		if (!activeCategoryId) return;
-		createTest.mutate(
-			{
-				categoryId: activeCategoryId,
-				slug: saved.slug,
-				title: saved.title,
-				skill: saved.skill,
-				subType: saved.subType,
-				content: saved.content as unknown,
-			},
-			{
-				onSuccess: (res) => {
-					toast.success(m["admin.toast.created"]());
-					if (res.validationError) {
-						toast.warning(res.validationError);
-					}
-					closeEditor();
-				},
-				onError: (error) =>
-					toast.error(
-						error instanceof ApiError
-							? error.message
-							: m["admin.toast.error"](),
-					),
-			},
-		);
+		// Creating an IELTS test manually was removed alongside TOEIC's
+		// manual create (see handleSaveToeic). IELTS has no import-folder
+		// flow yet; the editor is edit-only until one is added.
 	}
 
 	function handlePublishToggle(row: ExamTestMetadata) {
@@ -549,7 +487,6 @@ export function AdminExams({
 	}
 
 	const mutationBusy =
-		createTest.isPending ||
 		updateTest.isPending ||
 		publishTest.isPending ||
 		unpublishTest.isPending ||
@@ -857,10 +794,6 @@ export function AdminExams({
 								{selectedCategory.slug}
 							</span>
 						</div>
-						<Button onClick={openCreateTest} disabled={mutationBusy}>
-							<Plus data-icon="inline-start" />
-							{m["admin.actions.create"]()}
-						</Button>
 					</div>
 
 					<div className="flex flex-wrap items-center gap-3">
@@ -1148,7 +1081,7 @@ export function AdminExams({
 					key={toeicDraft.id}
 					initial={toeicDraft}
 					categorySlug={selectedCategory?.slug ?? ""}
-					pending={createTest.isPending || updateTest.isPending}
+					pending={updateTest.isPending}
 					onSave={handleSaveToeic}
 					onClose={closeEditor}
 				/>
@@ -1159,7 +1092,7 @@ export function AdminExams({
 					key={ieltsDraft.id}
 					initial={ieltsDraft}
 					categorySlug={selectedCategory?.slug ?? ""}
-					pending={createTest.isPending || updateTest.isPending}
+					pending={updateTest.isPending}
 					onSave={handleSaveIelts}
 					onClose={closeEditor}
 				/>

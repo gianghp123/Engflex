@@ -10,20 +10,13 @@ type MinioConfig struct {
 	AccessKey string
 	SecretKey string
 	UseSSL    bool
-	// PublicEndpoint is the host a browser can reach, used only when
-	// presigning upload URLs (Endpoint is a docker-network-internal alias
-	// in production, unreachable from outside). Defaults to Endpoint, which
-	// is already browser-reachable in local dev (both point at localhost).
-	PublicEndpoint string
 }
 
 func LoadMinioConfig() MinioConfig {
-	endpoint := utils.GetEnv("MINIO_ENDPOINT", "http://localhost:9000")
 	return MinioConfig{
-		Endpoint:       endpoint,
-		AccessKey:      utils.GetEnv("MINIO_ROOT_USER", ""),
-		SecretKey:      utils.GetEnv("MINIO_ROOT_PASSWORD", ""),
-		UseSSL:         false,
-		PublicEndpoint: utils.GetEnv("MINIO_PUBLIC_ENDPOINT", endpoint),
+		Endpoint:  utils.GetEnv("MINIO_ENDPOINT", "http://localhost:9000"),
+		AccessKey: utils.GetEnv("MINIO_ROOT_USER", ""),
+		SecretKey: utils.GetEnv("MINIO_ROOT_PASSWORD", ""),
+		UseSSL:    false,
 	}
 }

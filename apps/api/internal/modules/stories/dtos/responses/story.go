@@ -7,14 +7,6 @@ import (
 	"engflex-api/internal/common/enums"
 )
 
-// PresignedStoryUpload hands the browser a one-time URL to PUT the file
-// directly to MinIO, plus the final same-origin media URL to save on the
-// story once that PUT succeeds.
-type PresignedStoryUpload struct {
-	UploadURL string `json:"uploadUrl"`
-	URL       string `json:"url"`
-}
-
 type StorySentence struct {
 	ID             string  `json:"id"`
 	StoryID        string  `json:"storyId"`

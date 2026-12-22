@@ -1,13 +1,12 @@
 import type {
 	CreateStory,
 	Pagination,
-	PresignedStoryUpload,
 	PublishStatus,
 	StoryItem,
 	UpdateStory,
 } from "@engflex/contracts";
 import { API_ROUTES } from "#/app/api-routes";
-import { ApiError, api, apiPage } from "#/lib/api";
+import { api, apiPage } from "#/lib/api";
 
 export interface AdminStoryFilters {
 	search?: string;
@@ -50,31 +49,18 @@ export function deleteStory(id: string): Promise<void> {
 	return api<void>(API_ROUTES.STORIES.BY_ID(id), { method: "DELETE" });
 }
 
-/** Presigns a MinIO upload URL through our API, then PUTs the file straight
- *  to MinIO from the browser — a plain fetch, deliberately not the `api()`
- *  helper, since every `api()` call is itself proxied through our own
- *  server (see lib/api/api.ts); routing the file bytes through that proxy
- *  again would defeat the point of a presigned upload. slug places the
- *  asset under <slug>/assets/, the only stories-bucket prefix the public-
- *  read MinIO policy allows. */
-export async function uploadStoryAsset(
+/** Multipart POST to our own API: byte-wise upload to Go, which writes to
+ *  MinIO internally. The slug places the asset under <slug>/assets/, the
+ *  only stories-bucket prefix the public-read MinIO policy allows. */
+export function uploadStoryAsset(
 	file: File,
 	slug: string,
 ): Promise<{ url: string }> {
-	const { uploadUrl, url } = await api<PresignedStoryUpload>(
-		API_ROUTES.STORIES.UPLOAD,
-		{
-			method: "POST",
-			body: JSON.stringify({ slug, filename: file.name }),
-		},
-	);
-	const put = await fetch(uploadUrl, {
-		method: "PUT",
-		body: file,
-		headers: { "Content-Type": file.type || "application/octet-stream" },
+	const form = new FormData();
+	form.append("slug", slug);
+	form.append("file", file);
+	return api<{ url: string }>(API_ROUTES.STORIES.UPLOAD, {
+		method: "POST",
+		body: form,
 	});
-	if (!put.ok) {
-		throw new ApiError(put.status, "Upload to storage failed");
-	}
-	return { url };
 }

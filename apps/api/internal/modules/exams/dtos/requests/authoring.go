@@ -24,37 +24,6 @@ type CreateExamTest struct {
 	Content json.RawMessage `json:"content" binding:"required" swaggertype:"object" tstype:"unknown"`
 }
 
-// PresignImportTOEICLocal is step 1 of the browser folder-import flow:
-// content.json travels here so the server can enumerate assets and hand
-// back a presigned upload URL for each — the images/audio files themselves
-// never pass through the API.
-type PresignImportTOEICLocal struct {
-	CategorySlug  string `json:"categorySlug" binding:"required"`
-	CategoryTitle string `json:"categoryTitle" binding:"required"`
-	TestSlug      string `json:"testSlug" binding:"required"`
-	// swaggertype/tstype: see CreateExamTest.Content above.
-	Content json.RawMessage `json:"content" binding:"required" swaggertype:"object" tstype:"unknown"`
-}
-
-// ConfirmImportAsset pairs one content.json asset with the MinIO key the
-// browser uploaded it to in step 1's presigned URL.
-type ConfirmImportAsset struct {
-	SourceID  string `json:"sourceId" binding:"required"`
-	ObjectKey string `json:"objectKey" binding:"required"`
-}
-
-// ConfirmImportTOEICLocal is step 2: every asset has been PUT directly to
-// MinIO, so the server verifies each one's real bytes hash to what
-// content.json declares (it never saw the bytes in transit) before
-// rewriting asset ids and creating the draft test.
-type ConfirmImportTOEICLocal struct {
-	CategorySlug  string               `json:"categorySlug" binding:"required"`
-	CategoryTitle string               `json:"categoryTitle" binding:"required"`
-	TestSlug      string               `json:"testSlug" binding:"required"`
-	Content       json.RawMessage      `json:"content" binding:"required" swaggertype:"object" tstype:"unknown"`
-	Assets        []ConfirmImportAsset `json:"assets" binding:"required,min=1,dive"`
-}
-
 // UpdateExamTest replaces the document wholesale. Part- or question-level
 // endpoints were considered and rejected: the invariants are
 // cross-document (question numbers 1-200 with no gaps, audio ranges
