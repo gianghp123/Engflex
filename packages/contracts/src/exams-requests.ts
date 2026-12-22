@@ -36,42 +36,6 @@ export interface CreateExamTest {
   content: unknown;
 }
 /**
- * PresignImportTOEICLocal is step 1 of the browser folder-import flow:
- * content.json travels here so the server can enumerate assets and hand
- * back a presigned upload URL for each — the images/audio files themselves
- * never pass through the API.
- */
-export interface PresignImportTOEICLocal {
-  categorySlug: string;
-  categoryTitle: string;
-  testSlug: string;
-  /**
-   * swaggertype/tstype: see CreateExamTest.Content above.
-   */
-  content: unknown;
-}
-/**
- * ConfirmImportAsset pairs one content.json asset with the MinIO key the
- * browser uploaded it to in step 1's presigned URL.
- */
-export interface ConfirmImportAsset {
-  sourceId: string;
-  objectKey: string;
-}
-/**
- * ConfirmImportTOEICLocal is step 2: every asset has been PUT directly to
- * MinIO, so the server verifies each one's real bytes hash to what
- * content.json declares (it never saw the bytes in transit) before
- * rewriting asset ids and creating the draft test.
- */
-export interface ConfirmImportTOEICLocal {
-  categorySlug: string;
-  categoryTitle: string;
-  testSlug: string;
-  content: unknown;
-  assets: ConfirmImportAsset[];
-}
-/**
  * UpdateExamTest replaces the document wholesale. Part- or question-level
  * endpoints were considered and rejected: the invariants are
  * cross-document (question numbers 1-200 with no gaps, audio ranges
