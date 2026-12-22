@@ -280,6 +280,14 @@ For implementation details, see the [API README](apps/api/README.md), [voice eng
 
 This section describes how to run the development stack locally. The commands assume a Unix-like shell.
 
+For a one-command setup, run:
+
+```bash
+./scripts/prepare.sh
+```
+
+It installs missing local tools (Docker, tmux, Python 3, Go, uv, Node/pnpm, goose, make), creates env files from the examples when absent (failing while required keys are still blank), installs workspace dependencies, starts local infrastructure, applies migrations, builds and warms OpenPronounce, loads the seed package (`./seed/` or `./seed.zip`, falling back to the MinIO bundle) directly into Postgres/MinIO, builds the lexicon from public WordNet/CMUdict/EN-VI downloads when the package carries none, and creates the `coolify` Docker network. It is safe to re-run; narrow what it does with `--check-only` (report only), `--skip-system` (no tool installation), `--skip-pronounce`, or `--skip-seed`. The manual steps below remain the reference.
+
 ### Prerequisites
 
 | Tool | Version | Purpose |
@@ -426,6 +434,25 @@ make seed-local
 This idempotently seeds the complete TOEIC/IELTS exam packages and the bundled
 stories, including story narration and images in MinIO. Use
 `make seed-local-dry` to see the plan without writing.
+
+**Local seed package.** For development you can ship one self-contained package
+without the private `engflex-seed` bucket. Build it locally from the source
+archives (`toeic.zip`, `ielts.zip`, `stories.zip`, `seed_videos_parroto.sql`)
+and the local MinIO `lesson-audio` bucket:
+
+```bash
+./scripts/package-seed.sh       # writes ./seed/ and ./seed.zip (gitignored)
+```
+
+The package contains TOEIC, IELTS, stories, lesson-audio, and videos; the
+lexicon is deliberately left out. Drop `seed/` or `seed.zip` at the repo root
+(or point `SEED_SOURCE` at either) and `./scripts/prepare.sh` extracts a zip to
+`tmp/seed-bundle/`, verifies the manifest, and applies it directly with
+`apps/api/scripts/seed_local_package.py` (runtime media uploads straight to the
+MinIO runtime buckets, no seed-bucket roundtrip). When the bundle has no
+lexicon, that script downloads the pinned public sources (WordNet 2024, CMUdict,
+EN-VI pack), builds the rows against the seeded content, and applies them.
+For a manual apply: `uv run ... scripts/seed_local_package.py --source seed --apply`.
 
 ### Local development ports
 

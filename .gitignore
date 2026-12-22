@@ -91,6 +91,9 @@ temp/
 # --- Design handoff bundles (Stitch exports; large, binary, not source) ---
 *.zip
 
+# --- Assembled local seed package (too large for git; shared out-of-band) ---
+/seed/
+
 # --- Voice model artifacts (downloaded TTS weights, not source) ---
 apps/voice/models/
 
