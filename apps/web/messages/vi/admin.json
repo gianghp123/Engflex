@@ -257,6 +257,8 @@
         "trigger": "Nhập từ thư mục",
         "title": "Nhập đề TOEIC từ thư mục",
         "description": "Chọn một thư mục chứa content.json cùng các file images/ và audio/. Đề sẽ được tạo ở dạng bản nháp; hãy kiểm tra và xuất bản sau.",
+        "categoryChoiceLabel": "Bộ đề",
+        "categoryChoiceNew": "— Tạo bộ đề mới —",
         "categorySlug": "Slug bộ đề",
         "categoryTitle": "Tiêu đề bộ đề",
         "testSlug": "Slug đề thi",
