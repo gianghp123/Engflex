@@ -177,7 +177,11 @@ export function AdminExams({
 	const deleteCategory = useDeleteExamCategory();
 
 	const [importOpen, setImportOpen] = useState(false);
+	// categoryChoice is either an existing category id (import into it) or
+	// the sentinel "__new__" meaning the admin wants to create a new one;
+	// the slug/title inputs are only used in that second case.
 	const [importForm, setImportForm] = useState({
+		categoryChoice: "__new__",
 		categorySlug: "",
 		categoryTitle: "",
 		testSlug: "",
@@ -338,7 +342,16 @@ export function AdminExams({
 
 	function openImportDialog() {
 		setImportError(null);
-		setImportForm({ categorySlug: "", categoryTitle: "", testSlug: "" });
+		// Default to importing into the current category if one is already
+		// open in the main list — the common case ("I'm browsing TOEIC
+		// Collection 1, add a new test to it"). Falls back to "create new"
+		// if there's nothing selected yet.
+		setImportForm({
+			categoryChoice: activeCategoryId ?? "__new__",
+			categorySlug: "",
+			categoryTitle: "",
+			testSlug: "",
+		});
 		setImportContent(null);
 		setImportFiles([]);
 		setImportOpen(true);
@@ -354,9 +367,27 @@ export function AdminExams({
 	}
 
 	function handleImportSubmit() {
-		const categorySlug = importForm.categorySlug.trim();
-		const categoryTitle = importForm.categoryTitle.trim();
 		const testSlug = importForm.testSlug.trim();
+		// For an existing category pick, pull slug+title from the loaded
+		// category row so the backend gets exactly what's already in the
+		// DB — the backend treats a matching slug as "import into this
+		// category" rather than "create a new one".
+		let categorySlug: string;
+		let categoryTitle: string;
+		if (importForm.categoryChoice === "__new__") {
+			categorySlug = importForm.categorySlug.trim();
+			categoryTitle = importForm.categoryTitle.trim();
+		} else {
+			const existing = categories.find(
+				(c) => c.id === importForm.categoryChoice,
+			);
+			if (!existing) {
+				setImportError(m["admin.exams.import.invalidForm"]());
+				return;
+			}
+			categorySlug = existing.slug;
+			categoryTitle = existing.title;
+		}
 		if (
 			!EXAM_SLUG_PATTERN.test(categorySlug) ||
 			!categoryTitle ||
@@ -1004,20 +1035,49 @@ export function AdminExams({
 					pending={importTest.isPending}
 					onSubmit={handleImportSubmit}
 				>
-					<AuthorField
-						label={m["admin.exams.import.categorySlug"]()}
-						value={importForm.categorySlug}
-						onChange={(categorySlug) =>
-							setImportForm({ ...importForm, categorySlug })
-						}
-					/>
-					<AuthorField
-						label={m["admin.exams.import.categoryTitle"]()}
-						value={importForm.categoryTitle}
-						onChange={(categoryTitle) =>
-							setImportForm({ ...importForm, categoryTitle })
-						}
-					/>
+					<Field>
+						<FieldLabel>
+							{m["admin.exams.import.categoryChoiceLabel"]()}
+						</FieldLabel>
+						<Select
+							value={importForm.categoryChoice}
+							onValueChange={(categoryChoice) =>
+								setImportForm({ ...importForm, categoryChoice })
+							}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{categories.map((c) => (
+									<SelectItem key={c.id} value={c.id}>
+										{c.title}
+									</SelectItem>
+								))}
+								<SelectItem value="__new__">
+									{m["admin.exams.import.categoryChoiceNew"]()}
+								</SelectItem>
+							</SelectContent>
+						</Select>
+					</Field>
+					{importForm.categoryChoice === "__new__" ? (
+						<>
+							<AuthorField
+								label={m["admin.exams.import.categorySlug"]()}
+								value={importForm.categorySlug}
+								onChange={(categorySlug) =>
+									setImportForm({ ...importForm, categorySlug })
+								}
+							/>
+							<AuthorField
+								label={m["admin.exams.import.categoryTitle"]()}
+								value={importForm.categoryTitle}
+								onChange={(categoryTitle) =>
+									setImportForm({ ...importForm, categoryTitle })
+								}
+							/>
+						</>
+					) : null}
 					<AuthorField
 						label={m["admin.exams.import.testSlug"]()}
 						value={importForm.testSlug}

@@ -257,6 +257,8 @@
         "trigger": "Import from folder",
         "title": "Import TOEIC test from folder",
         "description": "Pick a folder containing content.json plus its images/ and audio/ files. The test is created as a draft; review and publish it afterwards.",
+        "categoryChoiceLabel": "Category",
+        "categoryChoiceNew": "— Create new category —",
         "categorySlug": "Category slug",
         "categoryTitle": "Category title",
         "testSlug": "Test slug",
